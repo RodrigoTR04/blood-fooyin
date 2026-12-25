@@ -711,6 +711,13 @@
     </message>
 </context>
 <context>
+    <name>look</name>
+    <message>
+        <source>Rename…</source>
+        <translation type="unfinished">Naam wijzigen…</translation>
+    </message>
+</context>
+<context>
     <name>lookup</name>
     <message>
         <source>ID</source>

@@ -958,6 +958,10 @@
         <translation>File d'attente</translation>
     </message>
     <message>
+        <source>Select Icon</source>
+        <translation type="unfinished">Choisir une icône</translation>
+    </message>
+    <message>
         <source>Themes</source>
         <translation>Thèmes</translation>
     </message>
@@ -1731,6 +1735,13 @@
     <message>
         <source>Playlist tabs</source>
         <translation>Onglets de Listes de Lecture</translation>
+    </message>
+</context>
+<context>
+    <name>look</name>
+    <message>
+        <source>Rename…</source>
+        <translation>Renommer…</translation>
     </message>
 </context>
 <context>

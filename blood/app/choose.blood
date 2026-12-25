@@ -17,6 +17,9 @@ pub enum ChooseFor {
     AddFolder
     LeaveOut
     LeaveOutFiles
+    /// The program of a service, and the picture for the player's icon.
+    ServicePath
+    IconPath
     Look
     Convert
     /// The same, for now only.
@@ -87,6 +90,8 @@ pub fn Player.choose(mut p: Player, what: ChooseFor) {
             c.name = if history && what == .Save { "fooyin-history.json" } else { "${name.replace("/", "-")}.m3u8" }
         }
         .SaveAll => { c.choice = .Folder; c.title = p.look.say("Where to save all playlists") }
+        .ServicePath => { c.title = p.look.say("Select program"); c.kinds = [(p.look.say("All files"), every)] }
+        .IconPath => { c.title = p.look.say("Select Icon"); c.kinds = [(p.look.say("Pictures"), pictures), (p.look.say("All files"), every)] }
         .LeaveOutFiles => { c.choice = .Files; c.title = p.look.say("Exclude Files"); c.kinds = [(p.look.say("All files"), every)] }
         .LeaveOut => { c.choice = .Folder; c.title = p.look.say("Leave a folder out of the library") }
         .Look => { c.choice = .Folder; c.title = p.look.say("Look around in a folder") }
@@ -171,6 +176,8 @@ pub fn Player.chosen(mut p: Player, id: u64, paths: Vec<str>, mut out: Vec<fyaud
             }
             return
         }
+        .ServicePath => .Prefs(.Put { key: "RunServices/Services#2", value: if path.contains(" ") { "\"$path\"" } else { path } })
+        .IconPath => .Prefs(.Put { key: "Interface/CustomApplicationIcon", value: path })
         .LeaveOutFiles => { p.leave_out_chosen(path, mut jobs); return }
         .LeaveOut => {
             if !p.page.out_of.is_empty() { p.leave_out_chosen(path, mut jobs); return }

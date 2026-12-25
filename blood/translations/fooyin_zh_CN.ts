@@ -1872,6 +1872,10 @@ Changes apply to newly opened streams.</source>
         <translation>队列</translation>
     </message>
     <message>
+        <source>Select Icon</source>
+        <translation>选择图标</translation>
+    </message>
+    <message>
         <source>Themes</source>
         <translation>主题</translation>
     </message>
@@ -3104,6 +3108,13 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Name of the playlist</source>
         <translation>播放列表名称</translation>
+    </message>
+</context>
+<context>
+    <name>look</name>
+    <message>
+        <source>Rename…</source>
+        <translation>重命名…</translation>
     </message>
 </context>
 <context>

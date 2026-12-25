@@ -610,6 +610,13 @@
     </message>
 </context>
 <context>
+    <name>look</name>
+    <message>
+        <source>Rename…</source>
+        <translation>İsmini değiştir…</translation>
+    </message>
+</context>
+<context>
     <name>lyrics</name>
     <message>
         <source>Searching…</source>

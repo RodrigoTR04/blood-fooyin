@@ -1896,6 +1896,10 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Fronta</translation>
     </message>
     <message>
+        <source>Select Icon</source>
+        <translation>Vybrat ikonu</translation>
+    </message>
+    <message>
         <source>Themes</source>
         <translation>Motivy</translation>
     </message>
@@ -3157,6 +3161,13 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>Name of the playlist</source>
         <translation>Název seznamu skladeb</translation>
+    </message>
+</context>
+<context>
+    <name>look</name>
+    <message>
+        <source>Rename…</source>
+        <translation>Přejmenovat…</translation>
     </message>
 </context>
 <context>

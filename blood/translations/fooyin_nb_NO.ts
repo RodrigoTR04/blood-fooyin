@@ -374,6 +374,13 @@
     </message>
 </context>
 <context>
+    <name>look</name>
+    <message>
+        <source>Rename…</source>
+        <translation>Gi nytt navn…</translation>
+    </message>
+</context>
+<context>
     <name>lookup</name>
     <message>
         <source>Format</source>

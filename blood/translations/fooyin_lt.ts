@@ -676,6 +676,13 @@
     </message>
 </context>
 <context>
+    <name>look</name>
+    <message>
+        <source>Rename…</source>
+        <translation>Pervadinti…</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Bottom</source>

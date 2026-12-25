@@ -531,6 +531,10 @@
         <translation>Coda</translation>
     </message>
     <message>
+        <source>Select Icon</source>
+        <translation>Seleziona Icona</translation>
+    </message>
+    <message>
         <source>Choose…</source>
         <translation>Scegli…</translation>
     </message>

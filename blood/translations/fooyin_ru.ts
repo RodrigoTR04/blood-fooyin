@@ -1896,6 +1896,10 @@ Changes apply to newly opened streams.</source>
         <translation>Очередь</translation>
     </message>
     <message>
+        <source>Select Icon</source>
+        <translation>Выбрать значок</translation>
+    </message>
+    <message>
         <source>Themes</source>
         <translation>Темы</translation>
     </message>
@@ -3157,6 +3161,13 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Name of the playlist</source>
         <translation>Имя плейлиста</translation>
+    </message>
+</context>
+<context>
+    <name>look</name>
+    <message>
+        <source>Rename…</source>
+        <translation>Переименовать…</translation>
     </message>
 </context>
 <context>

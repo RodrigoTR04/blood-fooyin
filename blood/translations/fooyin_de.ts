@@ -1620,6 +1620,10 @@ Changes apply to newly opened streams.</source>
         <translation>Warteschlange</translation>
     </message>
     <message>
+        <source>Select Icon</source>
+        <translation>Symbol auswählen</translation>
+    </message>
+    <message>
         <source>Themes</source>
         <translation>Themen</translation>
     </message>
@@ -2788,6 +2792,13 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Name of the playlist</source>
         <translation>Name der Widergabeliste</translation>
+    </message>
+</context>
+<context>
+    <name>look</name>
+    <message>
+        <source>Rename…</source>
+        <translation>Umbenennen…</translation>
     </message>
 </context>
 <context>

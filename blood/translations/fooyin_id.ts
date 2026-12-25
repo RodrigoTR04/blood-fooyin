@@ -404,6 +404,13 @@
     </message>
 </context>
 <context>
+    <name>look</name>
+    <message>
+        <source>Rename…</source>
+        <translation type="unfinished">Ubah nama…</translation>
+    </message>
+</context>
+<context>
     <name>menu</name>
     <message>
         <source>Add to playlist</source>

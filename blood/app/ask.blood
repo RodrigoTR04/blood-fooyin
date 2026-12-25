@@ -60,6 +60,8 @@ pub enum AskFor {
     /// Whether every setting is to be as it comes, or as in a file.
     UsualSettings
     UseSettings
+    /// Another name for the theme that's used.
+    ThemeName
     /// Whether tags are written in the files, from the editor that's a part of the window.
     SureOfTags
     /// What a new layout is called.
@@ -116,6 +118,11 @@ pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Comman
                 let name = p.shown_layout()
                 p.ask = .Some(Ask { what, text: if what == .LayoutRename { name } else if what == .LayoutCopy { p.free_layout_name(p.look.fill("%1 Copy", [name])) } else { "" } })
                 p.focus_ask = what != .LayoutDelete
+                return
+            }
+            if what == .ThemeName {
+                p.ask = .Some(Ask { what, text: p.wanted_look.name.clone() })
+                p.focus_ask = true
                 return
             }
             if what == .LayoutName {
@@ -283,6 +290,7 @@ pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Comman
                 p.move_group(from, tidy_group("$around$text"))
                 return
             }
+            if a.what == .ThemeName { p.rename_theme(text); return }
             if a.what == .UseSettings {
                 p.settings_wish = .Some(.Open { path: a.text.clone(), sure: true })
                 return
@@ -314,7 +322,7 @@ pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Comman
                 return
             }
             match a.what {
-                .Address | .About | .Trash | .Edits | .NameGroup | .DeleteGroup | .NewGroup | .DeleteChosen | .StationName | .StationAddress | .AllCovers | .UsualSettings | .UseSettings | .SureOfTags | .SearchName | .StationsInto | .SaveFormat | .Existing | .EncoderName | .ViewNew | .ViewSave | .ViewRename | .ViewClone | .LayoutName | .EditHint | .Start | .Bin | .Wipe | .TakeKeys | .LayoutRename | .LayoutCopy | .LayoutDelete | .LeaveOut | .Discard | .Forever | .PresetName { .. } | .Overwrite { .. } => {}
+                .Address | .About | .Trash | .Edits | .NameGroup | .DeleteGroup | .NewGroup | .DeleteChosen | .StationName | .StationAddress | .AllCovers | .UsualSettings | .UseSettings | .ThemeName | .SureOfTags | .SearchName | .StationsInto | .SaveFormat | .Existing | .EncoderName | .ViewNew | .ViewSave | .ViewRename | .ViewClone | .LayoutName | .EditHint | .Start | .Bin | .Wipe | .TakeKeys | .LayoutRename | .LayoutCopy | .LayoutDelete | .LeaveOut | .Discard | .Forever | .PresetName { .. } | .Overwrite { .. } => {}
                 .Rename(id) => { if p.list_at(id) is .Some(at) { p.lists[at].name = text } }
                 .Group(id) => { if p.list_at(id) is .Some(at) { p.lists[at].group = tidy_group(text) } }
                 .Double(id) => {
@@ -395,12 +403,13 @@ pub fn draw_ask(p: Player, mut v: ui.View<Msg>) {
         .Wipe => p.look.say("Clear existing tags?\n\nExisting metadata and custom tags will be removed before applying the selected release. Ratings, playback statistics and artwork will be kept.")
         .Bin => p.look.say("Put the archives in the trash once everything in them has been extracted?")
         .Edits => p.look.say("There are unsaved tag changes. Save before switching tracks?")
+        .ThemeName => p.look.say("Preset name")
         .UseSettings => "${p.look.fill("Replace your settings with the ones in %1?", [a.text.clone()])}\n\n${p.look.say("Settings that aren't in the file keep their current value.")}"
         .SureOfTags => "${p.look.say("Are you sure?")}\n\n${p.look.say("Metadata in the associated files will be overwritten.")}"
         .Address => p.look.say("The address of a file, playlist or station")
         .About => "fooyin $VERSION. ${p.look.say("A music player that's free software, under the GNU General Public License, version 3 or later.")}"
     }
-    let button_text = match a.what { .Rename(_) => "Rename", .Group(_) => "Put it there", .Double(_) => "Copy", .Export(_) => "Save", .Delete(_) => "Delete", .UseSettings => "Import", .SureOfTags => "Yes", .Address => "Open", .About => "Close", .Start => "Start", .Bin => "Extract", .TakeKeys => "Overwrite Shortcut", .LayoutRename => "Rename", .LayoutCopy => "Duplicate", .LayoutDelete => "Delete", .LeaveOut => "Exclude", .PresetName { .. } => "Save", .Overwrite { .. } => "Overwrite", .Discard => "Delete", .Forever => "Delete Permanently", .Wipe => "Clear tags", .Trash => "Trash", .Edits => "Save", .NameGroup => "Rename", .DeleteGroup => "Delete", .NewGroup => "Create", .DeleteChosen => "Delete", .StationName => "Rename", .SearchName => "Rename", .ViewNew | .ViewSave | .ViewClone => "Save", .ViewRename => "Rename", .StationsInto => "Append", .SaveFormat => "M3U8", .Existing => "Overwrite", .EncoderName => "Save", .StationAddress => "Save", .AllCovers => "Take them out", .UsualSettings => "Reset", .LayoutName => "OK", .EditHint => "OK" }
+    let button_text = match a.what { .Rename(_) => "Rename", .Group(_) => "Put it there", .Double(_) => "Copy", .Export(_) => "Save", .Delete(_) => "Delete", .UseSettings => "Import", .ThemeName => "Rename", .SureOfTags => "Yes", .Address => "Open", .About => "Close", .Start => "Start", .Bin => "Extract", .TakeKeys => "Overwrite Shortcut", .LayoutRename => "Rename", .LayoutCopy => "Duplicate", .LayoutDelete => "Delete", .LeaveOut => "Exclude", .PresetName { .. } => "Save", .Overwrite { .. } => "Overwrite", .Discard => "Delete", .Forever => "Delete Permanently", .Wipe => "Clear tags", .Trash => "Trash", .Edits => "Save", .NameGroup => "Rename", .DeleteGroup => "Delete", .NewGroup => "Create", .DeleteChosen => "Delete", .StationName => "Rename", .SearchName => "Rename", .ViewNew | .ViewSave | .ViewClone => "Save", .ViewRename => "Rename", .StationsInto => "Append", .SaveFormat => "M3U8", .Existing => "Overwrite", .EncoderName => "Save", .StationAddress => "Save", .AllCovers => "Take them out", .UsualSettings => "Reset", .LayoutName => "OK", .EditHint => "OK" }
     let cover = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
     let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(c.surface), border_w: 1.0, border: .Some(c.subtle.with_alpha(0.4)), radius: 8.0, pad: ui.Insets.all(16.0), shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4 })
     let strong = v.style(ui.Style { color: .Some(c.text), clip_children: true })

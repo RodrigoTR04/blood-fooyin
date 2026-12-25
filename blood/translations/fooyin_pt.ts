@@ -1239,6 +1239,13 @@
     </message>
 </context>
 <context>
+    <name>look</name>
+    <message>
+        <source>Rename…</source>
+        <translation>Renomear…</translation>
+    </message>
+</context>
+<context>
     <name>lookup</name>
     <message>
         <source>ID</source>

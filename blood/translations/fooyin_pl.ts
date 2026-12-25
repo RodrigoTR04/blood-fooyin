@@ -1513,6 +1513,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Kolejka</translation>
     </message>
     <message>
+        <source>Select Icon</source>
+        <translation type="unfinished">Wybierz ikonę</translation>
+    </message>
+    <message>
         <source>Themes</source>
         <translation>Motywy</translation>
     </message>
@@ -2621,6 +2625,13 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Playlist tabs</source>
         <translation>Zakładki list odtwarzania</translation>
+    </message>
+</context>
+<context>
+    <name>look</name>
+    <message>
+        <source>Rename…</source>
+        <translation>Zmień nazwę…</translation>
     </message>
 </context>
 <context>

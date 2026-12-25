@@ -1503,6 +1503,13 @@
     </message>
 </context>
 <context>
+    <name>look</name>
+    <message>
+        <source>Rename…</source>
+        <translation>Перейменувати…</translation>
+    </message>
+</context>
+<context>
     <name>lookup</name>
     <message>
         <source>ID</source>

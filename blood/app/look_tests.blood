@@ -96,3 +96,18 @@ test "the visuals can have colours of their own" {
     let again = read_look(p.wanted_look.text())
     assert again.visuals == ["", "#00ff00", ""] && read_look("Blood\t- - -\t0").visuals == ["", "", ""]
 }
+
+test "themes of one's own are renamed and chosen on their page" {
+    let p = with_songs()
+    p.wanted_look.kept.push(Colours { name: "Mine", ..colours()[1] })
+    let _ = doing(mut p, .Prefs(.Go("Interface/Theme")))
+    let _ = doing(mut p, .Prefs(.Put { key: "Theme/Name", value: "Mine" }))
+    let _ = doing(mut p, .Prefs(.Apply))
+    assert p.wanted_look.name == "Mine" && !theme_items(p)[0].off
+    let _ = doing(mut p, .Ask(.Open(.ThemeName)))
+    let _ = doing(mut p, .Ask(.Type("Yours")))
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.wanted_look.name == "Yours" && p.wanted_look.kept[0].name == "Yours" && p.pref("Theme/Name") == .Some("Yours")
+    p.wanted_look.name = SYSTEM.clone()
+    assert theme_items(p)[0].off && theme_items(p)[1].off
+}

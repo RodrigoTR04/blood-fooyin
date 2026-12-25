@@ -32,6 +32,8 @@ pub struct SettingsPageText {
 }
 
 pub enum PrefsMsg {
+    /// Which kind of picture the page for artwork is about.
+    CoverTab(u64)
     /// A page by its category, one of its tabs, and folding a category.
     Go(str)
     Tab(u64)
@@ -55,6 +57,7 @@ pub enum PrefsMsg {
 }
 
 pub struct PrefsPage {
+    pub cover_tab: u64 = 0
     /// Which category is shown, and which of its tabs.
     pub at: str = "General"
     pub tab: u64 = 0
@@ -78,6 +81,13 @@ priv fn whole(text: str) -> f32 { (fycore.number.to_int(text) ?? 0).to_f32() }
 
 /// What the language is called among the settings here, as the C++ version keeps it apart.
 pub const LANGUAGE: str = "Language"
+/// Where pictures are looked for, and what's shown without one. A 1 or 2 follows, and then the kind of picture.
+priv const COVER_PATHS: str = "Artwork/Paths#"
+/// The same for how pictures are saved, and for which kind it is.
+priv const COVER_SAVING: str = "Artwork/SaveMethods#"
+priv const COVER_KIND: str = "Artwork/Kind"
+/// Which theme is used.
+priv const THEME_NAME: str = "Theme/Name"
 
 /// All pages, from the table.
 pub fn read_pages() -> Vec<SettingsPageText> {
@@ -98,6 +108,22 @@ pub fn read_pages() -> Vec<SettingsPageText> {
     // The outputs and devices there are here aren't those of the C++ version.
     for s in mut out { for c in mut s.controls { if c.key == "Engine/AudioOutput" { c.key = if c.spec.starts_with("0=") { "Engine/AudioOutput#1" } else { "Engine/AudioOutput#2" }; c.spec = "" } } }
     for c in mut out[0].controls { if c.kind == "combo" && c.key.is_empty() { c.key = LANGUAGE } }
+    for s in mut out {
+        let download = s.path == "Interface/Artwork" && s.tab == "Download"
+        let n: u64 = 0
+        for c in mut s.controls {
+            if download && c.kind == "combo" && c.key.is_empty() { c.key = COVER_KIND }
+            if s.path == "Interface/Theme" && c.spec.starts_with("0=Custom") { c.key = THEME_NAME }
+            if c.key == "Artwork/SaveMethods" {
+                // Its two buttons, which the C++ version keeps with everything else about saving.
+                c.key = "Artwork/SaveMethods#1"
+                c.spec = "$n"
+                c.usual = if n == 0 { "1" } else { "0" }
+                n += 1
+            }
+            if c.key.starts_with(COVER_PATHS) || c.key.starts_with(COVER_SAVING) { c.key = "${c.key}/0" }
+        }
+    }
     out
 }
 
@@ -105,6 +131,7 @@ pub fn read_pages() -> Vec<SettingsPageText> {
 fn Player.choices_of(p: Player, c: PageControl) -> str {
     if c.key == "Engine/AudioOutput#1" { return "PulseAudio=PulseAudio" }
     if c.key == "Engine/AudioOutput#2" { return "=${p.look.say("The usual device")};${std.text.join(["${d.name}=${d.title.replace(";", ",")}" for d in p.devices], ";")}" }
+    if c.key == THEME_NAME { return std.text.join(["${n.replace(";", ",").replace("=", "-")}=${p.look.say(n).replace(";", ",")}" for n in p.wanted_look.names()], ";") }
     if c.key == "LayoutPage/Name" { return std.text.join(["${l.name.replace(";", ",").replace("=", "-")}=${l.name.replace(";", ",")}" for l in p.all_layouts()], ";") }
     c.spec.clone()
 }
@@ -219,6 +246,11 @@ pub fn Player.update_prefs(mut p: Player, msg: PrefsMsg, mut out: Vec<fyaudio.Co
             p.leave_view()
             if path == "Playback/Output/Devices" || path == "Playback/Output" { p.wants_devices = true }
         }
+        .CoverTab(n) => {
+            p.prefs.cover_tab = std.num.min(n, 2)
+            p.prefs.typing = .None
+            for s in mut p.prefs.book { for c in mut s.controls { if c.key.starts_with(COVER_PATHS) || c.key.starts_with(COVER_SAVING) { c.key = "${c.key.split("/")[0]}/${c.key.split("/")[1]}/${std.num.min(n, 2)}" } } }
+        }
         .Tab(n) => {
             p.prefs.tab = n
             p.leave_view()
@@ -242,6 +274,10 @@ pub fn Player.update_prefs(mut p: Player, msg: PrefsMsg, mut out: Vec<fyaudio.Co
         .Put { key, value } => {
             p.prefs.typing = .None
             // Which one is shown is no setting.
+            if key == COVER_KIND {
+                p.update_prefs(.CoverTab(fycore.leading_number(value)), mut out, mut jobs)
+                return
+            }
             if key == "LayoutPage/Name" {
                 p.prefs.layout = value.clone()
                 p.leave_view()
@@ -350,6 +386,7 @@ priv fn page_button(p: Player, path: str, label: str) -> Option<Msg> {
         "Import Layout" => .Free(.Port(.Open { saves: false }))
         "Export Layout" => .Free(.Port(.Open { saves: true }))
         "Quick Setup" | "Quick setup" => .Free(.QuickSetup)
+        "Browse…" => if path == "Integrations/Run Services" { if p.chosen_row() is .None { return .None } else { .Choose(.ServicePath) } } else if p.pref_now(control_named(p, "Interface/ApplicationIcon")) == "2" { .Choose(.IconPath) } else { return .None }
         _ => return .None
     })
 }
@@ -518,6 +555,10 @@ priv fn draw_control(p: Player, mut v: ui.View<Msg>, s: SettingsPageText, c: Pag
                 if c.kind == "groupcheck" && works { v.on_click(.Prefs(.Put { key, value: p.toggled(c) })) }
             }
         }
+        "tabs" if s.path == "Interface/Artwork" => v.row("tabs", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: TAB_HEIGHT }, align: .End }) { mut v =>
+            let names = ["Front Cover", "Back Cover", "Artist"]
+            for i in 0..3 { tab_button(mut v, l, "tab-$i", l.say(names[i]), i == p.prefs.cover_tab, .Ghost, .Prefs(.CoverTab(i))) }
+        }
         "label" => v.text_box("label", l.say(c.label), .Fixed { pt: w + 4.0 }, .Hug, v.style(ui.Style { color: .Some(if works { t.text } else { l.off }) }))
         "hint" => v.row("hint", ui.Box { w: .Fill, h: .Hug, gap: 6.0, align: .Start }) { mut v =>
             sign(p, mut v, "icon", "dialog-information", SMALL_SIGN, false)
@@ -618,6 +659,7 @@ priv fn draw_control(p: Player, mut v: ui.View<Msg>, s: SettingsPageText, c: Pag
             if p.control_on(owner) && !(p.pref(owner.key) is .None) { v.on_click(.Prefs(.Colour { key: owner.key.clone(), now })) }
         }
         "view" => draw_view(p, mut v, s.path, c, w, h)
+        "button" if s.path == "Interface/Theme" && c.label == "More" => choice_button(p, mut v, "more", l.say("More"), .ThemeMore, w, h)
         "button" => {
             // The button beside the box for a font says which it is, and has another be chosen.
             for n in c.needs { if control_by(s, n.1) is .Some(i) { if s.controls[i].spec == "font" {
@@ -691,4 +733,10 @@ priv fn draw_small_arrow(mut v: ui.View<Msg>, key: str, up: bool, ink: ui.Color)
 /// Those that this player still draws its own way.
 priv fn draw_own_page(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, field: ui.FieldSpec) {
     if p.prefs.at == "Playlist/Presets" { draw_views_page(p, mut v, width, height, field) } else { draw_services(p, mut v, width, height, field) }
+}
+
+/// The control of a setting, wherever it is.
+priv fn control_named(p: Player, key: str) -> PageControl {
+    for s in p.prefs.book { for c in s.controls { if c.key == key { return c.clone() } } }
+    PageControl { kind: "", id: 0, inside: -1, place: (0.0, 0.0, 0.0, 0.0), grows: (0.0, 0.0, 0.0, 0.0), usable: false, needs: [], label: "", tip: "", key: key.clone(), spec: "", usual: "", hint: "" }
 }

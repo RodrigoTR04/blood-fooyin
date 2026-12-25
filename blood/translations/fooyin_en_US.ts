@@ -1589,6 +1589,10 @@ Changes apply to newly opened streams.</translation>
         <translation>Queue</translation>
     </message>
     <message>
+        <source>Select Icon</source>
+        <translation type="unfinished">Select Icon</translation>
+    </message>
+    <message>
         <source>Themes</source>
         <translation>Themes</translation>
     </message>
@@ -2717,6 +2721,13 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Playlist tabs</source>
         <translation>Playlist Tabs</translation>
+    </message>
+</context>
+<context>
+    <name>look</name>
+    <message>
+        <source>Rename…</source>
+        <translation>Rename…</translation>
     </message>
 </context>
 <context>

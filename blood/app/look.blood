@@ -599,3 +599,20 @@ pub fn next_to(values: [u64], value: u64, up: bool) -> u64 {
     for x in values { if x < value { best = x } }
     best
 }
+
+/// What can be done with the theme that's used. Those that come with the player stay as they are.
+fn theme_items(p: Player) -> Vec<MenuItem> {
+    let own = !p.wanted_look.is_built_in(p.wanted_look.name)
+    [worded(p, "Rename…", .Ask(.Open(.ThemeName))).off_if(!own), worded(p, "Delete", .Look(.Forget)).off_if(!own), line(), worded(p, "Import…", .Choose(.Theme)), worded(p, "Export…", .Choose(.SaveTheme))]
+}
+
+/// Gives the theme that's used another name, unless one has that already.
+fn Player.rename_theme(mut p: Player, text: str) {
+    let name = fycore.text.trimmed(text).replace("\t", " ")
+    let old = p.wanted_look.name.clone()
+    if name.is_empty() || name == old || p.wanted_look.is_built_in(old) { return }
+    if p.wanted_look.names().contains(name) { p.message = p.look.fill("There's already a theme called %1", [name]); return }
+    for c in mut p.wanted_look.kept { if c.name == old { c.name = name.clone() } }
+    p.wanted_look.name = name
+    p.dress()
+}

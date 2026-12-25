@@ -1034,6 +1034,13 @@
     </message>
 </context>
 <context>
+    <name>look</name>
+    <message>
+        <source>Rename…</source>
+        <translation>Renombrar…</translation>
+    </message>
+</context>
+<context>
     <name>lookup</name>
     <message>
         <source>Format</source>

@@ -43,8 +43,8 @@ lists that were used for that.
 
 ### 27. Artwork: searching, saving, viewing, copying
 - C++: Scripts for what is searched, a match threshold to choose, Last.fm among the sources, order and options per source, save method per kind (embed or folder; default %path%, cover/back/artist, format, quality), copy and paste, export to a chosen name, zoom viewer, picture info, remove all, thumbnail cache settings, fade on change, placeholders with theme icons, track choice (src/gui/artwork/).
-- Port: Search at four sites by hand, or by itself for what plays without a cover (off by default), embed or save by button, attach by path, extract, remove one kind or all, enlarge (blood/app/covers.blood:149-230, blood/app/artwork.blood:99-120).
-- Build: Save-method settings; copy/paste; viewer zoom; source order.
+- Port: Searching at four sites by hand or by itself, how alike it has to be, saving in files or in a folder by scripts for each kind, formats, own pictures for missing ones, extracting, removing one kind or all, a viewer with zoom, all on the settings page too (blood/app/covers.blood, blood/app/artwork.blood, blood/app/prefs.blood).
+- Build: Copying and pasting pictures, since Blood's clipboard only has text; how many files have a picture if they aren't the same; a cache on the disk.
 - Depends on: Choosers for export.
 
 ## 3. Noticed in regular use
@@ -117,8 +117,8 @@ lists that were used for that.
 
 ### 54. Settings that nothing is behind yet
 - C++: Each control of its settings pages works (src/gui/settings).
-- Port: All pages are there with their controls. Greyed out are another icon of the program, fonts for star and heart symbols, sizes of caches, Qt's styles and what belongs to ALSA and PipeWire. On the advanced page, these can be changed but do nothing: the limit for pictures, compressing tags in memory, trying all readers, and resampling for a device, which the sound server does.
-- Build: What's behind each.
+- Port: All pages are there with their controls. Greyed out are the sizes of caches, how many tracks a list loads at once, Qt's styles, plugins, and what belongs to ALSA and PipeWire. On the advanced page, these can be changed but do nothing: the limit for pictures, compressing tags in memory, trying all readers, and resampling for a device, which the sound server does.
+- Build: Nothing for most of these, since there's no such thing here.
 - Depends on: Nothing.
 
 ### 56. Converter
@@ -197,8 +197,8 @@ lists that were used for that.
 
 ### 74. Quick tags and run services
 - C++: More than nine quick buttons in menus, incomplete entries reported; services reorderable, names evaluated as scripts, program chooser, validation (src/plugins/quicktagger, runservices).
-- Port: Tags and services edited on their pages, which say what's missing, reordered there, in the menus of tracks, names of services as scripts (blood/app/quick.blood).
-- Build: A chooser for programs; keys for more than nine.
+- Port: Tags and services edited on their pages, which say what's missing, reordered there, in the menus of tracks, names of services as scripts, and a window for choosing programs (blood/app/quick.blood).
+- Build: Keys for more than nine.
 - Depends on: Context menus.
 
 ### 76. Messages and progress

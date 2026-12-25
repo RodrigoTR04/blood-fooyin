@@ -1896,6 +1896,10 @@ Changes apply to newly opened streams.</source>
         <translation>キュー</translation>
     </message>
     <message>
+        <source>Select Icon</source>
+        <translation>アイコンを選択</translation>
+    </message>
+    <message>
         <source>Themes</source>
         <translation>テーマ</translation>
     </message>
@@ -3157,6 +3161,13 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Name of the playlist</source>
         <translation>プレイリスト名</translation>
+    </message>
+</context>
+<context>
+    <name>look</name>
+    <message>
+        <source>Rename…</source>
+        <translation>名前の変更…</translation>
     </message>
 </context>
 <context>

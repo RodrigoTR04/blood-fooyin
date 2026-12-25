@@ -325,7 +325,7 @@ fn menu_button(p: Player, mut v: ui.View<Msg>, key: str, label: str, about: Menu
 }
 
 /// The volume's slider from the bottom up.
-fn draw_standing_volume(p: Player, mut v: ui.View<Msg>, height: f32) {
+fn draw_standing_volume(p: Player, mut v: ui.View<Msg>, height: f32, pops: bool = false) {
     let t = p.look.colours.clone()
     let place = std.num.clamp(p.volume_place(), 0.0, 1.0)
     let track = v.style(ui.Style { bg: .Some(t.subtle.with_alpha(0.4)), radius: 2.0, clip_children: true })
@@ -334,5 +334,5 @@ fn draw_standing_volume(p: Player, mut v: ui.View<Msg>, height: f32) {
         v.col("track", ui.Box { w: .Fixed { pt: 4.0 }, h: .Fill, justify: .End, style: track }) { mut v => v.rect("fill", ui.Box { w: .Fill, h: .Fixed { pt: height * place }, style: fill }) }
     }
     v.on_drag { e => if e.kind is .Cancel || e.rect.h <= 0.0 { Option<Msg>.None } else { .Some(Msg.Volume(std.num.clamp(1.0 - (e.y - e.rect.y) / e.rect.h, 0.0, 1.0))) } }
-    wheel_does(mut v, "louder", "quieter")
+    if pops { stay_there(p, mut v) } else { wheel_does(mut v, "louder", "quieter") }
 }

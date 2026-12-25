@@ -1830,6 +1830,10 @@ Changes apply to newly opened streams.</source>
         <translation>Kö</translation>
     </message>
     <message>
+        <source>Select Icon</source>
+        <translation>Välj ikon</translation>
+    </message>
+    <message>
         <source>Themes</source>
         <translation>Teman</translation>
     </message>
@@ -3075,6 +3079,13 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Name of the playlist</source>
         <translation>Spellistans namn</translation>
+    </message>
+</context>
+<context>
+    <name>look</name>
+    <message>
+        <source>Rename…</source>
+        <translation>Döp om…</translation>
     </message>
 </context>
 <context>

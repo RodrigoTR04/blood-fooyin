@@ -68,19 +68,31 @@ fn notice_volume(p: Player, mut v: ui.View<Msg>, shown: bool) {
     } }
 }
 
+/// Has it stay while the pointer is on what was declared last, where the wheel works too.
+fn stay_there(p: Player, mut v: ui.View<Msg>) {
+    let over = p.volume_popup.over
+    let ups = action_place("louder")
+    let downs = action_place("quieter")
+    v.on_input { move e => match e.kind {
+        .Wheel { dy, .. } => if dy == 0.0 { ui.Reply.Take } else { ui.Reply.Send(Msg.Keys(.Run(if dy < 0.0 { ups } else { downs }))) }
+        .Move if !over => ui.Reply.Send(Msg.VolumePopup(.Stay))
+        .Leave if over => ui.Reply.Send(Msg.VolumePopup(.Leave))
+        _ => .Pass
+    } }
+}
+
 fn draw_volume_popup(p: Player, mut v: ui.View<Msg>) {
     let q = p.volume_popup
     if !q.shown || p.habits.fixed_volume || !(p.menu is .None) { return }
     let place = popup_place(q, v.width(), v.height())
-    let over = q.over
     let card = v.style(ui.Style { bg: .Some(p.look.panel), border: .Some(p.look.line), border_w: 1.0, radius: 5.0, shadow_blur: 12.0, shadow_dy: 3.0, shadow_alpha: 0.35 })
     v.stack("volume-popup", over_all(mut v)) { mut v =>
         v.col("place", ui.Box { w: .Fill, h: .Fill }) { mut v =>
             gap_of(mut v, "above", 1.0, place.1)
             v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
                 gap_of(mut v, "before", place.0, 1.0)
-                v.col("card", ui.Box { w: .Fixed { pt: POPUP_WIDTH }, h: .Fixed { pt: POPUP_HEIGHT }, align: .Center, justify: .Center, style: card }) { mut v => draw_standing_volume(p, mut v, 100.0) }
-                v.on_input { move e => match e.kind { .Move if !over => ui.Reply.Send(Msg.VolumePopup(.Stay)), .Leave if over => ui.Reply.Send(Msg.VolumePopup(.Leave)), _ => .Pass } }
+                v.col("card", ui.Box { w: .Fixed { pt: POPUP_WIDTH }, h: .Fixed { pt: POPUP_HEIGHT }, align: .Center, justify: .Center, style: card }) { mut v => draw_standing_volume(p, mut v, 100.0, true) }
+                stay_there(p, mut v)
             }
         }
     }

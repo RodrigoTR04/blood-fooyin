@@ -1443,6 +1443,13 @@
     </message>
 </context>
 <context>
+    <name>look</name>
+    <message>
+        <source>Rename…</source>
+        <translation>Canvia el nom…</translation>
+    </message>
+</context>
+<context>
     <name>lookup</name>
     <message>
         <source>ID</source>

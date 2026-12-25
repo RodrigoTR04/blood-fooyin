@@ -55,3 +55,31 @@ test "settings only count once they're applied" {
     let _ = doing(mut p, .Prefs(.Ok))
     assert !p.habits.cursor_follows && !p.settings_open
 }
+
+test "where each kind of picture is looked for can be changed on its page" {
+    let p = with_songs()
+    let _ = doing(mut p, .Prefs(.Go("Interface/Artwork")))
+    let _ = doing(mut p, .Prefs(.CoverTab(1)))
+    let key = ""
+    for s in p.prefs.book { for c in s.controls { if c.key.starts_with("Artwork/Paths#1") { key = c.key.clone() } } }
+    assert key == "Artwork/Paths#1/1" && p.pref(key) == .Some("%path%/back.*")
+    let _ = doing(mut p, .Prefs(.Put { key: key.clone(), value: "a\nb" }))
+    let _ = doing(mut p, .Prefs(.Apply))
+    assert p.places.back == "a; b" && p.pref("Artwork/Paths#1/0") != p.pref(key)
+}
+
+test "how each kind of picture is saved can be changed on its page" {
+    let p = with_songs()
+    let _ = doing(mut p, .Prefs(.Go("Interface/Artwork")))
+    let _ = doing(mut p, .Prefs(.Put { key: "Artwork/Kind", value: "2" }))
+    let keys: Vec<str> = []
+    for s in p.prefs.book { for c in s.controls { if c.key.starts_with("Artwork/SaveMethods") { keys.push("${c.key} ${c.spec}") } } }
+    assert keys.len() == 6 && keys[0] == "Artwork/SaveMethods#1/2 0" && keys[1] == "Artwork/SaveMethods#1/2 1"
+    assert p.pref("Artwork/SaveMethods#1/2") == .Some("0")
+    let _ = doing(mut p, .Prefs(.Put { key: "Artwork/SaveMethods#1/2", value: "1" }))
+    let _ = doing(mut p, .Prefs(.Put { key: "Artwork/SaveMethods#3/2", value: "3" }))
+    let _ = doing(mut p, .Prefs(.Put { key: "Artwork/SaveMethods#4/2", value: "70" }))
+    let _ = doing(mut p, .Prefs(.Apply))
+    p.settle_options()
+    assert p.opt("Artwork/SaveMethods/Artist/Method") == "1" && p.opt("Artwork/SaveMethods/Front/Method") == "0" && p.covers.kind_out == .Webp && p.covers.quality == 70
+}

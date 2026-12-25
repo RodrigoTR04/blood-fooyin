@@ -1880,6 +1880,10 @@ Changes apply to newly opened streams.</source>
         <translation>佇列</translation>
     </message>
     <message>
+        <source>Select Icon</source>
+        <translation>選用圖示</translation>
+    </message>
+    <message>
         <source>Themes</source>
         <translation>風格</translation>
     </message>
@@ -3133,6 +3137,13 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Name of the playlist</source>
         <translation>播放清單的名稱</translation>
+    </message>
+</context>
+<context>
+    <name>look</name>
+    <message>
+        <source>Rename…</source>
+        <translation>重新命名…</translation>
     </message>
 </context>
 <context>

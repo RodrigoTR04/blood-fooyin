@@ -23,6 +23,9 @@ priv fn kept_as(key: str) -> str {
 }
 priv const SERVICE_KEYS: [(str, str); 3] = [("LastFM/IsEnabled", "lastfm"), ("LibreFM/IsEnabled", "librefm"), ("ListenBrainz/IsEnabled", "listenbrainz")]
 
+/// The kind of picture a key of that page is about.
+priv fn kind_at(key: str) -> str { if key.ends_with("0") { "Front" } else if key.ends_with("1") { "Back" } else { "Artist" } }
+
 /// What a setting is now, or `.None` for one that this player doesn't have.
 pub fn Player.pref(p: Player, named: str) -> Option<str> {
     let key = kept_as(named)
@@ -61,6 +64,19 @@ pub fn Player.pref(p: Player, named: str) -> Option<str> {
         "Interface/RatingFullStarSymbol" => t.stars.full.clone()
         "Interface/RatingHalfStarSymbol" => t.stars.half.clone()
         "Interface/RatingEmptyStarSymbol" => t.stars.empty.clone()
+        "Artwork/Kind" => "${p.prefs.cover_tab}"
+        "Theme/Name" => p.wanted_look.name.replace(";", ",").replace("=", "-")
+        "Artwork/SaveMethods#1/0" | "Artwork/SaveMethods#1/1" | "Artwork/SaveMethods#1/2" => p.opt("Artwork/SaveMethods/${kind_at(key)}/Method")
+        "Artwork/SaveMethods#5/0" | "Artwork/SaveMethods#5/1" | "Artwork/SaveMethods#5/2" => p.opt("Artwork/SaveMethods/${kind_at(key)}/Directory")
+        "Artwork/SaveMethods#6/0" | "Artwork/SaveMethods#6/1" | "Artwork/SaveMethods#6/2" => p.opt("Artwork/SaveMethods/${kind_at(key)}/Filename")
+        "Artwork/SaveMethods#3/0" | "Artwork/SaveMethods#3/1" | "Artwork/SaveMethods#3/2" => match p.covers.kind_out { .Same => "0", .Jpeg => "1", .Png => "2", .Webp => "3" }
+        "Artwork/SaveMethods#4/0" | "Artwork/SaveMethods#4/1" | "Artwork/SaveMethods#4/2" => "${p.covers.quality}"
+        "Artwork/Paths#1/0" => p.places.front.replace("; ", "\n")
+        "Artwork/Paths#1/1" => p.places.back.replace("; ", "\n")
+        "Artwork/Paths#1/2" => p.places.artist.replace("; ", "\n")
+        "Artwork/Paths#2/0" => p.places.no_front.clone()
+        "Artwork/Paths#2/1" => p.places.no_back.clone()
+        "Artwork/Paths#2/2" => p.places.no_artist.clone()
         "Artwork/LocalSourcePreference" => if p.places.inside_first { "1" } else { "0" }
         "Artwork/ArtistFallbackToFront" => yes(p.places.front_for_artist)
         "Artwork/AutoSearch" => yes(p.covers.by_itself)
@@ -320,6 +336,25 @@ pub fn Player.set_pref(mut p: Player, named: str, value: str, mut out: Vec<fyaud
         "Interface/RatingFullStarSymbol" => .Texts(.Star { at: 0, text: value.clone() })
         "Interface/RatingHalfStarSymbol" => .Texts(.Star { at: 1, text: value.clone() })
         "Interface/RatingEmptyStarSymbol" => .Texts(.Star { at: 2, text: value.clone() })
+        "Theme/Name" => {
+            let at: Option<u64> = .None
+            let names = p.wanted_look.names()
+            for i in 0..names.len() { if names[i].replace(";", ",").replace("=", "-") == value { at = .Some(i) } }
+            if at is .Some(i) { .Look(.Use(i)) } else { return }
+        }
+        "Artwork/SaveMethods#1/0" | "Artwork/SaveMethods#1/1" | "Artwork/SaveMethods#1/2" => .Option(.Set { at: .None, key: "Artwork/SaveMethods/${kind_at(key)}/Method", value: value.clone() })
+        "Artwork/SaveMethods#5/0" | "Artwork/SaveMethods#5/1" | "Artwork/SaveMethods#5/2" => .Option(.Set { at: .None, key: "Artwork/SaveMethods/${kind_at(key)}/Directory", value: value.clone() })
+        "Artwork/SaveMethods#6/0" | "Artwork/SaveMethods#6/1" | "Artwork/SaveMethods#6/2" => .Option(.Set { at: .None, key: "Artwork/SaveMethods/${kind_at(key)}/Filename", value: value.clone() })
+        // What they're turned into is one choice for all kinds.
+        "Artwork/SaveMethods#3/0" | "Artwork/SaveMethods#3/1" | "Artwork/SaveMethods#3/2" => .Covers(.Kind(n))
+        "Artwork/SaveMethods#4/0" | "Artwork/SaveMethods#4/1" | "Artwork/SaveMethods#4/2" => .Covers(.Quality(n.to_i64() - p.covers.quality.to_i64()))
+        "Artwork/Paths#1/0" | "Artwork/Paths#1/1" | "Artwork/Paths#1/2" | "Artwork/Paths#2/0" | "Artwork/Paths#2/1" | "Artwork/Paths#2/2" => {
+            let cover: fyaudio.Cover = if key.ends_with("0") { .Front } else if key.ends_with("1") { .Back } else { .Artist }
+            if key.starts_with("Artwork/Paths#2") { .Look(.Standing { cover, text: value.clone() }) } else {
+                let lines = [fycore.text.trimmed(x) for x in value.replace(";", "\n").split("\n") if !fycore.text.trimmed(x).is_empty()]
+                .Look(.Places { cover, text: std.text.join(lines, "; ") })
+            }
+        }
         "Artwork/LocalSourcePreference" => .Look(.InsideFirst)
         "Artwork/ArtistFallbackToFront" => .Look(.FrontForArtist)
         "Artwork/AutoSearch" => .Covers(.ToggleByItself)
