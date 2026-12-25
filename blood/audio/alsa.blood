@@ -1,0 +1,247 @@
+/// Playing through ALSA, without a sound server in between. Devices are named as in the C++ version: those that ALSA's own
+/// files describe, and the parts of every sound card.
+namespace fyaudio
+
+/// What the name of a device starts with if it's one of ALSA's.
+pub const ALSA: str = "alsa:"
+
+/// How long ALSA's buffer and the parts it's filled in are, in milliseconds.
+pub const ALSA_BUFFER_MS: u64 = 200
+pub const ALSA_PERIOD_MS: u64 = 40
+
+const ALSA_PREPARED: i32 = 2
+priv const ALSA_NOT_WAITING: i32 = 1
+priv const ALSA_INTERLEAVED: i32 = 3
+
+/// ALSA's numbers for the speakers, by FFmpeg's bits.
+priv const ALSA_SPEAKERS: [u32; 18] = [3, 4, 7, 8, 5, 6, 12, 13, 11, 9, 10, 21, 22, 24, 23, 25, 27, 26]
+
+/// The order that cards have them in when they don't say.
+priv const ALSA_ORDER: [u32; 8] = [3, 4, 5, 6, 7, 8, 9, 10]
+
+/// ALSA's number for samples of a kind.
+priv fn alsa_kind(b: Bits) -> i32 {
+    match b {
+        .Float => 14
+        .S16 | .Dithered => 2
+        .S24 => 6
+        .S32 => 10
+    }
+}
+
+/// Which kinds to try, with the wanted one first and then those that lose nothing.
+fn kinds_from(b: Bits) -> Vec<Bits> {
+    let out: Vec<Bits> = [b]
+    for x in [Bits.S32, .Float, .S24, .S16] { if x != b && !(x == .S16 && b == .Dithered) { out.push(x) } }
+    out
+}
+
+/// Which speaker each channel of a file is for.
+priv fn alsa_speakers(channels: u64, speakers: u64) -> Vec<u32> {
+    if channels == 1 { return [2] }
+    for mask in [speakers, usual_speakers(channels)] {
+        let places: Vec<u32> = [ALSA_SPEAKERS[bit] for bit in 0..ALSA_SPEAKERS.len() if mask >> bit & 1 == 1]
+        if places.len() == channels { return places }
+    }
+    []
+}
+
+/// Which of the channels in `wanted` goes to each place in `there`. A speaker that the file has nothing for gets what's left over.
+fn channel_order(wanted: [u32], there: [u32]) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let used: Vec<u64> = []
+    for x in there {
+        let at = wanted.len()
+        for i in 0..wanted.len() { if wanted[i] == x && at == wanted.len() && !used.contains(i) { at = i } }
+        if at < wanted.len() { used.push(at) }
+        out.push(at)
+    }
+    for x in mut out { if x == wanted.len() {
+        for i in 0..wanted.len() { if x == wanted.len() && !used.contains(i) {
+            x = i
+            used.push(i)
+        } }
+    } }
+    out
+}
+
+/// Opens one of ALSA's devices, which is the usual one if `name` is empty. What the device can't play as it is, ALSA converts.
+pub fn open_alsa(rate: u64, channels: u64, speakers: u64, name: str, bits: Bits, buffer_ms: u64, period_ms: u64) -> Option<Output> needs { Speaker, std.Unsafe } {
+    if channels > 32 || channels == 0 { return .None }
+    let device = if name.is_empty() { "default" } else { name.clone() }
+    // Nothing but a card's own ways plays without being converted, so that's what the others are for.
+    for one in [device.clone(), if device.starts_with("hw:") { "plug$device" } else { "plug:'$device'" }] {
+        for b in kinds_from(bits) { if try_alsa(rate, channels, speakers, one, b, buffer_ms, period_ms) is .Some(o) { return .Some(o) } }
+    }
+    .None
+}
+
+priv const ALSA_RATES: [u32; 14] = [8000, 11_025, 16_000, 22_050, 32_000, 44_100, 48_000, 64_000, 88_200, 96_000, 176_400, 192_000, 352_800, 384_000]
+
+/// The rates that a part of a card can play without ALSA converting them. It's empty for everything that converts by itself, and
+/// for what can't be asked now.
+fn alsa_rates(name: str) -> Vec<u64> needs { Speaker } {
+    if !name.starts_with("hw:") { return [] }
+    let pcm: u64 = 0
+    let opened = provide { std.mem.Arena } { try { Speaker.alsa_open(mut pcm, std.ffi.CStr.from_str(name)?, 0, ALSA_NOT_WAITING) } catch { std.Malformed { .. } => -1 } }
+    if opened < 0 || pcm == 0 { return [] }
+    let hard: u64 = 0
+    let out: Vec<u64> = []
+    if Speaker.alsa_hard(mut hard) >= 0 {
+        if Speaker.alsa_any(pcm, hard) >= 0 { for r in ALSA_RATES { if Speaker.alsa_test_rate(pcm, hard, r, 0) >= 0 { out.push(r.to_u64()) } } }
+        Speaker.alsa_hard_free(hard)
+    }
+    let _ = Speaker.alsa_close(pcm)
+    out
+}
+
+priv fn try_alsa(rate: u64, channels: u64, speakers: u64, name: str, bits: Bits, buffer_ms: u64, period_ms: u64) -> Option<Output> needs { Speaker, std.Unsafe } {
+    let pcm: u64 = 0
+    // It would wait for as long as somebody else uses it.
+    let opened = provide { std.mem.Arena } { try { Speaker.alsa_open(mut pcm, std.ffi.CStr.from_str(name)?, 0, ALSA_NOT_WAITING) } catch { std.Malformed { .. } => -1 } }
+    if opened < 0 || pcm == 0 { return .None }
+    let ready = set_up_alsa(pcm, rate, channels, bits, buffer_ms, period_ms)
+    if ready == 0 {
+        let _ = Speaker.alsa_close(pcm)
+        return .None
+    }
+    let _ = Speaker.alsa_nonblock(pcm, 0)
+    let out = Output { stream: pcm, rate, channels, speakers, bits, ready_ms: ready * 1000 / std.num.max(rate, 1), alsa: true }
+    if channels > 2 { place_alsa(mut out) }
+    if Speaker.alsa_prepare(pcm) < 0 {
+        let _ = Speaker.alsa_close(pcm)
+        return .None
+    }
+    .Some(out)
+}
+
+/// Gives how many frames its buffer holds, or 0 if it can't play that.
+priv fn set_up_alsa(pcm: u64, rate: u64, channels: u64, bits: Bits, buffer_ms: u64, period_ms: u64) -> u64 needs { Speaker } {
+    let hard: u64 = 0
+    if Speaker.alsa_hard(mut hard) < 0 { return 0 }
+    let buffer = (buffer_ms * 1000).to_u32()
+    let period = (period_ms * 1000).to_u32()
+    let fits = Speaker.alsa_any(pcm, hard) >= 0 && Speaker.alsa_access(pcm, hard, ALSA_INTERLEAVED) >= 0 && Speaker.alsa_format(pcm, hard, alsa_kind(bits)) >= 0 && Speaker.alsa_resample(pcm, hard, 1) >= 0
+        && Speaker.alsa_rate(pcm, hard, rate.to_u32(), 0) >= 0 && Speaker.alsa_channels(pcm, hard, channels.to_u32()) >= 0 && Speaker.alsa_buffer(pcm, hard, mut buffer, 0) >= 0 && Speaker.alsa_period(pcm, hard, mut period, 0) >= 0 && Speaker.alsa_use_hard(pcm, hard) >= 0
+    Speaker.alsa_hard_free(hard)
+    if !fits { return 0 }
+    let frames: u64 = 0
+    let part: u64 = 0
+    if Speaker.alsa_sizes(pcm, mut frames, mut part) < 0 || frames == 0 { return 0 }
+    let soft: u64 = 0
+    if Speaker.alsa_soft(mut soft) < 0 { return 0 }
+    // It would run dry at once if it began with the first few samples.
+    let fine = Speaker.alsa_soft_now(pcm, soft) >= 0 && Speaker.alsa_starts_at(pcm, soft, std.num.max(frames / 2, 1)) >= 0 && Speaker.alsa_use_soft(pcm, soft) >= 0
+    Speaker.alsa_soft_free(soft)
+    if fine { frames } else { 0 }
+}
+
+/// Asks for the channels in the file's order, and finds out how to change it if they stay in another.
+priv fn place_alsa(mut o: Output) needs { Speaker, std.Unsafe } {
+    let wanted = alsa_speakers(o.channels, o.speakers)
+    if wanted.is_empty() { return }
+    let ask: Vec<u32> = [o.channels.to_u32()]
+    for x in wanted { ask.push(x) }
+    let done = Speaker.alsa_place(o.stream, ask.view_of()) >= 0
+    let there: Vec<u32> = []
+    let map = Speaker.alsa_places(o.stream)
+    if map != 0 {
+        let count = field<u32>(map, 0).to_u64()
+        for i in 0..std.num.min(count, 32) { there.push(field<u32>(map, 4 + i * 4)) }
+        Speaker.release(map)
+    }
+    if there.len() != o.channels || !there.contains(3) {
+        if done || o.channels > 8 || o.channels < 4 { return }
+        there = [ALSA_ORDER[i] for i in 0..o.channels]
+    }
+    let order = channel_order(wanted, there)
+    for i in 0..order.len() {
+        o.order[i] = order[i].to_i32()
+        if order[i] != i { o.moved = true }
+    }
+}
+
+/// Queues samples, waiting for room.
+fn Output.write_alsa(o: Output, samples: [f32], mut state: u64) -> bool needs { Speaker } {
+    let turned: Vec<f32> = []
+    if o.moved {
+        turned = samples.to_vec()
+        for f in 0..samples.len() / o.channels { for c in 0..o.channels { turned[f * o.channels + c] = samples[f * o.channels + o.order[c].to_u64()] } }
+    }
+    let bytes: Vec<u8> = []
+    if o.bits != .Float { o.bits.pack(if o.moved { turned.view_of() } else { samples }, mut state, mut bytes) }
+    let frame = o.channels * (if o.bits.count() == 16 { 2 } else { 4 })
+    let count = samples.len() / o.channels
+    let done: u64 = 0
+    let tries: u64 = 0
+    while done < count {
+        let n = if o.bits != .Float { Speaker.alsa_write_bytes(o.stream, bytes[done * frame..], count - done) } else if o.moved { Speaker.alsa_write(o.stream, turned[done * o.channels..], count - done) } else { Speaker.alsa_write(o.stream, samples[done * o.channels..], count - done) }
+        if n > 0 {
+            done += n.to_u64()
+            tries = 0
+            continue
+        }
+        // It ran dry, or the computer slept.
+        tries += 1
+        if tries > 5 || (n < 0 && Speaker.alsa_recover(o.stream, n.to_i32(), 1) < 0) { return false }
+    }
+    true
+}
+
+priv fn take_text(address: u64) -> str needs { Speaker, std.Unsafe } {
+    if address == 0 { return "" }
+    let out = string_at(address)
+    Speaker.release(address)
+    out
+}
+
+/// ALSA's devices: their names, and what they're called. The usual one is first.
+pub fn alsa_devices() -> Vec<(str, str)> needs { Speaker, std.Unsafe } {
+    let out: Vec<(str, str)> = []
+    let usual = ""
+    let hints: u64 = 0
+    if Speaker.alsa_hints(-1, c"pcm", mut hints) >= 0 && hints != 0 {
+        let at: u64 = 0
+        while at < 1000 {
+            let one = field<u64>(hints, at * 8)
+            if one == 0 { break }
+            at += 1
+            let name = take_text(Speaker.alsa_hint(one, c"NAME"))
+            let title = take_text(Speaker.alsa_hint(one, c"DESC")).replace("\n", ", ")
+            let way = take_text(Speaker.alsa_hint(one, c"IOID"))
+            if name.is_empty() || title.is_empty() || (!way.is_empty() && way != "Output") { continue }
+            if name == "default" { usual = title }  else { out.push((name.clone(), "$name - $title")) }
+        }
+        let _ = Speaker.alsa_hints_free(hints)
+    }
+    if !usual.is_empty() {
+        let rest = move out
+        out = [("default", usual)]
+        for x in rest { out.push((x.0.clone(), x.1.clone())) }
+    }
+    let card: i32 = -1
+    let info: u64 = 0
+    if Speaker.alsa_info(mut info) < 0 { return out }
+    for _ in 0..64 {
+        if Speaker.alsa_next_card(mut card) < 0 || card < 0 { break }
+        let handle: u64 = 0
+        let opened = provide { std.mem.Arena } { try { Speaker.alsa_control(mut handle, std.ffi.CStr.from_str("hw:$card")?, 0) } catch { std.Malformed { .. } => -1 } }
+        if opened < 0 { continue }
+        let words: u64 = 0
+        let called = if Speaker.alsa_card_name(card, mut words) < 0 { "" } else { take_text(words) }
+        let device: i32 = -1
+        for _ in 0..64 {
+            if Speaker.alsa_next_device(handle, mut device) < 0 || device < 0 { break }
+            Speaker.alsa_info_device(info, device.to_u32())
+            Speaker.alsa_info_part(info, 0)
+            Speaker.alsa_info_direction(info, 0)
+            // Those that only record say no.
+            if Speaker.alsa_ask(handle, info) < 0 { continue }
+            let part = Speaker.alsa_info_name(info)
+            out.push(("hw:$card,$device", "hw:$card,$device - $called ${if part == 0 { "" } else { string_at(part) }}"))
+        }
+        let _ = Speaker.alsa_control_close(handle)
+    }
+    Speaker.alsa_info_free(info)
+    out
+}

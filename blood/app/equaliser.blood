@@ -59,6 +59,8 @@ pub enum EqualiserMsg {
     SilenceMiddle
     /// Which of `devices`, or the usual one if it's past them.
     Device(u64)
+    /// "PulseAudio" or "ALSA".
+    Output(str)
     /// Whether all devices are listed, for choosing which are. Then pressing one hides it or has it back.
     ChooseDevices
     HideDevice(u64)
@@ -511,8 +513,14 @@ pub fn Player.update_equaliser(mut p: Player, msg: EqualiserMsg, mut out: Vec<fy
         .SilenceFirst => { p.sound.effects.silence_first = !p.sound.effects.silence_first }
         .SilenceMiddle => { p.sound.effects.silence_middle = !p.sound.effects.silence_middle }
         .Device(n) => {
-            p.sound.device = if n < p.devices.len() { p.devices[n].name.clone() } else { "" }
+            p.sound.device = if n < p.devices.len() { p.devices[n].name.clone() } else if is_alsa(p.sound.device) && n == p.devices.len() { first_device("ALSA") } else { "" }
             if p.sound.device != device { p.use_own_preset() }
+        }
+        .Output(name) => {
+            if is_alsa(p.sound.device) != (name == "ALSA") {
+                p.sound.device = first_device(name)
+                p.use_own_preset()
+            }
         }
         .ChooseDevices => { p.choosing_devices = !p.choosing_devices }
         .HideDevice(n) => {
@@ -701,8 +709,16 @@ priv const BITS_TITLES: [str; 5] = ["32-bit float", "16-bit", "16-bit with dithe
 
 priv fn choice(on: bool) -> ui.kit.ButtonStyle { ui.kit.ButtonStyle { kind: if on { .Secondary } else { .Ghost }, size: .Sm } }
 
+pub fn is_alsa(device: str) -> bool { device.starts_with(fyaudio.ALSA) }
+
+/// ALSA's devices, or those of the sound server.
+pub fn Player.devices_of(p: Player, alsa: bool) -> Vec<u64> { [i for i in 0..p.devices.len() if is_alsa(p.devices[i].name) == alsa] }
+
+/// What's played on at first by the output with that name.
+pub fn first_device(output: str) -> str { if output == "ALSA" { "${fyaudio.ALSA}default" } else { "" } }
+
 /// The devices that can be chosen: those that aren't hidden, and the one that's used. While that's being chosen it's all.
-pub fn Player.offered_devices(p: Player) -> Vec<u64> { [i for i in 0..p.devices.len() if p.choosing_devices || p.devices[i].name == p.sound.device || !p.sound.own_of(p.devices[i].name).hidden] }
+pub fn Player.offered_devices(p: Player) -> Vec<u64> { [i for i in p.devices_of(is_alsa(p.sound.device)) if p.choosing_devices || p.devices[i].name == p.sound.device || !p.sound.own_of(p.devices[i].name).hidden] }
 
 /// The start of a long name.
 priv fn shortened(s: str, most: u64) -> str {
@@ -724,7 +740,7 @@ priv fn draw_device_choice(p: Player, mut v: ui.View<Msg>, line: ui.Box, width: 
             v.text_box("label", if r > 0 { "" } else if p.choosing_devices { p.look.say("Listed") } else { p.look.say("Play through") }, .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
             for n in r * across..std.num.min((r + 1) * across, count) {
                 v.row_at("one", n, ui.Box { w: .Fixed { pt: each }, h: .Fixed { pt: 28.0 }, align: .Center }) { mut v =>
-                    if n == 0 { button(mut v, p.look, "usual", p.look.say("The usual device"), choice(p.sound.device.is_empty()), .Equaliser(.Device(p.devices.len()))) } else if n == count - 1 {
+                    if n == 0 { button(mut v, p.look, "usual", p.look.say("The usual device"), choice(p.sound.device == first_device(if is_alsa(p.sound.device) { "ALSA" } else { "" })), .Equaliser(.Device(p.devices.len()))) } else if n == count - 1 {
                         if !p.devices.is_empty() { button(mut v, p.look, "choose", if p.choosing_devices { p.look.say("Done") } else { p.look.say("Hide some…") }, ui.kit.ButtonStyle { size: .Sm }, .Equaliser(.ChooseDevices)) }
                     } else {
                         let d = p.devices[offered[n - 1]]

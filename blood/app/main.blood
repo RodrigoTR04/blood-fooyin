@@ -394,15 +394,18 @@ priv fn run_launches(commands: std.sync.Channel<str>, said: std.sync.Channel<str
     }
 }
 
-/// Which devices the sound server has.
-priv fn find_devices() -> Vec<Device> needs { std.sys.Process } {
+/// Which devices the sound server and ALSA have.
+priv fn find_devices() -> Vec<Device> needs { std.sys.Process, fyaudio.Speaker, std.Unsafe } {
     let c = std.sys.command("pactl")
     for a in ["-f", "json", "list", "sinks"] { std.sys.arg(mut c, a) }
     c.stdout = .Capture
     c.stderr = .Null
     c.timeout_ns = 2_000_000_000
     let out: Option<std.sys.Output> = try std.sys.Process.run(c)
-    if out is .Some(o) { read_devices(o.stdout) } else { [] }
+    let all: Vec<Device> = if out is .Some(o) { read_devices(o.stdout) } else { [] }
+    // The settings have words between spaces.
+    for d in fyaudio.alsa_devices() { if !d.0.contains(" ") { all.push(Device { name: "${fyaudio.ALSA}${d.0}", title: d.1.clone() }) } }
+    all
 }
 
 /// Passes on what the scrobbler finds to the window, and opens the pages it wants the user to see.
@@ -1122,7 +1125,10 @@ priv fn show(
     wanted_places: std.sync.Channel<(str, bool)>,
     places: std.sync.Channel<fylibrary.Listing>,
     detours: std.sync.Shared<std.sync.Mutex<fyonline.Detours>>,
-) -> u64 needs { Waker, fydesktop.Pointer, ui.WindowHost, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process, std.Unsafe } {
+    relay_wishes: std.sync.Channel<bool>,
+    relay_at: Atomic<u64>,
+    relay_key: str,
+) -> u64 needs { Waker, fyaudio.Speaker, fydesktop.Pointer, ui.WindowHost, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process, std.Unsafe } {
     let p = Player.new(std.sys.Clock.wall().ns.to_u64())
     let ticks: i64 = 0
     let saved = (try std.sys.Fs.read_text(session_path)).ok() ?? ""
@@ -1338,6 +1344,13 @@ priv fn show(
             p.wants_proxy = false
             let proxy = p.proxy_now()
             detours.with_mutex { mut d => d.proxy = proxy.clone() }
+            // FFmpeg can't use one over SOCKS5, so it goes through this program, which can.
+            if p.relay.is_empty() { if proxy is .Some(x) { if x.socks {
+                let _ = relay_wishes.send(true)
+                for _ in 0..100 { if relay_at.load(.Acquire) == 0 { std.sys.Clock.sleep(std.time.millis(2)) } }
+                p.relay = fyonline.relay_address(relay_at.load(.Acquire), relay_key)
+                if !p.relay.is_empty() { p.options_changed() }
+            } } }
         }
         window.store(r.window_handle(.Main), .Release)
         fydesktop.Pointer.follow(r.window_handle(.Main))
@@ -1467,7 +1480,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         std.Unsafe,
         ui.WindowHost,
         fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs,
-        fyaudio.Pulse,
+        fyaudio.Speaker,
         fyaudio.TagLib,
         fylibrary.Inotify,
         fyaudio.Ebur,
@@ -1580,7 +1593,11 @@ pub fn main() -> u8 fails { std.sys.IoError } {
                 let desk_config = std.sys.Env.var("XDG_CONFIG_HOME") ?? "${std.sys.Env.var("HOME") ?? "/tmp"}/.config"
                 let icon_places: Vec<str> = ["${std.sys.Env.var("XDG_DATA_HOME") ?? "${std.sys.Env.var("HOME") ?? "/tmp"}/.local/share"}/icons"]
                 for place in (std.sys.Env.var("XDG_DATA_DIRS") ?? "/usr/local/share:/usr/share").split(":") { if !place.is_empty() { icon_places.push("$place/icons") } }
+                let relay_wishes = std.sync.Channel.new<bool>(0)
+                let relay_at = Atomic.new<u64>(0)
+                let relay_key = fyonline.relay_key()
                 scope {
+                    let relay = fork { fyonline.run_relay(relay_wishes, relay_key, relay_at) }
                     let engine = fork { fyaudio.run(commands, st, news, heard) }
                     let library = fork { fylibrary.run(db, jobs, found) }
                     let artwork = fork { fylibrary.run_covers(requests, covers) }
@@ -1611,7 +1628,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
                     let icon = fork { fydesktop.run_tray(trays, tray_there, asks) }
                     let messenger = fork { pass_on(asks, orders, window) }
                     let porter = fork { if !wishes.another { answer_door(door, closing, asks) } }
-                    let fades = show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, theme_asks, theme_icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, wave_chores, wave_stops, waves_said, spectra, spectra_found, spectra_turn, scene_asks, scenes_found, cd_asks, cds_found, scrobbles, scrobbler_said, launches, launch_said, curious, facts, wanted_places, places, detours)
+                    let fades = show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, theme_asks, theme_icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, wave_chores, wave_stops, waves_said, spectra, spectra_found, spectra_turn, scene_asks, scenes_found, cd_asks, cds_found, scrobbles, scrobbler_said, launches, launch_said, curious, facts, wanted_places, places, detours, relay_wishes, relay_at, relay_key)
                     closing.store(true, .Release)
                     // It's only noticed when somebody comes.
                     if !wishes.another { let _ = knock(door, "") }
@@ -1654,6 +1671,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
                     stop_checking.store(true, .Relaxed)
                     stop_ripping.store(true, .Relaxed)
                     engine.join_ok()
+                    relay_wishes.close()
                     library.join_ok()
                     artwork.join_ok()
                     small.join_ok()
@@ -1683,11 +1701,13 @@ pub fn main() -> u8 fails { std.sys.IoError } {
                     theme.join_ok()
                     albums.join_ok()
                     pictures.join_ok()
+                    relay.join_ok()
                     scrobbler.join_ok()
                     scrobbler_says.close()
                     listener.join_ok()
                 }
                 std.sync.Channel.release(move commands)
+                std.sync.Channel.release(move relay_wishes)
                 std.sync.Channel.release(move jobs)
                 std.sync.Channel.release(move found)
                 std.sync.Channel.release(move requests)

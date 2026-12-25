@@ -1,0 +1,54 @@
+namespace fyaudio
+
+test "channels go to where ALSA has their speakers" {
+    // Cards have the back before the center and the low one, unlike files.
+    assert channel_order([3u32, 4, 7, 8, 5, 6], [3u32, 4, 5, 6, 7, 8]) == [0u64, 1, 4, 5, 2, 3]
+    // The sides stand in for the back, and nothing is there twice.
+    assert channel_order([3u32, 4, 7, 8, 9, 10], [3u32, 4, 5, 6, 7, 8]) == [0u64, 1, 4, 5, 2, 3]
+    assert channel_order([3u32, 4], [3u32, 4]) == [0u64, 1]
+    assert kinds_from(.S16) == [Bits.S16, .S32, .Float, .S24] && kinds_from(.Dithered) == [Bits.Dithered, .S32, .Float, .S24]
+}
+
+test "tracks get a rate that the device has" {
+    let some: Vec<u64> = [44_100, 48_000, 96_000, 192_000]
+    assert rate_near(some, 48_000) == 48_000 && rate_near(some, 88_200) == 96_000 && rate_near(some, 24_000) == 48_000 && rate_near(some, 22_050) == 44_100 && rate_near(some, 384_000) == 192_000 && rate_near([], 5) == 5
+    let e = Effects { device_rates: some }
+    assert e.rate_for(32_000) == 96_000
+    e.fits_device = false
+    assert e.rate_for(32_000) == 32_000
+}
+
+/// What ALSA writes to a file in place of playing it.
+priv fn recorded(channels: u64, speakers: u64, bits: Bits, samples: [f32]) -> Vec<u8> needs { Speaker, std.Unsafe, std.sys.Fs } {
+    let path = "/tmp/fooyin-alsa-${channels}-${bits.count()}.raw"
+    let _ = (try std.sys.Fs.remove(path)).is_ok()
+    let .Some(o) = open_alsa(48_000, channels, speakers, "file:'$path',raw", bits, 200, 40) else { return [] }
+    let state: u64 = 5
+    if !o.write(samples, mut state) { return [] }
+    o.drain()
+    o.close()
+    let out = (try std.sys.Fs.read(path)).ok() ?? []
+    let _ = (try std.sys.Fs.remove(path)).is_ok()
+    out
+}
+
+test "ALSA gets the samples as they are" {
+    provide { Speaker, std.Unsafe, std.sys.Host } {
+        let samples: Vec<f32> = [((i % 200).to_f32() - 100.0) / 128.0 for i in 0..4800]
+        let wanted: Vec<u8> = []
+        let state: u64 = 5
+        Bits.S16.pack(samples, mut state, mut wanted)
+        let got = recorded(2, 0x3, .S16, samples)
+        assert got.len() >= wanted.len()
+        assert got[..wanted.len()] == wanted.view_of()
+        assert open_alsa(48_000, 2, 0x3, "nothing-with-this-name", .Float, 200, 40) is .None
+        assert open_alsa(48_000, 0, 0, "null", .Float, 200, 40) is .None
+        if open_alsa(44_100, 6, 0x3f, "null", .Float, 200, 40) is .Some(o) {
+            assert o.rate == 44_100 && o.channels == 6 && o.ready_ms > 0
+            o.flush()
+            o.close()
+        } else { assert false }
+        let all = alsa_devices()
+        assert all.len() > 0
+    }
+}

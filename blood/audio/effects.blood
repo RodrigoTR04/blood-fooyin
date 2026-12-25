@@ -192,6 +192,13 @@ pub struct Effects {
     /// How full that is when more is asked for, and when it's enough, in percent. The sound server decides if both are 0.
     pub low: u64 = 0
     pub high: u64 = 0
+    /// How long ALSA's own buffer is, and the parts it's filled in.
+    pub alsa_buffer_ms: u64 = ALSA_BUFFER_MS
+    pub alsa_period_ms: u64 = ALSA_PERIOD_MS
+    /// The rates that the device can play, if it can't play every one. The engine finds them out.
+    pub device_rates: Vec<u64> = []
+    /// Whether tracks of others are brought to one of those here, and not by ALSA.
+    pub fits_device: bool = true
     pub stream: StreamRules = StreamRules {}
     /// Whether FFmpeg goes before SoXR when a track has to be fitted to another's rate.
     pub plain_match: bool = false
@@ -216,7 +223,19 @@ pub fn read_rates(text: str) -> Vec<u64> {
 pub fn Effects.rate_for(e: Effects, rate: u64) -> u64 {
     let now = rate
     for l in e.links { if l.what == .Rate { now = rate_after(e, l, now) } }
-    now
+    if e.fits_device { rate_near(e.device_rates, now) } else { now }
+}
+
+/// The one of a device's rates that loses the least: `rate` itself, or a multiple of it, or the next one above, or the best there is.
+fn rate_near(all: Vec<u64>, rate: u64) -> u64 {
+    if all.is_empty() || all.contains(rate) || rate == 0 { return rate }
+    let best: u64 = 0
+    for x in all { if x > rate && x % rate == 0 && (best == 0 || x < best) { best = x } }
+    if best > 0 { return best }
+    for x in all { if x > rate && (best == 0 || x < best) { best = x } }
+    if best > 0 { return best }
+    for x in all { best = std.num.max(best, x) }
+    best
 }
 
 /// The rate that comes out of one that changes it.

@@ -145,3 +145,21 @@ test "a device can have settings of its own" {
     let _ = doing(mut q, .Equaliser(.SendHere(0)))
     assert q.sound.own.is_empty() && q.sound.bits_now() == .S24
 }
+
+test "ALSA's devices are for themselves" {
+    provide { std.sys.Clock.Fixed } {
+        let p = Player.new(1)
+        p.devices = [Device { name: "speakers", title: "Speakers" }, Device { name: "alsa:default", title: "Default" }, Device { name: "alsa:hdmi:CARD=A,DEV=0", title: "Screen" }]
+        assert p.offered_devices() == [0u64]
+        let out: Vec<fyaudio.Command> = []
+        p.update_equaliser(.Output("ALSA"), mut out)
+        assert p.sound.device == "alsa:default" && p.offered_devices() == [1u64, 2] && out.len() == 1
+        p.update_equaliser(.Device(2), mut out)
+        assert read_sound(p.sound.text()).device == "alsa:hdmi:CARD=A,DEV=0"
+        // Another output, and the usual device of the one that's used.
+        p.update_equaliser(.Device(3), mut out)
+        assert p.sound.device == "alsa:default"
+        p.update_equaliser(.Output("PulseAudio"), mut out)
+        assert p.sound.device.is_empty() && p.offered_devices() == [0u64]
+    }
+}

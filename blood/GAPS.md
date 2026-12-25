@@ -39,12 +39,6 @@ lists that were used for that.
 - Build: Decide whether another backend is wanted; then ALSA. The order of decoders.
 - Depends on: Nothing.
 
-### 68. Network: proxy and streams
-- C++: Proxy mode, type, host, port, authentication; read-ahead 2048 kB, decoded buffer 6000 ms, prebuffer, open timeout 8000 ms (1000-120000); HLS variant by bandwidth; cancellation (src/gui/settings/networkpage.cpp:41, src/core/network/).
-- Port: Stations are read ahead in a thread of their own, with the C++ version's times and sizes (blood/audio/feed.blood). A proxy over HTTP or SOCKS5 is used for everything that's asked for, and one over HTTP for stations (blood/online/proxy.blood).
-- Build: Stations through SOCKS5, which FFmpeg can't do.
-- Depends on: Nothing.
-
 ## 5. Rarely noticed, or out of scope
 
 ### 77. Translations

@@ -40,6 +40,9 @@ priv fn fixed_rows(text: str) -> Vec<ViewRow> {
 priv fn tick(on: bool) -> str { if on { "[x]" } else { "[ ]" } }
 
 /// The rows of the table with number `id` on a page.
+/// Which output's devices are on the page about those.
+fn Player.listed_output(p: Player) -> str { if !p.prefs.devices_of.is_empty() { p.prefs.devices_of.clone() } else if is_alsa(p.sound.device) { "ALSA" } else { "PulseAudio" } }
+
 fn Player.view_rows(p: Player, path: str, c: PageControl) -> Vec<ViewRow> {
     let out: Vec<ViewRow> = []
     match path.clone() {
@@ -62,7 +65,7 @@ fn Player.view_rows(p: Player, path: str, c: PageControl) -> Vec<ViewRow> {
             if c.place.0 > 200.0 { for x in p.effects_offered() { out.push(ViewRow { cells: [x.name.clone()], id: x.id.clone() }) } } else { for x in p.effect_rows(c.place.1 > 200.0) { out.push(ViewRow { cells: ["${tick(x.on)}${x.name}"], id: x.id.clone() }) } }
         }
         "Advanced" => return p.advanced_rows()
-        "Playback/Output/Devices" => { let some = p.offered_devices(); for i in 0..p.devices.len() { out.push(ViewRow { cells: ["${tick(some.contains(i))}${p.devices[i].title}", p.look.say("<not set>"), p.look.say("Automatic")], id: p.devices[i].name.clone() }) } }
+        "Playback/Output/Devices" => { for i in p.devices_of(p.listed_output() == "ALSA") { out.push(ViewRow { cells: ["${tick(!p.sound.own_of(p.devices[i].name).hidden)}${p.devices[i].title}", p.look.say("<not set>"), p.look.say("Automatic")], id: p.devices[i].name.clone() }) } }
         "Keyboard Shortcuts" => {
             let wanted = fycore.text.lower(fycore.text.trimmed(p.keys.find))
             let groups: Vec<str> = []

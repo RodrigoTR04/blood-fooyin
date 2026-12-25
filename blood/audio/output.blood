@@ -10,7 +10,7 @@ pub struct PaMap { pub channels: u8, pub map: [i32; 32] }
 @repr(C) @derive(Copy)
 pub struct PaBuffer { pub max: u32, pub target: u32, pub prebuf: u32, pub min_request: u32, pub fragment: u32 }
 
-pub shareable extern service Pulse {
+pub shareable extern service Speaker {
     fn open(server: u64, name: std.ffi.CStr, direction: i32, device: std.ffi.CStr, stream: std.ffi.CStr, spec: PaSpec, map: PaMap, buffer: PaBuffer, error: u64) -> u64 = "pa_simple_new";
     /// The same for the usual device, where `device` is a null pointer.
     fn open_usual(server: u64, name: std.ffi.CStr, direction: i32, device: u64, stream: std.ffi.CStr, spec: PaSpec, map: PaMap, buffer: PaBuffer, error: u64) -> u64 = "pa_simple_new";
@@ -20,6 +20,55 @@ pub shareable extern service Pulse {
     fn flush(stream: u64, error: u64) -> i32 = "pa_simple_flush";
     fn drain(stream: u64, error: u64) -> i32 = "pa_simple_drain";
     fn free(stream: u64) = "pa_simple_free";
+    // ALSA, whose numbers for errors are below 0.
+    fn alsa_open(mut pcm: u64, name: std.ffi.CStr, direction: i32, mode: i32) -> i32 = "snd_pcm_open";
+    fn alsa_nonblock(pcm: u64, on: i32) -> i32 = "snd_pcm_nonblock";
+    fn alsa_close(pcm: u64) -> i32 = "snd_pcm_close";
+    fn alsa_hard(mut rules: u64) -> i32 = "snd_pcm_hw_params_malloc";
+    fn alsa_hard_free(rules: u64) = "snd_pcm_hw_params_free";
+    fn alsa_any(pcm: u64, rules: u64) -> i32 = "snd_pcm_hw_params_any";
+    fn alsa_access(pcm: u64, rules: u64, way: i32) -> i32 = "snd_pcm_hw_params_set_access";
+    fn alsa_format(pcm: u64, rules: u64, format: i32) -> i32 = "snd_pcm_hw_params_set_format";
+    fn alsa_resample(pcm: u64, rules: u64, on: u32) -> i32 = "snd_pcm_hw_params_set_rate_resample";
+    fn alsa_rate(pcm: u64, rules: u64, rate: u32, side: i32) -> i32 = "snd_pcm_hw_params_set_rate";
+    fn alsa_test_rate(pcm: u64, rules: u64, rate: u32, side: i32) -> i32 = "snd_pcm_hw_params_test_rate";
+    fn alsa_channels(pcm: u64, rules: u64, channels: u32) -> i32 = "snd_pcm_hw_params_set_channels";
+    fn alsa_buffer(pcm: u64, rules: u64, mut us: u32, side: u64) -> i32 = "snd_pcm_hw_params_set_buffer_time_near";
+    fn alsa_period(pcm: u64, rules: u64, mut us: u32, side: u64) -> i32 = "snd_pcm_hw_params_set_period_time_near";
+    fn alsa_use_hard(pcm: u64, rules: u64) -> i32 = "snd_pcm_hw_params";
+    fn alsa_sizes(pcm: u64, mut buffer: u64, mut period: u64) -> i32 = "snd_pcm_get_params";
+    fn alsa_soft(mut rules: u64) -> i32 = "snd_pcm_sw_params_malloc";
+    fn alsa_soft_free(rules: u64) = "snd_pcm_sw_params_free";
+    fn alsa_soft_now(pcm: u64, rules: u64) -> i32 = "snd_pcm_sw_params_current";
+    fn alsa_starts_at(pcm: u64, rules: u64, frames: u64) -> i32 = "snd_pcm_sw_params_set_start_threshold";
+    fn alsa_use_soft(pcm: u64, rules: u64) -> i32 = "snd_pcm_sw_params";
+    fn alsa_place(pcm: u64, @ptr map: [u32]) -> i32 = "snd_pcm_set_chmap";
+    fn alsa_places(pcm: u64) -> u64 = "snd_pcm_get_chmap";
+    fn alsa_prepare(pcm: u64) -> i32 = "snd_pcm_prepare";
+    fn alsa_start(pcm: u64) -> i32 = "snd_pcm_start";
+    fn alsa_drop(pcm: u64) -> i32 = "snd_pcm_drop";
+    fn alsa_drain(pcm: u64) -> i32 = "snd_pcm_drain";
+    fn alsa_state(pcm: u64) -> i32 = "snd_pcm_state";
+    fn alsa_recover(pcm: u64, error: i32, silent: i32) -> i32 = "snd_pcm_recover";
+    fn alsa_delay(pcm: u64, mut frames: i64) -> i32 = "snd_pcm_delay";
+    fn alsa_write(pcm: u64, @ptr data: [f32], frames: u64) -> i64 = "snd_pcm_writei";
+    fn alsa_write_bytes(pcm: u64, @ptr data: [u8], frames: u64) -> i64 = "snd_pcm_writei";
+    fn alsa_hints(card: i32, what: std.ffi.CStr, mut hints: u64) -> i32 = "snd_device_name_hint";
+    fn alsa_hint(hint: u64, what: std.ffi.CStr) -> u64 = "snd_device_name_get_hint";
+    fn alsa_hints_free(hints: u64) -> i32 = "snd_device_name_free_hint";
+    fn alsa_next_card(mut card: i32) -> i32 = "snd_card_next";
+    fn alsa_card_name(card: i32, mut name: u64) -> i32 = "snd_card_get_name";
+    fn alsa_control(mut handle: u64, name: std.ffi.CStr, mode: i32) -> i32 = "snd_ctl_open";
+    fn alsa_control_close(handle: u64) -> i32 = "snd_ctl_close";
+    fn alsa_next_device(handle: u64, mut device: i32) -> i32 = "snd_ctl_pcm_next_device";
+    fn alsa_info(mut info: u64) -> i32 = "snd_pcm_info_malloc";
+    fn alsa_info_free(info: u64) = "snd_pcm_info_free";
+    fn alsa_info_device(info: u64, device: u32) = "snd_pcm_info_set_device";
+    fn alsa_info_part(info: u64, part: u32) = "snd_pcm_info_set_subdevice";
+    fn alsa_info_direction(info: u64, direction: i32) = "snd_pcm_info_set_stream";
+    fn alsa_ask(handle: u64, info: u64) -> i32 = "snd_ctl_pcm_info";
+    fn alsa_info_name(info: u64) -> u64 = "snd_pcm_info_get_name";
+    fn release(block: u64) = "free";
 }
 
 priv const PLAYBACK: i32 = 1
@@ -81,7 +130,7 @@ pub fn Bits.pack(b: Bits, samples: [f32], mut state: u64, mut out: Vec<u8>) {
     }
 }
 
-/// An open connection to the sound server. Whoever opened it calls `close`, once.
+/// An open connection to the sound server, or a device that ALSA has open. Whoever opened it calls `close`, once.
 @derive(Copy)
 pub struct Output {
     priv stream: u64
@@ -89,6 +138,12 @@ pub struct Output {
     pub channels: u64
     pub speakers: u64
     priv bits: Bits
+    /// How much is queued at most.
+    pub ready_ms: u64 = 0
+    /// Whether it's ALSA, and which of a file's channels comes at each place there if they're in another order.
+    alsa: bool = false
+    moved: bool = false
+    order: [i32; 32] = [0; 32]
 }
 
 /// PulseAudio's numbers for the speakers, by FFmpeg's bits: the front, the low one, the back, those between, and those above.
@@ -118,8 +173,8 @@ priv fn whole_frames(bytes: u64, frame: u64) -> u32 { (std.num.max(bytes / std.n
 
 /// Opens the device with that name, or the usual one if it's empty or isn't there. It keeps `ready_ms` of sound queued.
 /// `speakers` is as in `Decoder`.
-pub fn Output.open(rate: u64, channels: u64, speakers: u64, device: str, bits: Bits, ready_ms: u64, low: u64 = 0, high: u64 = 0) -> Option<Output> needs { Pulse } {
-    if channels > 32 { return .None }
+pub fn Output.open(rate: u64, channels: u64, speakers: u64, device: str, bits: Bits, ready_ms: u64, low: u64 = 0, high: u64 = 0) -> Option<Output> needs { Speaker } {
+    if channels > 32 || channels == 0 { return .None }
     let kind = bits.kind()
     let spec = PaSpec { format: kind.0, rate: rate.to_u32(), channels: channels.to_u8() }
     let map = pulse_map(channels, speakers)
@@ -129,33 +184,54 @@ pub fn Output.open(rate: u64, channels: u64, speakers: u64, device: str, bits: B
     let stream: u64 = 0
     if !device.is_empty() {
         provide { std.mem.Arena } {
-            stream = try { Pulse.open(0, c"fooyin", PLAYBACK, std.ffi.CStr.from_str(device)?, c"Music", spec, map, buffer, 0) } catch { std.Malformed { .. } => 0 }
+            stream = try { Speaker.open(0, c"fooyin", PLAYBACK, std.ffi.CStr.from_str(device)?, c"Music", spec, map, buffer, 0) } catch { std.Malformed { .. } => 0 }
         }
     }
-    if stream == 0 { stream = Pulse.open_usual(0, c"fooyin", PLAYBACK, 0, c"Music", spec, map, buffer, 0) }
+    if stream == 0 { stream = Speaker.open_usual(0, c"fooyin", PLAYBACK, 0, c"Music", spec, map, buffer, 0) }
     if stream == 0 { return .None }
-    .Some(Output { stream, rate, channels, speakers, bits })
+    .Some(Output { stream, rate, channels, speakers, bits, ready_ms })
 }
 
 /// Queues samples, waiting for room. Returns whether the server took them. `state` is for noise, and anything but 0.
-pub fn Output.write(o: Output, samples: [f32], mut state: u64) -> bool needs { Pulse } {
-    if o.bits == .Float { return Pulse.write(o.stream, samples, samples.len() * 4, 0) >= 0 }
+pub fn Output.write(o: Output, samples: [f32], mut state: u64) -> bool needs { Speaker } {
+    if o.alsa { return o.write_alsa(samples, mut state) }
+    if o.bits == .Float { return Speaker.write(o.stream, samples, samples.len() * 4, 0) >= 0 }
     let bytes: Vec<u8> = []
     o.bits.pack(samples, mut state, mut bytes)
-    Pulse.write_bytes(o.stream, bytes.view_of(), bytes.len(), 0) >= 0
+    Speaker.write_bytes(o.stream, bytes.view_of(), bytes.len(), 0) >= 0
 }
 
 /// Frames that are queued but haven't been heard yet.
-pub fn Output.queued(o: Output) -> u64 needs { Pulse } {
-    let us = Pulse.latency(o.stream, 0)
+pub fn Output.queued(o: Output) -> u64 needs { Speaker } {
+    if o.alsa {
+        let frames: i64 = 0
+        return if Speaker.alsa_delay(o.stream, mut frames) < 0 || frames < 0 { 0 } else { frames.to_u64() }
+    }
+    let us = Speaker.latency(o.stream, 0)
     // Errors are reported as the largest value.
     if us > 10_000_000 { 0 } else { us * o.rate / 1_000_000 }
 }
 
 /// Drops everything that hasn't been heard yet.
-pub fn Output.flush(o: Output) needs { Pulse } { let _ = Pulse.flush(o.stream, 0) }
+pub fn Output.flush(o: Output) needs { Speaker } {
+    if !o.alsa {
+        let _ = Speaker.flush(o.stream, 0)
+        return
+    }
+    let _ = Speaker.alsa_drop(o.stream)
+    let _ = Speaker.alsa_prepare(o.stream)
+}
 
 /// Waits until everything has been heard.
-pub fn Output.drain(o: Output) needs { Pulse } { let _ = Pulse.drain(o.stream, 0) }
+pub fn Output.drain(o: Output) needs { Speaker } {
+    if !o.alsa {
+        let _ = Speaker.drain(o.stream, 0)
+        return
+    }
+    // What's shorter than the wait at the start hasn't begun yet.
+    if Speaker.alsa_state(o.stream) == ALSA_PREPARED { let _ = Speaker.alsa_start(o.stream) }
+    let _ = Speaker.alsa_drain(o.stream)
+    let _ = Speaker.alsa_prepare(o.stream)
+}
 
-pub fn Output.close(o: Output) needs { Pulse } { Pulse.free(o.stream) }
+pub fn Output.close(o: Output) needs { Speaker } { if o.alsa { let _ = Speaker.alsa_close(o.stream) } else { Speaker.free(o.stream) } }

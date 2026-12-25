@@ -16,7 +16,7 @@ priv fn still_wav(level: i64, frames: u64, channels: u64 = 2, rate: u32 = 8000) 
 
 /// Has the engine do things, each some milliseconds after the one before, and gives the left side of all it played. It
 /// plays at volume 0, and what's looked at is from before that. Without a sound server there's nothing.
-priv fn played(effects: Effects, move steps: Vec<(u64, Command)>, last: u64) -> Vec<f32> needs { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe, std.sys.Clock, std.tasks.Tasks } {
+priv fn played(effects: Effects, move steps: Vec<(u64, Command)>, last: u64) -> Vec<f32> needs { Ffmpeg, Libarchive, Songs, Speaker, std.Unsafe, std.sys.Clock, std.tasks.Tasks } {
     let Some(probe) = Output.open(8000, 2, 0, "", .Float, 150) else { return [] }
     probe.close()
     let st = Status.new()
@@ -62,7 +62,7 @@ priv fn largest_step(all: Vec<f32>) -> f32 {
 }
 
 test "tracks fade out and in without overlapping" {
-    provide { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Ffmpeg, Libarchive, Songs, Speaker, std.Unsafe, std.sys.Host, std.tasks.PoolTasks } {
         let dir = std.r#test.TempDir.with_prefix("fyaudio")?
         defer std.r#test.TempDir.close_quiet(move dir)
         let a = std.path.join(dir.path(), "a.wav")
@@ -85,7 +85,7 @@ test "tracks fade out and in without overlapping" {
 }
 
 test "fading out and in take their own time when tracks overlap" {
-    provide { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Ffmpeg, Libarchive, Songs, Speaker, std.Unsafe, std.sys.Host, std.tasks.PoolTasks } {
         let dir = std.r#test.TempDir.with_prefix("fyaudio")?
         defer std.r#test.TempDir.close_quiet(move dir)
         let a = std.path.join(dir.path(), "a.wav")
@@ -114,7 +114,7 @@ test "fading out and in take their own time when tracks overlap" {
 }
 
 test "tracks with other sample rates overlap when the device keeps its own" {
-    provide { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Ffmpeg, Libarchive, Songs, Speaker, std.Unsafe, std.sys.Host, std.tasks.PoolTasks } {
         let dir = std.r#test.TempDir.with_prefix("fyaudio")?
         defer std.r#test.TempDir.close_quiet(move dir)
         let a = std.path.join(dir.path(), "a.wav")
@@ -137,7 +137,7 @@ test "tracks with other sample rates overlap when the device keeps its own" {
 }
 
 test "pausing, going on, seeking and stopping have fades of their own" {
-    provide { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Ffmpeg, Libarchive, Songs, Speaker, std.Unsafe, std.sys.Host, std.tasks.PoolTasks } {
         let dir = std.r#test.TempDir.with_prefix("fyaudio")?
         defer std.r#test.TempDir.close_quiet(move dir)
         let a = std.path.join(dir.path(), "a.wav")
@@ -246,7 +246,7 @@ test "both scanners say about the same" {
 }
 
 test "surround can be mixed down while it plays" {
-    provide { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe, std.sys.Host, std.tasks.PoolTasks } {
+    provide { Ffmpeg, Libarchive, Songs, Speaker, std.Unsafe, std.sys.Host, std.tasks.PoolTasks } {
         let dir = std.r#test.TempDir.with_prefix("fyaudio")?
         defer std.r#test.TempDir.close_quiet(move dir)
         let a = std.path.join(dir.path(), "a.wav")

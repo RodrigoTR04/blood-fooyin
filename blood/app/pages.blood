@@ -59,6 +59,8 @@ pub enum PrefsMsg {
 pub struct PrefsPage {
     pub cover_tab: u64 = 0
     pub theme_tab: str = "basic"
+    /// Which output's devices are listed, or empty for the one that's used.
+    pub devices_of: str = ""
     /// Which category is shown, and which of its tabs.
     pub at: str = "General"
     pub tab: u64 = 0
@@ -91,6 +93,7 @@ priv const COVER_KIND: str = "Artwork/Kind"
 priv const THEME_NAME: str = "Theme/Name"
 /// Which part of the page for themes is shown: `basic` or `advanced` colours, `fonts` or `appearance`.
 priv const THEME_TAB: str = "Theme/Tab"
+priv const DEVICES_OF: str = "Devices/Output"
 /// The colours that are only used by a few controls, by the names they have in Qt, and whether they're for what's off.
 priv const MORE_COLOURS: [(str, str); 14] = [
     ("Foreground (Disabled)", "disabled:WindowText"), ("Highlight (Disabled)", "disabled:Highlight"), ("Highlighted Text (Disabled)", "disabled:HighlightedText"), ("Text (Disabled)", "disabled:Text"), ("Button Text (Disabled)", "disabled:ButtonText")
@@ -115,6 +118,10 @@ pub fn read_pages() -> Vec<SettingsPageText> {
     }
     // The outputs and devices there are here aren't those of the C++ version.
     for s in mut out { for c in mut s.controls { if c.key == "Engine/AudioOutput" { c.key = if c.spec.starts_with("0=") { "Engine/AudioOutput#1" } else { "Engine/AudioOutput#2" }; c.spec = "" } } }
+    for s in mut out { if s.path == "Playback/Output/Devices" { for c in mut s.controls { if c.kind == "combo" {
+        c.key = DEVICES_OF
+        c.spec = ""
+    } } } }
     for c in mut out[0].controls { if c.kind == "combo" && c.key.is_empty() { c.key = LANGUAGE } }
     for s in mut out {
         let download = s.path == "Interface/Artwork" && s.tab == "Download"
@@ -151,10 +158,19 @@ pub fn read_pages() -> Vec<SettingsPageText> {
     out
 }
 
+/// Names have what separates a value from its title.
+const EQUALS: str = "\u{1}"
+priv fn device_choice(d: Device) -> str { "${d.name.replace("=", EQUALS)}=${d.title.replace(";", ",")}" }
+
 /// What can be chosen in a list, as in the page's description.
 fn Player.choices_of(p: Player, c: PageControl) -> str {
-    if c.key == "Engine/AudioOutput#1" { return "PulseAudio=PulseAudio" }
-    if c.key == "Engine/AudioOutput#2" { return "=${p.look.say("The usual device")};${std.text.join(["${d.name}=${d.title.replace(";", ",")}" for d in p.devices], ";")}" }
+    if c.key == "Engine/AudioOutput#1" { return "PulseAudio=PulseAudio;ALSA=ALSA" }
+    if c.key == DEVICES_OF { return "PulseAudio=PulseAudio;ALSA=ALSA" }
+    if c.key == "Engine/AudioOutput#2" {
+        let alsa = p.pending("Engine/AudioOutput#1") == "ALSA"
+        let some = [device_choice(p.devices[i]) for i in p.devices_of(alsa)]
+        return if alsa { std.text.join(some, ";") } else { "=${p.look.say("The usual device")};${std.text.join(some, ";")}" }
+    }
     if c.key == THEME_NAME { return std.text.join(["${n.replace(";", ",").replace("=", "-")}=${p.look.say(n).replace(";", ",")}" for n in p.wanted_look.names()], ";") }
     if c.key == "LayoutPage/Name" { return std.text.join(["${l.name.replace(";", ",").replace("=", "-")}=${l.name.replace(";", ",")}" for l in p.all_layouts()], ";") }
     c.spec.clone()
@@ -302,6 +318,13 @@ pub fn Player.update_prefs(mut p: Player, msg: PrefsMsg, mut out: Vec<fyaudio.Co
                 p.prefs.theme_tab = value.clone()
                 return
             }
+            if key == DEVICES_OF {
+                p.prefs.devices_of = value.clone()
+                p.leave_view()
+                return
+            }
+            // The devices of one aren't those of the other.
+            if key == "Engine/AudioOutput#1" { p.prefs.changed.insert("Engine/AudioOutput#2", first_device(value)) }
             if key == COVER_KIND {
                 p.update_prefs(.CoverTab(fycore.leading_number(value)), mut out, mut jobs)
                 return
@@ -618,7 +641,7 @@ priv fn draw_control(p: Player, mut v: ui.View<Msg>, s: SettingsPageText, c: Pag
             button(mut v, l, "edit", l.say("Edit appearance…"), ui.kit.ButtonStyle { size: .Sm }, .Skin(.Open))
             v.text_box("hint", l.say("Appearance controls shapes, spacing, borders and animation. Palette roles follow the colour preset."), .Fill, .Hug, v.style(ui.Style { color: .Some(t.text) }))
         }
-        "label" => v.text_box("label", if c.label.starts_with("Disk cache usage") { "${l.say("Disk cache usage")}: ${fycore.script.size_text(p.pictures.kept ?? 0)}" } else { l.say(c.label) }, .Fixed { pt: w + 4.0 }, .Hug, v.style(ui.Style { color: .Some(if works { t.text } else { l.off }) }))
+        "label" => v.text_box("label", if c.label.starts_with("Resume decoding") { p.watermark(true) } else if c.label.starts_with("Pause decoding") { p.watermark(false) } else if c.label.starts_with("Disk cache usage") { "${l.say("Disk cache usage")}: ${fycore.script.size_text(p.pictures.kept ?? 0)}" } else { l.say(c.label) }, .Fixed { pt: w + 4.0 }, .Hug, v.style(ui.Style { color: .Some(if works { t.text } else { l.off }) }))
         "hint" => v.row("hint", ui.Box { w: .Fill, h: .Hug, gap: 6.0, align: .Start }) { mut v =>
             sign(p, mut v, "icon", "dialog-information", SMALL_SIGN, false)
             v.text_box("text", l.say(c.label), .Fixed { pt: w - 20.0 }, .Hug, v.style(ui.Style { color: .Some(t.text) }))
@@ -814,3 +837,13 @@ priv fn control_named(p: Player, key: str) -> PageControl {
     for s in p.prefs.book { for c in s.controls { if c.key == key { return c.clone() } } }
     PageControl { kind: "", id: 0, inside: -1, place: (0.0, 0.0, 0.0, 0.0), grows: (0.0, 0.0, 0.0, 0.0), usable: false, needs: [], label: "", tip: "", key: key.clone(), spec: "", usual: "", hint: "" }
 }
+
+/// What one of the marks comes to in time, as the page is now.
+fn Player.watermark(p: Player, low: bool) -> str {
+    let length = fycore.number.to_double(p.pending("Engine/BufferLength")) ?? 0.0
+    let part = fycore.number.to_double(p.pending(if low { "Engine/DecodeLowWatermarkRatio" } else { "Engine/DecodeHighWatermarkRatio" })) ?? 0.0
+    p.look.say(if low { "Resume decoding below %Ln ms" } else { "Pause decoding at %Ln ms" }).replace("%Ln", grouped(std.f64.round(length * part).to_u64()))
+}
+
+/// A setting as the pages have it, which may not be used yet.
+fn Player.pending(p: Player, key: str) -> str { p.prefs.changed.lookup(key) ?? p.pref(key) ?? "" }

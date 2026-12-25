@@ -137,8 +137,9 @@ pub fn Player.pref(p: Player, named: str) -> Option<str> {
         "NowPlayingOutput/Options" => if t.append { "1" } else { "0" }
         "NowPlayingOutput/AppendLineLimit" => "${t.most}"
         "Engine/GaplessPlayback" => yes(h.gapless)
-        "Engine/AudioOutput#1" => "PulseAudio"
-        "Engine/AudioOutput#2" => p.sound.device.clone()
+        "Engine/AudioOutput#1" => if is_alsa(p.sound.device) { "ALSA" } else { "PulseAudio" }
+        "Devices/Output" => p.listed_output()
+        "Engine/AudioOutput#2" => p.sound.device.replace("=", EQUALS)
         "Engine/DecodeLowWatermarkRatio" => part_text(if e.high > 0 { e.low } else { 50 })
         "Engine/DecodeHighWatermarkRatio" => part_text(if e.high > 0 { e.high } else { 95 })
         "Engine/VolumeControlEnabled" => yes(!h.fixed_volume)
@@ -446,7 +447,9 @@ pub fn Player.set_pref(mut p: Player, named: str, value: str, mut out: Vec<fyaud
         "NowPlayingOutput/OutputFilePath" => .Texts(.Path(value.clone()))
         "NowPlayingOutput/Options" => { p.texts.texts = Texts { append: n & 1 == 1, ..t }; return }
         "NowPlayingOutput/AppendLineLimit" => .Texts(.Most(n))
+        "Engine/AudioOutput#1" => .Equaliser(.Output(value.clone()))
         "Engine/AudioOutput#2" => {
+            let value = value.replace(EQUALS, "=")
             let at = p.devices.len()
             for i in 0..p.devices.len() { if p.devices[i].name == value { at = i } }
             .Equaliser(.Device(at))
