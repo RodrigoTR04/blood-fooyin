@@ -8,6 +8,8 @@ pub enum GuideMsg {
     /// Opens or closes a heading, or asks for what's in a row.
     Choose(u64)
     Scroll(f32)
+    /// Takes away what's said about the directory.
+    Dismiss
 }
 
 pub struct GuideRow {
@@ -34,6 +36,8 @@ pub struct Guide {
     /// The window with its settings, and what's marked there.
     pub editing: bool = false
     pub picked: (u64, Option<u64>) = nothing_picked()
+    /// Why something isn't there, over the rows.
+    pub failed: str = ""
 }
 
 priv fn nothing_picked() -> (u64, Option<u64>) { (0, .None) }
@@ -100,6 +104,7 @@ pub fn Player.update_guide(mut p: Player, msg: GuideMsg, mut out: Vec<fyaudio.Co
     match msg {
         .Toggle => { p.radio.guide.open = !p.radio.guide.open }
         .Scroll(dy) => { let _ = p.radio.guide.view.scroll_by(dy) }
+        .Dismiss => { p.radio.guide.failed = "" }
         .Choose(at) => {
             let rows = p.radio.guide_rows()
             if at >= rows.len() { return }
@@ -155,6 +160,10 @@ pub fn draw_guide(p: Player, mut v: ui.View<Msg>, width: f32) {
     let rows = p.radio.guide_rows()
     let at = g.view.shown()
     v.col("guide", ui.Box { w: .Fixed { pt: width }, h: .Fill, style: v.style(ui.Style { bg: .Some(theme.bg), clip_children: true }) }) { mut v =>
+        if !g.failed.is_empty() { v.row("failed", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center, style: v.style(ui.Style { bg: .Some(ui.Color.over_srgb(theme.bg, ui.Color.from_rgb(0xDA4453, 1.0), 0.25)), border: .Some(ui.Color.from_rgb(0xDA4453, 1.0)), border_w: 1.0, radius: 5.0, pad: ui.Insets.xy(12.0, 8.0) }) }) { mut v =>
+            v.text_box("why", g.failed, .Fill, .Hug, v.style(ui.Style { color: .Some(theme.text), text_align: .Some(.Center) }))
+            sign_button(p, mut v, "dismiss", "window-close", p.look.say("Dismiss"), false, .Radio(.Guide(.Dismiss)))
+        } }
         v.list("guide-rows", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>
             for i in at.first..std.num.min(at.end, rows.len()) {
                 let row = rows[i].clone()

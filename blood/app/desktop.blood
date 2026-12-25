@@ -29,7 +29,7 @@ pub fn Player.news(mut p: Player) -> Option<fydesktop.State> {
         notify: p.notify
         places: p.places.clone()
         note: p.telling.note.clone()
-        anywhere: p.keys.for_desktop()
+        anywhere: if p.keys.on_x { [] } else { p.keys.for_desktop() }
         choose_keys: p.keys.choose_keys
         choosing: p.choosing.clone()
         controls: p.desktop_controls
@@ -114,9 +114,9 @@ pub fn Player.obey(mut p: Player, ask: fydesktop.Ask, mut out: Vec<fyaudio.Comma
         }
         .Mute => p.toggle_mute()
         .Do { id } => p.do_named(id, mut out, mut jobs)
-        .AnywhereIs { keys } => {
+        .AnywhereIs { keys, missing } => {
             p.keys.desktop_keys = Map.new()
-            p.keys.anywhere_problem = ""
+            p.keys.anywhere_problem = missing.clone()
             for k in keys { let _ = p.keys.desktop_keys.insert(k.0.clone(), k.1.clone()) }
         }
         .Chosen { id, paths } => p.chosen(id, paths, mut out, mut jobs)

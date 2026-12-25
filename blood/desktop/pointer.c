@@ -61,6 +61,11 @@ int32_t fy_pointer_take(float width, int32_t *x, int32_t *y)
     return p.button;
 }
 
+// The time of the press of the left button that's held, on X. There, places are in pixels.
+static uint32_t x_pressed;
+static int32_t at_x, at_y;
+static int is_outside(int32_t x, int32_t y);
+
 // X. The place and size are where the protocol has them.
 typedef struct xcb_event xcb_event;
 
@@ -84,6 +89,21 @@ xcb_event *xcb_poll_for_event(void *connection)
         const uint8_t *bytes = (const uint8_t *)event;
         const uint8_t type   = bytes[0] & 0x7f;
         const uint8_t button = bytes[1];
+        if(type == 4 && button == 1) {
+            memcpy(&x_pressed, bytes + 4, sizeof x_pressed);
+        }
+        if((type == 6 || type == 5) && x_pressed) {
+            int16_t at[2];
+            memcpy(at, bytes + 24, sizeof at);
+            at_x = at[0];
+            at_y = at[1];
+            if(type == 5 && button == 1) {
+                x_pressed = 0;
+            }
+            else if(is_outside(at_x, at_y)) {
+                fy_wake();
+            }
+        }
         if(type == 4 && (button == 2 || button == 3 || button == 8 || button == 9)) {
             int16_t at[2];
             memcpy(at, bytes + 24, sizeof at);
@@ -113,6 +133,10 @@ struct xcb_cookie xcb_map_window(void *connection, uint32_t id)
         *(void **)&real = dlsym(RTLD_NEXT, "xcb_map_window");
     }
     fy_drops_window(connection, id);
+    // It's only told about its size once that changes.
+    if(pixels == 0) {
+        pixels = fy_drops_width();
+    }
     return real ? real(connection, id) : (struct xcb_cookie){0};
 }
 
@@ -127,7 +151,6 @@ typedef void (*button_function)(void *, void *, uint32_t, uint32_t, uint32_t, ui
 enum { ENTER, LEAVE, MOTION, BUTTON, KNOWN = 9, ALL = 11 };
 static any_function usual[ALL];
 static any_function ours[ALL];
-static int32_t at_x, at_y;
 static void *usual_data, *usual_pointer, *on_surface;
 static uint32_t pressed_with;
 
@@ -146,6 +169,9 @@ static float wide, high;
 
 static int is_outside(int32_t x, int32_t y)
 {
+    if(pixels > 0) {
+        return wide > 0 && (x < 0 || y < 0 || x >= pixels || (float)y >= high * (float)pixels / wide);
+    }
     return wide > 0 && (x < 0 || y < 0 || (float)x > wide * 256 || (float)y > high * 256);
 }
 
@@ -154,7 +180,7 @@ int32_t fy_pointer_outside(float width, float height)
 {
     wide = width;
     high = height;
-    return pressed_with && is_outside(at_x, at_y);
+    return (pressed_with || x_pressed) && is_outside(at_x, at_y);
 }
 
 static void motion(void *data, void *pointer, uint32_t time, int32_t x, int32_t y)
@@ -227,6 +253,12 @@ void fy_pointer_leave_as(void)
 void fy_let_go(void)
 {
     pressed_with = 0;
+    x_pressed    = 0;
+}
+
+uint32_t fy_pressed_x(void)
+{
+    return x_pressed;
 }
 
 // The last press of the left button, which a drag has to name.

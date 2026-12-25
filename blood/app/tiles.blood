@@ -224,7 +224,7 @@ priv fn draw_tiles(p: Player, mut v: ui.View<Msg>, n: u64, width: f32) {
                         }
                         if k.captions == 2 { v.col("beside", ui.Box { w: .Fixed { pt: SIDE_NAMES }, h: .Fixed { pt: room.height }, justify: .Center, pad: ui.Insets.xy(8.0, 0.0) }) { mut v => for x in 0..names.len() { v.text_box("name-$x", p.look.say(names[x]), .Fill, .Fixed { pt: NAME_LINE }, if x == 0 { name } else { quiet }) } } }
                     }
-                    filter_presses(mut v, n, i)
+                    filter_presses(p, mut v, n, i)
                 }
             }
         }
@@ -235,7 +235,9 @@ priv fn draw_tiles(p: Player, mut v: ui.View<Msg>, n: u64, width: f32) {
 }
 
 /// What pressing something in a filter does.
-priv fn filter_presses(mut v: ui.View<Msg>, n: u64, row: u64) {
+priv fn filter_presses(p: Player, mut v: ui.View<Msg>, n: u64, row: u64) {
+    let held = p.drag.held
+    let dragging = p.drag.on
     v.on_input { move e =>
         match e.kind {
             .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Value { filter: n, row }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
@@ -243,8 +245,10 @@ priv fn filter_presses(mut v: ui.View<Msg>, n: u64, row: u64) {
             .Down { button, clicks } if button is .Left => {
                 let toggle = e.mods.cmd || e.mods.ctrl
                 if clicks == 2 && !toggle && !e.mods.shift { return ui.Reply.Send(Msg.Filter(.Press { filter: n, row, twice: true })) }
-                ui.Reply.Send(Msg.Filter(.Choose { filter: n, row, toggle, extend: e.mods.shift }))
+                ui.Reply.Send(Msg.Drag(.TakeValue { filter: n, row, toggle, extend: e.mods.shift, x: e.rect.x + e.x, y: e.rect.y + e.y }))
             }
+            .Move if held && !dragging => ui.Reply.Send(Msg.Drag(.Move { x: e.rect.x + e.x, y: e.rect.y + e.y }))
+            .Up { button } if button is .Left && held => ui.Reply.Send(Msg.Drag(.Release))
             _ => .Pass
         }
     }

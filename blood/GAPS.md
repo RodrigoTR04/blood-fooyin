@@ -23,12 +23,6 @@ lists that were used for that.
 - Build: A toolbar that's dragged out as a window of its own.
 - Depends on: Nothing.
 
-### 19. Dragging from and to other programs
-- C++: Files from a file manager can be dropped on lists and tabs, and tracks dragged out of them; dragging tabs, tree nodes and filters; rubber-band selection (src/gui/playlist/playlistview.cpp).
-- Port: Files are dropped on lists, tabs, the queue and for new playlists, on X11 and Wayland, and tracks are dragged out on Wayland (blood/desktop/drops.c, blood/app/drag.blood).
-- Build: Dragging tracks out on X11; dropping tree nodes and filters on other programs.
-- Depends on: Nothing.
-
 ### 27. Artwork: searching, saving, viewing, copying
 - C++: Scripts for what is searched, a match threshold to choose, Last.fm among the sources, order and options per source, save method per kind (embed or folder; default %path%, cover/back/artist, format, quality), copy and paste, export to a chosen name, zoom viewer, picture info, remove all, thumbnail cache settings, fade on change, placeholders with theme icons, track choice (src/gui/artwork/).
 - Port: Searching at four sites by hand or by itself, how alike it has to be, saving in files or in a folder by scripts for each kind, formats, own pictures for missing ones, extracting, removing one kind or all, a viewer with zoom, all on the settings page too (blood/app/covers.blood, blood/app/artwork.blood, blood/app/prefs.blood).
@@ -47,12 +41,6 @@ lists that were used for that.
 - C++: Switching layouts moves the parts there, and what's imported can be chosen (src/gui/layout/layoutdragcontroller.cpp:119).
 - Port: Everything about arranging, with notes that say what a drop would do, a page with each layout's options, space around parts, renaming and copies, windows for importing and exporting (blood/app/editing.blood, blood/app/layout_page.blood, blood/app/layout_files.blood). Trees, folder lists, queues and lyrics can be there several times but show the same.
 - Build: A state of its own for each of those; fonts that come along with a layout; moving a picture of the old layout and not only a colour.
-- Depends on: Nothing.
-
-### 39. Global shortcuts without a portal
-- C++: An X11 backend, preferred keys for the portal, an id column, a choice of what the mouse buttons do (src/gui/settings/shortcuts, src/plugins/globalhotkeys).
-- Port: An action table with keys and portal shortcuts, which suggests the keys to the desktop (blood/app/keys.blood, blood/desktop/global.blood). The back and forward mouse buttons go to the track before and after, as in the C++ version.
-- Build: Keys that work everywhere on X11 without the portal.
 - Depends on: Nothing.
 
 ### 41. Lyrics display
@@ -115,12 +103,6 @@ lists that were used for that.
 - C++: Refuses mixed-mode discs with a message, drive-in-use reservation, padded frame and corrected/failed read counts, read-speed support message, AccurateRip check while copying with database checksums, editing all fields, reporting (src/plugins/cdda/).
 - Port: Play, add, copy, look up names, compare, read offset, secure mode, speed (blood/app/cds.blood).
 - Build: How often reading was corrected or failed, and messages for that.
-- Depends on: Nothing.
-
-### 76. Messages and progress
-- C++: Log with levels, level choice, wrapping, copy; a dismissable banner; progress with elapsed and estimated time (src/gui/logging/logwidget.cpp, widgets/elapsedprogressdialog.cpp).
-- Port: A list with levels, a level to choose, wrapping, copying, find and save (blood/app/messages.blood), and how long jobs have taken and will take (blood/app/timing.blood).
-- Build: A banner over the window for errors.
 - Depends on: Nothing.
 
 ## 5. Rarely noticed, or out of scope

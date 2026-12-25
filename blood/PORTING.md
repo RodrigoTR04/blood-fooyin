@@ -113,7 +113,7 @@ interface" below for why.
   place, and one visual moves at a time.
 - Properties, settings and what else is a window of its own in the C++ version is a panel over the one window.
 - A search bar looks as soon as its delay is over, but not on another thread, so a large library can hold up typing.
-- What's dragged to or from other programs isn't noticed, since Blood's window doesn't tell.
+
 - Overlaps can have any shape. The C++ version always uses its sine for them.
 - Sound is sent as 32-bit floats unless something else is chosen, where the C++ version goes by the file. 24 bits are really
   24, where the C++ version sends 32.

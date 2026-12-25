@@ -16,4 +16,28 @@ pub shareable extern service Pointer {
     fn dropped(@ptr mut out: [u8], room: u64) -> i64 = "fy_pointer_dropped";
     /// Drags files out, by lines of addresses. Gives 0 where that can't be done.
     fn carry(@ptr text: [u8], len: u64) -> i32 = "fy_pointer_carry";
+    /// Has keys work everywhere on X: a line for each action with its name, its keys, and 1 if holding them does it again.
+    /// Gives 0 where the desktop's portal is there for that.
+    fn keys(@ptr text: [u8], len: u64) -> i32 = "fy_pointer_keys";
+    /// What came of it and what was pressed, as lines, and how long that is. Without room, it only says how long.
+    fn keys_said(@ptr mut out: [u8], room: u64) -> i64 = "fy_pointer_keys_said";
+}
+
+/// Those lines.
+pub fn keys_text(wanted: Vec<Anywhere>) -> str { std.text.join(["${w.id}\t${w.keys}\t${if w.repeats { "1" } else { "0" }}" for w in wanted], "\n") }
+
+/// What the player should do for what's said about them. `keys` are those that were had so far.
+pub fn heard_keys(said: str, mut keys: Vec<(str, str)>, mut taken: Vec<str>) -> Vec<Ask> {
+    let out: Vec<Ask> = []
+    for line in said.split("\n") {
+        let x = line.split("\t")
+        if x[0] == "do" && x.len() == 2 { out.push(.Do { id: x[1].clone() }) }
+        if x[0] == "has" && x.len() == 3 { keys.push((x[1].clone(), x[2].clone())) }
+        if x[0] == "taken" && x.len() == 3 { taken.push(x[2].clone()) }
+        if x[0] == "done" {
+            let gone = std.mem.take(mut taken)
+            out.push(.AnywhereIs { keys: std.mem.take(mut keys), missing: if gone.is_empty() { "" } else { "Another program already has ${std.text.join(gone, ", ")}" } })
+        }
+    }
+    out
 }

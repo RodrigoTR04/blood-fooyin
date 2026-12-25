@@ -652,6 +652,23 @@ priv fn pass_on_buttons(mut r: ui.app.Runner<Win, Msg>, mut p: Player, jobs: std
     }
 }
 
+/// Has keys work everywhere on X, and gives what those that were pressed are for.
+priv fn keys_everywhere(mut p: Player) -> Vec<fydesktop.Ask> needs { fydesktop.Pointer } {
+    let text = fydesktop.keys_text(p.keys.for_desktop())
+    if text != p.keys.told_x {
+        // It's not known before the window is there, and elsewhere this costs nothing.
+        p.keys.on_x = fydesktop.Pointer.keys(std.bytes.of_str(text), text.len()) != 0
+        if p.keys.on_x { p.keys.told_x = text.clone() }
+    }
+    if !p.keys.on_x { return [] }
+    let nothing: Vec<u8> = []
+    let len = fydesktop.Pointer.keys_said(mut nothing, 0)
+    if len <= 0 { return [] }
+    let room: Vec<u8> = [0 for _ in 0..len.to_u64()]
+    let _ = fydesktop.Pointer.keys_said(mut room, len.to_u64())
+    fydesktop.heard_keys(std.text.from_utf8_lossy(room), mut p.keys.had_x.0, mut p.keys.had_x.1)
+}
+
 /// Takes files that are dragged here from other programs, and has the tracks that are dragged out of the window go to those.
 priv fn pass_on_files(mut r: ui.app.Runner<Win, Msg>, mut p: Player, jobs: std.sync.Channel<fylibrary.Job>, commands: std.sync.Channel<fyaudio.Command>, st: fyaudio.Status) needs { fydesktop.Pointer, std.sys.Clock, std.Unsafe, ui.WindowHost } {
     let .Some(info) = r.window(.Main) else { return }
@@ -1229,8 +1246,9 @@ priv fn show(
         fydesktop.Pointer.follow(r.window_handle(.Main))
         pass_on_buttons(mut r, mut p, jobs, commands, st)
         pass_on_files(mut r, mut p, jobs, commands, st)
-        let wanted: Vec<fydesktop.Ask> = []
-        if asks.drain(mut wanted) > 0 || (p.has_lists && !p.waiting_orders.is_empty()) {
+        let wanted: Vec<fydesktop.Ask> = keys_everywhere(mut p)
+        let _ = asks.drain(mut wanted)
+        if wanted.len() > 0 || (p.has_lists && !p.waiting_orders.is_empty()) {
             let out: Vec<fyaudio.Command> = []
             let work: Vec<fylibrary.Job> = []
             p.do_waiting(mut out, mut work)

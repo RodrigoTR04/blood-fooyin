@@ -504,11 +504,15 @@ pub fn draw_browser(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
                         }
                         v.text_box("title", title, .Fixed { pt: room }, .Fixed { pt: 20.0 * z }, if is_playing { heard } else { text })
                     }
+                    let held = p.drag.held
+                    let dragging = p.drag.on
                     v.on_input { move e =>
                         match e.kind {
                             .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Branch { row }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
                             .Down { button, .. } if button is .Middle => ui.Reply.Send(Msg.Browse(.Press { row, twice: false }))
-                            .Down { button, clicks } if button is .Left => ui.Reply.Send(if clicks == 2 { Msg.Browse(.Press { row, twice: true }) } else { Msg.Browse(.Choose(row)) })
+                            .Down { button, clicks } if button is .Left => ui.Reply.Send(if clicks == 2 { Msg.Browse(.Press { row, twice: true }) } else { Msg.Drag(.TakeBranch { row, x: e.rect.x + e.x, y: e.rect.y + e.y }) })
+                            .Move if held && !dragging => ui.Reply.Send(Msg.Drag(.Move { x: e.rect.x + e.x, y: e.rect.y + e.y }))
+                            .Up { button } if button is .Left && held => ui.Reply.Send(Msg.Drag(.Release))
                             _ => .Pass
                         }
                     }

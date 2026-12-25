@@ -16,6 +16,9 @@ pub enum DragMsg {
     /// The left button was pressed there, moved with, and let go.
     Take { x: f32, y: f32 }
     /// The button was pressed where dragging selects rows, at a place in the list that's `within` a row, or below all of them.
+    /// The same on a row of the tree or of a filter, which is chosen too.
+    TakeBranch { row: u64, x: f32, y: f32 }
+    TakeValue { filter: u64, row: u64, toggle: bool, extend: bool, x: f32, y: f32 }
     Sweep { row: Option<u64>, within: f32, x: f32, y: f32, left: f32 }
     Move { x: f32, y: f32 }
     Release
@@ -40,6 +43,11 @@ pub struct Drag {
     priv held: bool = false
     /// Whether tracks are being dragged, where the pointer is, and what they're over.
     pub on: bool = false
+    /// Whether they come from the tree or a filter, and those tracks once they're dragged.
+    priv brings: bool = false
+    pub brought: Vec<fycore.Track> = []
+    /// A row of a filter to choose alone once the button is let go without dragging.
+    priv alone_there: Option<(u64, u64)> = .None
     pub place: (f32, f32) = no_place()
     /// Whether it's files of another program, and where those were last, since they only come after they're let go.
     pub files: bool = false
@@ -80,6 +88,17 @@ pub fn Player.update_drag(mut p: Player, msg: DragMsg, mut out: Vec<fyaudio.Comm
             p.drag.from = (x, y)
             p.drag.held = true
         }
+        .TakeBranch { row, x, y } => {
+            p.update(.Browse(.Choose(row)), mut out, mut jobs)
+            p.drag = Drag { from: (x, y), held: true, brings: true }
+        }
+        .TakeValue { filter, row, toggle, extend, x, y } => {
+            if filter >= p.filters.columns.len() { return }
+            // One of several that are chosen may be about to be dragged with the others.
+            let several = !toggle && !extend && row > 0 && p.filters.columns[filter].chosen.len() > 1 && p.filters.has_chosen(filter, row)
+            if !several { p.update(.Filter(.Choose { filter, row, toggle, extend }), mut out, mut jobs) }
+            p.drag = Drag { from: (x, y), held: !toggle && !extend, brings: true, alone_there: if several { .Some((filter, row)) } else { .None } }
+        }
         .Sweep { row, within, x, y, left } => {
             let place = if row is .Some(at) { p.view.rows.top(at) + ui.engine.height_units(within) } else { p.view.rows.total() + ui.engine.height_units(within) }
             p.drag.held = true
@@ -93,8 +112,14 @@ pub fn Player.update_drag(mut p: Player, msg: DragMsg, mut out: Vec<fyaudio.Comm
                 p.sweep(x, y)
                 return
             }
-            if !p.drag.held || p.drag.on || p.selected.len() == 0 { return }
+            if !p.drag.held || p.drag.on || (p.selected.len() == 0 && !p.drag.brings) { return }
             if std.f32.abs(x - p.drag.from.0) < DRAG_FROM && std.f32.abs(y - p.drag.from.1) < DRAG_FROM { return }
+            if p.drag.brings {
+                take_all(mut p)
+                p.drag.brought = selected_tracks(p)
+                p.drag.alone_there = .None
+                if p.drag.brought.is_empty() { return }
+            }
             p.drag.on = true
             p.drag.edits = .None
             p.drag.alone = .None
@@ -105,6 +130,7 @@ pub fn Player.update_drag(mut p: Player, msg: DragMsg, mut out: Vec<fyaudio.Comm
         .Release => {
             p.drag.held = false
             p.drag.band = .None
+            if std.mem.take(mut p.drag.alone_there) is .Some(x) { p.update(.Filter(.Choose { filter: x.0, row: x.1, toggle: false, extend: false }), mut out, mut jobs) }
             if std.mem.take(mut p.drag.edits) is .Some(n) {
                 let wait = p.num("PlaylistWidget/InlineEditDelayMs")
                 if wait > 0 { p.drag.edits_at = .Some((n, fycore.date.now_ms() + wait)) } else { p.update_cell(.Start(.Some(n))) }
@@ -139,15 +165,31 @@ pub fn Player.update_drag(mut p: Player, msg: DragMsg, mut out: Vec<fyaudio.Comm
             } }
             jobs.push(.Gather { paths: paths.clone(), into })
         }
-        .Carried => { p.drag = Drag { carried: true } }
-        .Back(how) => { p.drag = Drag { carried: how >= 2, on: how == 2 } }
+        .Carried => { p.drag = Drag { carried: true, brought: p.drag.brought.clone() } }
+        .Back(how) => { p.drag = Drag { carried: how >= 2, on: how == 2, brought: if how >= 2 { p.drag.brought.clone() } else { [] } } }
         .Cancel => { p.drag = Drag {} }
         .Drop => {
             let was = p.drag.on
             let over = p.drag.over
+            let brought = std.mem.take(mut p.drag.brought)
             p.drag = Drag {}
             if !was { return }
             let .Some(to) = over else { return }
+            if !brought.is_empty() {
+                let by: Option<(u64, bool)> = if to is .Row { id, after } { .Some((id, after)) } else { .None }
+                let into: fylibrary.Into = match to {
+                    .List(id) => .List(id)
+                    .NewList => .New { name: common_name(brought), plays: false }
+                    .Queue => .Queue
+                    .Row { .. } | .End => .Put { list: if p.tab is .List { id } { .Some(id) } else { .None }, by }
+                }
+                if into is .Put { .. } { if !p.can_edit() {
+                    p.message = p.look.say("This list can't be changed by hand")
+                    return
+                } }
+                p.gathered(brought, into, mut out)
+                return
+            }
             match to {
                 .List(id) => { if p.tab != (Tab.List { id }) { p.update(.AddTo(id), mut out, mut jobs) } }
                 .NewList => p.update(.Send(.ToNamed), mut out, mut jobs)
@@ -183,7 +225,7 @@ pub fn takes_drops(p: Player, mut v: ui.View<Msg>, at: DropAt) {
 pub fn draw_drag(p: Player, mut v: ui.View<Msg>) {
     if !p.drag.on { return }
     let c = p.look.colours.clone()
-    let n = p.selected.len()
+    let n = if p.drag.brought.is_empty() { p.selected.len() } else { p.drag.brought.len() }
     let some = if p.drag.files { p.look.say("Files") } else if n == 1 { p.look.say("1 track") } else { p.look.fill("%1 tracks", ["$n"]) }
     let to = match p.drag.over {
         .Some(.List(id)) => if p.list_at(id) is .Some(at) { p.look.fill("%1 to %2", [some, p.lists[at].name.clone()]) } else { some }

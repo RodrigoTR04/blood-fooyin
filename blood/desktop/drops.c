@@ -25,6 +25,9 @@ static size_t dropped_len;
 static char *carried;
 static int own_over;
 static struct wl_proxy *source;
+// The same on X.
+static int x_carrying;
+static int32_t x_carry(const uint8_t *text, uint64_t len);
 
 static void keep(char *text, size_t len)
 {
@@ -38,7 +41,7 @@ static void keep(char *text, size_t len)
 
 int32_t fy_pointer_over(void)
 {
-    return over ? (own_over ? 2 : 1) : source ? 3 : 0;
+    return over ? (own_over ? 2 : 1) : source || x_carrying ? 3 : 0;
 }
 
 // Takes what was dropped, as lines of addresses, and gives how long that is. Without room for it, it stays.
@@ -412,6 +415,9 @@ int32_t fy_pointer_carry(const uint8_t *text, uint64_t len)
 {
     uint32_t serial = 0;
     void *surface   = NULL;
+    if(!device && len <= MOST && fy_pressed_x()) {
+        return x_carry(text, len);
+    }
     if(!device || !wl_proxy_marshal_flags || !wl_proxy_get_display || source || len > MOST || !fy_pressed(&serial, &surface)) {
         return 0;
     }
@@ -453,18 +459,20 @@ extern void *xcb_get_property_reply(void *, struct xcb_cookie, void **) __attrib
 extern void *xcb_get_property_value(const void *) __attribute__((weak));
 extern int xcb_get_property_value_length(const void *) __attribute__((weak));
 extern int xcb_flush(void *) __attribute__((weak));
+extern struct xcb_cookie xcb_set_selection_owner(void *, uint32_t, uint32_t, uint32_t) __attribute__((weak));
 extern struct xcb_cookie xcb_get_geometry(void *, uint32_t) __attribute__((weak));
 extern void *xcb_get_geometry_reply(void *, struct xcb_cookie, void **) __attribute__((weak));
 extern struct xcb_cookie xcb_translate_coordinates(void *, uint32_t, uint32_t, int16_t, int16_t) __attribute__((weak));
 extern void *xcb_translate_coordinates_reply(void *, struct xcb_cookie, void **) __attribute__((weak));
 
-enum { AWARE, ENTER, POSITION, STATUS, LEAVE, DROP, FINISHED, SELECTION, COPY, LIST, KINDS, HERE, ATOMS };
+enum { AWARE, ENTER, POSITION, STATUS, LEAVE, DROP, FINISHED, SELECTION, COPY, LIST, KINDS, HERE, TARGETS, ATOMS };
 static const char *const names[ATOMS] = {"XdndAware", "XdndEnter", "XdndPosition", "XdndStatus", "XdndLeave", "XdndDrop", "XdndFinished",
-                                         "XdndSelection", "XdndActionCopy", "text/uri-list", "XdndTypeList", "FOOYIN_DROPPED"};
+                                         "XdndSelection", "XdndActionCopy", "text/uri-list", "XdndTypeList", "FOOYIN_DROPPED", "TARGETS"};
 static uint32_t atoms[ATOMS];
 static uint32_t our_window, root, other;
 static int16_t root_x, root_y;
 static int fits;
+static void *x_connection;
 
 static uint32_t read32(const uint8_t *at)
 {
@@ -487,7 +495,8 @@ void fy_drops_window(void *connection, uint32_t id)
     if(our_window == id || !xcb_intern_atom || !xcb_change_property) {
         return;
     }
-    our_window = id;
+    our_window   = id;
+    x_connection = connection;
     for(int i = 0; i < ATOMS; ++i) {
         struct atom_reply *r = xcb_intern_atom_reply(connection, xcb_intern_atom(connection, 0, (uint16_t)strlen(names[i]), names[i]), NULL);
         atoms[i]             = r ? r->atom : 0;
@@ -496,6 +505,11 @@ void fy_drops_window(void *connection, uint32_t id)
     const uint32_t version = 5;
     xcb_change_property(connection, 0, id, atoms[AWARE], 4, 32, 1, &version);
     xcb_flush(connection);
+}
+
+int fy_on_x(void)
+{
+    return our_window != 0;
 }
 
 // Finds where the window is on the screen.
@@ -515,6 +529,18 @@ static void find_place(void *connection)
     }
 }
 
+// How many pixels wide the window is.
+int32_t fy_drops_width(void)
+{
+    uint16_t width = 0;
+    uint8_t *shape = our_window && xcb_get_geometry_reply ? xcb_get_geometry_reply(x_connection, xcb_get_geometry(x_connection, our_window), NULL) : NULL;
+    if(shape) {
+        memcpy(&width, shape + 16, sizeof width);
+        free(shape);
+    }
+    return width;
+}
+
 static int lists_files(void *connection, const uint8_t *event)
 {
     if(!(read32(event + 16) & 1)) {
@@ -532,12 +558,233 @@ static int lists_files(void *connection, const uint8_t *event)
     return any;
 }
 
+// Dragging out. The window the pointer is on and which version of this it speaks, whether it wants the files, and whether it
+// still has to answer about the last place, with a newer one if there's one by now.
+static uint32_t target, target_version, x_time;
+static int accepts, unanswered, x_let_go;
+static uint32_t next_place;
+static int has_next;
+
+static void tell_window(void *connection, uint32_t to, uint32_t type, uint32_t a, uint32_t b, uint32_t c, uint32_t d)
+{
+    const uint32_t before = other;
+    other                 = to;
+    tell_other(connection, type, a, b, c, d);
+    other = before;
+}
+
+// Which version of dragging a window speaks, or 0.
+static uint32_t speaks(void *connection, uint32_t id)
+{
+    uint32_t version = 0;
+    void *r          = xcb_get_property_reply(connection, xcb_get_property(connection, 0, id, atoms[AWARE], 0, 0, 1), NULL);
+    if(r) {
+        if(xcb_get_property_value_length(r) >= 4) {
+            version = read32(xcb_get_property_value(r));
+        }
+        free(r);
+    }
+    return version > 5 ? 5 : version;
+}
+
+// The window at a place on the screen that things can be dropped on.
+static uint32_t window_at(void *connection, int16_t x, int16_t y, uint32_t *version)
+{
+    uint32_t at = root;
+    for(int depth = 0; depth < 32; ++depth) {
+        uint8_t *r = xcb_translate_coordinates_reply(connection, xcb_translate_coordinates(connection, root, at, x, y), NULL);
+        if(!r) {
+            return 0;
+        }
+        const uint32_t child = read32(r + 8);
+        free(r);
+        if(!child || child == at) {
+            return 0;
+        }
+        at       = child;
+        *version = speaks(connection, at);
+        if(*version >= 3) {
+            return at;
+        }
+    }
+    return 0;
+}
+
+static void end_carry(void)
+{
+    if(x_carrying) {
+        x_carrying = 0;
+        target     = 0;
+        own_over   = 0;
+        fy_wake();
+    }
+}
+
+static void tell_place(void *connection)
+{
+    tell_window(connection, target, atoms[POSITION], 0, next_place, x_time, atoms[COPY]);
+    unanswered = 1;
+    has_next   = 0;
+}
+
+static int32_t x_carry(const uint8_t *text, uint64_t len)
+{
+    if(!x_connection || !atoms[SELECTION] || !xcb_set_selection_owner || x_carrying) {
+        return 0;
+    }
+    x_time = fy_pressed_x();
+    find_place(x_connection);
+    free(carried);
+    carried = strndup((const char *)text, len);
+    if(!carried) {
+        return 0;
+    }
+    xcb_set_selection_owner(x_connection, our_window, atoms[SELECTION], x_time);
+    xcb_flush(x_connection);
+    fy_let_go();
+    x_carrying = 1;
+    target = target_version = 0;
+    accepts = unanswered = has_next = x_let_go = 0;
+    return 1;
+}
+
+static void drop_or_leave(void *connection)
+{
+    if(target && accepts) {
+        tell_window(connection, target, atoms[DROP], 0, x_time, 0, 0);
+    }
+    else if(target) {
+        tell_window(connection, target, atoms[LEAVE], 0, 0, 0, 0);
+    }
+    end_carry();
+}
+
+// The pointer moves while files are dragged out of here. Gives 1 if the window shouldn't hear of it.
+static int carry_moves(void *connection, const uint8_t *event)
+{
+    x_time = read32(event + 4);
+    int16_t at[2];
+    memcpy(at, event + 20, sizeof at);
+    uint32_t version   = 0;
+    const uint32_t now = window_at(connection, at[0], at[1], &version);
+    if(now != target) {
+        if(target && target != our_window) {
+            tell_window(connection, target, atoms[LEAVE], 0, 0, 0, 0);
+        }
+        target         = now;
+        target_version = version;
+        accepts = unanswered = has_next = 0;
+        if(target && target != our_window) {
+            tell_window(connection, target, atoms[ENTER], version << 24, atoms[LIST], 0, 0);
+        }
+        const int own = target == our_window;
+        if(own != own_over) {
+            over = own_over = own;
+            fy_wake();
+        }
+    }
+    if(target == our_window) {
+        return 0;
+    }
+    if(target) {
+        next_place = (uint32_t)(uint16_t)at[0] << 16 | (uint16_t)at[1];
+        if(unanswered) {
+            has_next = 1;
+        }
+        else {
+            tell_place(connection);
+        }
+    }
+    return 1;
+}
+
+// Gives what's dragged to who asks for it.
+static void give_selection(void *connection, const uint8_t *event)
+{
+    const uint32_t who = read32(event + 12), kind = read32(event + 20);
+    uint32_t where = read32(event + 24);
+    if(!where) {
+        where = kind;
+    }
+    if(kind == atoms[TARGETS]) {
+        xcb_change_property(connection, 0, who, where, 4, 32, 1, &atoms[LIST]);
+    }
+    else if(kind == atoms[LIST] && carried) {
+        const size_t len = strlen(carried);
+        // One request only holds so much.
+        for(size_t at = 0; at < len || at == 0; at += 1 << 16) {
+            const size_t part = len - at < 1 << 16 ? len - at : 1 << 16;
+            xcb_change_property(connection, at ? 2 : 0, who, where, kind, 8, (uint32_t)part, carried + at);
+        }
+    }
+    else {
+        where = 0;
+    }
+    uint8_t answer[32]     = {31};
+    const uint32_t rest[5] = {read32(event + 4), who, read32(event + 16), kind, where};
+    memcpy(answer + 4, rest, sizeof rest);
+    xcb_send_event(connection, 0, who, 0, (const char *)answer);
+    xcb_flush(connection);
+}
+
+// What matters while files are dragged out. Gives 1 if the window shouldn't hear of it.
+static int carry_event(void *connection, const uint8_t *event)
+{
+    const uint8_t type = event[0] & 0x7f;
+    if(type == 30 && read32(event + 16) == atoms[SELECTION]) {
+        give_selection(connection, event);
+        return 1;
+    }
+    if(!x_carrying) {
+        return 0;
+    }
+    if(type == 6) {
+        return x_let_go || carry_moves(connection, event);
+    }
+    if(type == 5 && event[1] == 1) {
+        x_time = read32(event + 4);
+        if(target == our_window) {
+            // It's from here, so there's nothing to ask for.
+            keep(strdup(carried), strlen(carried));
+            over = 0;
+            end_carry();
+        }
+        else if(unanswered) {
+            x_let_go = 1;
+        }
+        else {
+            drop_or_leave(connection);
+        }
+        return 0;
+    }
+    if(type == 33 && event[1] == 32 && read32(event + 8) == atoms[STATUS]) {
+        if(read32(event + 12) == target) {
+            accepts    = read32(event + 16) & 1;
+            unanswered = 0;
+            if(x_let_go) {
+                drop_or_leave(connection);
+            }
+            else if(has_next) {
+                tell_place(connection);
+            }
+        }
+        return 1;
+    }
+    return 0;
+}
+
 // Looks at an event before the window does. Gives 1 if it's not for that, and 2 if it was made into a move of the pointer.
 int fy_drops_event(void *connection, uint8_t *event)
 {
     const uint8_t type = event[0] & 0x7f;
     if(!our_window || !atoms[ENTER]) {
         return 0;
+    }
+    if(carry_event(connection, event)) {
+        return 1;
+    }
+    if(type == 33 && event[1] == 32 && (read32(event + 8) == atoms[FINISHED] || read32(event + 8) == atoms[STATUS])) {
+        return 1;
     }
     if(type == 31 && read32(event + 12) == atoms[SELECTION]) {
         void *r = xcb_get_property_reply(connection, xcb_get_property(connection, 1, our_window, atoms[HERE], 0, 0, MOST / 4), NULL);

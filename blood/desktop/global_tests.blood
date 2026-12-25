@@ -87,3 +87,13 @@ test "values of any type can be skipped" {
     r.skip("yvv(sa(iiay)ss)")
     assert r.text() == "end" && !r.broken
 }
+
+test "keys on X are asked for and heard line by line" {
+    assert keys_text([Anywhere { id: "play", about: "Play", keys: "CTRL+F5" }, Anywhere { id: "louder", about: "", repeats: true, keys: "F6" }]) == "play\tCTRL+F5\t0\nlouder\tF6\t1"
+    let keys: Vec<(str, str)> = []
+    let taken: Vec<str> = []
+    // The answer can come in parts.
+    assert heard_keys("has\tplay\tCTRL+F5\ntaken\tlouder\tF6\n", mut keys, mut taken).is_empty()
+    let asks = heard_keys("done\ndo\tplay\n", mut keys, mut taken)
+    assert asks.len() == 2 && (if asks[0] is .AnywhereIs { keys: had, missing } { had.len() == 1 && missing.contains("F6") } else { false }) && (if asks[1] is .Do { id } { id == "play" } else { false })
+}
