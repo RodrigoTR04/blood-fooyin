@@ -33,7 +33,6 @@ pub enum ScrobbleJob {
     Wait { seconds: u64 }
     /// Opens the page of a service where the user can allow the player in, and later sees whether they did.
     Login { service: str }
-    Finish { service: str }
     /// Finds out whose a ListenBrainz token is, and uses it if it's anyone's.
     Check { account: Account }
     /// Finds out whether a server knows the user, and then uses it instead of the service `was` if it's to be saved.
@@ -61,7 +60,14 @@ priv struct Health {
     after: i64 = 0
     /// What was sent last had something wrong in it.
     token: str = ""
+    /// When to look next whether the user has allowed the player in, and until when.
+    looks: i64 = 0
+    until: i64 = 0
 }
+
+/// How often that's looked at, and for how long, in milliseconds.
+priv const LOOK_EVERY: i64 = 3000
+priv const LOOK_FOR: i64 = 600_000
 
 pub fn service_name(service: str) -> str { if service == "lastfm" { "Last.fm" } else if service == "librefm" { "Libre.fm" } else if service.starts_with(OWN_SERVICE) { service[OWN_SERVICE.len()..].clone() } else { "ListenBrainz" } }
 
@@ -196,6 +202,7 @@ pub fn run_scrobbler(jobs: std.sync.Channel<ScrobbleJob>, found: std.sync.Channe
                 next = .Some(if next is .Some(n) { std.num.min(n, after) } else { after })
             }
         }
+        for h in health.values_view() { if h.looks > 0 { next = .Some(if next is .Some(n) { std.num.min(n, h.looks) } else { h.looks }) } }
         let job: Option<ScrobbleJob> = .None
         if next is .Some(at) {
             match move jobs.recv_timeout(std.num.clamp(at - now, 1, 60_000).to_u64() * 1_000_000) {
@@ -267,19 +274,11 @@ pub fn run_scrobbler(jobs: std.sync.Channel<ScrobbleJob>, found: std.sync.Channe
                     if start_login(service, server_of(k, service)) is .Some(both) {
                         let h = health.lookup(service) ?? Health {}
                         h.token = both.0.clone()
+                        h.looks = fycore.date.now_ms() + LOOK_EVERY
+                        h.until = h.looks + LOOK_FOR
                         health.insert(service.clone(), h)
                         let _ = found.send(.Open { url: both.1.clone(), service: service.clone() })
                     } else { let _ = found.send(.Note { message: "${service_name(service)} can't be reached" }) }
-                }
-                .Finish { service } => {
-                    let token = if health.lookup(service) is .Some(h) { h.token.clone() } else { "" }
-                    let account: Option<Account> = if token.is_empty() { .None } else { finish_login(service, server_of(k, service), token) }
-                    if account is .Some(a) {
-                        put_account(mut k, a)
-                        health.insert(service.clone(), Health {})
-                        let _ = found.send(.Note { message: "Logged in to ${service_name(service)} as ${a.user}" })
-                        changed = true
-                    } else { let _ = found.send(.Note { message: "${service_name(service)} hasn't let the player in yet. Allow it on the page that opened first" }) }
                 }
                 .Test { account, was, save: saves } => {
                     let who = token_owner(account)
@@ -313,6 +312,19 @@ pub fn run_scrobbler(jobs: std.sync.Channel<ScrobbleJob>, found: std.sync.Channe
                 }
             }
         }
+        // Whoever logs in only has to allow it on the page.
+        if open && !quitting { for service in ["lastfm", "librefm"] {
+            let h = health.lookup(service) ?? Health {}
+            if h.looks == 0 || fycore.date.now_ms() < h.looks { continue }
+            h.looks = if fycore.date.now_ms() < h.until { fycore.date.now_ms() + LOOK_EVERY } else { 0 }
+            if finish_login(service, server_of(k, service), h.token) is .Some(a) {
+                put_account(mut k, a)
+                h = Health {}
+                let _ = found.send(.Note { message: "Logged in to ${service_name(service)} as ${a.user}" })
+                changed = true
+            }
+            health.insert(service.clone(), h)
+        } }
         if open && !quitting {
             for at in 0..k.accounts.len() {
                 let service = k.accounts[at].service.clone()

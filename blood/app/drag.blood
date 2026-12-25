@@ -115,8 +115,10 @@ pub fn Player.update_drag(mut p: Player, msg: DragMsg, mut out: Vec<fyaudio.Comm
             if !p.drag.held || p.drag.on || (p.selected.len() == 0 && !p.drag.brings) { return }
             if std.f32.abs(x - p.drag.from.0) < DRAG_FROM && std.f32.abs(y - p.drag.from.1) < DRAG_FROM { return }
             if p.drag.brings {
-                take_all(mut p)
-                p.drag.brought = selected_tracks(p)
+                if p.drag.brought.is_empty() {
+                    take_all(mut p)
+                    p.drag.brought = selected_tracks(p)
+                }
                 p.drag.alone_there = .None
                 if p.drag.brought.is_empty() { return }
             }
@@ -129,6 +131,8 @@ pub fn Player.update_drag(mut p: Player, msg: DragMsg, mut out: Vec<fyaudio.Comm
         }
         .Release => {
             p.drag.held = false
+            // The row is told that the button was let go as soon as it drags something.
+            if !p.drag.on { p.drag.brought = [] }
             p.drag.band = .None
             if std.mem.take(mut p.drag.alone_there) is .Some(x) { p.update(.Filter(.Choose { filter: x.0, row: x.1, toggle: false, extend: false }), mut out, mut jobs) }
             if std.mem.take(mut p.drag.edits) is .Some(n) {

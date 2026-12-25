@@ -9,12 +9,6 @@ lists that were used for that.
 
 ## 1. Anything that loses or hides music or data
 
-### 12. Tag reading and writing that differs: text, ratings, counts
-- C++: APE tag schemes for MP3 (ID3v2+ID3v1 default, ID3v2, APE+ID3v1, APE); ID3v2.3 values split on ";" by a switch (default on); a preferred fallback encoding (auto or Windows-1251); choosable tag names for text ratings and counts (FMPS_RATING/RATING, FMPS_PLAYCOUNT/PLAYCOUNT by default); a POPM owner kept on rewrite; Opus header modes track, album (default), leave null (src/core/engine/input/taglibparser.cpp, ratingtagpolicy.cpp, tagpolicy.cpp).
-- Port: APE and ID3 schemes, with those that are there changed together, the fallback encoding and guessing the usual ones, splitting ID3v2.3 values, names of rating and count tags and whose POPM it is can be chosen (blood/app/advanced.blood, blood/audio/ape.blood, blood/audio/encoding.blood).
-- Build: Timed ID3 titles in streams.
-- Depends on: Nothing.
-
 ## 2. Noticed at once
 
 ### 18. Toolbars
@@ -31,12 +25,6 @@ lists that were used for that.
 
 ## 3. Noticed in regular use
 
-### 30. Filter columns and saved library filters
-- C++: A column manager with presets, several filter groups, click actions and a playlist following the choice, a track viewer part, appearance options; saved library filters that narrow every view and can be combined (src/gui/filters, src/core/library/musiclibrary.cpp:32).
-- Port: Filter columns with presets, looks, groups that open below, click actions, results in a playlist, groups of filters and a list of what they've left (blood/app/filters.blood, blood/app/editing.blood, blood/app/track_viewer.blood); kept searches as tabs or in a box, which narrow every view (blood/app/searches.blood).
-- Build: A window for all columns at once; own columns in the track viewer.
-- Depends on: Nothing.
-
 ### 46. Fonts, appearance and adaptive colours of themes
 - C++: Font choosers, separate presets for fonts and appearance, an appearance editor for every control type (about 40 pages of shapes, borders, gradients, animation), Qt styles, light/dark detection (src/gui/theme/editor/themeappearancedialog.cpp:80, src/gui/settings/guithemespage.cpp).
 - Port: Every colour the window has can be mixed, kept as a theme and saved as .fyt (blood/app/paint.blood), or be the desktop's; fonts are chosen in a window for that (blood/app/font_page.blood) and come with theme files. The appearance in theme files is read but not used.
@@ -50,12 +38,6 @@ lists that were used for that.
 - Depends on: Nothing.
 
 ## 4. Noticed by some users
-
-### 59. projectM
-- C++: Chosen preset categories, several preset folders, recursion switch, frame rate (60), mesh width and height, own window and visual-only full screen, random preset now (src/plugins/projectm/).
-- Port: The same settings: several folders, categories, frame rate, mesh, cuts, random and full screen, in a window of its own too (blood/app/scenes.blood).
-- Build: Kept presets by category.
-- Depends on: Multi-window.
 
 ### 62. Script editor and reference
 - C++: Highlighting with own colours, completion, function hints, parse tree, line numbers, open from any script field; the reference also lists formatting tags, operators, quoted text (src/gui/scripting/scripteditor.cpp).
@@ -73,18 +55,6 @@ lists that were used for that.
 - C++: Proxy mode, type, host, port, authentication; read-ahead 2048 kB, decoded buffer 6000 ms, prebuffer, open timeout 8000 ms (1000-120000); HLS variant by bandwidth; cancellation (src/gui/settings/networkpage.cpp:41, src/core/network/).
 - Port: Stations are read ahead in a thread of their own, with the C++ version's times and sizes (blood/audio/feed.blood). A proxy over HTTP or SOCKS5 is used for everything that's asked for, and one over HTTP for stations (blood/online/proxy.blood).
 - Build: Stations through SOCKS5, which FFmpeg can't do.
-- Depends on: Nothing.
-
-### 69. Scrobbling
-- C++: Any number of named ListenBrainz servers with test button, delay 0-600 s, album artist as a script, per-service loves, import plays and loves including removals, browser callback login, pending entries keep radio flag (src/plugins/scrobbler/).
-- Port: Accounts and any number of own servers, tried before they're kept, with loves and plays chosen for each (blood/app/services_page.blood). Logging in is confirmed with "I've allowed it".
-- Build: Logging in without that button.
-- Depends on: Nothing.
-
-### 72. Audio CD
-- C++: Refuses mixed-mode discs with a message, drive-in-use reservation, padded frame and corrected/failed read counts, read-speed support message, AccurateRip check while copying with database checksums, editing all fields, reporting (src/plugins/cdda/).
-- Port: Play, add, copy, look up names, compare, read offset, secure mode, speed (blood/app/cds.blood).
-- Build: How often reading was corrected or failed, and messages for that.
 - Depends on: Nothing.
 
 ## 5. Rarely noticed, or out of scope

@@ -1,7 +1,9 @@
-/// The part with the tracks that a group of filters has left, as a list of its own.
+/// The part with the tracks that a group of filters has left, as a list of its own with its own columns and selection.
 namespace fooyin
 
 priv const VIEWER_ROW: f32 = 24.0
+/// What it shows unless something else is chosen in its header.
+priv const VIEWER_COLUMNS: str = "Artist/Album 38 = $$join( - ,%albumartist%,%album%) | Track 8r = [%disc%.]$$num(%track%,2) | Title 38 = %title% | Duration 10r = %duration%"
 
 /// The group that a viewer follows: its own, or that of the first filter if there's none of that name.
 priv fn Player.viewer_group(p: Player, at: u64) -> str {
@@ -14,43 +16,145 @@ priv fn Player.viewer_group(p: Player, at: u64) -> str {
 /// What it shows, by the places in the library. It's empty as long as nothing is chosen in the filters.
 pub fn Player.viewer_rows(p: Player, at: u64) -> Vec<u64> { p.filters.found.lookup(p.viewer_group(at)) ?? [] }
 
+/// Its columns as they're written.
+fn Player.viewer_text(p: Player, at: u64) -> str {
+    let .Some(l) = p.free.layout else { return VIEWER_COLUMNS.clone() }
+    if at >= l.nodes.len() { return VIEWER_COLUMNS.clone() }
+    let own = l.nodes[at].text_of("ColumnText")
+    if !own.is_empty() { return own }
+    let theirs = columns_of_node(l.nodes[at])
+    if theirs.is_empty() { VIEWER_COLUMNS.clone() } else { theirs }
+}
+
 fn Player.fit_viewer(mut p: Player, at: u64, room: f32) {
+    let text = p.viewer_text(at)
+    if text != p.free.viewer_told {
+        p.free.viewer_told = text.clone()
+        provide { std.sys.Clock.Fixed } { if move parse_columns(text) is .Ok(all) { p.free.viewer_columns = move all } }
+    }
     let count = p.viewer_rows(at).len()
     let high = std.num.max(room - HEADER_HEIGHT, VIEWER_ROW)
     if p.free.viewer.view == ui.engine.height_units(high) && p.free.viewer.rows.len() == count { return }
     p.free.viewer = filter_view(count, high, p.free.viewer.offset(), VIEWER_ROW)
 }
 
+pub enum ViewerMsg {
+    /// Selects the row at this place, or plays from it when it's pressed twice.
+    Press { part: u64, row: u64, toggle: bool, extend: bool, x: f32, y: f32 }
+    Play { part: u64, row: u64 }
+    /// Shows one of `READY_COLUMNS` or takes it out.
+    Column { part: u64, n: u64 }
+    Usual(u64)
+}
+
+fn Player.update_viewer(mut p: Player, msg: ViewerMsg, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+    match msg {
+        .Press { part, row, toggle, extend, x, y } => {
+            let rows = p.viewer_rows(part)
+            if row >= rows.len() { return }
+            let id = p.lists[0].entries[rows[row]].id
+            // One of several that are selected may be about to be dragged with the others.
+            let there = p.free.viewed.contains(id) && !toggle && !extend
+            if extend {
+                let (from, to) = (std.num.min(p.free.viewer_from, row), std.num.max(p.free.viewer_from, row))
+                p.free.viewed = Set.new()
+                for i in from..std.num.min(to + 1, rows.len()) { let _ = p.free.viewed.insert(p.lists[0].entries[rows[i]].id) }
+            } else if toggle {
+                if !p.free.viewed.remove(id) { let _ = p.free.viewed.insert(id) }
+            } else if !there {
+                p.free.viewed = Set.new()
+                let _ = p.free.viewed.insert(id)
+            }
+            if !extend { p.free.viewer_from = row }
+            p.picked = [p.lists[0].entries[i].track.clone() for i in rows if p.free.viewed.contains(p.lists[0].entries[i].id)]
+            p.selected = Set.new()
+            p.drag = Drag { from: (x, y), held: !toggle && !extend, brings: true, brought: p.picked.clone() }
+        }
+        .Play { part, row } => p.play_aside(p.viewer_rows(part), row, false, mut out)
+        .Column { part, n } => {
+            if n >= READY_COLUMNS.len() { return }
+            let c = READY_COLUMNS[n]
+            let all = split_columns(p.viewer_text(part))
+            let kept: Vec<str> = [x.clone() for x in all if !fycore.text.trimmed(x).ends_with("= ${c.1}")]
+            if kept.len() == all.len() { kept.push(" ${c.0} ${c.2 * 2} = ${c.1} ") }
+            if kept.is_empty() { return }
+            p.set_viewer(part, std.text.join([fycore.text.trimmed(x) for x in kept], " | "), mut out)
+        }
+        .Usual(part) => p.set_viewer(part, "", mut out)
+    }
+}
+
+priv fn Player.set_viewer(mut p: Player, part: u64, text: str, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+    let was = p.free.chosen
+    p.free.chosen = part
+    p.change_layout({ mut l, at =>
+        l.nodes[at].set_text("ColumnText", text)
+        at
+    })
+    p.free.chosen = was
+    let _ = out
+}
+
+/// The menu of its header.
+fn viewer_items(p: Player, part: u64) -> Vec<MenuItem> {
+    let now = split_columns(p.viewer_text(part))
+    let out: Vec<MenuItem> = []
+    for i in 0..READY_COLUMNS.len() {
+        let on = false
+        for x in now { if fycore.text.trimmed(x).ends_with("= ${READY_COLUMNS[i].1}") { on = true } }
+        out.push(entry(p.look.say(READY_COLUMNS[i].0), .Viewer(.Column { part, n: i })).boxed(on))
+    }
+    [worded_group(p, "Columns", out), worded(p, "Reset columns to default", .Viewer(.Usual(part)))]
+}
+
 fn draw_track_viewer(p: Player, mut v: ui.View<Msg>, at: u64, width: f32) {
     let l = p.look
     let c = l.colours.clone()
     let rows = p.viewer_rows(at)
-    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
-    let quiet = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
-    let lit = v.style(ui.Style { color: .Some(c.accent), font: ui.Font { face: ui.FACE_SEMIBOLD }, clip_children: true })
+    let columns = p.free.viewer_columns
     let bar = has_more(p.free.viewer)
     let inner = if bar { width - SCROLLBAR } else { width }
-    let title = if rows.is_empty() { l.say("Tracks") } else { l.fill("%1 track(s)", ["${rows.len()}"]) }
-    draw_heads_row(p, mut v, [HeadCell { name: title, width }]) { _ => Option<Msg>.None }
-    let plain = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(c.bg, c.accent, 0.13)), pad: ui.Insets.xy(6.0, 0.0) })
-    let other = v.style(ui.Style { bg: .Some(l.other), hover_bg: .Some(ui.Color.over_srgb(c.bg, c.accent, 0.13)), pad: ui.Insets.xy(6.0, 0.0) })
-    let room = std.num.max(inner - 12.0 - 34.0 - 56.0 - 16.0, 40.0)
+    let total: f32 = 0.0
+    for x in columns { total += x.width }
+    let widths: Vec<f32> = [inner * x.width / std.num.max(total, 0.1) for x in columns]
+    let cells: Vec<HeadCell> = [HeadCell { name: l.say(columns[i].name), width: widths[i] + if i + 1 == columns.len() { width - inner } else { 0.0 } } for i in 0..columns.len()]
+    draw_heads_row(p, mut v, cells) { _ => Option<Msg>.None }
+    opens_menu(mut v, .ViewerHead { part: at })
+    let plain = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(c.bg, c.accent, 0.13)) })
+    let other = v.style(ui.Style { bg: .Some(l.other), hover_bg: .Some(ui.Color.over_srgb(c.bg, c.accent, 0.13)) })
+    let chosen = v.style(ui.Style { bg: .Some(l.chosen) })
     let now = if p.playing is .Some(x) { x.track.key() } else { "" }
     let shown = p.free.viewer.shown()
+    let sides: [ui.TextAlign; 3] = [.Left, .Center, .Right]
+    let styles: Vec<ui.StyleId> = []
+    for ink in [(c.text, false), (c.accent, true), (l.on_accent, false)] { for side in sides { styles.push(v.style(ui.Style { color: .Some(ink.0), font: ui.Font { face: if ink.1 { ui.FACE_SEMIBOLD } else { 0u8 } }, text_align: .Some(side), clip_children: true, pad: ui.Insets { left: 5.0, top: 0.0, right: 6.0, bottom: 0.0 } })) } }
+    let cx = p.context()
+    let held = p.drag.held
+    let dragging = p.drag.on
     v.row("across", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         v.list("rows", ui.Box { w: .Fixed { pt: inner }, h: .Fill }, shown) { mut v =>
             for i in shown.first..std.num.min(shown.end, rows.len()) {
                 if rows[i] >= p.lists[0].entries.len() { continue }
                 let e = p.lists[0].entries[rows[i]].clone()
-                let ink = if e.track.key() == now { lit } else { text }
-                let id = e.id
-                v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: VIEWER_ROW }, gap: 8.0, align: .Center, style: if i % 2 == 1 { other } else { plain } }) { mut v =>
-                    v.text_box("number", e.track.track_number, .Fixed { pt: 34.0 }, .Fixed { pt: 20.0 }, quiet)
-                    v.text_box("title", e.track.display_title(), .Fixed { pt: room * 0.55 }, .Fixed { pt: 20.0 }, ink)
-                    v.text_box("artist", e.track.artist(), .Fixed { pt: room * 0.45 }, .Fixed { pt: 20.0 }, quiet)
-                    v.text_box("length", fycore.format_duration(e.track.duration_ms), .Fixed { pt: 56.0 }, .Fixed { pt: 20.0 }, quiet)
+                let picked = p.free.viewed.contains(e.id)
+                let ink: u64 = if picked { 2 } else if e.track.key() == now { 1 } else { 0 }
+                v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: VIEWER_ROW }, align: .Center, style: if picked { chosen } else if i % 2 == 1 { other } else { plain } }) { mut v =>
+                    for n in 0..columns.len() {
+                        let side: u64 = match columns[n].side { .Left => 0, .Middle => 1, .Right => 2 }
+                        v.text_box("cell-$n", without_marks(columns[n].script.evaluate(e.track, cx).replace(fycore.script.SEPARATOR, ", ")), .Fixed { pt: widths[n] }, .Fixed { pt: 20.0 }, styles[ink * 3 + side])
+                    }
                 }
-                v.on_input { move e => match e.kind { .Down { button, clicks } if button is .Left && clicks == 2 => ui.Reply.Send(Msg.Free(.PlayViewed(id))), _ => .Pass } }
+                v.on_input { move e => match e.kind {
+                    .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Viewed { part: at, row: i }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
+                    .Down { button, clicks } if button is .Left => {
+                        let toggle = e.mods.cmd || e.mods.ctrl
+                        if clicks == 2 && !toggle && !e.mods.shift { return ui.Reply.Send(Msg.Viewer(.Play { part: at, row: i })) }
+                        ui.Reply.Send(Msg.Viewer(.Press { part: at, row: i, toggle, extend: e.mods.shift, x: e.rect.x + e.x, y: e.rect.y + e.y }))
+                    }
+                    .Move if held && !dragging => ui.Reply.Send(Msg.Drag(.Move { x: e.rect.x + e.x, y: e.rect.y + e.y }))
+                    .Up { button } if button is .Left && held => ui.Reply.Send(Msg.Drag(.Release))
+                    _ => .Pass
+                } }
             }
         }
         if bar { draw_scrollbar(mut v, p.look, p.free.viewer, .Viewer) }

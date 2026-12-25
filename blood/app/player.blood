@@ -19,6 +19,8 @@ pub enum Msg {
     /// Sent several times a second to follow the other threads.
     Tick
     Edge(EdgeMsg)
+    Viewer(ViewerMsg)
+    FilterColumns(FilterColumnsMsg)
     /// A part that's there more than once is used from now on.
     TakeTurn { part: str, at: u64 }
     StopWriting
@@ -590,6 +592,7 @@ pub struct Player {
     pub picker: Option<Picker> = .None
     pub drag: Drag = Drag {}
     pub edges: Edges = Edges {}
+    pub filter_columns: FilterColumnsPage = FilterColumnsPage {}
     pub again: Again = Again {}
     /// Which effect the page for the sound shows, or 0 for the first ones.
     pub sound_copy: u64 = 0
@@ -2236,6 +2239,8 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .Songs(m) => p.update_songs(m, mut out, mut jobs)
         .Edge(m) => p.update_edges(m)
+        .Viewer(m) => p.update_viewer(m, mut out)
+        .FilterColumns(m) => p.update_filter_columns(m, mut out)
         .TakeTurn { part, at } => p.take_turn(part, at)
         .StopWriting => {
             p.writing.stopping = true
@@ -2264,6 +2269,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.messages.open = false
             p.scripts.open = false
             p.columns_page.open = false
+            p.filter_columns.open = false
             p.gain_open = false
             p.songs_open = false
             p.scenes.open = false
@@ -2293,6 +2299,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.messages.open = false
             p.scripts.open = false
             p.columns_page.open = false
+            p.filter_columns.open = false
             p.auto_page.open = false
             if move p.update_gain(m, mut jobs) is .Some(r) { p.to_measure = .Some(move r) }
         }

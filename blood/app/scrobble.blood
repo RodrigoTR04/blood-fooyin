@@ -75,7 +75,6 @@ pub enum ScrobbleMsg {
     /// Turns a service on or off.
     Toggle(str)
     Login(str)
-    Finish(str)
     Logout(str)
     Token(str)
     Server(str)
@@ -209,7 +208,6 @@ pub fn Player.update_scrobble(mut p: Player, msg: ScrobbleMsg) {
             p.message = p.look.fill("Opening %1…", ["${fyonline.service_name(service)}"])
             p.scrobble.to_do.push(.Login { service: service.clone() })
         }
-        .Finish(service) => p.scrobble.to_do.push(.Finish { service: service.clone() })
         .Logout(service) => {
             p.scrobble.accounts = [a.clone() for a in p.scrobble.accounts if a.service != service]
             p.scrobble.to_do.push(.Use { accounts: p.scrobble.accounts.clone() })
@@ -261,7 +259,7 @@ pub fn Player.scrobbler_said(mut p: Player, all: Vec<fyonline.ScrobbleFound>) {
             .Open { url, service } => {
                 p.scrobble.login = service.clone()
                 p.scrobble.url = url.clone()
-                p.message = p.look.say("Allow the player in on the page that opens, then come back here")
+                p.message = p.look.say("Allow the player in on the page that opens")
             }
             .Note { message } => { p.message = message.clone() }
             .Tested { good, message, saved } => {
@@ -312,7 +310,6 @@ pub fn draw_scrobble(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
                     button(mut v, p.look, "use-token", p.look.say("Connect"), main, .Scrobble(.UseToken))
                 }
                 if service != "listenbrainz" {
-                    if s.login == service { button(mut v, p.look, "finish", p.look.say("I've allowed it"), main, .Scrobble(.Finish(service.clone()))) }
                     if account is .None || s.login == service { button(mut v, p.look, "login", if s.login == service { p.look.say("Open the page again") } else { p.look.say("Log in") }, small, .Scrobble(.Login(service.clone()))) }
                 }
             }

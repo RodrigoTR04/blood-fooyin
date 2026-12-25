@@ -196,13 +196,17 @@ priv fn DiscPlayer.sectors(s: DiscPlayer, first: u64, count: u64, to: u64) -> bo
     if count_at(s.room, 3) != first + 1 { let _ = Songs.careful_seek(s.careful, first.to_i32(), 0) }
     keep_count(s.room, 3, 0)
     for i in 0..count {
-        let one = Songs.careful_read(s.careful, 0, if s.style.care == .Most { TRIES_MOST } else { TRIES_USUAL })
+        let one = Songs.careful_read(s.careful, Songs.careful_teller(), if s.style.care == .Most { TRIES_MOST } else { TRIES_USUAL })
         if one == 0 { return false }
         let _ = Songs.copy_block(to + i * fycore.disc.SECTOR_BYTES, one, fycore.disc.SECTOR_BYTES)
     }
     keep_count(s.room, 3, first + count + 1)
     true
 }
+
+/// What went wrong on this thread while CDs were read carefully, since this was last asked: how often what was read had to be
+/// corrected, how often reading failed, and how many places were given up on.
+pub fn careful_troubles() -> (u64, u64, u64) needs { Songs } { (Songs.careful_count(0), Songs.careful_count(1), Songs.careful_count(2)) }
 
 /// Reads on from frame `at`, which has to be in a track with music. Gives whether there's anything.
 priv fn DiscPlayer.fill(s: DiscPlayer, at: u64) -> bool needs { Ffmpeg, Songs, std.Unsafe } {

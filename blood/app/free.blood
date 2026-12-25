@@ -89,7 +89,6 @@ pub enum FreeMsg {
     ScrollQueue(f32)
     /// Moves the list of what filters have left, and plays one of its tracks.
     ScrollViewer(f32)
-    PlayViewed(u64)
     PlayQueued(u64)
     Unqueue(u64)
     /// Dragging one of the queue to another place in it.
@@ -173,6 +172,11 @@ pub struct FreePage {
     pub queue: ui.VList
     /// The list of what the filters have left.
     pub viewer: ui.VList
+    /// Its columns and what they were read from, the entries that are selected in it, and the row that a run of them starts at.
+    pub viewer_columns: Vec<Column> = []
+    viewer_told: str = ""
+    pub viewed: Set<u64> = Set.new()
+    viewer_from: u64 = 0
     /// The one that the queue was scrolled to, and the one that's held there.
     priv queue_at: u64 = 0
     priv held_queued: Option<(u64, f32)> = .None
@@ -358,30 +362,32 @@ priv const COLUMN_NUMBERS: [(u64, str); 23] = [
 
 /// The columns of the layout's list as they're written here, such as from `8:132|0:2|1`, or nothing if it has none.
 pub fn layout_columns(l: fycore.layout.Layout) -> str {
-    for n in l.nodes {
-        if n.widget != "Playlist" { continue }
-        let text = n.text_of("Columns")
-        if text.is_empty() { return "" }
-        let one: Vec<ColumnDraft> = []
-        for x in text.split("|") {
-            let parts = x.split(":")
-            let id = fycore.leading_number(parts[0])
-            let flags = if parts.len() > 1 { fycore.leading_number(parts[1]) } else { 1 }
-            for c in COLUMN_NUMBERS { if c.0 == id { for r in READY_COLUMNS { if r.0 == c.1 {
-                one.push(ColumnDraft { name: r.0.clone(), script: r.1.clone(), width: if r.0 == "Title" { 38 } else { std.num.max(r.2 * 2, 6) }, side: if flags & 2 != 0 { .Right } else if flags & 4 != 0 { .Middle } else { .Left } })
-            } } } }
-        }
-        let order = fycore.layout.read_header(n.text_of("HeaderState"))
-        if order.len() != one.len() { return columns_text(one) }
-        let out: Vec<ColumnDraft> = []
-        for x in order {
-            let c = one[x.0].clone()
-            if x.1 > 0.0 { c.width = std.num.clamp((x.1 * 100.0 + 0.5).to_u64(), 1, 100) }
-            out.push(c)
-        }
-        return columns_text(out)
-    }
+    for n in l.nodes { if n.widget == "Playlist" { return columns_of_node(n) } }
     ""
+}
+
+/// The same for one part.
+fn columns_of_node(n: fycore.layout.Node) -> str {
+    let text = n.text_of("Columns")
+    if text.is_empty() { return "" }
+    let one: Vec<ColumnDraft> = []
+    for x in text.split("|") {
+        let parts = x.split(":")
+        let id = fycore.leading_number(parts[0])
+        let flags = if parts.len() > 1 { fycore.leading_number(parts[1]) } else { 1 }
+        for c in COLUMN_NUMBERS { if c.0 == id { for r in READY_COLUMNS { if r.0 == c.1 {
+            one.push(ColumnDraft { name: r.0.clone(), script: r.1.clone(), width: if r.0 == "Title" { 38 } else { std.num.max(r.2 * 2, 6) }, side: if flags & 2 != 0 { .Right } else if flags & 4 != 0 { .Middle } else { .Left } })
+        } } } }
+    }
+    let order = fycore.layout.read_header(n.text_of("HeaderState"))
+    if order.len() != one.len() { return columns_text(one) }
+    let out: Vec<ColumnDraft> = []
+    for x in order {
+        let c = one[x.0].clone()
+        if x.1 > 0.0 { c.width = std.num.clamp((x.1 * 100.0 + 0.5).to_u64(), 1, 100) }
+        out.push(c)
+    }
+    columns_text(out)
 }
 
 /// Has the library show what the layout's parts choose in it.
@@ -762,7 +768,6 @@ pub fn Player.update_free(mut p: Player, msg: FreeMsg, mut out: Vec<fyaudio.Comm
         .HoldEdges => { p.free.held = !p.free.held }
         .ScrollQueue(dy) => { let _ = p.free.queue.scroll_by(dy) }
         .ScrollViewer(dy) => { let _ = p.free.viewer.scroll_by(dy) }
-        .PlayViewed(id) => start(mut p, .Entry { list: LIBRARY, entry: id }, mut out)
         .PlayQueued(id) => start(mut p, .Queued { item: id }, mut out)
         .HoldQueued { item, y } => { p.free.held_queued = .Some((item, y)) }
         .OverQueued { item, after, y } => {
@@ -786,7 +791,7 @@ pub fn Player.update_free(mut p: Player, msg: FreeMsg, mut out: Vec<fyaudio.Comm
 }
 
 /// Changes the layout, where the selected part is given and what's selected afterwards comes back.
-priv fn Player.change_layout(mut p: Player, change: |mut fycore.layout.Layout, u64| -> u64) needs { std.sys.Clock } {
+fn Player.change_layout(mut p: Player, change: |mut fycore.layout.Layout, u64| -> u64) needs { std.sys.Clock } {
     let .Some(now) = p.free.layout else { return }
     let l = now.clone()
     if p.free.chosen >= l.nodes.len() { return }

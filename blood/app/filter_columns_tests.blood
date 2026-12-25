@@ -1,0 +1,34 @@
+namespace fooyin
+
+test "columns are chosen in a filter's header and changed for all filters" {
+    let p = with_songs()
+    let _ = doing(mut p, .Filter(.Text("Artist = %artist% | Genre = %<genre>%")))
+    let _ = doing(mut p, .Filter(.Use))
+    let _ = doing(mut p, .Filter(.Toggle))
+    let _ = doing(mut p, .FilterColumns(.Toggle { filter: 0, name: "Date" }))
+    assert std.text.join(p.filters.columns[0].names, ",") == "Artist,Date" && p.filters.columns.len() == 2
+    let _ = doing(mut p, .FilterColumns(.Toggle { filter: 0, name: "Artist" }))
+    // The last one can't be taken out.
+    let _ = doing(mut p, .FilterColumns(.Toggle { filter: 0, name: "Date" }))
+    assert std.text.join(p.filters.columns[0].names, ",") == "Date"
+    // One of the user's own, with an order.
+    let _ = doing(mut p, .FilterColumns(.Open))
+    let n = p.filter_columns.drafts.len()
+    let _ = doing(mut p, .FilterColumns(.Add))
+    let _ = doing(mut p, .FilterColumns(.Type { at: n, what: 0, text: "Letter" }))
+    let _ = doing(mut p, .FilterColumns(.Type { at: n, what: 2, text: "$$left(%artist%,1)" }))
+    let _ = doing(mut p, .FilterColumns(.Type { at: n, what: 3, text: "%artist%" }))
+    let _ = doing(mut p, .FilterColumns(.Done))
+    assert !p.filter_columns.open && p.filter_drafts().len() == n + 1
+    let _ = doing(mut p, .FilterColumns(.Toggle { filter: 1, name: "Letter" }))
+    assert p.filters.text.contains("Genre, Letter = %<genre>% then $$left(%artist%,1) sorted by %artist%")
+    // What changes there changes in the filters.
+    let _ = doing(mut p, .FilterColumns(.Open))
+    let _ = doing(mut p, .FilterColumns(.Type { at: n, what: 2, text: "$$left(%artist%,2)" }))
+    let _ = doing(mut p, .FilterColumns(.Apply))
+    assert p.filters.text.contains("$$left(%artist%,2) sorted by")
+    let _ = doing(mut p, .FilterColumns(.Row(n)))
+    let _ = doing(mut p, .FilterColumns(.Remove))
+    let _ = doing(mut p, .FilterColumns(.Done))
+    assert p.filter_drafts().len() == n
+}

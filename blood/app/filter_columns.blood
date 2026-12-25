@@ -1,0 +1,235 @@
+/// The window with every column that filters can show, which all filters share, and choosing them from a filter's header.
+namespace fooyin
+
+pub struct FilterDraft {
+    pub on: bool = true
+    pub name: str = ""
+    pub part: fycore.filter.Part
+    /// One that comes with the player, which can't be taken out.
+    pub ready: bool = false
+}
+
+pub struct FilterColumnsPage {
+    pub open: bool = false
+    pub drafts: Vec<FilterDraft> = []
+    pub row: Option<u64> = .None
+}
+
+pub enum FilterColumnsMsg {
+    Open
+    Close
+    Row(u64)
+    Switch(u64)
+    /// 0 is the name, and then come the scripts for grouping, showing and ordering.
+    Type { at: u64, what: u64, text: str }
+    Add
+    Remove
+    Apply
+    Done
+    Usual
+    /// Shows one of them in a filter, or takes it out there.
+    Toggle { filter: u64, name: str }
+}
+
+priv const DRAFT_KIND: str = "filter-column"
+
+/// All of them: what comes with the player, unless it's been changed, and the user's own.
+fn Player.filter_drafts(p: Player) -> Vec<FilterDraft> {
+    let out: Vec<FilterDraft> = []
+    let own: Vec<FilterDraft> = []
+    for x in p.presets {
+        if x.kind != DRAFT_KIND { continue }
+        let s = x.text.split("\u{1f}")
+        if s.len() != 4 { continue }
+        own.push(FilterDraft { on: s[0] != "off", name: x.name.clone(), part: fycore.filter.Part { group: s[1].clone(), show: s[2].clone(), sort: s[3].clone() } })
+    }
+    for r in FILTER_PRESETS {
+        let d = FilterDraft { name: r.0.clone(), part: fycore.filter.Part { show: r.1.clone() }, ready: true }
+        for o in own { if o.name == r.0 { d = FilterDraft { ready: true, ..o.clone() } } }
+        out.push(d)
+    }
+    for o in own {
+        let ready = false
+        for r in FILTER_PRESETS { if r.0 == o.name { ready = true } }
+        if !ready { out.push(o.clone()) }
+    }
+    out
+}
+
+/// How a column's scripts are written for a filter.
+priv fn as_written(x: fycore.filter.Part) -> str { "${x.show}${if x.group.is_empty() { "" } else { " grouped by ${x.group}" }}${if x.sort.is_empty() { "" } else { " sorted by ${x.sort}" }}" }
+
+/// The names and scripts that a filter has now.
+priv fn written_parts(text: str) -> (Vec<str>, Vec<str>) {
+    let equals = (try text.find("=")).ok() ?? return ([], [])
+    let name = fycore.text.trimmed(text[..equals])
+    // How wide it is may come after the name.
+    if (try name.rfind(" ")).ok() is .Some(space) { if !(fycore.number.to_int(name[space + 1..]) is .None) { name = fycore.text.trimmed(name[..space]) } }
+    ([fycore.text.trimmed(n) for n in name.split(",")], split_then(text[equals + 1..].clone()))
+}
+
+fn Player.update_filter_columns(mut p: Player, msg: FilterColumnsMsg, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+    let q = p.filter_columns.drafts.len()
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.filter_columns = FilterColumnsPage { open: true, drafts: p.filter_drafts() }
+        }
+        .Close => { p.filter_columns.open = false }
+        .Row(n) => { p.filter_columns.row = .Some(n) }
+        .Switch(n) => { if n < q { p.filter_columns.drafts[n].on = !p.filter_columns.drafts[n].on } }
+        .Type { at, what, text } => {
+            if at >= q { return }
+            let clean = text.replace("\u{1f}", "")
+            match what {
+                0 => { p.filter_columns.drafts[at].name = clean.replace("=", "").replace("|", "").replace(",", "") }
+                1 => { p.filter_columns.drafts[at].part.group = clean }
+                2 => { p.filter_columns.drafts[at].part.show = clean }
+                _ => { p.filter_columns.drafts[at].part.sort = clean }
+            }
+        }
+        .Add => {
+            p.filter_columns.drafts.push(FilterDraft { name: "", part: fycore.filter.Part { show: "" } })
+            p.filter_columns.row = .Some(q)
+        }
+        .Remove => { if p.filter_columns.row is .Some(n) { if n < q && !p.filter_columns.drafts[n].ready {
+            p.filter_columns.drafts = [p.filter_columns.drafts[i].clone() for i in 0..q if i != n]
+            p.filter_columns.row = .None
+        } } }
+        .Usual => {
+            p.presets = [x.clone() for x in p.presets if x.kind != DRAFT_KIND]
+            p.filter_columns.drafts = p.filter_drafts()
+            p.unsaved = true
+        }
+        .Apply | .Done => {
+            let before = p.filter_drafts()
+            p.presets = [x.clone() for x in p.presets if x.kind != DRAFT_KIND]
+            for d in p.filter_columns.drafts.clone() {
+                let name = fycore.text.trimmed(d.name)
+                if name.is_empty() || fycore.text.trimmed(d.part.show).is_empty() { continue }
+                let usual = false
+                for r in FILTER_PRESETS { if r.0 == name && d.on && d.part.show == r.1 && d.part.group.is_empty() && d.part.sort.is_empty() { usual = true } }
+                if !usual { p.presets.push(Preset { kind: DRAFT_KIND, name, text: "${if d.on { "" } else { "off" }}\u{1f}${d.part.group}\u{1f}${d.part.show}\u{1f}${d.part.sort}" }) }
+            }
+            p.unsaved = true
+            // Filters that show one of them follow.
+            for d in p.filter_drafts() { for old in before { if old.name == d.name && as_written(old.part) != as_written(d.part) {
+                for n in 0..p.filters.columns.len() { p.change_filter(n, { mut names, mut scripts => for i in 0..names.len() { if names[i] == d.name && i < scripts.len() { scripts[i] = as_written(d.part) } } }, mut out) }
+            } } }
+            p.filter_columns.drafts = p.filter_drafts()
+            if msg is .Done { p.filter_columns.open = false }
+        }
+        .Toggle { filter, name } => {
+            let part = ""
+            for d in p.filter_drafts() { if d.name == name { part = as_written(d.part) } }
+            if part.is_empty() { return }
+            p.change_filter(filter, { mut names, mut scripts =>
+                let at = names.len()
+                for i in 0..names.len() { if names[i] == name { at = i } }
+                if at == names.len() {
+                    names.push(name.clone())
+                    scripts.push(part.clone())
+                } else if names.len() > 1 {
+                    names = [names[i].clone() for i in 0..names.len() if i != at]
+                    scripts = [scripts[i].clone() for i in 0..scripts.len() if i != at]
+                }
+            }, mut out)
+        }
+    }
+}
+
+/// What a filter shows now, as it's written.
+priv fn Player.filter_written(p: Player, n: u64) -> str {
+    if p.filter_at(n) is .Some(at) { if p.free.layout is .Some(l) { return filter_text(l.nodes[at]) } }
+    let all = split_columns(p.filters.text)
+    if n < all.len() { all[n].clone() } else { "" }
+}
+
+/// Has a filter show other columns.
+priv fn Player.change_filter(mut p: Player, n: u64, change: |mut Vec<str>, mut Vec<str>| -> (), mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+    let before = p.filter_written(n)
+    let (names, scripts) = written_parts(before)
+    if names.is_empty() || names.len() != scripts.len() { return }
+    change(mut names, mut scripts)
+    let text = "${std.text.join(names, ", ")} = ${std.text.join(scripts, " then ")}"
+    if text == before { return }
+    if p.filter_at(n) is .Some(at) {
+        let was = p.free.chosen
+        p.free.chosen = at
+        p.update_free(.Column(text), mut out)
+        p.free.chosen = was
+        return
+    }
+    let all = split_columns(p.filters.text)
+    if n >= all.len() { return }
+    all[n] = " $text "
+    p.message = p.use_filters(fycore.text.trimmed(std.text.join(all, "|")))
+    refresh(mut p)
+}
+
+/// The columns to choose from in a filter's header.
+fn filter_column_items(p: Player, filter: u64) -> MenuItem {
+    let now = written_parts(p.filter_written(filter)).0
+    let out: Vec<MenuItem> = [entry(p.look.say(d.name), .FilterColumns(.Toggle { filter, name: d.name.clone() })).boxed(now.contains(d.name)) for d in p.filter_drafts() if d.on || now.contains(d.name)]
+    out.push(line())
+    out.push(worded(p, "More…", .FilterColumns(.Open)))
+    worded_group(p, "Columns", out)
+}
+
+fn draw_filter_columns(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let l = p.look
+    let c = l.colours.clone()
+    let q = p.filter_columns
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let bare = ui.FieldSpec { h: .Fixed { pt: 28.0 }, style: field_sized(mut v, l, "lineEdit", 28.0).style }
+    v.text_box("info", l.say("Column presets are shared across all widgets."), .Fill, .Fixed { pt: 20.0 }, text)
+    let inner = width - SCROLLBAR - 4.0
+    let first = 66.0
+    let named = 150.0
+    let each = (inner - first - named) / 3.0
+    v.col("table", ui.Box { w: .Fixed { pt: width }, h: .Fill, pad: ui.Insets.all(2.0), style: v.style(l.frame(false)) }) { mut v =>
+        draw_heads_row(p, mut v, [HeadCell { name: l.say("Enabled"), width: first }, HeadCell { name: l.say("Name"), width: named }, HeadCell { name: l.say("Grouping Script"), width: each }, HeadCell { name: l.say("Display Script"), width: each }, HeadCell { name: l.say("Sort Script"), width: each + SCROLLBAR }]) { _ => Option<Msg>.None }
+        v.scroll("rows", ui.Box { w: .Fill, h: .Fill }) { mut v => for i in 0..q.drafts.len() {
+            let d = q.drafts[i]
+            let picked = q.row == .Some(i)
+            v.row_ix(i, ui.Box { w: .Fixed { pt: inner }, h: .Fixed { pt: 32.0 }, align: .Center, style: v.style(ui.Style { bg: .Some(if picked { l.chosen_dim } else if i % 2 == 1 { l.other } else { ui.Color.clear() }) }) }) { mut v =>
+                v.row("on", ui.Box { w: .Fixed { pt: first }, h: .Fill, align: .Center, justify: .Center }) { mut v => draw_indicator(mut v, l, d.on, false, false) }
+                v.on_click(.FilterColumns(.Switch(i)))
+                let cells: [(str, f32); 4] = [(d.name.clone(), named), (d.part.group.clone(), each), (d.part.show.clone(), each), (d.part.sort.clone(), each)]
+                for k in 0..4 {
+                    if k == 0 && d.ready {
+                        v.text_box("name", " ${l.say(d.name)}", .Fixed { pt: named }, .Fixed { pt: 20.0 }, text)
+                        v.on_click(.FilterColumns(.Row(i)))
+                        continue
+                    }
+                    let what = k
+                    v.col("cell-$k", ui.Box { w: .Fixed { pt: cells[k].1 }, h: .Hug, pad: ui.Insets.xy(2.0, 0.0) }) { mut v => v.field("typed", if k == 1 && !d.part.show.is_empty() { d.part.show } else { "" }, cells[k].0, bare) { move x => Msg.FilterColumns(.Type { at: i, what, text: x }) } }
+                }
+            }
+            v.on_input { move e => match e.kind { .Down { .. } => ui.Reply.Send(Msg.FilterColumns(.Row(i))), _ => .Pass } }
+        } }
+    }
+    let removes = if q.row is .Some(n) { n < q.drafts.len() && !q.drafts[n].ready } else { false }
+    v.row("below", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
+        sign_button(p, mut v, "add", "list-add", l.say("Add"), false, .FilterColumns(.Add))
+        sign_button(p, mut v, "remove", "list-remove", l.say("Remove"), !removes, .FilterColumns(.Remove))
+        button(mut v, l, "usual", l.say("Restore Defaults"), small, .FilterColumns(.Usual))
+        v.space()
+        button(mut v, l, "ok", l.say("OK"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .FilterColumns(.Done))
+        button(mut v, l, "apply", l.say("Apply"), small, .FilterColumns(.Apply))
+        button(mut v, l, "cancel", l.say("Cancel"), small, .FilterColumns(.Close))
+    }
+}
+
+/// The scripts of a filter's columns, one after the other.
+priv fn split_then(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let rest = text.clone()
+    while find_words(rest, " then ") is .Some(at) {
+        out.push(fycore.text.trimmed(rest[..at]))
+        rest = rest[at + 5..].clone()
+    }
+    out.push(fycore.text.trimmed(rest))
+    out
+}
