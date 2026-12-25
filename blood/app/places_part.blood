@@ -99,6 +99,7 @@ pub fn draw_place_rows(p: Player, mut v: ui.View<Msg>, width: f32, q: PlacesPage
     let plain = v.style(ui.Style { color: .Some(c.text), font: f.plain(), clip_children: true })
     let own_font = !r.text(p, "DirectoryBrowser/PlayingRowFont").is_empty()
     let heard = v.style(ui.Style { color: .Some(c.text), font: if own_font { p.font_of("DirectoryBrowser/PlayingRowFont").plain() } else { f.plain() }, clip_children: true })
+    let on_chosen = v.style(ui.Style { color: .Some(p.look.on_accent), font: f.plain(), clip_children: true })
     let muted = v.style(ui.Style { color: .Some(c.muted), font: f.plain(), clip_children: true })
     let right = v.style(ui.Style { color: .Some(c.muted), font: f.plain(), text_align: .Some(.Right), clip_children: true })
     let row = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(c.bg, c.accent, 0.13)), radius: 5.0, pad: ui.Insets.xy(6.0, 0.0) })
@@ -134,7 +135,7 @@ pub fn draw_place_rows(p: Player, mut v: ui.View<Msg>, width: f32, q: PlacesPage
                     v.text_box("mark", if !one.is_folder { "" } else if q.unfolded.contains(x.path) { "−" } else { "+" }, .Fixed { pt: 14.0 }, .Fixed { pt: 20.0 * z }, muted)
                 }
                 if icons { draw_place_icon(mut v, one.is_folder, c.text) }
-                v.text_box("name", if one.is_folder && !icons { "${one.name}/" } else { one.name.clone() }, .Fixed { pt: std.num.max(name - inside - if icons { 20.0 } else { 0.0 }, 30.0) }, .Fixed { pt: 20.0 * z }, if here { heard } else if one.is_folder { strong } else { plain })
+                v.text_box("name", if one.is_folder && !icons { "${one.name}/" } else { one.name.clone() }, .Fixed { pt: std.num.max(name - inside - if icons { 20.0 } else { 0.0 }, 30.0) }, .Fixed { pt: 20.0 * z }, if q.chosen.contains(x.path) { on_chosen } else if here { heard } else if one.is_folder { strong } else { plain })
                 for k in extras { v.text_box("more-$k", match k { 1 => if one.is_folder { "" } else { fycore.script.size_text(one.bytes) }, 2 => place_type(one), _ => one.date.clone() }, .Fixed { pt: if k == 3 { 130.0 } else { 80.0 } }, .Fixed { pt: 20.0 * z }, if k == 1 { right } else { muted }) }
             }
             v.on_input { move e =>

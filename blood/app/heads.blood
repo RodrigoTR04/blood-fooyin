@@ -197,7 +197,7 @@ pub fn Player.select_run(mut p: Player, at: u64, count: u64, toggle: bool) {
     p.cursor = .Some(p.row_id(p.shown[at]))
 }
 
-priv fn draw_head_lines(p: Player, mut v: ui.View<Msg>, key: str, text: str, width: f32, editors: Option<RowEditors> = .None) {
+priv fn draw_head_lines(p: Player, mut v: ui.View<Msg>, key: str, text: str, width: f32, editors: Option<RowEditors> = .None, ink: Option<ui.Color> = .None) {
     v.col(key, ui.Box { w: .Fixed { pt: width }, h: .Hug }) { mut v =>
         let rows = if editors is .None { rows_in(text) } else { [apart_from_editors(r) for r in rows_in(text)] }
         let rule = v.style(ui.Style { bg: .Some(p.look.colours.text.with_alpha(0.16)) })
@@ -208,7 +208,7 @@ priv fn draw_head_lines(p: Player, mut v: ui.View<Msg>, key: str, text: str, wid
             v.row_at("line", i, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: high_with_rule(rows[i]) }, gap: if ruled { 6.0 } else { 0.0 }, align: .Center }) { mut v =>
                 for side in 0..2 {
                     v.row(if side == 0 { "left" } else { "right" }, ui.Box { w: .Hug, h: .Hug, align: .Center }) { mut v =>
-                        for k in 0..rows[i].len() { let x = rows[i][k].clone(); if !x.is_line && (x.format.side == .Right) == (side == 1) { draw_piece(mut v, "piece-$k", x, p.look.colours.text, 0u8, p.free.families, editors) } }
+                        for k in 0..rows[i].len() { let x = rows[i][k].clone(); if !x.is_line && (x.format.side == .Right) == (side == 1) { draw_piece(mut v, "piece-$k", x, ink ?? p.look.colours.text, 0u8, p.free.families, editors) } }
                     }
                     if side == 0 { v.col("between", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: if ruled { rule } else { v.style(ui.Style {}) } }) { _ => } }
                 }

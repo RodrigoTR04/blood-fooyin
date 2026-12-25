@@ -2,15 +2,17 @@
 /// pointer.
 namespace fooyin
 
-/// Whose stars they are: a row's, an entry's of a list, or those of what's selected.
+/// Whose stars they are: a row's, an entry's of a list, those of what's selected, or of what plays.
 @derive(Copy, Eq)
-pub enum StarsOf { Row(u64), Entry { list: u64, entry: u64 }, Chosen }
+pub enum StarsOf { Row(u64), Entry { list: u64, entry: u64 }, Chosen, Playing }
 
 pub enum StarMsg {
     Set { of: StarsOf, half: u64 }
     /// The pointer is on them there, or on none.
     Over { of: StarsOf, half: u64 }
     Off
+    /// Has the track that plays be loved, or not any more.
+    LovePlaying
 }
 
 /// How many half stars a place stands for, if each star is as wide as `each`.
@@ -19,12 +21,22 @@ fn half_at(x: f32, each: f32) -> u64 { std.num.clamp(std.f32.round(x / std.num.m
 fn Player.update_stars(mut p: Player, msg: StarMsg, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     match msg {
         .Off => { p.star_over = .None }
+        .LovePlaying => {
+            let .Some(play) = p.playing else { return }
+            let t = play.track.clone()
+            mark_some(mut p, [t.clone()], .None, .Some(!t.stats.loved), mut jobs)
+        }
         .Over { of, half } => { p.star_over = .Some((of, half)) }
         .Set { of, half } => {
             p.star_over = .None
             let new = std.num.min(half, 10)
             match of {
                 .Chosen => mark(mut p, .Some(new), .None, mut jobs)
+                .Playing => {
+                    let .Some(play) = p.playing else { return }
+                    let t = play.track.clone()
+                    mark_some(mut p, [t], .Some(new), .None, mut jobs)
+                }
                 .Row(at) => {
                     if at >= p.shown.len() { return }
                     // One of several selected ones stands for all of them.

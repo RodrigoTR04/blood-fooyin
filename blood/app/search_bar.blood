@@ -473,6 +473,7 @@ pub fn draw_found(p: Player, mut v: ui.View<Msg>, width: f32) {
     let other = v.style(ui.Style { bg: .Some(l.other), hover_bg: .Some(c.accent.with_alpha(0.13)), clip_children: true })
     let chosen = v.style(ui.Style { bg: .Some(l.chosen), clip_children: true })
     let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let on_chosen = v.style(ui.Style { color: .Some(l.on_accent), clip_children: true })
     let quiet = v.style(ui.Style { color: .Some(c.muted), text_align: .Some(.Center), clip_children: true })
     let widths: [f32; 4] = [width * 0.36, width * 0.09, width * 0.40, width * 0.15]
     v.col("typed", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT } }) { mut v =>
@@ -497,7 +498,7 @@ pub fn draw_found(p: Player, mut v: ui.View<Msg>, width: f32) {
                 let t = p.bars.tracks[row]
                 v.row_ix(row, ui.Box { w: .Fill, h: .Fixed { pt: RESULT_ROW }, align: .Center, style: if p.bars.at == .Some(row) { chosen } else if row % 2 == 1 { other } else { bare } }) { mut v =>
                     let cells: [str; 4] = [if t.album.is_empty() { t.artist() } else { "${t.artist()} - ${t.album}" }, t.track_number.clone(), if t.title.is_empty() { fycore.archive.last_name(t.path) } else { t.title.clone() }, fycore.format_duration(t.duration_ms)]
-                    for i in 0..4 { v.text_box("cell-$i", " ${cells[i]}", .Fixed { pt: widths[i] }, .Fixed { pt: 20.0 }, text) }
+                    for i in 0..4 { v.text_box("cell-$i", " ${cells[i]}", .Fixed { pt: widths[i] }, .Fixed { pt: 20.0 }, if p.bars.at == .Some(row) { on_chosen } else { text }) }
                 }
                 v.on_input { move e => match e.kind { .Down { clicks, .. } => ui.Reply.Send(Msg.Bars(.Choose { at: row, twice: clicks == 2 })), _ => .Pass } }
             }

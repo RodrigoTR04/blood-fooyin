@@ -444,30 +444,43 @@ priv fn draw_rating(p: Player, mut v: ui.View<Msg>) {
     }
 }
 
-priv fn draw_stars(p: Player, mut v: ui.View<Msg>) {
-        let t = p.first_rated()
-        let half_stars = if t is .Some(first) { first.stats.half_stars() } else { 0 }
-        let style = ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: t is .None }
-        // Buttons need something in them.
-        let look = p.texts.texts.stars
-        let over = p.stars_shown(.Chosen, half_stars)
-        for n in 1..6 {
-            let star = if over >= n * 2 { look.full.clone() } else if over == n * 2 - 1 { if look.half == "⯪" { "½" } else { look.half.clone() } } else { look.empty.clone() }
-            button(mut v, p.look, "star-$n", star, style, .Star(n))
-            if t is .None { continue }
-            for k in [(ui.KeyIn.Left, false), (.Down, false), (.Right, true), (.Up, true)] { v.on_key(k.0, ui.Mods {}, .RateAs(if k.1 { half_stars + 1 } else { std.num.max(half_stars, 1) - 1 })) }
-            for k in [ui.KeyIn.Delete, .Char { ch: '0' }] { v.on_key(k, ui.Mods {}, .RateAs(0)) }
-            let seen = p.star_over
+/// Stars for what's selected or what plays, which can also be set with keys. They're below each other if they stand.
+priv fn draw_stars(p: Player, mut v: ui.View<Msg>, stands: bool = false, of: StarsOf = .Chosen) {
+    let t = if of != .Playing { p.first_rated() } else if p.playing is .Some(play) { Option<fycore.Track>.Some(play.track.clone()) } else { Option<fycore.Track>.None }
+    let now = if t is .Some(first) { first.stats.half_stars() } else { 0 }
+    let look = p.rating_symbols()
+    let over = p.stars_shown(of, now)
+    let large = p.size("Interface/StarRatingSize")
+    let each = large * 0.9 + 1.0
+    let font = ui.Font.sized(large * 0.8, p.symbol_face("Rating"))
+    let own = if over > 0 { p.tint(RATING_COLOURS[(over + 1) / 2 - 1]) } else { Option<ui.Color>.None }
+    let lit = v.style(ui.Style { color: .Some(own ?? p.look.colours.text), font, text_align: .Some(.Center) })
+    let faint = v.style(ui.Style { color: .Some(if t is .None { p.look.off } else { p.tint("Interface/UnratedStarColour") ?? p.look.colours.muted }), font, text_align: .Some(.Center) })
+    let bare = v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() })
+    let seen = p.star_over
+    for k in 0..5 {
+        let n = if stands { 5 - k } else { k + 1 }
+        v.stack("star-$n", ui.Box { w: .Fixed { pt: each }, h: .Fixed { pt: if stands { each } else { 24.0 } } }) { mut v =>
+            v.col("shown", ui.Box { w: .Fill, h: .Fill, justify: .Center }) { mut v =>
+                v.decorative()
+                v.text_box("mark", if over >= n * 2 { look.full.clone() } else if over == n * 2 - 1 { if look.half == "⯪" { "½" } else { look.half.clone() } } else { look.empty.clone() }, .Fill, .Fixed { pt: 20.0 }, if over >= n * 2 - 1 { lit } else { faint })
+            }
+            if t is .None { return }
+            v.button_box("action", "$n", .Fill, .Fill, bare, .Stars(.Off))
+            for key in [(ui.KeyIn.Left, false), (.Down, false), (.Right, true), (.Up, true)] { v.on_key(key.0, ui.Mods {}, .Stars(.Set { of, half: if key.1 { now + 1 } else { std.num.max(now, 1) - 1 } })) }
+            for key in [ui.KeyIn.Delete, .Char { ch: '0' }] { v.on_key(key, ui.Mods {}, .Stars(.Set { of, half: 0 })) }
             v.on_input { move e => {
-                let half = n * 2 - 2 + std.f32.round(std.num.clamp(e.x / std.num.max(e.rect.w, 1.0), 0.0, 1.0) * 2.0).to_u64()
+                let part = if stands { 1.0 - e.y / std.num.max(e.rect.h, 1.0) } else { e.x / std.num.max(e.rect.w, 1.0) }
+                let half = n * 2 - 2 + std.f32.round(std.num.clamp(part, 0.0, 1.0) * 2.0).to_u64()
                 match e.kind {
-                    .Down { button, .. } if button is .Left => ui.Reply.Send(Msg.Stars(.Set { of: .Chosen, half }))
-                    .Move if seen != .Some((StarsOf.Chosen, half)) => ui.Reply.Send(Msg.Stars(.Over { of: .Chosen, half }))
+                    .Down { button, .. } if button is .Left => ui.Reply.Send(Msg.Stars(.Set { of, half }))
+                    .Move if seen != .Some((of, half)) => ui.Reply.Send(Msg.Stars(.Over { of, half }))
                     .Leave if !(seen is .None) => ui.Reply.Send(Msg.Stars(.Off))
                     _ => .Pass
                 }
             } }
         }
+    }
 }
 
 /// What can be done with the selected tracks.

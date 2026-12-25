@@ -466,6 +466,8 @@ priv fn draw_tree_of(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
     let chosen = v.style(ui.Style { bg: .Some(if b.focused { p.look.chosen } else { p.look.chosen_dim }), border: .Some(theme.bg), ..bare })
     let lit = if as_colour(r.text(p, "LibraryTree/PlayingRowColour")) is .Some(bg) { v.style(ui.Style { bg: .Some(bg), ..bare }) } else { v.style(ui.Style { bg: .Some(ui.Color.over_srgb(theme.bg, theme.accent, 0.217)), ..bare }) }
     let text = v.style(ui.Style { font: f.plain(), color: .Some(theme.text), clip_children: true })
+    let on = if b.focused { p.look.on_accent } else { theme.text }
+    let on_chosen = v.style(ui.Style { font: f.plain(), color: .Some(on), clip_children: true })
     let heard = v.style(ui.Style { color: .Some(theme.text), font: if own_font { p.font_of("LibraryTree/PlayingRowFont").plain() } else { f.plain() }, clip_children: true })
     let quiet = v.style(ui.Style { font: f.plain(), color: .Some(theme.muted), text_align: .Some(.Center), clip_children: true })
     let striped = r.on(p, "LibraryTree/AlternatingColours")
@@ -514,10 +516,10 @@ priv fn draw_tree_of(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
                         let title = if node.title.is_empty() { p.look.say("Unknown") } else { node.title.clone() }
                         let room = std.num.max(inner - shift - 10.0 - if p.list_pictures && row > 0 { r.size(p, "LibraryTree/IconWidth") + 8.0 } else { 0.0 }, 30.0)
                         if marked {
-                            draw_head_lines(p, mut v, "said", title, room)
+                            draw_head_lines(p, mut v, "said", title, room, .None, if is_chosen { Option<ui.Color>.Some(on) } else { .None })
                             return
                         }
-                        v.text_box("title", title, .Fixed { pt: room }, .Fixed { pt: 20.0 * z }, if is_playing { heard } else { text })
+                        v.text_box("title", title, .Fixed { pt: room }, .Fixed { pt: 20.0 * z }, if is_chosen { on_chosen } else if is_playing { heard } else { text })
                     }
                     let held = p.drag.held
                     let dragging = p.drag.on

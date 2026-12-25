@@ -70,3 +70,18 @@ test "a playlist can have columns of its own" {
     let _ = doing(mut p, .Columns(.ForThis(false)))
     assert p.shown_columns().len() == 5 && p.columns_page.drafts.len() == 5 && p.lists[1].columns.is_empty()
 }
+
+test "the controls for the rating and for loving are about what plays, whatever's selected" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    choose(mut p, 1, 2)
+    let _ = doing(mut p, .Stars(.Set { of: .Playing, half: 6 }))
+    let _ = doing(mut p, .Stars(.LovePlaying))
+    let first = if p.playing is .Some(play) { play.track.title.clone() } else { "" }
+    assert stats_of(p, first).half_stars() == 6 && stats_of(p, first).loved
+    for e in p.lists[0].entries { if e.track.title != first { assert e.track.stats.half_stars() == 0 && !e.track.stats.loved } }
+    // What's picked somewhere else shows its new rating too.
+    p.picked = [p.lists[0].entries[1].track.clone()]
+    let _ = doing(mut p, .Stars(.Set { of: .Chosen, half: 4 }))
+    assert p.picked[0].stats.half_stars() == 4
+}

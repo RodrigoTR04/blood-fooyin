@@ -166,10 +166,10 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
                 if mode & 2 != 0 { wheel_does(mut v, "louder", "quieter") }
             }
         }
-        "RatingControl" => if p.stands(.Some(at), "RatingControl", width, height) { v.col("part", whole) { mut v => draw_stars(p, mut v) } } else { v.row("part", ui.Box { gap: 0.0, ..line }) { mut v => draw_stars(p, mut v) } }
+        "RatingControl" => if p.stands(.Some(at), "RatingControl", width, height) { v.col("part", ui.Box { align: .Center, justify: .Center, ..whole }) { mut v => draw_stars(p, mut v, true, .Playing) } } else { v.row("part", ui.Box { gap: 0.0, ..line }) { mut v => draw_stars(p, mut v, false, .Playing) } }
         "LoveControl" => v.row("part", line) { mut v =>
-            let t = p.first_rated()
-            button(mut v, p.look, "love", if (if t is .Some(x) { x.stats.loved } else { false }) { p.look.say("♥ Loved") } else { p.look.say("♡ Love") }, ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: t is .None }, .ToggleLove)
+            let t = (if p.playing is .Some(play) { Option<fycore.Track>.Some(play.track.clone()) } else { Option<fycore.Track>.None })
+            button(mut v, p.look, "love", if (if t is .Some(x) { x.stats.loved } else { false }) { p.love_symbols().0 } else { p.love_symbols().1 }, ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: t is .None }, .Stars(.LovePlaying))
         }
         "StatusBar" => v.row("part", ui.Box { pad: ui.Insets.xy(5.0, 0.0), ..line }) { mut v =>
             let text = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
