@@ -6,6 +6,8 @@ namespace fooyin
 pub enum Picking { Another, Left, Right, Above, Below, Tab }
 
 pub enum FreeMsg {
+    /// The windows for saving a layout and taking one from a file.
+    Port(PortMsg)
     /// Opens the page with the layouts.
     Open
     Close
@@ -88,7 +90,7 @@ pub enum FreeMsg {
 }
 
 /// A layout file to read, or to write.
-pub enum LayoutWish { Open(str), Save(str) }
+pub enum LayoutWish { Open(str), Save(str), Peek(str), SaveAs { path: str, text: str } }
 
 pub const MOST_LAYOUT_BYTES: u64 = 1_048_576
 
@@ -146,6 +148,7 @@ pub struct FreePage {
     families: Vec<str> = []
     /// Those that the window has.
     families_set: Vec<str> = []
+    pub port: Option<LayoutPort> = .None
     /// Whether slanted letters have their font.
     slanted: bool = false
     /// The size that the window should get, if a layout has one.
@@ -692,6 +695,7 @@ pub fn Player.update_free(mut p: Player, msg: FreeMsg, mut out: Vec<fyaudio.Comm
             let ready = READY_LAYOUTS.len()
             if n >= ready { let _ = (try p.free.kept.remove(n - ready)).ok() }
         }
+        .Port(m) => p.update_port(m)
         .File(text) => { p.free.path = text.clone() }
         .OpenFile => { if fycore.text.trimmed(p.free.path).is_empty() { p.choose(.Layout) } else { p.free.wish = .Some(.Open(fycore.text.trimmed(p.free.path))) } }
         .SaveFile => {
@@ -910,7 +914,7 @@ fn Player.fit_rows_again(mut p: Player) {
 }
 
 /// Uses the size of the window and the colours that a layout says, which is only done when it's chosen.
-priv fn Player.use_what_it_says(mut p: Player) {
+fn Player.use_what_it_says(mut p: Player) {
     let size: Option<(i64, i64)> = if p.free.layout is .Some(l) { l.window_size() } else { .None }
     if size is .Some(s) { p.free.wants_size = .Some((s.0.to_f32(), s.1.to_f32())) }
     let text = ""

@@ -257,6 +257,10 @@ fn question(what: AskFor) -> Ask { Ask { what } }
 
 pub fn draw_ask(p: Player, mut v: ui.View<Msg>) {
     let .Some(a) = p.ask else { return }
+    if a.what == .About {
+        draw_about(p, mut v)
+        return
+    }
     let c = p.look.colours.clone()
     let id = match a.what { .Rename(id) | .Group(id) | .Double(id) | .Export(id) | .Delete(id) => id, _ => 0 }
     let name = if p.list_at(id) is .Some(at) { p.lists[at].name.clone() } else { "" }
@@ -316,6 +320,40 @@ pub fn draw_ask(p: Player, mut v: ui.View<Msg>) {
                     if a.what == .Edits { button(mut v, p.look, "no", p.look.say("Don't save"), ui.kit.ButtonStyle { size: .Sm }, .Ask(.No)) }
                     button(mut v, p.look, "done", p.look.say(button_text), ui.kit.ButtonStyle { kind: if a.what is .Delete(_) || a.what == .Trash || a.what == .Discard || a.what == .Forever || a.what == .DeleteGroup || a.what == .DeleteChosen || a.what == .AllCovers || a.what == .UsualSettings { .Danger } else { .Primary }, size: .Sm }, .Ask(.Done))
                 }
+            }
+            v.on_input { move e => match e.kind { .Down { .. } => .Take, _ => .Pass } }
+        }
+    }
+}
+
+/// What the program is, as the C++ version says it.
+priv fn draw_about(p: Player, mut v: ui.View<Msg>) {
+    let l = p.look
+    let c = l.colours.clone()
+    let cover = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
+    let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(l.window), border_w: 1.0, border: .Some(l.line), radius: 6.0, pad: ui.Insets.all(16.0), shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4 })
+    let plain = v.style(ui.Style { color: .Some(c.text) })
+    let link = v.style(ui.Style { color: .Some(c.accent) })
+    v.stack("ask", ui.Box { w: .Fill, h: .Fill, style: cover }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .Ask(.Close))
+        v.key(.Enter, ui.Mods {}, .Ask(.Close))
+        v.rect("rest", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(ui.Color.clear()) }) })
+        v.on_input { move e => match e.kind { .Down { .. } => ui.Reply.Send(Msg.Ask(.Close)), .Wheel { .. } => .Take, _ => .Pass } }
+        v.col("place", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.col("panel", ui.Box { w: .Fixed { pt: 520.0 }, h: .Hug, gap: 6.0, style: panel }) { mut v =>
+                v.text_box("title", l.say("About fooyin"), .Fill, .Fixed { pt: 22.0 }, v.style(ui.Style { color: .Some(c.text), text_align: .Some(.Center) }))
+                v.text("name", "fooyin", v.style(ui.Style { color: .Some(c.text), font: ui.Font.sized(18.0, ui.FACE_BOLD) }))
+                v.text("version", "Version: $VERSION", plain)
+                v.text("based", "Written in Blood", plain)
+                v.spacer("gap", .Fixed { pt: 1.0 }, .Fixed { pt: 8.0 })
+                v.text_box("copyright", "Copyright © 2022–2026, Luke Taylor. All rights reserved.", .Fill, .Hug, plain)
+                v.text_box("licence", "fooyin is free software released under GPL. The source code is available on GitHub.", .Fill, .Hug, plain)
+                v.text_box("source", "https://github.com/fooyin/fooyin", .Fill, .Hug, link)
+                v.on_click(.Link("https://github.com/fooyin/fooyin"))
+                v.text_box("copy", "You should have received a copy of the GNU General Public License along with this program. If not, see", .Fill, .Hug, plain)
+                v.text_box("licences", "http://www.gnu.org/licenses", .Fill, .Hug, link)
+                v.on_click(.Link("http://www.gnu.org/licenses"))
+                v.row("buttons", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, justify: .End }) { mut v => button(mut v, l, "close", l.say("Close"), ui.kit.ButtonStyle { size: .Sm }, .Ask(.Close)) }
             }
             v.on_input { move e => match e.kind { .Down { .. } => .Take, _ => .Pass } }
         }

@@ -1,0 +1,149 @@
+/// The windows for saving the layout in a file and for taking one from there, where what comes along is chosen.
+namespace fooyin
+
+pub struct LayoutPort {
+    /// Whether it's for saving.
+    pub saves: bool = false
+    pub name: str = ""
+    pub path: str = ""
+    pub size: bool = false
+    pub colours: bool = false
+    pub switches: bool = true
+    /// The one in the file, once it's been read.
+    pub found: Option<fycore.layout.Layout> = .None
+    pub wrong: str = ""
+}
+
+pub enum PortMsg {
+    Open { saves: bool }
+    Close
+    Name(str)
+    Path(str)
+    Size
+    Colours
+    Switches
+    Done
+}
+
+fn Player.update_port(mut p: Player, msg: PortMsg) needs { std.sys.Clock } {
+    if msg is .Open { saves } {
+        let name = if p.free.layout is .Some(l) { if saves { l.name.clone() } else { "" } } else { "" }
+        let size = if p.free.layout is .Some(l) { saves && !(l.window_size() is .None) } else { false }
+        let colours = if p.free.layout is .Some(l) { saves && l.option("ApplyTheme", false) } else { false }
+        p.free.port = .Some(LayoutPort { saves, name, size, colours })
+        return
+    }
+    let .Some(o) = move std.mem.take(mut p.free.port) else { return }
+    match msg {
+        .Open { .. } => {}
+        .Close => { return }
+        .Name(text) => { o.name = text.clone() }
+        .Path(text) => {
+            o.path = text.clone()
+            o.wrong = ""
+            if !o.saves {
+                o.found = .None
+                p.free.wish = .Some(.Peek(fycore.text.trimmed(text)))
+            } else if o.name.is_empty() {
+                let last = fycore.archive.last_name(text)
+                o.name = if last.ends_with(".fyl") { last[..last.len() - 4].clone() } else { last }
+            }
+        }
+        .Size => { o.size = !o.size }
+        .Colours => { o.colours = !o.colours }
+        .Switches => { o.switches = !o.switches }
+        .Done => {
+            let name = fycore.text.trimmed(o.name)
+            let path = fycore.text.trimmed(o.path)
+            if name.is_empty() {
+                o.wrong = p.look.say("Enter a layout name.")
+                p.free.port = .Some(move o)
+                return
+            }
+            if o.saves {
+                let .Some(l) = p.free.layout.clone() else { return }
+                l.name = name.clone()
+                let size = p.free.window
+                l.set_rest("WindowSize", if o.size { "{\"Width\":${size.0.to_i64()},\"Height\":${size.1.to_i64()}}" } else { "" })
+                l.set_option("ApplyWindowSize", o.size)
+                l.set_rest("Theme", if o.colours { std.json.encode(layout_theme(p.wanted_look.look().raw)) } else { "" })
+                l.set_option("ApplyTheme", o.colours)
+                p.free.wish = .Some(.SaveAs { path: if path.ends_with("/") { "$path$name.fyl" } else if std.text.lower(path).ends_with(".fyl") { path } else { "$path.fyl" }, text: l.text() })
+                return
+            }
+            for k in p.all_layouts() { if k.name == name {
+                o.wrong = p.look.say("A layout with this name already exists.")
+                p.free.port = .Some(move o)
+                return
+            } }
+            let .Some(l) = o.found.clone() else { return }
+            l.name = name
+            if !o.size {
+                l.set_rest("WindowSize", "")
+                l.set_option("ApplyWindowSize", false)
+            }
+            if !o.colours {
+                l.set_rest("Theme", "")
+                l.set_option("ApplyTheme", false)
+            }
+            p.free.kept.push(l.clone())
+            if o.switches {
+                before_change(mut p)
+                p.use_layout(.Some(move l))
+                p.use_what_it_says()
+            }
+            return
+        }
+    }
+    p.free.port = .Some(move o)
+}
+
+/// Takes in the text of the file that was chosen, or nothing if it can't be read.
+pub fn Player.peeked(mut p: Player, text: Option<str>) {
+    let .Some(o) = move std.mem.take(mut p.free.port) else { return }
+    if text is .Some(t) {
+        match move fycore.layout.read_layout(t) {
+            .Ok(l) => {
+                o.name = l.name.clone()
+                o.colours = l.option("ApplyTheme", false) && !(l.rest_of("Theme") is .None)
+                // How large a window should be depends on the screen, so that has to be wanted.
+                o.size = false
+                o.found = .Some(move l)
+            }
+            .Err(_) => { o.wrong = p.look.say("Layout file is invalid.") }
+        }
+    } else { o.wrong = p.look.say("Layout file could not be opened.") }
+    p.free.port = .Some(move o)
+}
+
+fn draw_port(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let .Some(o) = p.free.port else { return }
+    let l = p.look
+    let plain = v.style(ui.Style { color: .Some(l.colours.text), clip_children: true })
+    let bad = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xDA4453, 1.0)), clip_children: true })
+    let field = field_spec(mut v, l)
+    let line = ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }
+    v.key(.Escape, ui.Mods {}, .Free(.Port(.Close)))
+    v.row("name", line) { mut v =>
+        v.text_box("label", "${l.say("Name")}:", .Fixed { pt: 52.0 }, .Fixed { pt: 20.0 }, plain)
+        v.col("typed", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("text", l.say("Name"), o.name, field) { move x => Msg.Free(.Port(.Name(x))) } }
+    }
+    v.row("path", line) { mut v =>
+        v.text_box("label", "${l.say("Path")}:", .Fixed { pt: 52.0 }, .Fixed { pt: 20.0 }, plain)
+        v.col("typed", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("text", l.say("Path"), o.path, field) { move x => Msg.Free(.Port(.Path(x))) } }
+        button(mut v, l, "browse", l.say("Browse…"), ui.kit.ButtonStyle { size: .Sm }, .Choose(if o.saves { .PortSave } else { .PortOpen }))
+    }
+    let has_size = o.saves || (if o.found is .Some(f) { !(f.window_size() is .None) } else { false })
+    let has_colours = o.saves || (if o.found is .Some(f) { f.option("ApplyTheme", false) && !(f.rest_of("Theme") is .None) } else { false })
+    if o.saves || has_size { tick_box(p, mut v, "size", l.say(if o.saves { "Save window size" } else { "Import window size" }), o.size, .Free(.Port(.Size))) }
+    if o.saves || has_colours { tick_box(p, mut v, "colours", l.say(if o.saves { "Save colours" } else { "Import colours" }), o.colours, .Free(.Port(.Colours))) }
+    if !o.saves { tick_box(p, mut v, "switches", l.say("Switch to imported layout"), o.switches, .Free(.Port(.Switches))) }
+    v.space()
+    v.row("below", line) { mut v =>
+        v.text_box("wrong", o.wrong, .Fill, .Fixed { pt: 20.0 }, bad)
+        let ready = !fycore.text.trimmed(o.name).is_empty() && (o.path.starts_with("/") || o.path.starts_with("~/")) && (o.saves || !(o.found is .None))
+        button(mut v, l, "done", l.say(if o.saves { "Save" } else { "Import" }), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: !ready }, .Free(.Port(.Done)))
+        button(mut v, l, "cancel", l.say("Cancel"), ui.kit.ButtonStyle { size: .Sm }, .Free(.Port(.Close)))
+    }
+    let _ = width
+}

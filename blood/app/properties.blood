@@ -6,6 +6,8 @@ priv const PROPERTY_TABS: [str; 6] = ["Metadata", "Details", "ReplayGain", "Artw
 priv const TAG_ROW: f32 = 30.0
 
 pub enum PropertyMsg {
+    /// One of the ReplayGain values of one track.
+    GainOf { at: u64, name: str, text: str }
     Tab(u64)
     /// Selects a tag, and takes it out.
     Row(u64)
@@ -58,6 +60,10 @@ fn Player.ready_editor(mut p: Player) {
 
 pub fn Player.update_properties(mut p: Player, msg: PropertyMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     match msg {
+        .GainOf { at, name, text } => { if move std.mem.take(mut p.editor) is .Some(e) {
+            if at < e.tracks.len() { e.set_one(name, at, text) }
+            p.editor = .Some(move e)
+        } }
         .Tab(n) => {
             p.details.tab = std.num.min(n, 5)
             p.ready_editor()
@@ -183,7 +189,7 @@ pub fn draw_properties(p: Player, mut v: ui.View<Msg>, whole: f32, height: f32) 
         match now {
             0 => draw_tag_table(p, mut v, width - 2.0, false, field)
             1 => v.col("info", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(l.colours.bg) }) }) { mut v => draw_info_part(p, mut v, width - 2.0) }
-            2 => draw_tag_table(p, mut v, width - 2.0, true, field)
+            2 => draw_gain_table(p, mut v, width - 2.0, field)
             3 => draw_pictures_tab(p, mut v, width - 2.0)
             4 => draw_playing_tab(p, mut v, width - 2.0)
             _ => draw_words_tab(p, mut v, width - 2.0)

@@ -57,3 +57,13 @@ test "names are offered while they're typed" {
     let f = script_offers("$$uppe")
     assert !f.is_empty() && with_offer("$$uppe", f[0]) == "$$upper("
 }
+
+test "scripts know how far the playlist is" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(1))
+    let _ = hearing(mut p, Heard { position_ms: 3000, ..on(1) })
+    let _ = doing(mut p, .Tick)
+    let first = p.lists[0].entries[0].track.duration_ms
+    assert p.context().elapsed_ms == .Some(first + p.position_ms)
+    assert provide { std.sys.Clock.Fixed } { fycore.script.parse("%playlist_elapsed%", .IgnoreLayout).evaluate(p.row_track(1), p.context()) } == fycore.format_duration(first + p.position_ms)
+}

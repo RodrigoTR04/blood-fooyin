@@ -482,6 +482,9 @@ pub struct Player {
     pub reading: fyaudio.ReadStyle = fyaudio.ReadStyle {}
     /// How many thousand bits a second of what's playing takes now, or 0.
     pub kbps: u64 = 0
+    /// How long the tracks before this one in its playlist are, and for which play that was worked out.
+    priv elapsed_before: Option<u64> = .None
+    priv elapsed_for: u64 = 0
     /// Whether a seek bar has the keyboard.
     pub seek_focus: bool = false
     pub organise: OrganisePage = OrganisePage {}
@@ -705,7 +708,32 @@ pub fn Player.new(seed: u64) -> Player needs { std.sys.Clock } {
 /// What scripts can use that's the same for every row.
 pub fn Player.context(p: Player) -> fycore.script.Context {
     let name = if tab_list(p) is .Some(at) { p.lists[at].name.clone() } else if p.tab is .Statistics { "Statistics" } else if p.tab is .Lyrics { "Lyrics" } else if p.tab is .Radio { "Radio" } else { "Queue" }
-    fycore.script.Context { now: p.now.clone(), various: p.various, stars: p.texts.texts.stars.clone(), playlist: name, seed: p.random.state, libraries: [f.path.clone() for f in p.folders], library_names: [f.name.clone() for f in p.folders] }
+    fycore.script.Context { now: p.now.clone(), various: p.various, stars: p.texts.texts.stars.clone(), playlist: name, elapsed_ms: p.elapsed_ms(), seed: p.random.state, libraries: [f.path.clone() for f in p.folders], library_names: [f.name.clone() for f in p.folders] }
+}
+
+/// How far the playlist that plays is by its tracks, in milliseconds, with what's been heard of this one.
+priv fn Player.elapsed_ms(p: Player) -> Option<u64> { if p.playing is .None { .None } else if p.elapsed_before is .Some(ms) { .Some(ms + p.position_ms) } else { .None } }
+
+/// Adds up what comes before the track that plays, once it's another one.
+fn Player.count_elapsed(mut p: Player) {
+    let .Some(play) = p.playing else {
+        p.elapsed_before = .None
+        p.elapsed_for = 0
+        return
+    }
+    if p.elapsed_for == play.serial { return }
+    p.elapsed_for = play.serial
+    p.elapsed_before = .None
+    if play.place is .Entry { list, entry } { if p.list_at(list) is .Some(at) {
+        let sum: u64 = 0
+        for e in p.lists[at].entries {
+            if e.id == entry {
+                p.elapsed_before = .Some(sum)
+                return
+            }
+            sum += e.track.duration_ms
+        }
+    } }
 }
 
 /// What scripts can use for the row shown at `at`.
@@ -1861,6 +1889,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             }
             p.keep_apart()
             if p.message_fresh && fycore.date.now_ms() - p.message_since > 5000 { p.message_fresh = false }
+            p.count_elapsed()
             p.tell_texts()
             p.tell_free()
             if p.drag.edits_at is .Some(e) { if fycore.date.now_ms() >= e.1 {
@@ -2021,6 +2050,10 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .Prefs(m) => p.update_prefs(m, mut out, mut jobs)
         .CloseDialog => {
+            if !(p.free.port is .None) {
+                p.free.port = .None
+                return
+            }
             if p.looks_up() {
                 p.update_lookup(.Close)
                 return

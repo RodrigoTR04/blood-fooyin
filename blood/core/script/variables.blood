@@ -376,7 +376,7 @@ priv fn plain_value(name: str, t: fycore.Track, cx: Context) -> Value {
             if gain_tag(t, name[0..name.len() - 3]) is .Some(x) { Value.of(peak_db(x)) } else { Value {} }
         }
 
-        "TRACKCOUNT" | "PLAYTIME" | "PLAYLIST_DURATION" | "PLAYLIST_SIZE" | "PLAYLIST_ELAPSED" | "AVGBITRATE" | "GENRES" => total(name, cx)
+        "TRACKCOUNT" | "PLAYTIME" | "PLAYLIST_DURATION" | "PLAYLIST_SIZE" | "AVGBITRATE" | "GENRES" => total(name, cx)
         "PLAYLIST_NAME" => Value.of(cx.playlist.clone())
         "LIST_INDEX" | "DEPTH" | "QUEUE_INDEX" | "QUEUEINDEX" | "QUEUE_INDEXES" | "QUEUEINDEXES" | "QUEUE_TOTAL" | "QUEUETOTAL" => row_value(name, cx)
         "QUEUE_MODE" | "QUEUEMODE" => if cx.playback is .Some(b) { Value.of(if b.from_queue { "queue" } else { "playlist" }) } else { Value {} }
@@ -397,7 +397,9 @@ priv fn plain_value(name: str, t: fycore.Track, cx: Context) -> Value {
         "PLAYINGICON" => if cx.row is .None { Value {} } else if cx.playback is .Some(b) { Value.of(if b.state == .Paused { "⏸" } else { "▶" }) } else { Value {} }
         // They stand for themselves, for whatever shows the script to put a picture there.
         "FRONTCOVER" | "BACKCOVER" | "ARTISTPICTURE" => Value.of("%${std.text.lower(name)}%")
+        // Whoever shows the queue knows.
         "IS_QUEUE_CURRENT" | "IS_QUEUE_UPCOMING" | "IS_QUEUE_PLAYED" => Value {}
+        "PLAYLIST_ELAPSED" => if cx.elapsed_ms is .Some(ms) { Value.of(duration_text(ms)) } else { Value {} }
         _ => if name.starts_with("OUTPUT_") { output_value(name, cx) } else { Value.of(joined(t.extra_tag(name))) }
     }
 }

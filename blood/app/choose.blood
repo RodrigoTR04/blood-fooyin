@@ -29,6 +29,9 @@ pub enum ChooseFor {
     SaveTheme
     Layout
     SaveLayout
+    /// The same for the windows that say what comes along.
+    PortOpen
+    PortSave
     Settings
     SaveSettings
     Bands
@@ -75,8 +78,8 @@ pub fn Player.choose(mut p: Player, what: ChooseFor) {
         .Cover | .Behind => { c.title = p.look.say("Choose a picture"); c.kinds = [(p.look.say("Pictures"), pictures), (p.look.say("All files"), every)] }
         .Theme => { c.title = p.look.say("Open a theme"); c.kinds = [(p.look.say("Themes"), [".fyt"])] }
         .SaveTheme => { c.choice = .Save; c.title = p.look.say("Save the theme"); c.name = "theme.fyt" }
-        .Layout => { c.title = p.look.say("Open a layout"); c.kinds = [(p.look.say("Layouts"), [".fyl"])] }
-        .SaveLayout => { c.choice = .Save; c.title = p.look.say("Save the layout"); c.name = "layout.fyl" }
+        .Layout | .PortOpen => { c.title = p.look.say("Open a layout"); c.kinds = [(p.look.say("Layouts"), [".fyl"])] }
+        .SaveLayout | .PortSave => { c.choice = .Save; c.title = p.look.say("Save the layout"); c.name = "layout.fyl" }
         .Bands => { c.title = p.look.say("Open an equaliser file"); c.kinds = [(p.look.say("Equaliser"), [".feq"])] }
         .SaveBands => { c.choice = .Save; c.title = p.look.say("Save the equaliser"); c.name = "preset.feq" }
         .Settings => { c.title = p.look.say("Open settings") }
@@ -151,6 +154,7 @@ pub fn Player.chosen(mut p: Player, id: u64, paths: Vec<str>, mut out: Vec<fyaud
             p.update(.Look(.File(path)), mut out, mut jobs)
             .Look(.SaveFile)
         }
+        .PortOpen | .PortSave => .Free(.Port(.Path(path)))
         .Layout => {
             p.update(.Free(.File(path)), mut out, mut jobs)
             .Free(.OpenFile)

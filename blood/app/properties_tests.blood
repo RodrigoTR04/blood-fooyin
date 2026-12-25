@@ -32,3 +32,17 @@ test "which fields there are can be chosen" {
     e.fields[e.fields.len() - 1].text = "Calm; Slow"
     assert e.edits()[0].track.tag("MOOD") == ["Calm", "Slow"]
 }
+
+test "each track can be given its own ReplayGain" {
+    let p = with_songs()
+    let _ = doing(mut p, .SelectAll)
+    let _ = doing(mut p, .EditTags)
+    let _ = doing(mut p, .EditMore(.AddGain))
+    let _ = doing(mut p, .Property(.GainOf { at: 1, name: "REPLAYGAIN_TRACK_GAIN", text: "-6.50 dB" }))
+    let _ = doing(mut p, .Property(.GainOf { at: 2, name: "REPLAYGAIN_TRACK_GAIN", text: "-2 dB" }))
+    let _ = doing(mut p, .Property(.GainOf { at: 2, name: "REPLAYGAIN_TRACK_PEAK", text: "0.9" }))
+    let .Some(e) = p.editor.clone() else { assert false; return }
+    assert e.gain_summary() == (.Some(0.9), .Some(-6.5), .Some(-2.0))
+    let edits = e.edits()
+    assert edits.len() == 2 && edits[0].track.title == "Two" && edits[0].track.tag("REPLAYGAIN_TRACK_GAIN") == ["-6.50 dB"]
+}
