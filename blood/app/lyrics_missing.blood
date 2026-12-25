@@ -1,0 +1,66 @@
+/// The songs that no site had lyrics for, which are remembered so that they aren't asked for each time they play.
+namespace fooyin
+
+priv const MOST_MISSING: u64 = 50_000
+
+struct Missing {
+    file: str
+    /// What they were looked for with: how alike names had to be, and the sites. With others, something may be found.
+    way: str = ""
+    keys: Set<str> = Set.new()
+    /// The same from the oldest on.
+    order: Vec<str> = []
+}
+
+fn Missing.read(file: str) -> Missing needs { std.sys.Fs } {
+    let m = Missing { file: file.clone() }
+    let text = (try std.sys.Fs.read_text(file)).ok() ?? ""
+    for line in text.split("\n") {
+        if line.starts_with("#") { m.way = line[1..].clone() } else if !line.is_empty() && m.keys.insert(line.clone()) { m.order.push(line.clone()) }
+    }
+    m
+}
+
+priv fn Missing.save(m: Missing) needs { std.sys.Fs } {
+    let _ = (try std.sys.Fs.write(m.file, std.bytes.of_str("#${m.way}\n${std.text.join(m.order, "\n")}\n"))).is_ok()
+}
+
+/// Forgets all of them if this looks in another way than before.
+fn Missing.goes_for(mut m: Missing, r: fylibrary.LyricsRequest) needs { std.sys.Fs } {
+    if r.searching { return }
+    let sites = [s.clone() for s in r.sites]
+    sites.sort()
+    let way = "${r.alike}|${std.text.join(sites, "|")}"
+    if way == m.way { return }
+    m.way = way
+    m.keys = Set.new()
+    if m.order.is_empty() { return }
+    m.order = []
+    m.save()
+}
+
+fn Missing.has(m: Missing, key: str) -> bool { m.keys.contains(fycore.md5.hex(key)) }
+
+fn Missing.add(mut m: Missing, key: str) needs { std.sys.Fs } {
+    let sum = fycore.md5.hex(key)
+    if !m.keys.insert(sum.clone()) { return }
+    m.order.push(sum)
+    if m.order.len() > MOST_MISSING {
+        let _ = m.keys.remove(m.order[0])
+        m.order = [m.order[i].clone() for i in 1..m.order.len()]
+    }
+    m.save()
+}
+
+fn Missing.drop(mut m: Missing, key: str) needs { std.sys.Fs } {
+    let sum = fycore.md5.hex(key)
+    if !m.keys.remove(sum) { return }
+    m.order = [o.clone() for o in m.order if o != sum]
+    m.save()
+}
+
+fn Missing.forget(mut m: Missing) needs { std.sys.Fs } {
+    m.keys = Set.new()
+    m.order = []
+    m.save()
+}

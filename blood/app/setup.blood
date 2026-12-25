@@ -85,19 +85,28 @@ fn Player.dialog_title(p: Player) -> str {
 
 /// A page over the window's parts, as a window of its own would be.
 priv fn draw_dialog(p: Player, mut v: ui.View<Msg>) {
-    let (wide, high) = dialog_size(p, v.width(), v.height())
+    let room = (v.width(), v.height())
+    let (wide, high) = p.sized_dialog(room.0, room.1)
+    let off = p.dialog_off(p.dialog_key())
+    let left = std.num.max(std.f32.round((room.0 - wide) / 2.0 + off.0), 0.0)
+    let top = std.num.max(std.f32.round((room.1 - high) / 2.0 + off.1), 0.0)
     let l = p.look
     let c = l.colours.clone()
     let cover = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
     let panel = v.style(ui.Style { bg: .Some(l.window), border: .Some(l.line), border_w: 1.0, radius: 6.0, shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.5, clip_children: true })
     let bar = v.style(ui.Style { bg: .Some(c.surface) })
     let inner = wide - MARGIN * 2.0 - 2.0
-    v.col("dialog", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, style: cover }) { mut v =>
+    v.col("dialog", ui.Box { w: .Fill, h: .Fill, style: cover }) { mut v =>
         if p.keys.changing is .None { v.key(.Escape, ui.Mods {}, .CloseDialog) } else { draw_recorder(p, mut v) }
-        v.col("panel", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: high }, style: panel }) { mut v =>
+        v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: top })
+        v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+        v.spacer("before", .Fixed { pt: left }, .Fixed { pt: 1.0 })
+        v.stack("panel", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: high }, style: panel }) { mut v =>
+        v.col("all", ui.Box { w: .Fill, h: .Fill }) { mut v =>
             v.row("title-bar", ui.Box { w: .Fill, h: .Fixed { pt: TITLE_BAR }, align: .Center, style: bar }) { mut v =>
                 v.spacer("before", .Fixed { pt: 30.0 }, .Fixed { pt: 1.0 })
-                v.text_box("title", p.dialog_title(), .Fixed { pt: wide - 66.0 }, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(c.text), text_align: .Some(.Center), clip_children: true }))
+                v.row("name", ui.Box { w: .Fixed { pt: wide - 66.0 }, h: .Fill, align: .Center }) { mut v => v.text_box("title", p.dialog_title(), .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(c.text), text_align: .Some(.Center), clip_children: true })) }
+                v.on_drag { e => if e.kind is .Cancel { .None } else { .Some(Msg.Edge(.Move { by: (e.x - e.start_x, e.y - e.start_y), starts: if e.kind is .Start { true } else { false }, room })) } }
                 v.stack("close", ui.Box { w: .Fixed { pt: 26.0 }, h: .Fixed { pt: 26.0 } }) { mut v =>
                     v.col("middle", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => sign(p, mut v, "icon", "window-close", SMALL_SIGN, false) }
                     v.button_box("press", l.say("Close"), .Fill, .Fill, v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), hover_bg: .Some(c.accent.with_alpha(0.25)), radius: 13.0, pad: ui.Insets.zero() }), .CloseDialog)
@@ -106,6 +115,12 @@ priv fn draw_dialog(p: Player, mut v: ui.View<Msg>) {
             v.col("body", ui.Box { w: .Fill, h: .Fill, gap: 8.0, pad: ui.Insets.all(MARGIN) }) { mut v =>
                 if !(p.free.port is .None) { draw_port(p, mut v, inner) } else if p.edits_script() { draw_body(p, mut v, inner) } else if p.opus.open { draw_opus_page(p, mut v, inner) } else if !p.page.out_of.is_empty() { draw_left_out(p, mut v, inner) } else if p.radio.guide.editing { draw_guide_page(p, mut v, inner) } else if p.free.quick { draw_quick_setup(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if p.looks_up() { draw_lookup(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if p.fills() { draw_fill(p, mut v, inner) } else if p.shows_properties() { draw_properties(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if !(p.bars.open is .Nothing) { draw_found(p, mut v, inner) } else if !p.free.floating.is_empty() { draw_floating(p, mut v) } else if p.settings_open { draw_prefs(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else { draw_body(p, mut v, inner) }
             }
+        }
+        if p.free.floating.is_empty() { v.col("corner", ui.Box { w: .Fill, h: .Fill, align: .End, justify: .End }) { mut v =>
+            v.col("size", ui.Box { w: .Fixed { pt: 13.0 }, h: .Fixed { pt: 13.0 }, style: v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(c.accent.with_alpha(0.45)), radius: 3.0 }) }) { mut v => v.spacer("in", .Fill, .Fill) }
+            v.on_drag { e => if e.kind is .Cancel { .None } else { .Some(Msg.Edge(.Size { by: (e.x - e.start_x, e.y - e.start_y), starts: if e.kind is .Start { true } else { false }, room })) } }
+        } }
+        }
         }
     }
 }

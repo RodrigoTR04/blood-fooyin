@@ -1,0 +1,22 @@
+namespace fooyin
+
+test "windows over the window are moved, made larger and remembered" {
+    let p = with_songs()
+    p.organise.open = true
+    let room = (1200.0f32, 900.0f32)
+    assert p.sized_dialog(room.0, room.1) == (860.0, 510.0)
+    let _ = doing(mut p, .Edge(.Size { by: (0.0, 0.0), starts: true, room }))
+    let _ = doing(mut p, .Edge(.Size { by: (100.0, 40.0), starts: false, room }))
+    // The upper left corner stays.
+    assert p.sized_dialog(room.0, room.1) == (960.0, 550.0) && p.dialog_off(p.dialog_key()) == (50.0, 20.0)
+    let _ = doing(mut p, .Edge(.Move { by: (0.0, 0.0), starts: true, room }))
+    let _ = doing(mut p, .Edge(.Move { by: (5000.0, 0.0), starts: false, room }))
+    assert p.dialog_off(p.dialog_key()) == (120.0, 20.0)
+    let _ = doing(mut p, .Edge(.Share { name: "lookup-match", to: 0.25 }))
+    let q = with_songs()
+    q.use_edges_state(p.edges_state())
+    q.organise.open = true
+    assert q.sized_dialog(room.0, room.1) == (960.0, 550.0) && q.edge("lookup-match", 0.5, 408.0) == 100.0
+    // Smaller windows have less room.
+    assert q.sized_dialog(700.0, 500.0).0 == 692.0
+}

@@ -18,6 +18,11 @@ pub struct OrganisePage {
     priv waits_for: str = ""
     priv since: i64 = 0
     pub ran: bool = false
+    /// How many are still to do while they're done, and whether that's been stopped.
+    pub to_do: u64 = 0
+    pub stopping: bool = false
+    /// How many weren't done when it was stopped.
+    pub stopped: u64 = 0
     /// What stayed the last time.
     pub failed: Vec<fylibrary.Step> = []
     /// The files that were to be thrown away when that was pressed.
@@ -68,6 +73,7 @@ pub enum OrganiseMsg {
     ToggleBin
     Preview
     Start
+    Stop
     /// Puts the files in the trash, or deletes them for good. It has to be pressed twice.
     Trash { forever: bool }
 }
@@ -143,6 +149,13 @@ pub fn Player.update_organise(mut p: Player, msg: OrganiseMsg, mut jobs: Vec<fyl
             if p.flag("FileOps/ConfirmDelete") { p.ask = .Some(question(.Discard)) } else { p.update_organise(.ThrowNow, mut jobs) }
             return
         }
+        .Stop => {
+            if p.organise.busy && p.organise.ran && !p.organise.stopping {
+                p.organise.stopping = true
+                jobs.push(.StopLooking)
+            }
+            return
+        }
         .Use(operation) => { p.organise.operation = operation }
         .Folder(text) => { p.organise.folder = text.clone() }
         .Pattern(text) => { p.organise.pattern = text.clone() }
@@ -152,6 +165,7 @@ pub fn Player.update_organise(mut p: Player, msg: OrganiseMsg, mut jobs: Vec<fyl
     }
     // Whatever was planned isn't what would happen now.
     p.organise.ran = false
+    p.organise.stopped = 0
     p.organise.failed = []
     p.organise.steps = .None
 }
@@ -174,6 +188,8 @@ fn Player.start_organising(mut p: Player, mut jobs: Vec<fylibrary.Job>) {
     let .Some(steps) = p.organise.steps.clone() else { return }
     p.organise.busy = true
     p.organise.ran = true
+    p.organise.to_do = 0
+    p.organise.stopping = false
     p.organise.steps = .None
     jobs.push(.Organise { organising: o, steps })
 }
@@ -189,6 +205,13 @@ pub fn Player.planned(mut p: Player, steps: Vec<fylibrary.Step>) {
 pub fn Player.organised(mut p: Player, result: fylibrary.Organised) {
     p.organise.busy = false
     p.organise.failed = result.failed.clone()
+    p.organise.stopping = false
+    p.organise.stopped = result.left.len()
+    // The rest can be done after all.
+    if !result.left.is_empty() {
+        p.organise.failed = []
+        p.organise.steps = .Some(result.left.clone())
+    }
     if std.mem.take(mut p.organise.thrown) && !result.failed.is_empty() { p.ask = .Some(question(.Forever)) }
     p.message = result.message.clone()
 }
@@ -245,6 +268,7 @@ pub fn draw_organise(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
                 v.text_box("name", "${l.say("Destination")}:", .Fixed { pt: 84.0 }, .Fixed { pt: 20.0 }, plain)
                 if what == fylibrary.Operation.Rename { draw_dead_field(p, mut v, o.folder, left - 92.0, BUTTON_HEIGHT) } else {
                     v.col("typed", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("folder", l.say("Destination"), o.folder, field) { move text => Msg.Organise(.Folder(text)) } }
+                    if !p.folders.is_empty() { choice_button(p, mut v, "roots", "", .Destinations, 30.0, BUTTON_HEIGHT) }
                     choose_button(p, mut v, .Organise)
                 }
             }
@@ -287,9 +311,12 @@ pub fn draw_organise(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
         }
     }
     v.row("below", line) { mut v =>
-        let said = if o.busy { l.say(if o.steps is .None && o.ran { "Finishing operations…" } else { "Determining operations…" }) } else if o.steps is .Some(_) { if able == 0 { l.say("Nothing to do") } else if able == 1 { l.say("Pending operation: 1") } else { l.fill("Pending operations: %1", ["$able"]) } } else { p.message.clone() }
+        let said = if o.busy && o.ran { if o.to_do > 1 { l.fill("Pending operations: %1", ["${o.to_do}"]) } else { l.say("Finishing operations…") } } else if o.busy { l.say("Determining operations…") } else if o.stopped == 1 { l.say("Stopped: 1 operation not run") } else if o.stopped > 1 { l.fill("Stopped: %1 operations not run", ["${o.stopped}"]) } else if o.steps is .Some(_) { if able == 0 { l.say("Nothing to do") } else if able == 1 { l.say("Pending operation: 1") } else { l.fill("Pending operations: %1", ["$able"]) } } else { p.message.clone() }
         v.text_box("status", said, .Fill, .Fixed { pt: 20.0 }, plain)
-        button(mut v, l, "run", l.say("Run"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: o.busy || able == 0 }, .Organise(.Start))
+        if o.busy && o.ran { button(mut v, l, "stop", l.say("Stop"), ui.kit.ButtonStyle { size: .Sm, disabled: o.stopping }, .Organise(.Stop)) } else { button(mut v, l, "run", l.say("Run"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: o.busy || able == 0 }, .Organise(.Start)) }
         button(mut v, l, "close", l.say("Close"), ui.kit.ButtonStyle { size: .Sm }, .Organise(.Close))
     }
 }
+
+/// The library's folders, for where files go.
+fn destination_items(p: Player) -> Vec<MenuItem> { [entry(f.path, .Organise(.Folder(f.path.clone()))).rounded(f.path == p.organise.folder) for f in p.folders] }

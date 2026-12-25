@@ -156,6 +156,8 @@ priv fn draw_panel_column(p: Player, mut v: ui.View<Msg>, n: u64, x: Panel, colu
     let script = r.text(p, "Filters/ExpansionTrack")
     let playing = if p.playing is .Some(play) { play.track.key() } else { "" }
     let cx = p.context()
+    let edits = has_editors(script)
+    if edits { cx = with_editors(cx) }
     for i in column * x.per..std.num.min((column + 1) * x.per, x.lines.len()) {
         let .Some(at) = x.lines[i].track else {
             v.col("text-$i", ui.Box { w: .Fill, h: .Fixed { pt: PANEL_LINE }, justify: .Center }) { mut v => draw_head_lines(p, mut v, "text", x.lines[i].text, x.each - 18.0) }
@@ -167,7 +169,8 @@ priv fn draw_panel_column(p: Player, mut v: ui.View<Msg>, n: u64, x: Panel, colu
         if here { cx.playback = p.playback() } else { cx.playback = .None }
         cx.own.insert("PLAYINGICON", if here { if p.state == fyaudio.PAUSED { "⏸" } else { "▶" } } else { "" })
         let is_chosen = p.selected.contains(id) && p.tab == (Tab.List { id: p.lists[list].id })
-        v.row("track-$i", ui.Box { w: .Fill, h: .Fixed { pt: PANEL_LINE }, align: .Center, style: if is_chosen { chosen } else if here { lit ?? plain } else if striped && i % 2 == 1 { other } else { plain } }) { mut v => draw_head_lines(p, mut v, "text", p.scripted(script, e.track, cx), x.each - 18.0) }
+        let own: Option<RowEditors> = if edits { .Some(p.row_editors(mut v, 0, e.track, theme.text, .Some((p.lists[list].id, id)))) } else { .None }
+        v.row("track-$i", ui.Box { w: .Fill, h: .Fixed { pt: PANEL_LINE }, align: .Center, style: if is_chosen { chosen } else if here { lit ?? plain } else if striped && i % 2 == 1 { other } else { plain } }) { mut v => draw_head_lines(p, mut v, "text", p.scripted(script, e.track, cx), x.each - 18.0, own) }
         v.on_input { move e =>
             match e.kind {
                 .Down { button, clicks } if button is .Left => ui.Reply.Send(Msg.Filter(.Track { filter: n, entry: id, does: if clicks == 2 { 2 } else { 0 }, toggle: e.mods.cmd || e.mods.ctrl }))

@@ -99,8 +99,15 @@ pub fn decode_icon(data: Vec<u8>, room: u64) -> Option<Image> needs { Ffmpeg, st
 pub fn decode_image(data: Vec<u8>, room: u64) -> Option<Image> needs { Ffmpeg, std.Unsafe } { decode_up_to(data, room, c"100000000") }
 
 /// The same, for pictures of up to `most` pixels.
-priv fn decode_up_to(data: Vec<u8>, room: u64, most: std.ffi.CStr) -> Option<Image> needs { Ffmpeg, std.Unsafe } {
-    let name = picture_decoder(data)?
+priv fn decode_up_to(data: Vec<u8>, room: u64, most: std.ffi.CStr) -> Option<Image> needs { Ffmpeg, std.Unsafe } { decode_picture_as(picture_decoder(data)?, data, room, most, 0) }
+
+/// Decodes an SVG file from this computer, `side` dots wide or high.
+pub fn decode_drawing(data: Vec<u8>, side: u64) -> Option<Image> needs { Ffmpeg, std.Unsafe } {
+    if data.len() < 12 || side > 4096 { return .None }
+    decode_picture_as(c"librsvg", data, side, c"16777216", side)
+}
+
+priv fn decode_picture_as(name: std.ffi.CStr, data: Vec<u8>, room: u64, most: std.ffi.CStr, drawn: u64) -> Option<Image> needs { Ffmpeg, std.Unsafe } {
     if !is_supported() || data.len() > MAX_IMAGE_BYTES || room == 0 { return .None }
     Ffmpeg.set_log_level(LOG_FATAL)
     let kind = Ffmpeg.find_decoder(name)
@@ -117,6 +124,11 @@ priv fn decode_up_to(data: Vec<u8>, room: u64, most: std.ffi.CStr) -> Option<Ima
     }
     if codec == 0 || packet == 0 || frame == 0 || out == 0 { return .None }
     let _ = Ffmpeg.set_option(codec, c"max_pixels", most, 0)
+    if drawn > 0 { provide { std.mem.Arena } {
+        // The other side follows from what the drawing is like.
+        let size = std.ffi.CStr.from_str("$drawn") catch { _ => c"16" }
+        for side in [c"width", c"height"] { let _ = Ffmpeg.set_option(codec, side, size, 1) }
+    } }
     if Ffmpeg.open_codec(codec, kind, 0) < 0 || Ffmpeg.new_packet(packet, data.len().to_i32()) < 0 { return .None }
     let _ = Ffmpeg.copy_in(field<u64>(packet, PACKET_DATA), data.view_of(), data.len())
     if Ffmpeg.send_packet(codec, packet) < 0 { return .None }

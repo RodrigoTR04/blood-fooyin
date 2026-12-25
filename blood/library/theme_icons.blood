@@ -1,0 +1,106 @@
+/// Icons of the desktop's theme, and the program's own.
+namespace fylibrary
+
+pub struct IconsWanted {
+    /// What the answer is told apart by.
+    pub key: str
+    /// Names of icons and how many dots wide each should be.
+    pub icons: Vec<(str, u64)> = []
+    /// A picture file for the program instead, or its bytes if that's one it comes with.
+    pub file: str = ""
+    pub bytes: Vec<u8> = []
+    pub room: u64 = 0
+}
+
+pub struct IconsFound {
+    pub key: str
+    pub icons: Vec<(str, u64, fyaudio.Image)> = []
+}
+
+priv const KINDS_OF_ICONS: [str; 8] = ["actions", "status", "devices", "places", "apps", "mimetypes", "categories", "preferences"]
+
+/// What an ini file says for `key` in the part `[part]`.
+priv fn ini_value(text: str, part: str, key: str) -> str {
+    let inside = false
+    for line in text.split("\n") {
+        let l = fycore.text.trimmed(line)
+        if l.starts_with("[") { inside = l == "[$part]" } else if inside && l.starts_with(key) {
+            let rest = fycore.text.trimmed(l[key.len()..])
+            if rest.starts_with("=") { return fycore.text.trimmed(rest[1..]).replace("\"", "").replace("'", "") }
+        }
+    }
+    ""
+}
+
+/// The theme that the desktop uses for icons, as its settings have it. `home` is where those are.
+priv fn icon_theme(config: str) -> str needs { std.sys.Fs } {
+    for x in [("$config/kdeglobals", "Icons", "Theme"), ("$config/gtk-4.0/settings.ini", "Settings", "gtk-icon-theme-name"), ("$config/gtk-3.0/settings.ini", "Settings", "gtk-icon-theme-name")] {
+        let name = ini_value((try std.sys.Fs.read_text(x.0)).ok() ?? "", x.1, x.2)
+        if !name.is_empty() && !name.contains("/") { return name }
+    }
+    ""
+}
+
+/// The folders of a theme and of those it goes back to, the nearest first.
+priv fn theme_folders(name: str, places: Vec<str>) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    let left: Vec<str> = [name.clone()]
+    let seen: Set<str> = Set.new()
+    while left.len() > 0 && seen.len() < 12 {
+        let now = left[0].clone()
+        left = [left[i].clone() for i in 1..left.len()]
+        if now.is_empty() || now.contains("/") || !seen.insert(now.clone()) { continue }
+        for place in places {
+            let folder = "$place/$now"
+            let Some(index) = (try std.sys.Fs.read_text("$folder/index.theme")).ok() else { continue }
+            out.push(folder)
+            for next in ini_value(index, "Icon Theme", "Inherits").split(",") { left.push(fycore.text.trimmed(next)) }
+        }
+    }
+    out
+}
+
+/// The file of an icon that fits `side` dots best.
+priv fn icon_file(folders: Vec<str>, name: str, side: u64) -> str needs { std.sys.Fs } {
+    if name.contains("/") { return "" }
+    // Drawings for the next larger size have the finest lines that still show, and then any others.
+    let sizes: Vec<str> = []
+    for s in [16u64, 22, 24, 32, 48, 64] { if s >= side { sizes.push("$s") } }
+    for s in [64u64, 48, 32, 24, 22, 16] { if s < side { sizes.push("$s") } }
+    sizes.push("scalable")
+    for folder in folders { for kind in KINDS_OF_ICONS { for size in sizes {
+        let long = if size == "scalable" { size.clone() } else { "${size}x$size" }
+        for place in ["$folder/$kind/$size", "$folder/$long/$kind"] { for ending in ["svg", "png"] {
+            let file = "$place/$name.$ending"
+            if (try std.sys.Fs.exists(file)).ok() ?? false { return file }
+        } }
+    } } }
+    ""
+}
+
+priv fn read_icon(file: str, side: u64) -> Option<fyaudio.Image> needs { std.sys.Fs, fyaudio.Ffmpeg, std.Unsafe } {
+    let bytes = (try std.sys.Fs.read(file)).ok()?
+    if file.ends_with(".svg") { fyaudio.decode_drawing(bytes, side) } else { fyaudio.decode_image(bytes, side) }
+}
+
+/// Finds the icons that are asked for until `requests` closes. `config` has the desktop's settings, and `places` are the
+/// folders with themes. `usual` is the theme if those settings don't say.
+pub fn run_theme_icons(requests: std.sync.Channel<IconsWanted>, found: std.sync.Channel<IconsFound>, config: str, places: Vec<str>, usual: str) needs { std.sys.Fs, fyaudio.Ffmpeg, std.Unsafe } {
+    while (try requests.recv()).ok() is .Some(r) {
+        if requests.is_closed() { return }
+        let out: Vec<(str, u64, fyaudio.Image)> = []
+        if !r.bytes.is_empty() { if fyaudio.decode_image(r.bytes, r.room) is .Some(i) { out.push(("", r.room, i)) } }
+        if !r.file.is_empty() { if read_icon(r.file, r.room) is .Some(i) { out.push(("", r.room, i)) } }
+        if !r.icons.is_empty() {
+            let named = icon_theme(config)
+            let folders = theme_folders(if named.is_empty() { usual } else { named }, places)
+            for f in theme_folders("hicolor", places) { if !folders.contains(f) { folders.push(f.clone()) } }
+            for x in r.icons {
+                let file = icon_file(folders, x.0, x.1)
+                if file.is_empty() { continue }
+                if read_icon(file, x.1) is .Some(i) { out.push((x.0.clone(), x.1, i)) }
+            }
+        }
+        let _ = found.send(IconsFound { key: r.key.clone(), icons: out })
+    }
+}

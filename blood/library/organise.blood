@@ -163,12 +163,13 @@ priv fn plan_extracting(o: Organising, known: Map<str, fycore.Track>, mut out: V
 }
 
 /// Takes files out of the archive at `path`, going through it once. Gives the steps that didn't work.
-priv fn extract(path: str, steps: Vec<Step>, jobs: std.sync.Channel<Job>) -> Vec<Step> needs { std.sys.Fs, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+/// What's not been done when it's stopped goes in `left`.
+priv fn extract(mut store: Store, mut x: Index, path: str, steps: Vec<Step>, mut left: Vec<Step>, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) -> Vec<Step> needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
     let failed: Vec<Step> = []
     let wanted: Map<str, Step> = Map.new()
     for s in steps { wanted.insert(s.from.clone(), s.clone()) }
     let .Some(r) = move fyaudio.ArchiveReader.open(path) else { return [Step { from: s.from.clone(), to: s.to.clone(), why: "the archive can't be opened" } for s in steps] }
-    while !jobs.is_closed() {
+    while !stops_now(mut store, mut x, jobs, found)? {
         let .Some(e) = r.next() else { break }
         let .Some(s) = wanted.remove(fycore.archive.address(path, e.name)) else { continue }
         let wrong = if (try std.sys.Fs.make_dir_all(folder_of(s.to))).is_err() { "the folder can't be made" } else if move r.take_out(e.name) is .Some(file) {
@@ -179,12 +180,16 @@ priv fn extract(path: str, steps: Vec<Step>, jobs: std.sync.Channel<Job>) -> Vec
         if !wrong.is_empty() { failed.push(Step { from: s.from.clone(), to: s.to.clone(), why: wrong }) }
     }
     r.close()
+    if is_stopped(x, jobs) {
+        for s in steps { if wanted.contains(s.from) { left.push(s.clone()) } }
+        return failed
+    }
     for s in steps { if wanted.contains(s.from) { failed.push(Step { from: s.from.clone(), to: s.to.clone(), why: "it isn't in the archive any more" }) } }
     failed
 }
 
 /// Takes what was planned out of archives. Those go in the trash if that's wanted and nothing is missing.
-priv fn extract_all(o: Organising, steps: Vec<Step>, mut done: Vec<Step>, mut failed: Vec<Step>, jobs: std.sync.Channel<Job>) -> Vec<str> needs { std.sys.Clock, std.sys.Fs, Inotify, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+priv fn extract_all(mut store: Store, mut x: Index, o: Organising, steps: Vec<Step>, mut done: Vec<Step>, mut failed: Vec<Step>, mut left: Vec<Step>, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) -> Vec<str> needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
     let archives: Map<str, Vec<Step>> = Map.new()
     let order: Vec<str> = []
     let spoiled: Set<str> = Set.new()
@@ -202,16 +207,21 @@ priv fn extract_all(o: Organising, steps: Vec<Step>, mut done: Vec<Step>, mut fa
     }
     let gone: Vec<str> = []
     for path in order {
-        if jobs.is_closed() { break }
         let all = archives.lookup(path) ?? []
-        let bad = extract(path, all, jobs)
+        if stops_now(mut store, mut x, jobs, found)? {
+            for s in all { left.push(s.clone()) }
+            continue
+        }
+        let before = left.len()
+        let bad = extract(mut store, mut x, path, all, mut left, jobs, found)?
         for s in all {
             let wrong = false
+            for i in before..left.len() { if left[i].from == s.from { wrong = true } }
             for b in bad { if b.from == s.from { wrong = true } }
             if !wrong { done.push(s.clone()) }
         }
         for b in bad { failed.push(b.clone()) }
-        if !o.whole || !o.tidy || !bad.is_empty() || spoiled.contains(path) || jobs.is_closed() { continue }
+        if !o.whole || !o.tidy || !bad.is_empty() || spoiled.contains(path) || is_stopped(x, jobs) { continue }
         let wrong = trash_file(path, o.data)
         if wrong.is_empty() { gone.push(path.clone()) } else { failed.push(Step { from: path.clone(), to: "", why: wrong }) }
     }
@@ -275,6 +285,14 @@ pub struct Organised {
     pub message: str
     /// The files that didn't go, and why.
     pub failed: Vec<Step>
+    /// What hasn't been done, if it was stopped.
+    pub left: Vec<Step> = []
+}
+
+/// Whether to end it here, after hearing whether the user wants that.
+priv fn stops_now(mut store: Store, mut x: Index, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) -> bool needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
+    if has_work(mut x, jobs) { attend(mut store, mut x, false, jobs, found)? }
+    is_stopped(x, jobs)
 }
 
 /// Does what was planned, and has the library follow.
@@ -285,8 +303,15 @@ priv fn organise(
     let failed: Vec<Step> = []
     let done: Vec<Step> = []
     let gone: Vec<str> = []
-    if o.operation == Operation.Extract { gone = extract_all(o, steps, mut done, mut failed, jobs) } else { for s in steps {
-        if jobs.is_closed() { break }
+    let left: Vec<Step> = []
+    x.stopping = false
+    if o.operation == Operation.Extract { gone = extract_all(mut store, mut x, o, steps, mut done, mut failed, mut left, jobs, found)? } else { for i in 0..steps.len() {
+        let s = steps[i]
+        if stops_now(mut store, mut x, jobs, found)? {
+            left.push(s.clone())
+            continue
+        }
+        let _ = found.send(.Arranging { left: steps.len() - i })
         if !s.why.is_empty() {
             failed.push(s.clone())
             continue
@@ -294,6 +319,8 @@ priv fn organise(
         let wrong = if (try std.sys.Fs.make_dir_all(folder_of(s.to))).is_err() { "the folder can't be made" } else if o.operation == Operation.Copy { copy_file(s.from, s.to) } else { move_file(s.from, s.to) }
         if wrong.is_empty() { done.push(s.clone()) } else { failed.push(Step { from: s.from.clone(), to: s.to.clone(), why: wrong }) }
     } }
+    // The library still has to know about what was done.
+    x.stopping = false
     // Tracks in an archive only go somewhere else if that's gone.
     let moved: Vec<Step> = if o.operation == Operation.Copy { [] } else if o.operation == Operation.Extract { [s.clone() for s in done if gone.contains(fycore.archive.on_disk(s.from))] } else { done.clone() }
     follow_moves(mut store, mut x, moved, [s.to.clone() for s in done], roots, jobs, found)?
@@ -306,7 +333,7 @@ priv fn organise(
         .Extract => "Extracted"
     }
     let rest = if failed.is_empty() { "" } else { ". ${if failed.len() == 1 { "1 file stayed as it was" } else { "${failed.len()} files stayed as they were" }}" }
-    let _ = found.send(.Organised { result: Organised { message: "$word ${count_of(done.len(), "file", "files")}$rest", failed } })
+    let _ = found.send(.Organised { result: Organised { message: "$word ${count_of(done.len(), "file", "files")}$rest", failed, left } })
 }
 
 /// Has the library know files that were moved by where they are now, and any new ones.

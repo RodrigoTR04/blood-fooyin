@@ -141,3 +141,9 @@ for f in sorted(glob.glob(HERE + '/data/icons/dark/scalable/actions/*.svg')):
     lines.append('    ("%s", "%s")' % (name, text))
 open(HERE + '/blood/app/icon_shapes.blood', 'w').write('/// The C++ version\'s icons as shapes to fill, written by `tools/icons.py`. Points are twentieths of 1/48 of the size.\nnamespace fooyin\n\npub const ICON_SHAPES: [(str, str); %d] = [\n%s\n]\n' % (len(lines), '\n'.join(lines)))
 print(len(lines), 'icons,', sum(map(len, lines)), 'bytes')
+
+import base64
+pictures = []
+for name, file in (('DRAGON', '256-fooyin.png'), ('TYPOGRAPHIC', '256-fooyin-typographic.png')):
+    pictures.append('pub const %s: str = "%s"\n' % (name, base64.b64encode(open(HERE + '/data/icons/' + file, 'rb').read()).decode()))
+open(HERE + '/blood/app/program_icons.blood', 'w').write('/// The program\'s two icons as PNG files in base64, written by `tools/icons.py`.\nnamespace fooyin\n\n' + ''.join(pictures))

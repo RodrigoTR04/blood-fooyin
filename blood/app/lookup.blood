@@ -472,11 +472,13 @@ fn draw_lookup(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
         wide_button(mut v, look, "go", look.say("Search"), search, BUTTON_HEIGHT * 2.0 + 6.0, ui.kit.ButtonStyle { disabled: l.busy }, .Lookup(.Search))
     }
     let rest = height - (BUTTON_HEIGHT * 2.0 + 6.0) - BUTTON_HEIGHT * 2.0 - 8.0 - 24.0
-    let half = (rest - 8.0) / 2.0
-    let info = std.f32.round((width - 8.0) / 3.0)
-    let wide = width - 8.0 - info
+    let half = p.edge("lookup-halves", 0.5, rest)
+    let below = rest - half - EDGE
+    let wide = p.edge("lookup-results", 0.667, width)
+    let info = width - EDGE - wide
     let tables = half - 24.0
-    v.row("albums", ui.Box { w: .Fill, h: .Fixed { pt: half }, gap: 8.0 }) { mut v =>
+    v.col("halves", ui.Box { w: .Fill, h: .Fixed { pt: rest } }) { mut v =>
+    v.row("albums", ui.Box { w: .Fill, h: .Fixed { pt: half } }) { mut v =>
         v.col("releases", ui.Box { w: .Fixed { pt: wide }, h: .Fill, gap: 4.0 }) { mut v =>
             v.text_box("title", look.say("Releases"), .Fill, .Fixed { pt: 20.0 }, strong)
             let inner = wide - 4.0 - SCROLLBAR
@@ -486,17 +488,23 @@ fn draw_lookup(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
             let rows: Vec<Vec<str>> = [[r.title.clone(), fyonline.credit_text(r.artists), if r.date.is_empty() { r.country.clone() } else if r.country.is_empty() { r.date.clone() } else { "${r.date}/${r.country}" }, std.text.join(r.formats, ", "), if r.discs > 0 { "${r.discs}" } else { "" }] for r in l.releases]
             lookup_table(p, mut v, "table", heads, rows, l.chosen, look.say("Search for a release to see matching results"), wide, tables, false) { i => Msg.Lookup(.Choose(i)) }
         }
+        draw_edge(p, mut v, "lookup-results", 0.667, width, true)
         draw_release(p, mut v, l, info, half)
     }
-    let side = (width - 8.0) / 2.0
-    v.row("tracks", ui.Box { w: .Fill, h: .Fixed { pt: half }, gap: 8.0 }) { mut v =>
+    draw_edge(p, mut v, "lookup-halves", 0.5, rest, false)
+    let first = p.edge("lookup-match", 0.5, width)
+    let side = first
+    v.row("tracks", ui.Box { w: .Fill, h: .Fixed { pt: below } }) { mut v =>
         let inner = side - 4.0 - SCROLLBAR
         v.col("theirs", ui.Box { w: .Fixed { pt: side }, h: .Fill, gap: 4.0 }) { mut v =>
             v.text_box("title", look.say("Retrieved tracks"), .Fill, .Fixed { pt: 20.0 }, strong)
             let heads: Vec<HeadCell> = [HeadCell { name: "#", width: 46.0 }, HeadCell { name: look.say("Title"), width: inner - 126.0 }, HeadCell { name: look.say("Duration"), width: 80.0 }]
             let rows: Vec<Vec<str>> = if l.release is .Some(r) { [["${if r.discs > 1 { "${x.disc}-" } else { "" }}${x.number}", x.title.clone(), if x.length_ms is .Some(ms) { fycore.format_duration(ms) } else { "" }] for x in r.tracks] } else { [] }
-            lookup_table(p, mut v, "table", heads, rows, if rows.is_empty() { .None } else if l.row < l.matches.len() { l.matches[l.row].at } else { .None }, look.say("Select a release above to load its tracks"), side, tables, false) { i => Msg.Lookup(.Pick(own_for(l, i))) }
+            lookup_table(p, mut v, "table", heads, rows, if rows.is_empty() { .None } else if l.row < l.matches.len() { l.matches[l.row].at } else { .None }, look.say("Select a release above to load its tracks"), side, below - 24.0, false) { i => Msg.Lookup(.Pick(own_for(l, i))) }
         }
+        draw_edge(p, mut v, "lookup-match", 0.5, width, true)
+        let side = width - EDGE - first
+        let inner = side - 4.0 - SCROLLBAR
         v.col("ours", ui.Box { w: .Fixed { pt: side }, h: .Fill, gap: 4.0 }) { mut v =>
             v.row("title-row", ui.Box { w: .Fill, h: .Fixed { pt: 20.0 }, align: .Center }) { mut v =>
                 v.text_box("title", look.say("Local tracks"), .Fill, .Fixed { pt: 20.0 }, strong)
@@ -504,8 +512,9 @@ fn draw_lookup(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
             }
             let heads: Vec<HeadCell> = [HeadCell { name: look.say("Current #"), width: 76.0 }, HeadCell { name: look.say("Title / file"), width: inner - 256.0 }, HeadCell { name: look.say("Duration"), width: 80.0 }, HeadCell { name: look.say("Match / Δ"), width: 100.0 }]
             let rows: Vec<Vec<str>> = [[e.tracks[i].track_number.clone(), if e.tracks[i].title.is_empty() { e.tracks[i].file_name() } else { e.tracks[i].title.clone() }, fycore.format_duration(e.tracks[i].duration_ms), match_said(p, l, e.tracks[i], i)] for i in 0..e.tracks.len()]
-            lookup_table(p, mut v, "table", heads, rows, .Some(l.row), look.say("No local tracks were selected"), side, tables, !(l.release is .None)) { i => Msg.Lookup(.Pick(i)) }
+            lookup_table(p, mut v, "table", heads, rows, .Some(l.row), look.say("No local tracks were selected"), side, below - 24.0, !(l.release is .None)) { i => Msg.Lookup(.Pick(i)) }
         }
+    }
     }
     let count = e.changes().len()
     let edits = e.edits().len()
@@ -588,10 +597,10 @@ priv fn draw_changes(p: Player, mut v: ui.View<Msg>, e: Editor, width: f32, heig
     let plain = v.style(ui.Style { color: .Some(look.colours.text), clip_children: true })
     v.text_box("summary", look.fill("%1 across %2.", [if all.len() == 1 { look.say("1 metadata change") } else { look.fill("%1 metadata changes", ["${all.len()}"]) }, if files.len() == 1 { look.say("1 file") } else { look.fill("%1 files", ["${files.len()}"]) }]), .Fill, .Fixed { pt: 20.0 }, plain)
     let high = height - 20.0 - BUTTON_HEIGHT - 16.0
-    let left = std.f32.round(width * 0.32)
-    let right = width - left - 8.0
+    let left = p.edge("lookup-changes", 0.32, width)
+    let right = width - left - EDGE
     let shown = [c.clone() for c in all if e.lookup.file is .None || e.lookup.file == .Some(c.0)]
-    v.row("tables", ui.Box { w: .Fill, h: .Fixed { pt: high }, gap: 8.0 }) { mut v =>
+    v.row("tables", ui.Box { w: .Fill, h: .Fixed { pt: high } }) { mut v =>
         let rows: Vec<Vec<str>> = []
         for f in files {
             let n: u64 = 0
@@ -601,6 +610,7 @@ priv fn draw_changes(p: Player, mut v: ui.View<Msg>, e: Editor, width: f32, heig
         let now: Option<u64> = .None
         if e.lookup.file is .Some(f) { for i in 0..files.len() { if files[i] == f { now = .Some(i) } } }
         lookup_table(p, mut v, "files", [HeadCell { name: look.say("File"), width: left - 4.0 - SCROLLBAR - 80.0 }, HeadCell { name: look.say("Changes"), width: 80.0 }], rows, now, "", left, high, false) { i => Msg.Lookup(.File(if now == .Some(i) { .None } else { .Some(files[i]) })) }
+        draw_edge(p, mut v, "lookup-changes", 0.32, width, true)
         let room = right - 4.0 - SCROLLBAR - 90.0 - 150.0
         let cells: Vec<Vec<str>> = [[look.say(if c.2.is_empty() { "Added" } else if c.3.is_empty() { "Removed" } else { "Modified" }), fill_title_or(p, c.1), if c.2.is_empty() { look.say("(empty)") } else { c.2.clone() }, if c.3.is_empty() { look.say("(empty)") } else { c.3.clone() }] for c in shown]
         lookup_table(p, mut v, "changes", [HeadCell { name: look.say("Change"), width: 90.0 }, HeadCell { name: look.say("Tag"), width: 150.0 }, HeadCell { name: look.say("Current value"), width: room / 2.0 }, HeadCell { name: look.say("New value"), width: room / 2.0 }], cells, .None, "", right, high, false) { i => { let _ = i; Msg.Lookup(.Changes(true)) } }

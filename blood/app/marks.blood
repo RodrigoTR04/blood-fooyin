@@ -20,7 +20,7 @@ pub fn line_height_of(line: Vec<fycore.formatting.Piece>) -> f32 {
 priv fn face_of(weight: i64) -> u8 { if weight < 450 { 0u8 } else if weight < 550 { ui.FACE_MEDIUM } else if weight < 650 { ui.FACE_SEMIBOLD } else { ui.FACE_BOLD } }
 
 /// Draws one line, which is `width` wide. `usual` is the colour for what has none of its own.
-pub fn draw_marks(mut v: ui.View<Msg>, key: str, line: Vec<fycore.formatting.Piece>, width: f32, height: f32, side: ui.TextAlign, usual: ui.Color, face: u8 = 0u8, families: Vec<str> = []) {
+pub fn draw_marks(mut v: ui.View<Msg>, key: str, line: Vec<fycore.formatting.Piece>, width: f32, height: f32, side: ui.TextAlign, usual: ui.Color, face: u8 = 0u8, families: Vec<str> = [], editors: Option<RowEditors> = .None) {
     let clipped = v.style(ui.Style { clip_children: true })
     if line.len() == 1 && line[0].is_line {
         let mark = v.style(ui.Style { bg: .Some(usual.with_alpha(0.3)) })
@@ -29,17 +29,21 @@ pub fn draw_marks(mut v: ui.View<Msg>, key: str, line: Vec<fycore.formatting.Pie
     }
     // What's after `<right>` goes to the other end.
     let parts: (Vec<fycore.formatting.Piece>, Vec<fycore.formatting.Piece>) = ([], [])
-    for x in line { if x.format.side == .Right { parts.1.push(x.clone()) } else { parts.0.push(x.clone()) } }
+    for x in if editors is .None { line.clone() } else { apart_from_editors(line) } { if x.format.side == .Right { parts.1.push(x.clone()) } else { parts.0.push(x.clone()) } }
     let justify: ui.Justify = if !parts.1.is_empty() { .Start } else if side is .Center { .Center } else if side is .Right { .End } else { .Start }
     v.row(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, align: .Center, justify, style: clipped }) { mut v =>
-        for i in 0..parts.0.len() { draw_piece(mut v, "piece-$i", parts.0[i], usual, face, families) }
+        for i in 0..parts.0.len() { draw_piece(mut v, "piece-$i", parts.0[i], usual, face, families, editors) }
         if parts.1.is_empty() { return }
         v.space()
-        for i in 0..parts.1.len() { draw_piece(mut v, "right-$i", parts.1[i], usual, face, families) }
+        for i in 0..parts.1.len() { draw_piece(mut v, "right-$i", parts.1[i], usual, face, families, editors) }
     }
 }
 
-priv fn draw_piece(mut v: ui.View<Msg>, key: str, x: fycore.formatting.Piece, usual: ui.Color, face: u8, families: Vec<str>) {
+priv fn draw_piece(mut v: ui.View<Msg>, key: str, x: fycore.formatting.Piece, usual: ui.Color, face: u8, families: Vec<str>, editors: Option<RowEditors>) {
+    if editors is .Some(e) {
+        if x.text == HEART_HERE { return draw_heart_here(mut v, key, e) }
+        if x.text == STARS_HERE { return draw_stars_here(mut v, key, e) }
+    }
     let f = x.format
     let color = usual
     let part: f32 = 1.0
@@ -124,3 +128,98 @@ pub fn Column.has_marks(c: Column) -> bool { c.script.input.contains("<") && wit
 
 /// Text without the marks for how it looks.
 pub fn without_marks(text: str) -> str { std.text.join([if x.is_line { "\n" } else { x.text.clone() } for x in fycore.formatting.read(text, fycore.formatting.Format {}).0], "") }
+
+/// What stands for a heart and for stars in a text from a script, where they can be pressed.
+const HEART_HERE: str = "\u{f8f1}"
+const STARS_HERE: str = "\u{f8f2}"
+
+/// Whether a script has one of those among other text.
+pub fn has_editors(script: str) -> bool {
+    let s = std.text.lower(script)
+    s.contains("%love_editor%") || s.contains("%rating_editor%")
+}
+
+/// The context for such a script.
+fn with_editors(cx: fycore.script.Context) -> fycore.script.Context {
+    let out = cx.clone()
+    out.own.insert("LOVE_EDITOR", HEART_HERE.clone())
+    out.own.insert("RATING_EDITOR", STARS_HERE.clone())
+    out
+}
+
+/// Everything that's needed to draw the heart and the stars of a row.
+pub struct RowEditors {
+    at: u64
+    /// The list it's in and which entry it is there, if that isn't the list that's shown.
+    entry: Option<(u64, u64)>
+    half: u64
+    loved: bool
+    symbols: fycore.script.Stars
+    hearts: (str, str)
+    star: f32
+    heart: f32
+    /// What's set, what isn't, and the same for the heart.
+    lit: ui.StyleId
+    faint: ui.StyleId
+    red: ui.StyleId
+    none: ui.StyleId
+}
+
+fn Player.row_editors(p: Player, mut v: ui.View<Msg>, at: u64, t: fycore.Track, usual: ui.Color, entry: Option<(u64, u64)> = .None) -> RowEditors {
+    let half = t.stats.half_stars()
+    let large = p.size("Interface/StarRatingSize")
+    let font = ui.Font.sized(large * 0.8, p.symbol_face("Rating"))
+    let own = if half > 0 { p.tint(RATING_COLOURS[(half + 1) / 2 - 1]) } else { Option<ui.Color>.None }
+    let love = ui.Font.sized(p.size("Interface/LoveHeartSize") * 0.9, p.symbol_face("Love"))
+    let shy = p.flag("Playlist/RatingEditorOnlyOnHover")
+    let shy_love = p.flag("Playlist/LoveEditorOnlyOnHover")
+    RowEditors {
+        at, entry, half, loved: t.stats.loved, symbols: p.rating_symbols(), hearts: p.love_symbols(), star: large * 0.9, heart: p.size("Interface/LoveHeartSize") + 3.0
+        lit: v.style(ui.Style { color: .Some(own ?? usual), font })
+        faint: v.style(ui.Style { font, color: .Some(p.tint("Interface/UnratedStarColour") ?? p.look.colours.muted), opacity: if shy { 0.0 } else { 1.0 }, hover_opacity: .Some(1.0), inherit_hover: true })
+        red: v.style(ui.Style { color: .Some(p.tint("Interface/LoveHeartColour") ?? usual), font: love })
+        none: v.style(ui.Style { color: .Some(p.tint("Interface/UnlovedHeartColour") ?? p.look.colours.muted), font: love, opacity: if shy_love { 0.0 } else { 1.0 }, hover_opacity: .Some(1.0), inherit_hover: true })
+    }
+}
+
+priv fn draw_heart_here(mut v: ui.View<Msg>, key: str, e: RowEditors) {
+    let (at, entry) = (e.at, e.entry)
+    v.row(key, ui.Box { w: .Fixed { pt: e.heart }, h: .Fixed { pt: 20.0 }, align: .Center }) { mut v =>
+        v.on_click(if entry is .Some(x) { .MarkEntry { list: x.0, entry: x.1, star: 0 } } else { .LoveRow(at) })
+        v.text_box("mark", if e.loved { e.hearts.0 } else { e.hearts.1 }, .Fill, .Fixed { pt: 20.0 }, if e.loved { e.red } else { e.none })
+    }
+}
+
+priv fn draw_stars_here(mut v: ui.View<Msg>, key: str, e: RowEditors) {
+    let (at, entry) = (e.at, e.entry)
+    v.row(key, ui.Box { w: .Hug, h: .Fixed { pt: 20.0 }, align: .Center }) { mut v => for star in 1..6 {
+        v.row("star-$star", ui.Box { w: .Fixed { pt: e.star }, h: .Fill, align: .Center }) { mut v =>
+            v.on_click(if entry is .Some(x) { .MarkEntry { list: x.0, entry: x.1, star } } else { .StarRow { at, star } })
+            v.text_box("mark", if e.half >= star * 2 { e.symbols.full.clone() } else if e.half == star * 2 - 1 { if e.symbols.half == "⯪" { "½" } else { e.symbols.half.clone() } } else { e.symbols.empty.clone() }, .Fill, .Fixed { pt: 20.0 }, if e.half >= star * 2 - 1 { e.lit } else { e.faint })
+        }
+    } }
+}
+
+/// The pieces with each heart and stars as one of its own.
+priv fn apart_from_editors(line: Vec<fycore.formatting.Piece>) -> Vec<fycore.formatting.Piece> {
+    let out: Vec<fycore.formatting.Piece> = []
+    for x in line {
+        if !x.text.contains(HEART_HERE) && !x.text.contains(STARS_HERE) {
+            out.push(x.clone())
+            continue
+        }
+        let text = ""
+        for c in x.text.chars() {
+            let one = ""
+            one.push_char(c)
+            if one != HEART_HERE && one != STARS_HERE {
+                text.push(one)
+                continue
+            }
+            if !text.is_empty() { out.push(fycore.formatting.Piece { text: std.mem.take(mut text), ..x.clone() }) }
+            out.push(fycore.formatting.Piece { text: one, ..x.clone() })
+        }
+        if !text.is_empty() { out.push(fycore.formatting.Piece { text, ..x.clone() }) }
+    }
+    out
+}

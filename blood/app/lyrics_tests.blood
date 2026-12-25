@@ -283,3 +283,23 @@ test "lyrics fade at the edges, and without times they go along with the track" 
     let most = p.lyrics.view.rows.total() - p.lyrics.view.view
     assert p.lyrics.follow(50_000, 9_000_000_000_000) && p.lyrics.view.offset() * 2 - most <= 2 && most - p.lyrics.view.offset() * 2 <= 2
 }
+
+test "songs without lyrics are remembered until they're looked for in another way" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let dir = std.r#test.TempDir.with_prefix("fooyin")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let file = std.path.join(dir.path(), "none")
+        let r = fylibrary.LyricsRequest { key: "one", track: song("One", "A", "1"), sites: ["b", "a"] }
+        let m = Missing.read(file)
+        m.goes_for(r)
+        m.add("one")
+        m.add("two")
+        m.drop("two")
+        let again = Missing.read(file)
+        // The order of the sites doesn't matter.
+        again.goes_for(fylibrary.LyricsRequest { sites: ["a", "b"], ..r.clone() })
+        assert again.has("one") && !again.has("two")
+        again.goes_for(fylibrary.LyricsRequest { alike: 50, ..r.clone() })
+        assert !again.has("one") && !Missing.read(file).has("one")
+    }
+}

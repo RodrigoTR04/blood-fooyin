@@ -49,7 +49,7 @@ priv fn expand_home(move job: fylibrary.Job, home: str) -> fylibrary.Job {
             let out: Vec<fylibrary.TagEdit> = []
             for e in edits {
                 let covers = [fylibrary.CoverEdit { cover: c.cover, picture: if c.picture is .File { path } { fylibrary.NewPicture.File { path: full_path(path, home) } } else { c.picture.clone() } } for c in e.covers]
-                out.push(fylibrary.TagEdit { track: e.track.clone(), names: e.names.clone(), covers })
+                out.push(fylibrary.TagEdit { track: e.track.clone(), names: e.names.clone(), covers, save: e.save })
             }
             .WriteTags { edits: out, style }
         }
@@ -106,8 +106,34 @@ priv fn desktop_colours(home: str) -> Option<Colours> needs { std.sys.Fs, std.sy
 }
 
 /// Gives the window the icons for its colours and scale.
-priv fn show_signs(mut r: ui.app.Runner<Win, Msg>, mut p: Player) needs { ui.WindowHost } {
+/// The desktop's theme for icons, as its settings have it.
+priv fn usual_icon_theme() -> str needs { std.sys.Process } {
+    let c = std.sys.command("gsettings")
+    for a in ["get", "org.gnome.desktop.interface", "icon-theme"] { std.sys.arg(mut c, a) }
+    c.stdout = .Capture
+    c.stderr = .Null
+    c.timeout_ns = 2_000_000_000
+    let out: Option<std.sys.Output> = try std.sys.Process.run(c)
+    if out is .Some(o) { if (try std.text.from_utf8_slice(o.stdout)).ok() is .Some(t) { return fycore.text.trimmed(t).replace("'", "") } }
+    ""
+}
+
+priv fn show_signs(mut r: ui.app.Runner<Win, Msg>, mut p: Player, asks: std.sync.Channel<fylibrary.IconsWanted>, found: std.sync.Channel<fylibrary.IconsFound>) needs { ui.WindowHost } {
     let Some(info) = r.window(.Main) else { return }
+    for w in p.wanted_theme_icons(info.scale) { let _ = asks.send(w.clone()) }
+    let new: Vec<fylibrary.IconsFound> = []
+    if found.drain(mut new) > 0 {
+        for f in new { for x in f.icons {
+            let name = p.theme_sign(f.key, x.0, x.1, info.scale)
+            if name.is_empty() { continue }
+            let id = ui.ImageId.none()
+            let _ = r.with_window(.Main) { mut sh => id = sh.upload_image(x.2.rgba.view_of(), x.2.width, x.2.height) }
+            if id.is_none() { continue }
+            if p.signs.pictures.remove(name) is .Some(old) { let _ = r.with_window(.Main) { mut sh => sh.release_image(old) } }
+            p.signs.pictures.insert(name, id)
+        } }
+        r.invalidate(.Main)
+    }
     let wanted = p.missing_signs(info.scale)
     if wanted.is_empty() {
         let sharp = std.num.max(info.scale, 1.0)
@@ -699,6 +725,12 @@ priv fn paint_page(mut p: Player, path: str, whole: bool) -> bool needs { std.sy
     p.scale_known = false
     let worked = false
     let turn: u64 = 0
+    let no_asks = std.sync.Channel.new<fylibrary.IconsWanted>(0)
+    let no_icons = std.sync.Channel.new<fylibrary.IconsFound>(0)
+    defer {
+        std.sync.Channel.release(move no_asks)
+        std.sync.Channel.release(move no_icons)
+    }
     let r = ui.app.Runner.open_headless<Win, Msg>(if whole { .Scale1x } else { .Retina2x })
     defer r.close()
     while r.next(
@@ -720,7 +752,7 @@ priv fn paint_page(mut p: Player, path: str, whole: bool) -> bool needs { std.sy
             }
         }
         set_fonts(mut r, mut p)
-        show_signs(mut r, mut p)
+        show_signs(mut r, mut p, no_asks, no_icons)
         r.invalidate(.Main)
         if turn == 6 { let _ = r.with_window(.Main) { mut sh => worked = sh.screenshot(path) } }
         if turn >= 6 { r.request_quit() }
@@ -950,6 +982,8 @@ priv fn show(
     thumbs: std.sync.Channel<fylibrary.CoverRequest>,
     thumbs_found: std.sync.Channel<fylibrary.CoverFound>,
     icons: std.sync.Channel<IconRequest>,
+    theme_asks: std.sync.Channel<fylibrary.IconsWanted>,
+    theme_icons: std.sync.Channel<fylibrary.IconsFound>,
     presences: std.sync.Channel<fydesktop.Presence>,
     trays: std.sync.Channel<fydesktop.TrayState>,
     tray_there: Atomic<bool>,
@@ -1072,13 +1106,13 @@ priv fn show(
             }
             if p.focus_found {
                 p.focus_found = false
-                let body = ui.Id.root().child("window").child("dialog").child("panel").child("body")
+                let body = ui.Id.root().child("window").child("dialog").child("across").child("panel").child("all").child("body")
                 cmds.focus((if p.bars.open is .Quick { body.child("bar") } else { body.child("typed") }).child("edit").child("typed").child("text"))
             }
             if p.focus_tag {
                 p.focus_tag = false
                 let id = ui.Id.root().child("window")
-                if p.editor_here { if p.shown_part("TagEditor") is .Some(x) { for key in p.path_to(x.0) { id = id.child(key) } }; id = id.child("part") } else { id = id.child("dialog").child("panel").child("body").child("with-scope").child("tabbed").child("tab-body") }
+                if p.editor_here { if p.shown_part("TagEditor") is .Some(x) { for key in p.path_to(x.0) { id = id.child(key) } }; id = id.child("part") } else { id = id.child("dialog").child("across").child("panel").child("all").child("body").child("with-scope").child("tabbed").child("tab-body") }
                 if p.editor is .Some(e) { if p.details.row < e.fields.len() { cmds.focus(id.child("rows-frame").child("rows").child("tag-${e.fields[p.details.row].name}").child("cell").child("value")) } }
             }
             if p.focus_below {
@@ -1096,8 +1130,9 @@ priv fn show(
             }
             if p.focus_cell {
                 p.focus_cell = false
-                if p.cell is .Some(c) && !p.is_free() { for i in 0..p.shown.len() { if p.row_id(p.shown[i]) == c.row {
-                    let list = ui.Id.root().child("window").child("page").child("body").child("content").child("list-side").child("rows").child("across").child("tracks-side").child("tracks")
+                if p.cell is .Some(c) { for i in 0..p.shown.len() { if p.row_id(p.shown[i]) == c.row {
+                    let list = ui.Id.root().child("window")
+                    for key in p.list_path() { list = list.child(key) }
                     cmds.focus(list.index(i).child("track").child("editing").child("cell"))
                 } } }
             }
@@ -1219,7 +1254,7 @@ priv fn show(
         p.tray_is(tray_there.load(.Acquire))
         if move p.tray_news() is .Some(tray) { let _ = trays.send(move tray) }
         if move p.presence(fycore.date.now_ms()) is .Some(presence) { let _ = presences.send(move presence) }
-        show_signs(mut r, mut p)
+        show_signs(mut r, mut p, theme_asks, theme_icons)
         show_artwork(mut r, mut p, mut kept, requests, covers, icons)
         turn_disc(mut r, mut p)
         show_thumbs(mut r, mut p, thumbs, thumbs_found, icons)
@@ -1401,6 +1436,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
                 let thumbs = std.sync.Channel.new<fylibrary.CoverRequest>(0)
                 let thumbs_found = std.sync.Channel.new<fylibrary.CoverFound>(0)
                 let icons = std.sync.Channel.new<IconRequest>(0)
+                let theme_asks = std.sync.Channel.new<fylibrary.IconsWanted>(0)
+                let theme_icons = std.sync.Channel.new<fylibrary.IconsFound>(0)
                 let fetching = Atomic.new<u64>(0)
                 let presences = std.sync.Channel.new<fydesktop.Presence>(0)
                 let cover_asks = std.sync.Channel.new<CoverAsk>(0)
@@ -1417,6 +1454,9 @@ pub fn main() -> u8 fails { std.sys.IoError } {
                 let temporary: Vec<str> = [std.sys.Env.var(name) ?? "" for name in ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"]]
                 let st = fyaudio.Status.new()
                 if !wishes.files.is_empty() || !wishes.orders.is_empty() { let _ = orders.send(.Wishes { text: wishes.text() }) }
+                let desk_config = std.sys.Env.var("XDG_CONFIG_HOME") ?? "${std.sys.Env.var("HOME") ?? "/tmp"}/.config"
+                let icon_places: Vec<str> = ["${std.sys.Env.var("XDG_DATA_HOME") ?? "${std.sys.Env.var("HOME") ?? "/tmp"}/.local/share"}/icons"]
+                for place in (std.sys.Env.var("XDG_DATA_DIRS") ?? "/usr/local/share:/usr/share").split(":") { if !place.is_empty() { icon_places.push("$place/icons") } }
                 scope {
                     let engine = fork { fyaudio.run(commands, st, news, heard) }
                     let library = fork { fylibrary.run(db, jobs, found) }
@@ -1424,7 +1464,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
                     let small = fork { fylibrary.run_thumbs(thumbs, thumbs_found) }
                     let gains = fork { fylibrary.run_gains(measuring, stop, measured) }
                     let nearby = fork { fylibrary.run_lyrics(lyrics, lyrics_found) }
-                    let online = fork { search_lyrics(searches, lyrics_found, searching) }
+                    let online = fork { search_lyrics(searches, lyrics_found, searching, "$folder/lyrics-unavailable") }
                     let conversions = fork { fylibrary.run_conversions(converting, stop_converting, converted) }
                     let checks = fork { fylibrary.run_checks(checking, stop_checking, checked) }
                     let comparisons = fork { run_rips(rips, stop_ripping, looking, ripped) }
@@ -1440,6 +1480,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
                     let listener = fork { follow_scrobbler(scrobbler_says, scrobbler_said) }
                     let pictures = fork { run_cover_search(cover_asks, cover_answers, looking) }
                     let albums = fork { fyonline.run_lookups(lookups, looked_up, looking) }
+                    let theme = fork { fylibrary.run_theme_icons(theme_asks, theme_icons, desk_config, icon_places, usual_icon_theme()) }
                     let faces = fork { run_icons(icons, thumbs_found, covers, fetching) }
                     let stations = fork { find_radio(radio, radio_found, asking) }
                     let desktop = fork { fydesktop.run(states, shared, asks, cache) }
@@ -1447,7 +1488,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
                     let icon = fork { fydesktop.run_tray(trays, tray_there, asks) }
                     let messenger = fork { pass_on(asks, orders, window) }
                     let porter = fork { if !wishes.another { answer_door(door, closing, asks) } }
-                    let fades = show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, wave_chores, wave_stops, waves_said, spectra, spectra_found, spectra_turn, scene_asks, scenes_found, cd_asks, cds_found, scrobbles, scrobbler_said, launches, launch_said, curious, facts, wanted_places, places, detours)
+                    let fades = show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, theme_asks, theme_icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, wave_chores, wave_stops, waves_said, spectra, spectra_found, spectra_turn, scene_asks, scenes_found, cd_asks, cds_found, scrobbles, scrobbler_said, launches, launch_said, curious, facts, wanted_places, places, detours)
                     closing.store(true, .Release)
                     // It's only noticed when somebody comes.
                     if !wishes.another { let _ = knock(door, "") }
@@ -1463,6 +1504,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
                     requests.close()
                     thumbs.close()
                     icons.close()
+                    theme_asks.close()
                     measuring.close()
                     lyrics.close()
                     searches.close()
@@ -1515,6 +1557,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
                     online.join_ok()
                     stations.join_ok()
                     faces.join_ok()
+                    theme.join_ok()
                     albums.join_ok()
                     pictures.join_ok()
                     scrobbler.join_ok()
@@ -1539,6 +1582,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
                 std.sync.Channel.release(move thumbs)
                 std.sync.Channel.release(move icons)
                 std.sync.Channel.release(move thumbs_found)
+                std.sync.Channel.release(move theme_asks)
+                std.sync.Channel.release(move theme_icons)
                 std.sync.Channel.release(move presences)
                 std.sync.Channel.release(move trays)
                 std.sync.Channel.release(move cover_asks)

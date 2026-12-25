@@ -20,6 +20,8 @@ pub struct TagEdit {
     pub track: fycore.Track
     pub names: Vec<str> = []
     pub covers: Vec<CoverEdit> = []
+    /// Whether a track of a CUE sheet is changed there or in its file, or as the settings have it.
+    pub save: fycore.cue.Side = .Fitting
 }
 
 /// What the library can be asked to do.
@@ -201,6 +203,10 @@ pub enum Found {
     /// What organising files would do.
     Planned { steps: Vec<Step> }
     Organised { result: Organised }
+    /// How many of those are still to do.
+    Arranging { left: u64 }
+    /// How many files have had their tags changed. It's over when that's all of them.
+    Writing { done: u64, total: u64 }
     /// Something worth telling the user.
     Note { message: str }
     /// How far it is with looking through files, both 0 when that's over.
@@ -1117,12 +1123,20 @@ priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: 
     // Files and sheets to go through again, and tracks to read again that aren't in the library.
     let again: Vec<str> = []
     let parts: Vec<fycore.Track> = []
-    for e in edits {
+    x.stopping = false
+    let not_done: u64 = 0
+    for i in 0..edits.len() {
+        let e = edits[i]
+        if edits.len() > 1 && stops_now(mut store, mut x, jobs, found)? {
+            not_done = edits.len() - i
+            break
+        }
+        if edits.len() > 1 && i % 4 == 0 { let _ = found.send(.Writing { done: i, total: edits.len() }) }
         let path = e.track.path.clone()
         let sheet = if e.track.cue.is_empty() || e.track.cue == fycore.cue.EMBEDDED { "" } else { e.track.cue.clone() }
         let times: (i64, i64) = if style.keep_times { (changed_ns(path), if sheet.is_empty() { 0 } else { changed_ns(sheet) }) } else { (0, 0) }
         if !e.track.cue.is_empty() {
-            let wrong = write_with_sheet(e.track, e.names, style, x.cue_rules)
+            let wrong = write_with_sheet(e.track, e.names, style, if e.save == .Fitting { x.cue_rules.clone() } else { fycore.cue.Rules { save: e.save, ..x.cue_rules.clone() } })
             for c in e.covers { if wrong.is_empty() { wrong = put_cover(e.track, c, style) } }
             set_changed(path, times.0)
             set_changed(sheet, times.1)
@@ -1154,6 +1168,8 @@ priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: 
         if known is .None { outside.push(t) } else { batch.push(t) }
         if batch.len() >= BATCH { save_batch(mut store, mut x, mut batch, mut changes, found)? }
     }
+    x.stopping = false
+    if edits.len() > 1 { let _ = found.send(.Writing { done: 0, total: 0 }) }
     save_batch(mut store, mut x, mut batch, mut changes, found)?
     doubt(mut x, again)
     if !again.is_empty() { take_in(mut store, mut x, again, [], jobs, found)? }
@@ -1166,6 +1182,8 @@ priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: 
     send_changed(mut store, mut x, outside, found)?
     let _ = found.send(.Note { message: if failed > 0 {
         "${count_of(failed, "file", "files")} couldn't be changed. $problem"
+    } else if not_done > 0 {
+        "Saved ${count_of(done, "file", "files")}. ${count_of(not_done, "file", "files")} stayed as they were"
     } else {
         "Saved ${count_of(done, "file", "files")}"
     } })
@@ -1269,6 +1287,11 @@ priv fn playlist_tracks(x: Index, path: str) -> (Vec<fycore.Track>, u64) needs {
             }
         }
         if fycore.playlist.is_remote(place) {
+            if !e.station.is_empty() {
+                // Names of stations often have a dash in them, which isn't between an artist and a title.
+                tracks.push(fycore.Track { path: place.clone(), title: if e.whole.is_empty() { place } else { e.whole.clone() }, extra: [fycore.Tag { name: "RADIOBROWSER_ID", values: [e.station.clone()] }] })
+                continue
+            }
             tracks.push(fycore.Track { path: place.clone(), title: if e.title.is_empty() { place } else { e.title.clone() }, artists: if e.artist.is_empty() { [] } else { [e.artist.clone()] } })
             continue
         }

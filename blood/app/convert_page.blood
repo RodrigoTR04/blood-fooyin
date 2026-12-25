@@ -248,14 +248,14 @@ priv fn draw_place_tab(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fie
     v.row("style", named_line()) { mut v =>
             line_name(p, mut v, "Output style")
             choice_button(p, mut v, "box", l.say(join), .ConvertChoice { what: 4 }, wide, BUTTON_HEIGHT) }
-    if s.join != fycore.convert.Join.Separate {
-        v.row("sheet", named_line()) { mut v =>
-            line_name(p, mut v, "")
-            tick_box(p, mut v, "box", l.say("Write CUE file"), s.sheet, .Convert(.ToggleSheet)) }
-        if f.id == "flac" { v.row("embed", named_line()) { mut v =>
-            line_name(p, mut v, "")
-            tick_box(p, mut v, "box", l.say("Embed CUE sheet"), s.embed, .Convert(.ToggleEmbed)) } }
-    }
+    let joined = s.join != fycore.convert.Join.Separate
+    v.row("sheet", named_line()) { mut v =>
+        line_name(p, mut v, "")
+        tick_box_if(p, mut v, "box", l.say("Write CUE file"), s.sheet, joined, .Convert(.ToggleSheet)) }
+    v.row("embed", named_line()) { mut v =>
+        line_name(p, mut v, "")
+        tick_box_if(p, mut v, "box", l.say("Embed CUE sheet"), s.embed, joined && f.id == "flac", .Convert(.ToggleEmbed))
+        if joined && s.sound { v.text_box("why", l.say("DSP and preview processing must be disabled."), .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(l.colours.muted), clip_children: true })) } }
     v.row("pattern", named_line()) { mut v =>
             line_name(p, mut v, "Name format")
             v.col("typed", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("text", l.say("Name format"), s.pattern, field) { move text => Msg.Convert(.Pattern(text)) } } }

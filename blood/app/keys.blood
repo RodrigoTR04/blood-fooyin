@@ -54,7 +54,7 @@ pub struct KeysPage {
 }
 
 /// What it's called in the session, what it does, its usual keys, and whether it's about what's selected in a list.
-const ACTIONS: [(str, str, str, bool); 208] = [
+const ACTIONS: [(str, str, str, bool); 229] = [
     ("play", "Play/Pause", "Space|Ctrl+Space", false)
     ("stop", "Stop", "", false)
     ("next", "Next", "", false)
@@ -125,6 +125,27 @@ const ACTIONS: [(str, str, str, bool); 208] = [
     ("quick-7", "Quick Tagger button 7", "", true)
     ("quick-8", "Quick Tagger button 8", "", true)
     ("quick-9", "Quick Tagger button 9", "", true)
+    ("quick-10", "Quick Tagger button 10", "", true)
+    ("quick-11", "Quick Tagger button 11", "", true)
+    ("quick-12", "Quick Tagger button 12", "", true)
+    ("quick-13", "Quick Tagger button 13", "", true)
+    ("quick-14", "Quick Tagger button 14", "", true)
+    ("quick-15", "Quick Tagger button 15", "", true)
+    ("quick-16", "Quick Tagger button 16", "", true)
+    ("quick-17", "Quick Tagger button 17", "", true)
+    ("quick-18", "Quick Tagger button 18", "", true)
+    ("quick-19", "Quick Tagger button 19", "", true)
+    ("quick-20", "Quick Tagger button 20", "", true)
+    ("quick-21", "Quick Tagger button 21", "", true)
+    ("quick-22", "Quick Tagger button 22", "", true)
+    ("quick-23", "Quick Tagger button 23", "", true)
+    ("quick-24", "Quick Tagger button 24", "", true)
+    ("quick-25", "Quick Tagger button 25", "", true)
+    ("quick-26", "Quick Tagger button 26", "", true)
+    ("quick-27", "Quick Tagger button 27", "", true)
+    ("quick-28", "Quick Tagger button 28", "", true)
+    ("quick-29", "Quick Tagger button 29", "", true)
+    ("quick-30", "Quick Tagger button 30", "", true)
     ("sort-1", "Sort by preset 1", "", true)
     ("sort-2", "Sort by preset 2", "", true)
     ("sort-3", "Sort by preset 3", "", true)
@@ -266,11 +287,20 @@ const ACTIONS: [(str, str, str, bool); 208] = [
 ]
 
 
+priv fn is_quick(name: str) -> bool { name.starts_with("quick-") && name != "quick-search" }
+
+/// Whether an action does anything now. Buttons for tags that aren't there don't, unless they already have keys.
+fn Player.has_action(p: Player, i: u64) -> bool { !is_quick(ACTIONS[i].0) || !p.keys.chords[i].is_empty() || fycore.leading_number(ACTIONS[i].0[6..]) <= std.num.max(p.quick.tags.len(), 1) }
+
 /// What an action is called. Those for orders say which.
 pub fn Player.action_name(p: Player, i: u64) -> str {
     if ACTIONS[i].0.starts_with("sort-") {
         let own = p.order_name(fycore.leading_number(ACTIONS[i].0[5..]))
         if !own.is_empty() { return p.look.fill("Sort by %1", [own]) }
+    }
+    if is_quick(ACTIONS[i].0) {
+        let n = fycore.leading_number(ACTIONS[i].0[6..])
+        if n >= 1 && n <= p.quick.tags.len() { if !p.quick.tags[n - 1].name.is_empty() { return "${p.look.say("Quick Tagger")}: ${p.quick.tags[n - 1].name}" } }
     }
     if ACTIONS[i].0.starts_with("layout-") {
         let n = fycore.leading_number(ACTIONS[i].0[7..])
@@ -501,7 +531,7 @@ pub fn Player.on_list(p: Player) -> bool {
 }
 
 /// Where each action is among the shortcuts, as in the C++ version.
-const ACTION_GROUPS: [(str, str); 208] = [
+const ACTION_GROUPS: [(str, str); 229] = [
     ("play", "Playback")
     ("stop", "Playback")
     ("next", "Playback")
@@ -585,6 +615,27 @@ const ACTION_GROUPS: [(str, str); 208] = [
     ("quick-7", "Tracks/Tagging")
     ("quick-8", "Tracks/Tagging")
     ("quick-9", "Tracks/Tagging")
+    ("quick-10", "Tracks/Tagging")
+    ("quick-11", "Tracks/Tagging")
+    ("quick-12", "Tracks/Tagging")
+    ("quick-13", "Tracks/Tagging")
+    ("quick-14", "Tracks/Tagging")
+    ("quick-15", "Tracks/Tagging")
+    ("quick-16", "Tracks/Tagging")
+    ("quick-17", "Tracks/Tagging")
+    ("quick-18", "Tracks/Tagging")
+    ("quick-19", "Tracks/Tagging")
+    ("quick-20", "Tracks/Tagging")
+    ("quick-21", "Tracks/Tagging")
+    ("quick-22", "Tracks/Tagging")
+    ("quick-23", "Tracks/Tagging")
+    ("quick-24", "Tracks/Tagging")
+    ("quick-25", "Tracks/Tagging")
+    ("quick-26", "Tracks/Tagging")
+    ("quick-27", "Tracks/Tagging")
+    ("quick-28", "Tracks/Tagging")
+    ("quick-29", "Tracks/Tagging")
+    ("quick-30", "Tracks/Tagging")
     ("sort-1", "Edit/Sort")
     ("sort-2", "Edit/Sort")
     ("sort-3", "Edit/Sort")
@@ -779,7 +830,7 @@ priv fn message_of(name: str) -> Option<Msg> {
         "love" => .ToggleLove
         "sort-1" | "sort-2" | "sort-3" | "sort-4" | "sort-5" | "sort-6" | "sort-7" | "sort-8" | "sort-9" | "sort-10" | "sort-11" | "sort-12" => .Arrange(.Nth(fycore.leading_number(name[5..].clone())))
         "layout-1" | "layout-2" | "layout-3" | "layout-4" | "layout-5" | "layout-6" | "layout-7" | "layout-8" | "layout-9" | "layout-10" | "layout-11" | "layout-12" => .Free(.UseNth(fycore.leading_number(name[7..].clone())))
-        "quick-1" | "quick-2" | "quick-3" | "quick-4" | "quick-5" | "quick-6" | "quick-7" | "quick-8" | "quick-9" => .Quick(.Press(fycore.leading_number(name[6..].clone())))
+        "quick-1" | "quick-2" | "quick-3" | "quick-4" | "quick-5" | "quick-6" | "quick-7" | "quick-8" | "quick-9" | "quick-10" | "quick-11" | "quick-12" | "quick-13" | "quick-14" | "quick-15" | "quick-16" | "quick-17" | "quick-18" | "quick-19" | "quick-20" | "quick-21" | "quick-22" | "quick-23" | "quick-24" | "quick-25" | "quick-26" | "quick-27" | "quick-28" | "quick-29" | "quick-30" => .Quick(.Press(fycore.leading_number(name[6..].clone())))
         "restart" => .Restart
         "find-next" => .Searches(.Next)
         "find-before" => .Searches(.Before)

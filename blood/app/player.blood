@@ -18,6 +18,8 @@ pub enum Tab {
 pub enum Msg {
     /// Sent several times a second to follow the other threads.
     Tick
+    Edge(EdgeMsg)
+    StopWriting
     Scenes(SceneMsg)
     Cds(CdMsg)
     Heads(HeadMsg)
@@ -103,6 +105,8 @@ pub enum Msg {
     /// The same for the row `at`, whatever's selected.
     StarRow { at: u64, star: u64 }
     LoveRow(u64)
+    /// The same for an entry of any list, where `star` 0 is the heart.
+    MarkEntry { list: u64, entry: u64, star: u64 }
     /// Shows the statistics of the last few days, or of all time if it's 0.
     ShowDays(u64)
     /// Shows those of a whole year.
@@ -583,6 +587,8 @@ pub struct Player {
     pub skin_page: SkinPage = SkinPage {}
     pub picker: Option<Picker> = .None
     pub drag: Drag = Drag {}
+    pub edges: Edges = Edges {}
+    pub writing: TagsWritten = TagsWritten {}
     /// Where each list was when another one was opened.
     pub spots: Map<str, Spot> = Map.new()
     pub menu_bar: bool = true
@@ -1604,6 +1610,8 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
             .Pictures => { p.art_version += 1 }
             .Planned { steps } => p.planned(steps)
             .Organised { result } => p.organised(result)
+            .Writing { done, total } => { p.writing = TagsWritten { done, total, stopping: p.writing.stopping && total > 0 } }
+            .Arranging { left } => { p.organise.to_do = left }
             .Stations { stations } => p.stations_loaded(stations)
             .Folders { folders, left_out, types, only, at_start } => {
                 if p.page.only == p.only_types { p.page.only = only.clone() }
@@ -2037,6 +2045,10 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             let t = p.row_track(p.shown[at])
             mark_some(mut p, [t.clone()], .Some(next_stars(t.stats.half_stars(), star)), .None, mut jobs)
         }
+        .MarkEntry { list, entry, star } => {
+            let .Some(t) = track_at(p, .Entry { list, entry }) else { return }
+            if star == 0 { mark_some(mut p, [t.clone()], .None, .Some(!t.stats.loved), mut jobs) } else { mark_some(mut p, [t.clone()], .Some(next_stars(t.stats.half_stars(), star)), .None, mut jobs) }
+        }
         .LoveRow(at) => {
             if at >= p.shown.len() { return }
             let t = p.row_track(p.shown[at])
@@ -2218,6 +2230,11 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             jobs.push(.ReadRatings { how: how.clone() })
         }
         .Songs(m) => p.update_songs(m, mut out, mut jobs)
+        .Edge(m) => p.update_edges(m)
+        .StopWriting => {
+            p.writing.stopping = true
+            jobs.push(.StopLooking)
+        }
         .Browse(m) => if m is .Press { row, twice } { p.press_branch(row, twice, mut out, mut jobs) } else { p.update_browser(m, mut out) }
         .Folders(m) => {
             p.organise.open = false

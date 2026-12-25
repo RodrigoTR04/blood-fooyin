@@ -29,18 +29,6 @@ lists that were used for that.
 - Build: Dragging tracks out on X11; dropping tree nodes and filters on other programs.
 - Depends on: Nothing.
 
-### 23. Editing in the list: scripts and layouts
-- C++: Editors placed by scripts, ratings filled in while pointed at, columns with scripts of their own (src/gui/playlist/playlistview.cpp, scripting/inlinetrackeditors.cpp).
-- Port: Columns that show one tag can be changed in place, with F2 or by pressing a selected track; stars and love can be pressed (blood/app/cells.blood). In a layout of one's own the field has to be pressed first.
-- Build: Placeholders for editors in scripts; the cursor in layouts.
-- Depends on: Nothing.
-
-### 25. Fields of the details and the editor
-- C++: Configurable detail fields and editor fields (multi-line, several values, separators, edit on a single click), a list of the tracks beside them, where changes to CUE tracks go for each edit, a preview of filling in (src/gui/dialog/propertiesdialog.cpp, selectioninfo/, plugins/tageditor).
-- Port: Which fields there are, with several values or lines, the tracks beside them, ReplayGain for each track, and copying (blood/app/field_lists.blood, blood/app/gain_table.blood, blood/app/details.blood, blood/app/edit_more.blood).
-- Build: Where changes to CUE tracks go for each edit; remembering how wide the window is.
-- Depends on: Nothing.
-
 ### 27. Artwork: searching, saving, viewing, copying
 - C++: Scripts for what is searched, a match threshold to choose, Last.fm among the sources, order and options per source, save method per kind (embed or folder; default %path%, cover/back/artist, format, quality), copy and paste, export to a chosen name, zoom viewer, picture info, remove all, thumbnail cache settings, fade on change, placeholders with theme icons, track choice (src/gui/artwork/).
 - Port: Searching at four sites by hand or by itself, how alike it has to be, saving in files or in a folder by scripts for each kind, formats, own pictures for missing ones, extracting, removing one kind or all, a viewer with zoom, all on the settings page too (blood/app/covers.blood, blood/app/artwork.blood, blood/app/prefs.blood).
@@ -63,8 +51,8 @@ lists that were used for that.
 
 ### 39. Global shortcuts without a portal
 - C++: An X11 backend, preferred keys for the portal, an id column, a choice of what the mouse buttons do (src/gui/settings/shortcuts, src/plugins/globalhotkeys).
-- Port: An action table with keys and portal shortcuts, which suggests the keys to the desktop (blood/app/keys.blood, blood/desktop/global.blood). The back and forward mouse buttons are fixed to the track before and after.
-- Build: Mouse buttons for other actions; X11 only if wanted.
+- Port: An action table with keys and portal shortcuts, which suggests the keys to the desktop (blood/app/keys.blood, blood/desktop/global.blood). The back and forward mouse buttons go to the track before and after, as in the C++ version.
+- Build: Keys that work everywhere on X11 without the portal.
 - Depends on: Nothing.
 
 ### 41. Lyrics display
@@ -73,70 +61,16 @@ lists that were used for that.
 - Build: Settings of its own for a second lyrics part.
 - Depends on: Per-part settings.
 
-### 42. Lyrics searching and saving
-- C++: Save schemes (manual, autosave, after 60 s), save formats and tag names, folder and file name scripts, conflict policy, save all; search rules (skip remaining, skip external if local, skip script), match threshold 75, source order including local, search history, quick search, results marked by timing (src/plugins/lyrics/settings).
-- Port: Where lyrics are looked for and saved, in which order and when, and a table of what each site found, with a preview and an order (blood/app/lyrics.blood).
-- Build: The searches used before; a threshold to choose.
-- Depends on: Nothing.
-
-### 45. Internet radio: stations and lists
-- C++: A details view, the directory page, columns for language, votes and clicks, an icon grid with captions, a filter bar with lists of countries, languages, tags, codecs and bit rates, hide broken, import options, renaming kept searches (src/plugins/radiobrowser/radiostationdialog.cpp:54, radiobrowserwidget.cpp).
-- Port: Everything of the C++ version: filters, details, trying an address before it's kept, columns, pictures in a grid, import and export, and the last search from one start to the next (blood/app/radio.blood, blood/app/station_page.blood, blood/app/radio_filters.blood).
-- Build: Station numbers in imported files.
-- Depends on: Nothing.
-
 ### 46. Fonts, appearance and adaptive colours of themes
 - C++: Font choosers, separate presets for fonts and appearance, an appearance editor for every control type (about 40 pages of shapes, borders, gradients, animation), Qt styles, light/dark detection (src/gui/theme/editor/themeappearancedialog.cpp:80, src/gui/settings/guithemespage.cpp).
 - Port: Every colour the window has can be mixed, kept as a theme and saved as .fyt (blood/app/paint.blood), or be the desktop's; fonts are chosen in a window for that (blood/app/font_page.blood) and come with theme files. The appearance in theme files is read but not used.
 - Build: The appearance editor is about Qt's controls, so most of its pages have nothing here to change; corners, borders and spacing of buttons and panels would be.
 - Depends on: Nothing.
 
-### 47. Rating and love symbols and editors
-- C++: Own loved and unloved symbols, colours and sizes per star level, symbol fonts, hover-only editors, hover preview, arrow and delete keys, mixed state (src/gui/settings/guitrackdisplaypage.cpp, src/utils/starrating.cpp).
-- Port: Own symbols for stars and hearts, with their colours, sizes and fonts (blood/app/texts.blood).
-- Build: Editors that only show while pointed at.
-- Depends on: Nothing.
-
-### 48. Icons and tooltips
-- C++: Icon themes (system, light, dark), application icon choice, icon picker for buttons; tooltips on controls, the seek bar and the volume (src/gui/iconloader.cpp:59, src/gui/widgets/tooltip.cpp).
-- Port: The C++ version's icons and tooltips on most buttons (blood/app/icon_pictures.blood, blood/app/tips.blood), and the volume beside its icon (blood/app/volume_popup.blood).
-- Build: Icons of the desktop's theme.
-- Depends on: Nothing.
-
-### 52. Autoplaylists
-- C++: Nested rule groups with and/or/xor, "match any", limit and randomise controls, any-tag field, file created, editing a value list, full preview table, saved queries with overwrite prompt, reset (src/gui/autoplaylist/).
-- Port: Rules in groups within groups that fold, about any tag too, values one by one, mixing at random, a preview beside them, or the search as it's written (blood/app/auto_page.blood, blood/core/playlist/tree.blood).
-- Build: The preview's width.
-- Depends on: Nothing.
-
-### 53. Scripting: variables and links that give nothing
-- C++: %createdtime%, %input_decoder%, the queue's state, %playlist_elapsed%, queue mode; links made by $applink start a program; <i> <u> <s> <font> are drawn (src/core/scripting/scriptregistry.cpp:272).
-- Port: All variables and links (blood/core/script). Programs are only started after a question.
-- Build: Pictures inside other text.
-- Depends on: Nothing.
-
 ### 54. Settings that nothing is behind yet
 - C++: Each control of its settings pages works (src/gui/settings).
 - Port: All pages are there with their controls. Greyed out are the sizes of caches, how many tracks a list loads at once, Qt's styles, plugins, and what belongs to ALSA and PipeWire. On the advanced page, these can be changed but do nothing: the limit for pictures, compressing tags in memory, trying all readers, and resampling for a device, which the sound server does.
 - Build: Nothing for most of these, since there's no such thing here.
-- Depends on: Nothing.
-
-### 56. Converter
-- C++: Encoder profiles with encoder choice, a results table per file, own DSP chain and preamp, ask per duplicate, preset import/export, settings reset, parallel count, show converted files, float formats, prevent clipping, choice of folder at start, Convert-last and per-preset actions (src/gui/conversion/).
-- Port: The same window: formats, encoders of one's own, places, processing with an own chain, presets that can be exported, asking for files that are there already, up to eight files at a time, a table of what came of each, and menus that convert at once (blood/app/convert_page.blood, blood/app/convert_file.blood).
-- Build: The notes that say why CUE sheets can't be written.
-- Depends on: Nothing.
-
-### 57. File operations
-- C++: Operation presets as actions, delete the playing file, switches for confirmation and trash, permanent delete of source archives, pending counts (src/plugins/fileops/).
-- Port: The same window, which shows at once what would be done, presets in the menus, deleting with a question (blood/app/organise.blood).
-- Build: The places used before; pausing halfway.
-- Depends on: Keys.
-
-### 58. Metadata lookup
-- C++: A change list with old and new values before applying, clear-and-apply (confirmed), write genres and release ids switches, original release date for DATE, date/country/label/catalogue columns, match confidence, drag matching, warnings on doubtful matches, typed release id or TOC, open release page, cancel (src/gui/metadatalookup/metadatalookupdialog.cpp:126).
-- Port: The same window with releases, both lists of tracks, options and every change (blood/app/lookup.blood). It hasn't been tried against the real site since it was rebuilt.
-- Build: Moving the borders between the lists; progress while files are written.
 - Depends on: Nothing.
 
 ## 4. Noticed by some users
@@ -147,23 +81,11 @@ lists that were used for that.
 - Build: Kept presets by category.
 - Depends on: Multi-window.
 
-### 61. Shared statistics between copies of a track
-- C++: Regroup by script with merge and split policies, choose statistics to reset for a group, preview, write to file tags, cancel, progress (src/gui/trackstatisticsdialog.cpp).
-- Port: The same window: script, policies, preview and writing to file tags (blood/app/sharing.blood). What's known of tracks that aren't in the library any more is kept, not discarded.
-- Build: An error for each step.
-- Depends on: Nothing.
-
 ### 62. Script editor and reference
 - C++: Highlighting with own colours, completion, function hints, parse tree, line numbers, open from any script field; the reference also lists formatting tags, operators, quoted text (src/gui/scripting/scripteditor.cpp).
 - Port: The script in its colours, how it's built, everything it can use, hints and settings, and a button for it in every field with a script (blood/app/script_page.blood). It's typed in one line above that.
 - Build: Typing right in the coloured text, which Blood's text fields can't show, and with that the marks for brackets and the current line.
 - Depends on: Toolkit text editor.
-
-### 64. Library folders and scanning options
-- C++: Changes to files watched apart from folders, how many files a scan found, exclusions for one library, reading only what changed (src/gui/settings/library/librarygeneralpage.cpp).
-- Port: Watching, for changes inside of files too, looking at the start, types, what a scan came to, and a window for each folder with what's left out (blood/app/folders.blood, blood/app/left_out.blood).
-- Build: Exclusions as a choice for each of several libraries of the same folder.
-- Depends on: Nothing.
 
 ### 65. Audio output and decoding settings
 - C++: Outputs: PipeWire, ALSA, JACK, SDL, PulseAudio; auto-resample switch, resampler order, decode watermarks, device refresh interval, output bit depth choices, per-device profiles with mark for missing devices, decoder and tag-reader order and switches, FFmpeg options, live VBR bit rate (src/plugins/alsa/alsaoutput.cpp:254, src/gui/settings/playback/outputpage.cpp).
@@ -195,12 +117,6 @@ lists that were used for that.
 - Build: How often reading was corrected or failed, and messages for that.
 - Depends on: Nothing.
 
-### 74. Quick tags and run services
-- C++: More than nine quick buttons in menus, incomplete entries reported; services reorderable, names evaluated as scripts, program chooser, validation (src/plugins/quicktagger, runservices).
-- Port: Tags and services edited on their pages, which say what's missing, reordered there, in the menus of tracks, names of services as scripts, and a window for choosing programs (blood/app/quick.blood).
-- Build: Keys for more than nine.
-- Depends on: Context menus.
-
 ### 76. Messages and progress
 - C++: Log with levels, level choice, wrapping, copy; a dismissable banner; progress with elapsed and estimated time (src/gui/logging/logwidget.cpp, widgets/elapsedprogressdialog.cpp).
 - Port: A list with levels, a level to choose, wrapping, copying, find and save (blood/app/messages.blood), and how long jobs have taken and will take (blood/app/timing.blood).
@@ -214,12 +130,6 @@ lists that were used for that.
 - Port: The same files are offered but cover few of the port's texts; the desktop's language is used at first (blood/app/language.blood).
 - Build: New catalogues for the port's wording, from translators.
 - Depends on: The rest of this list.
-
-### 78. About, help and packaging notes
-- C++: About dialog with licence, help links, software-centre metadata, Flatpak help text (src/gui/dialog/aboutdialog.cpp:78).
-- Port: An About window without the program's icon.
-- Build: The icon there, and metainfo.
-- Depends on: Nothing.
 
 ### 79. Plugins, Qt-only behaviour and internal structure (accepted or nothing to build)
 - C++: Plugin loading and pages, Qt styles and image limits, Qt action and menu containers, database wrappers, settings plumbing.

@@ -400,9 +400,9 @@ pub fn read_lyrics_places(text: str) -> fylibrary.LyricsPlaces {
 /// Tells songs apart that were looked for online.
 priv fn song_key(t: fycore.Track) -> str { "${t.key()}\n${t.title}\n${t.artist()}\n${t.album}" }
 
-priv fn search_for(mut p: Player, t: fycore.Track) {
+priv fn search_for(mut p: Player, t: fycore.Track, by_itself: bool) {
     p.lyrics.searching = true
-    p.lyrics.to_search = .Some(fylibrary.LyricsRequest { key: song_key(t), track: p.lyrics_words(t), sites: p.lyrics.sites.clone(), alike: p.num("Lyrics/MatchThreshold").to_u64(), all: !p.flag("Lyrics/SkipRemaining") })
+    p.lyrics.to_search = .Some(fylibrary.LyricsRequest { key: song_key(t), track: p.lyrics_words(t), sites: p.lyrics.sites.clone(), alike: p.num("Lyrics/MatchThreshold").to_u64(), all: !p.flag("Lyrics/SkipRemaining"), by_itself })
 }
 
 /// A track with what's looked for in place of its title, artist and album, if scripts say something else.
@@ -470,7 +470,7 @@ pub fn Player.lyrics_found(mut p: Player, f: fylibrary.LyricsFound) needs { std.
     let at: u64 = 0
     if before is .Some(b) { for i in 0..p.lyrics.choices.len() { if p.lyrics.choices[i].lyrics.same(b.lyrics) { at = i } } }
     show_lyrics(mut p.lyrics, at)
-    if p.lyrics.choices.is_empty() && !p.lyrics.searching && may_search(p, t) { search_for(mut p, t) }
+    if p.lyrics.choices.is_empty() && !p.lyrics.searching && may_search(p, t) { search_for(mut p, t, true) }
 }
 
 /// Saves lyrics that were found, if the user wants that done by itself.
@@ -581,7 +581,7 @@ pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibra
                 return
             } } }
             p.message = p.look.say("Looking for lyrics online…")
-            search_for(mut p, t)
+            search_for(mut p, t, false)
         }
         .Size(by) => {
             let font = read_qt_font(p.opt("Lyrics/BaseFont"))
@@ -613,7 +613,10 @@ pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibra
             p.lyrics.places = fylibrary.LyricsPlaces {}
             p.lyrics.version += 1
         }
-        .ForgetMissing => { p.lyrics.missing = Set.new() }
+        .ForgetMissing => {
+            p.lyrics.missing = Set.new()
+            p.lyrics.to_search = .Some(fylibrary.LyricsRequest { key: "", track: fycore.Track { path: "" }, forgets: true })
+        }
         .CycleSaving => {
             p.lyrics.saving = (p.lyrics.saving + 1) % 3
             p.keep_saving()
@@ -711,12 +714,20 @@ pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibra
 }
 
 /// Looks online for the lyrics of each of `requests` until that closes. `busy` is set meanwhile.
-pub fn search_lyrics(requests: std.sync.Channel<fylibrary.LyricsRequest>, found: std.sync.Channel<fylibrary.LyricsFound>, busy: Atomic<bool>) needs { std.sys.Clock, http.Client } {
+pub fn search_lyrics(requests: std.sync.Channel<fylibrary.LyricsRequest>, found: std.sync.Channel<fylibrary.LyricsFound>, busy: Atomic<bool>, kept: str) needs { std.sys.Clock, std.sys.Fs, http.Client } {
+    let missing = Missing.read(kept)
     while (try requests.recv()).ok() is .Some(first) {
         let waiting: Vec<fylibrary.LyricsRequest> = [first]
         let _ = requests.drain(mut waiting)
         if requests.is_closed() { return }
+        for w in waiting { if w.forgets { missing.forget() } }
         let r = waiting[waiting.len() - 1]
+        if r.forgets { continue }
+        missing.goes_for(r)
+        if r.by_itself && missing.has(r.key) {
+            let _ = found.send(fylibrary.LyricsFound { key: r.key.clone(), online: true })
+            continue
+        }
         busy.store(true, .Release)
         if r.searching {
             let (all, failed) = fyonline.search_songs(r.title, r.artist, song_field(r.track, "%album%"), r.sites)
@@ -742,6 +753,7 @@ pub fn search_lyrics(requests: std.sync.Channel<fylibrary.LyricsRequest>, found:
             for x in f.failed { failed.push(x.clone()) }
         }
         busy.store(false, .Release)
+        if !all.is_empty() { missing.drop(r.key) } else if failed.is_empty() { missing.add(r.key) }
         let _ = found.send(fylibrary.LyricsFound { key: r.key.clone(), found: all, online: true, failed })
     }
 }

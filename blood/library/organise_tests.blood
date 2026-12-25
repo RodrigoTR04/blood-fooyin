@@ -142,3 +142,19 @@ test "names in archives can't lead out of a folder" {
     for bad in ["../x", "a/../../x", "/x", "a\\b", ""] { assert leads_out(bad) }
     for good in ["x", "a/b.flac", "..a/b..", "a b/c"] { assert !leads_out(good) }
 }
+
+test "what's stopped can be gone on with" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        put("${dir.path()}/a.txt", "a")?
+        put("${dir.path()}/b.txt", "b")?
+        let o = Organising { operation: .Move, tracks: [], folder: "${dir.path()}/new" }
+        let steps = [Step { from: "${dir.path()}/$n.txt", to: "${dir.path()}/new/$n.txt" } for n in ["a", "b"]]
+        let left: Vec<Step> = []
+        for e in events(db, [.Organise { organising: o.clone(), steps }, .StopLooking]) { if e is .Organised { result } { left = result.left.clone() } }
+        assert left.len() == 2 && exists("${dir.path()}/a.txt")
+        assert result_of(events(db, [.Organise { organising: o, steps: left }])) == "Moved 2 files " && exists("${dir.path()}/new/b.txt")
+    }
+}

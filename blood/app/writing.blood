@@ -1,0 +1,30 @@
+/// A small window for changing the tags of many files, which says how far that is and can end it.
+namespace fooyin
+
+pub struct TagsWritten {
+    pub done: u64 = 0
+    pub total: u64 = 0
+    pub stopping: bool = false
+}
+
+/// Shows it once that has taken a moment, so that it doesn't flash for a few files.
+fn draw_writing(p: Player, mut v: ui.View<Msg>) {
+    let w = p.writing
+    if w.total < 2 || w.done >= w.total || p.timing.seconds - (p.timing.began.lookup("write") ?? p.timing.seconds) < 1 { return }
+    let l = p.look
+    let c = l.colours.clone()
+    let panel = v.style(ui.Style { bg: .Some(l.window), border_w: 1.0, border: .Some(l.line), radius: 6.0, pad: ui.Insets.all(12.0), shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4 })
+    let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    v.stack("writing", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { overlay: true, blocks_input: false }) }) { mut v =>
+        v.col("place", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.col("panel", ui.Box { w: .Fixed { pt: 420.0 }, h: .Hug, gap: 8.0, style: panel }) { mut v =>
+                v.text_box("title", l.fill("Updating tags: %1 of %2 files", ["${w.done}", "${w.total}"]), .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(c.text), clip_children: true }))
+                progress(mut v, l, "how-far", w.done.to_f32() / w.total.to_f32(), 394.0, "${w.done * 100 / w.total}%")
+                v.row("below", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
+                    v.text_box("time", p.time_told("write", share_of(w.done, w.total)), .Fill, .Fixed { pt: 20.0 }, muted)
+                    button(mut v, l, "stop", l.say(if w.stopping { "Stopping…" } else { "Cancel" }), ui.kit.ButtonStyle { size: .Sm, disabled: w.stopping }, .StopWriting)
+                }
+            }
+        }
+    }
+}

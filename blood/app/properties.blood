@@ -17,6 +17,8 @@ pub enum PropertyMsg {
     /// Opens or closes the row for another tag.
     Add
     Fill
+    /// Where changes to tracks of CUE sheets go.
+    SaveTo(fycore.cue.Side)
     Apply
     Ok
     /// Shows the list of tracks beside the tabs, or not.
@@ -86,6 +88,7 @@ pub fn Player.update_properties(mut p: Player, msg: PropertyMsg, mut out: Vec<fy
         }
         .Remove => p.update(.EditField { at: p.details.row, text: "" }, mut out, mut jobs)
         .Add => { p.details.adding = !p.details.adding; p.details.filling = false }
+        .SaveTo(side) => { if p.editor is .Some(e) { p.editor = .Some(Editor { save: side, ..e.clone() }) } }
         .Fill => { p.details.filling = !p.details.filling; p.details.adding = false }
         .Apply => {
             if p.editor_here {
@@ -148,7 +151,7 @@ fn Player.close_scope(mut p: Player) {
 /// How wide the list of tracks beside the tabs is.
 pub const SCOPE_WIDTH: f32 = 220.0
 
-priv fn draw_scope(p: Player, mut v: ui.View<Msg>, height: f32) {
+priv fn draw_scope(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
     let l = p.look
     let c = l.colours.clone()
     let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
@@ -156,14 +159,14 @@ priv fn draw_scope(p: Player, mut v: ui.View<Msg>, height: f32) {
     let plain = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(c.bg, c.accent, 0.13)), ..bare })
     let on = v.style(ui.Style { bg: .Some(l.chosen_dim), ..bare })
     let script = p.opt("Interface/PropertiesSidebarTrackScript%20")
-    v.col("scope", ui.Box { w: .Fixed { pt: SCOPE_WIDTH - 8.0 }, h: .Fixed { pt: height }, pad: ui.Insets.all(2.0), style: v.style(l.frame(false)) }) { mut v =>
+    v.col("scope", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, pad: ui.Insets.all(2.0), style: v.style(l.frame(false)) }) { mut v =>
         v.scroll("tracks", ui.Box { w: .Fill, h: .Fill }) { mut v =>
-            v.row("all", ui.Box { w: .Fixed { pt: SCOPE_WIDTH - 24.0 }, h: .Fixed { pt: 24.0 }, align: .Center, style: if p.details.some.is_empty() { on } else { plain } }) { mut v => v.text_box("name", "${l.say("All tracks")} (${p.details.all.len()})", .Fill, .Fixed { pt: 20.0 }, text) }
+            v.row("all", ui.Box { w: .Fixed { pt: width - 16.0 }, h: .Fixed { pt: 24.0 }, align: .Center, style: if p.details.some.is_empty() { on } else { plain } }) { mut v => v.text_box("name", "${l.say("All tracks")} (${p.details.all.len()})", .Fill, .Fixed { pt: 20.0 }, text) }
             v.on_click(.Property(.Everything))
             for i in 0..std.num.min(p.details.all.len(), 2000) {
                 let t = p.details.all[i]
                 let said = p.scripted(script, t, fycore.script.Context {})
-                v.row("track-$i", ui.Box { w: .Fixed { pt: SCOPE_WIDTH - 24.0 }, h: .Fixed { pt: 24.0 }, align: .Center, style: if p.details.some.contains(i) { on } else { plain } }) { mut v => v.text_box("name", if said.is_empty() { t.display_title() } else { said }, .Fill, .Fixed { pt: 20.0 }, text) }
+                v.row("track-$i", ui.Box { w: .Fixed { pt: width - 16.0 }, h: .Fixed { pt: 24.0 }, align: .Center, style: if p.details.some.contains(i) { on } else { plain } }) { mut v => v.text_box("name", if said.is_empty() { t.display_title() } else { said }, .Fill, .Fixed { pt: 20.0 }, text) }
                 v.on_input { move e => match e.kind { .Down { .. } => ui.Reply.Send(Msg.Property(.Only { at: i, too: e.mods.ctrl || e.mods.cmd })), _ => .Pass } }
             }
         }
@@ -175,12 +178,13 @@ fn is_gain_field(name: str) -> bool { name.starts_with("REPLAYGAIN_") }
 pub fn draw_properties(p: Player, mut v: ui.View<Msg>, whole: f32, height: f32) {
     let l = p.look
     let beside = p.shows_scope()
-    let width = if beside { whole - SCOPE_WIDTH } else { whole }
+    let usual = 1.0 - SCOPE_WIDTH / whole
+    let width = if beside { p.edge("properties", usual, whole) } else { whole }
     let field = field_spec(mut v, l)
     let now = p.details.tab
     let frame = v.style(ui.Style { bg: .Some(l.window), border: .Some(l.line), border_w: 1.0, radii: .Some(ui.CornerRadii.new(0.0, 5.0, 5.0, 5.0)), clip_children: true })
     let high = height - TAB_HEIGHT - BUTTON_HEIGHT - 8.0
-    v.row("with-scope", ui.Box { w: .Fill, h: .Fixed { pt: TAB_HEIGHT + high }, gap: 8.0 }) { mut v =>
+    v.row("with-scope", ui.Box { w: .Fill, h: .Fixed { pt: TAB_HEIGHT + high } }) { mut v =>
     v.col("tabbed", ui.Box { w: .Fixed { pt: width }, h: .Fill }) { mut v =>
     v.row("tabs", ui.Box { w: .Fill, h: .Fixed { pt: TAB_HEIGHT } }) { mut v =>
         for i in 0..6 { tab_button(mut v, l, "tab-$i", l.say(PROPERTY_TABS[i]), i == now, .Ghost, .Property(.Tab(i))) }
@@ -196,7 +200,10 @@ pub fn draw_properties(p: Player, mut v: ui.View<Msg>, whole: f32, height: f32) 
         }
     }
     }
-    if beside { draw_scope(p, mut v, TAB_HEIGHT + high) }
+    if beside {
+        draw_edge(p, mut v, "properties", usual, whole, true)
+        draw_scope(p, mut v, whole - width - EDGE, TAB_HEIGHT + high)
+    }
     }
     v.row("below", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
         button(mut v, l, "before", "‹", ui.kit.ButtonStyle { size: .Sm }, .EditMore(.Beside(false)))
@@ -276,8 +283,49 @@ fn draw_tag_table(p: Player, mut v: ui.View<Msg>, width: f32, gain: bool, field:
         sign_button(p, mut v, "add", "list-add", l.say("Add"), false, .Property(.Add))
         sign_button(p, mut v, "remove", "list-remove", l.say("Remove"), p.details.row >= e.fields.len(), .Property(.Remove))
         choice_button(p, mut v, "tools", l.say("Tools"), .TagTools, 72.0, BUTTON_HEIGHT)
+        if save_sides(e, .Sheet) != 2 {
+            v.space()
+            v.text("save-label", "${l.say("Save changes to")}:", name)
+            choice_button(p, mut v, "save", save_name(p, e, e.save), .SaveTo, 190.0, BUTTON_HEIGHT)
+        }
         if p.editor_here { button(mut v, l, "apply", l.say("Apply"), ui.kit.ButtonStyle { size: .Sm, disabled: !e.has_changes() }, .Property(.Apply)) }
     }
+}
+
+/// Whether the edited tracks can all be changed there: 0 for yes and 1 for no. It's 2 if none are of a CUE sheet.
+priv fn save_sides(e: Editor, side: fycore.cue.Side) -> u64 {
+    let some = false
+    let all = true
+    for t in e.tracks {
+        if t.cue.is_empty() { all = all && side != .Sheet } else {
+            some = true
+            all = all && (side != .File || t.cue_own_file)
+        }
+    }
+    if !some { 2 } else if all { 0 } else { 1 }
+}
+
+priv fn save_name(p: Player, e: Editor, side: fycore.cue.Side) -> str {
+    let inside = false
+    let beside = false
+    let files = false
+    for t in e.tracks {
+        if t.cue.is_empty() || t.cue_own_file { files = true } else if t.cue == fycore.cue.EMBEDDED { inside = true } else { beside = true }
+    }
+    match side {
+        .File => p.look.say("Audio files")
+        .Sheet => p.look.say(if inside && beside { "CUE sheet (external & embedded)" } else if inside { "CUE sheet (embedded)" } else { "CUE sheet" })
+        .Fitting => {
+            let names = [p.look.say(x.1) for x in [(files, "Audio files"), (inside, "Embedded CUE sheet"), (beside, "CUE sheet")] if x.0]
+            p.look.fill("Automatic (%1)", [std.text.join(names, ", ")])
+        }
+    }
+}
+
+fn save_items(p: Player) -> Vec<MenuItem> {
+    let .Some(e) = p.editor else { return [] }
+    let sides: Vec<fycore.cue.Side> = [.Fitting, .File, .Sheet]
+    [entry(save_name(p, e, x), .Property(.SaveTo(x))).rounded(e.save == x).off_if(save_sides(e, x) != 0) for x in sides]
 }
 
 fn tag_tool_items(p: Player) -> Vec<MenuItem> {
@@ -366,6 +414,19 @@ fn tick_box(p: Player, mut v: ui.View<Msg>, key: str, label: str, on: bool, move
         v.text("label", label, v.style(ui.Style { color: .Some(c.text) }))
     }
     v.on_click(move msg)
+}
+
+/// The same, greyed out unless `able`.
+fn tick_box_if(p: Player, mut v: ui.View<Msg>, key: str, label: str, on: bool, able: bool, move msg: Msg) {
+    if able {
+        tick_box(p, mut v, key, label, on, move msg)
+        return
+    }
+    let _ = move msg
+    v.row(key, ui.Box { w: .Hug, h: .Fixed { pt: 22.0 }, gap: 6.0, align: .Center }) { mut v =>
+        draw_indicator(mut v, p.look, on, false, true)
+        v.text("label", label, v.style(ui.Style { color: .Some(p.look.off) }))
+    }
 }
 
 /// The lyrics that are known for what plays, and the way to where they can be changed.

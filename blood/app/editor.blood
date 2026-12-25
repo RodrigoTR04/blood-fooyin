@@ -42,6 +42,8 @@ pub struct Editor {
     pub lookup: Lookup = Lookup {}
     /// What's between several values.
     pub signs: str = ";"
+    /// Where changes to tracks of CUE sheets go.
+    pub save: fycore.cue.Side = .Fitting
     /// Names from the library for the field that was typed in last.
     pub offered: Offered = Offered {}
 }
@@ -202,7 +204,7 @@ pub fn Editor.edits(e: Editor) -> Vec<fylibrary.TagEdit> {
         // A tool can leave some of them as they were.
         let same = true
         for name in names { if track.tag(name) != e.tracks[i].tag(name) { same = false } }
-        if !same { out.push(fylibrary.TagEdit { track, names: names.clone() }) }
+        if !same { out.push(fylibrary.TagEdit { track, names: names.clone(), save: if track.cue.is_empty() { fycore.cue.Side.Fitting } else { e.save } }) }
     }
     out
 }
@@ -240,6 +242,7 @@ pub fn Player.hold_edits(mut p: Player, edits: Vec<fylibrary.TagEdit>) {
             }
             // A later change to the same picture takes the place of the earlier one.
             w.covers = joined_covers(w.covers, e.covers)
+            if e.save != .Fitting { w.save = e.save }
             merged = true
         }
         if !merged { p.waiting.push(e.clone()) }

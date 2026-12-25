@@ -57,6 +57,9 @@ pub struct Signs {
     pub pictures: Map<str, ui.ImageId> = Map.new()
     /// The colours and scale that they were made for.
     pub made_for: str = ""
+    /// What was last asked for from the desktop's theme, and for the program's own icon.
+    priv themed: str = ""
+    priv own: str = ""
 }
 
 /// What the C++ version's icons are drawn with on dark and light backgrounds.
@@ -73,7 +76,7 @@ fn Player.sign_ink(p: Player) -> u32 { match p.opt("Theme/IconTheme") { "2" => O
 /// The icons to make for this theme and scale, with how large and in which colour. `lit` ones are on what's selected.
 pub fn Player.missing_signs(p: Player, scale: f32) -> Vec<(str, str, u64, u32)> {
     let ink = p.sign_ink()
-    let now = "$ink ${p.look.raw.on_accent} $scale"
+    let now = "$ink ${p.look.raw.on_accent} $scale ${p.opt("Theme/IconTheme")}"
     let out: Vec<(str, str, u64, u32)> = []
     if p.signs.made_for == now { return out }
     let sharp = std.num.max(scale, 1.0)
@@ -92,7 +95,38 @@ pub fn Player.missing_signs(p: Player, scale: f32) -> Vec<(str, str, u64, u32)> 
 /// What they're made for, once they are.
 pub fn Player.signs_are(mut p: Player, scale: f32, move all: Map<str, ui.ImageId>) {
     let ink = p.sign_ink()
-    p.signs = Signs { pictures: move all, made_for: "$ink ${p.look.raw.on_accent} $scale" }
+    p.signs = Signs { pictures: move all, made_for: "$ink ${p.look.raw.on_accent} $scale ${p.opt("Theme/IconTheme")}" }
+}
+
+/// The icons to look for in the desktop's theme if those are wanted, and the program's own while that's shown.
+fn Player.wanted_theme_icons(mut p: Player, scale: f32) -> Vec<fylibrary.IconsWanted> {
+    let out: Vec<fylibrary.IconsWanted> = []
+    let sharp = std.num.max(scale, 1.0)
+    if p.opt("Theme/IconTheme") == "1" && !p.signs.made_for.is_empty() && p.signs.themed != p.signs.made_for {
+        p.signs.themed = p.signs.made_for.clone()
+        let icons: Vec<(str, u64)> = []
+        for one in ICON_SHAPES {
+            if one.0 == "nocover" || one.0 == "fooyin" { continue }
+            icons.push((one.0.clone(), (SMALL_SIGN * sharp + 0.5).to_u64()))
+            if one.0.starts_with("media") || one.0.starts_with("audio") { icons.push((one.0.clone(), (TOOL_SIGN * sharp + 0.5).to_u64())) }
+        }
+        out.push(fylibrary.IconsWanted { key: p.signs.made_for.clone(), icons })
+    }
+    let about = if p.ask is .Some(a) { a.what == .About } else { false }
+    let own = "program ${p.opt("Interface/ApplicationIcon")} ${p.opt("Interface/CustomApplicationIcon")} ${p.signs.made_for}"
+    if about && p.signs.own != own {
+        p.signs.own = own.clone()
+        let which = p.opt("Interface/ApplicationIcon")
+        out.push(fylibrary.IconsWanted { key: own, file: if which == "2" { fycore.text.trimmed(p.opt("Interface/CustomApplicationIcon")) } else { "" }, bytes: if which == "2" { [] } else { fycore.inflate.from_base64(if which == "0" { TYPOGRAPHIC } else { DRAGON }) }, room: 256 })
+    }
+    out
+}
+
+/// What those are called here, if they're still wanted.
+fn Player.theme_sign(p: Player, key: str, name: str, side: u64, scale: f32) -> str {
+    if key == p.signs.own { return "app:icon" }
+    if key != p.signs.made_for { return "" }
+    "$name:${if side == (TOOL_SIGN * std.num.max(scale, 1.0) + 0.5).to_u64() { "18" } else { "16" }}"
 }
 
 /// Draws one, or leaves the room for it.
