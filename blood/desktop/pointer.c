@@ -42,10 +42,28 @@ static void note(int32_t button, int32_t x, int32_t y)
     fy_wake();
 }
 
+// Wayland. The window calls itself what its title is, but the desktop finds its icon and its entry by another name.
+struct wl_proxy;
+struct wl_interface;
+extern struct wl_proxy *wl_proxy_marshal_flags(struct wl_proxy *proxy, uint32_t opcode, const struct wl_interface *interface,
+                                               uint32_t version, uint32_t flags, ...) __attribute__((weak));
+extern uint32_t wl_proxy_get_version(struct wl_proxy *proxy) __attribute__((weak));
+enum { SET_APP_ID = 3 };
+static struct wl_proxy *unnamed;
+
+static void name_window(void)
+{
+    if(unnamed && wl_proxy_marshal_flags && wl_proxy_get_version) {
+        wl_proxy_marshal_flags(unnamed, SET_APP_ID, NULL, wl_proxy_get_version(unnamed), 0, "org.fooyin.fooyin");
+        unnamed = NULL;
+    }
+}
+
 // Everything here happens on the thread of the window.
 void fy_pointer_window(uint64_t handle)
 {
     window = handle;
+    name_window();
 }
 
 // Gives the next press, with its place in 1/16 of a point if `width` is how many points wide the window is.
@@ -180,6 +198,7 @@ int32_t fy_pointer_outside(float width, float height)
 {
     wide = width;
     high = height;
+    name_window();
     return (pressed_with || x_pressed) && is_outside(at_x, at_y);
 }
 
@@ -301,6 +320,9 @@ int wl_proxy_add_listener(struct wl_proxy *proxy, any_function *listener, void *
             ours[BUTTON] = (any_function)button;
         }
         return real(proxy, ours, data);
+    }
+    if(listener && wl_proxy_get_class && strcmp(wl_proxy_get_class(proxy), "xdg_toplevel") == 0) {
+        unnamed = proxy;
     }
     if(listener && wl_proxy_get_class) {
         listener = fy_drops_listen(proxy, wl_proxy_get_class(proxy), listener);
