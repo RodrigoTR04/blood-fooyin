@@ -288,6 +288,14 @@
         <translation>Cancella</translation>
     </message>
     <message>
+        <source>Import</source>
+        <translation>Importa</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>Si</translation>
+    </message>
+    <message>
         <source>Overwrite</source>
         <translation>Sovrascrivi</translation>
     </message>
@@ -335,16 +343,28 @@
         <translation>Includi tutte le tracce</translation>
     </message>
     <message>
+        <source>Values are durations in seconds. Empty lines are ignored.</source>
+        <translation>I valori sono durate in secondi. Le righe vuote vengono ignorate.</translation>
+    </message>
+    <message>
+        <source>Enter whole numbers. Empty lines are ignored.</source>
+        <translation>Inserisci numeri interi. Le righe vuote vengono ignorate.</translation>
+    </message>
+    <message>
+        <source>Empty lines are ignored.</source>
+        <translation>Le righe vuote vengono ignorate.</translation>
+    </message>
+    <message>
+        <source>Edit Values</source>
+        <translation>Modifica valori</translation>
+    </message>
+    <message>
         <source>Enter a tag name for rule %1.</source>
         <translation>Inserisci un nome di tag per la regola %1.</translation>
     </message>
     <message>
         <source>The start date must not be after the end date for rule %1.</source>
         <translation>La data di inizio non deve essere successiva alla data di fine per la regola %1.</translation>
-    </message>
-    <message>
-        <source>Enter whole numbers. Empty lines are ignored.</source>
-        <translation>Inserisci numeri interi. Le righe vuote vengono ignorate.</translation>
     </message>
     <message>
         <source>Enter a valid value on each line.</source>
@@ -369,6 +389,10 @@
     <message>
         <source>Tag name</source>
         <translation>Nome tag</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>Modifica…</translation>
     </message>
     <message>
         <source>Remove rule</source>
@@ -846,6 +870,22 @@
         <source>Verify converted output</source>
         <translation>Verifica l'output convertito</translation>
     </message>
+    <message>
+        <source>Failed</source>
+        <translation>Non riuscito</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Stato</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Dettagli</translation>
+    </message>
+    <message>
+        <source>Converted: %1 | Skipped: %2 | Failed: %3 | Cancelled: %4</source>
+        <translation>Convertiti: %1 | Ignorati: %2 | Non riusciti: %3 | Annullati: %4</translation>
+    </message>
 </context>
 <context>
     <name>covers</name>
@@ -866,13 +906,6 @@
     <message>
         <source>General</source>
         <translation>Generale</translation>
-    </message>
-</context>
-<context>
-    <name>details</name>
-    <message>
-        <source>Details</source>
-        <translation>Dettagli</translation>
     </message>
 </context>
 <context>
@@ -1055,6 +1088,17 @@
     </message>
 </context>
 <context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>Seleziona Carattere</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filtra</translation>
+    </message>
+</context>
+<context>
     <name>free</name>
     <message>
         <source>Dummy</source>
@@ -1178,10 +1222,6 @@
         <source>Format</source>
         <translation>Formato</translation>
     </message>
-    <message>
-        <source>Status</source>
-        <translation>Stato</translation>
-    </message>
 </context>
 <context>
     <name>lyrics</name>
@@ -1300,13 +1340,6 @@
     <message>
         <source>Restore defaults</source>
         <translation>Ripristina le impostazioni predefinite</translation>
-    </message>
-</context>
-<context>
-    <name>messages</name>
-    <message>
-        <source>Failed</source>
-        <translation>Non riuscito</translation>
     </message>
 </context>
 <context>
@@ -1993,10 +2026,10 @@
     </message>
 </context>
 <context>
-    <name>script_page</name>
+    <name>scenes</name>
     <message>
-        <source>Filter</source>
-        <translation type="unfinished">Filtra</translation>
+        <source>default</source>
+        <translation>predefinito</translation>
     </message>
 </context>
 <context>
@@ -2063,10 +2096,6 @@
     <message>
         <source>No</source>
         <translation>No</translation>
-    </message>
-    <message>
-        <source>Yes</source>
-        <translation>Si</translation>
     </message>
 </context>
 <context>

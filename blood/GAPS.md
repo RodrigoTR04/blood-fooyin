@@ -51,8 +51,8 @@ lists that were used for that.
 
 ### 30. Filter columns and saved library filters
 - C++: A column manager with presets, several filter groups, click actions and a playlist following the choice, a track viewer part, appearance options; saved library filters that narrow every view and can be combined (src/gui/filters, src/core/library/musiclibrary.cpp:32).
-- Port: Filter columns with presets, looks, groups that open below, click actions, results in a playlist and groups of filters (blood/app/filters.blood, blood/app/editing.blood); kept searches narrow every view (blood/app/searches.blood). TrackViewer becomes Details.
-- Build: A window for all columns at once; several kept searches together.
+- Port: Filter columns with presets, looks, groups that open below, click actions, results in a playlist, groups of filters and a list of what they've left (blood/app/filters.blood, blood/app/editing.blood, blood/app/track_viewer.blood); kept searches as tabs or in a box, which narrow every view (blood/app/searches.blood).
+- Build: A window for all columns at once; own columns in the track viewer.
 - Depends on: Nothing.
 
 ### 33. Layout editing
@@ -105,8 +105,8 @@ lists that were used for that.
 
 ### 52. Autoplaylists
 - C++: Nested rule groups with and/or/xor, "match any", limit and randomise controls, any-tag field, file created, editing a value list, full preview table, saved queries with overwrite prompt, reset (src/gui/autoplaylist/).
-- Port: Rules in groups within groups that fold, about any tag too, mixing at random, a preview beside them, or the search as it's written (blood/app/auto_page.blood, blood/core/playlist/tree.blood).
-- Build: Values one by one in a list; the preview's width.
+- Port: Rules in groups within groups that fold, about any tag too, values one by one, mixing at random, a preview beside them, or the search as it's written (blood/app/auto_page.blood, blood/core/playlist/tree.blood).
+- Build: The preview's width.
 - Depends on: Nothing.
 
 ### 53. Scripting: variables and links that give nothing
@@ -123,7 +123,7 @@ lists that were used for that.
 
 ### 56. Converter
 - C++: Encoder profiles with encoder choice, a results table per file, own DSP chain and preamp, ask per duplicate, preset import/export, settings reset, parallel count, show converted files, float formats, prevent clipping, choice of folder at start, Convert-last and per-preset actions (src/gui/conversion/).
-- Port: The same window: formats, encoders of one's own, places, processing with an own chain, presets that can be exported, asking for files that are there already, up to eight files at a time, and menus that convert at once (blood/app/convert_page.blood, blood/app/convert_file.blood).
+- Port: The same window: formats, encoders of one's own, places, processing with an own chain, presets that can be exported, asking for files that are there already, up to eight files at a time, a table of what came of each, and menus that convert at once (blood/app/convert_page.blood, blood/app/convert_file.blood).
 - Build: The notes that say why CUE sheets can't be written.
 - Depends on: Nothing.
 
@@ -143,8 +143,8 @@ lists that were used for that.
 
 ### 59. projectM
 - C++: Chosen preset categories, several preset folders, recursion switch, frame rate (60), mesh width and height, own window and visual-only full screen, random preset now (src/plugins/projectm/).
-- Port: Several folders, categories, frame rate, random and full screen (blood/app/scenes.blood).
-- Build: A window of its own; kept presets by category.
+- Port: The same settings: several folders, categories, frame rate, mesh, cuts, random and full screen, in a window of its own too (blood/app/scenes.blood).
+- Build: Kept presets by category.
 - Depends on: Multi-window.
 
 ### 61. Shared statistics between copies of a track

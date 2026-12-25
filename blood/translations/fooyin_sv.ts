@@ -1413,12 +1413,32 @@ Changes apply to newly opened streams.</source>
         <translation>Radera layout ”%1”?</translation>
     </message>
     <message>
+        <source>There are unsaved tag changes. Save before switching tracks?</source>
+        <translation>Det finns osparade taggändringar. Spara innan spårbyte?</translation>
+    </message>
+    <message>
+        <source>Are you sure?</source>
+        <translation>Är du säker?</translation>
+    </message>
+    <message>
+        <source>Metadata in the associated files will be overwritten.</source>
+        <translation>Metadata i de associerade filerna kommer överskrivas.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Spara</translation>
     </message>
     <message>
         <source>Delete</source>
         <translation>Radera</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>Importera</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>Ja</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1455,6 +1475,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Reset</source>
         <translation>Återställ</translation>
+    </message>
+    <message>
+        <source>Do not ask again</source>
+        <translation>Fråga inte igen</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -1496,6 +1520,30 @@ Changes apply to newly opened streams.</source>
         <translation>Inkludera alla spår</translation>
     </message>
     <message>
+        <source>Values are durations in seconds. Empty lines are ignored.</source>
+        <translation>Värden är tidslängder i sekunder. Tomma rader ignoreras.</translation>
+    </message>
+    <message>
+        <source>Enter whole numbers. Empty lines are ignored.</source>
+        <translation>Skriv in hela tal. Tomma rader ignoreras.</translation>
+    </message>
+    <message>
+        <source>Half-star ratings are supported. Empty lines are ignored.</source>
+        <translation>Halvstjärnsbetyg stöds. Tomma rader ignoreras.</translation>
+    </message>
+    <message>
+        <source>Empty lines are ignored.</source>
+        <translation>Tomma rader ignoreras.</translation>
+    </message>
+    <message>
+        <source>Values (one per line)</source>
+        <translation>Värden (en per rad)</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>Ok</translation>
+    </message>
+    <message>
         <source>Enter a tag name for rule %1.</source>
         <translation>Skriv in ett taggnamn för regel %1.</translation>
     </message>
@@ -1506,10 +1554,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Enter ratings from 0 to 5 in half-star steps.</source>
         <translation>Skriv in betyg från 0 till 5 i halvstjärnssteg.</translation>
-    </message>
-    <message>
-        <source>Enter whole numbers. Empty lines are ignored.</source>
-        <translation>Skriv in hela tal. Tomma rader ignoreras.</translation>
     </message>
     <message>
         <source>Enter a valid value on each line.</source>
@@ -1534,6 +1578,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Tag name</source>
         <translation>Taggnamn</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>Redigera…</translation>
     </message>
     <message>
         <source>Remove rule</source>
@@ -2190,6 +2238,18 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <source>Verify converted output</source>
         <translation>Verifiera konverterad utmatning</translation>
     </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Detaljer</translation>
+    </message>
+    <message>
+        <source>Converted: %1 | Skipped: %2 | Failed: %3 | Cancelled: %4</source>
+        <translation>Konverterade: %1 | Skippade: %2 | Misslyckade: %3 | Avbrutna: %4</translation>
+    </message>
 </context>
 <context>
     <name>covers</name>
@@ -2210,13 +2270,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>General</source>
         <translation>Generellt</translation>
-    </message>
-</context>
-<context>
-    <name>details</name>
-    <message>
-        <source>Details</source>
-        <translation>Detaljer</translation>
     </message>
 </context>
 <context>
@@ -2555,10 +2608,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <source>File Name</source>
         <translation>Filnamn</translation>
     </message>
-    <message>
-        <source>OK</source>
-        <translation>Ok</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
@@ -2572,6 +2621,17 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>off</source>
         <translation>av</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>Välj typsnitt</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filter</translation>
     </message>
 </context>
 <context>
@@ -3172,6 +3232,26 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Uppdatera filer</translation>
     </message>
     <message>
+        <source>This local track is not matched to a retrieved track.</source>
+        <translation>Det här lokala spåret är inte matchat med ett hämtad spår.</translation>
+    </message>
+    <message>
+        <source>This match was set manually.</source>
+        <translation>Den här matchningar var satt manuellt.</translation>
+    </message>
+    <message>
+        <source>Automatic match confidence: %1%.</source>
+        <translation>Automatisk matchningssäkerhet: %1%.</translation>
+    </message>
+    <message>
+        <source>The local and retrieved durations differ by more than 10 seconds.</source>
+        <translation>De lokala och hämtade längderna skiljer med mer är 10 sekunder.</translation>
+    </message>
+    <message>
+        <source>This automatic match is ambiguous.</source>
+        <translation>Den här automatiska matchningen är ambiguös.</translation>
+    </message>
+    <message>
         <source>Unmatched</source>
         <translation>Omatchat</translation>
     </message>
@@ -3202,10 +3282,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Barcode</source>
         <translation>Streckkod</translation>
-    </message>
-    <message>
-        <source>Status</source>
-        <translation>Status</translation>
     </message>
     <message>
         <source>Open release page</source>
@@ -4595,6 +4671,10 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Reset Page</source>
         <translation>Återställ sida</translation>
+    </message>
+    <message>
+        <source>No matching settings.</source>
+        <translation>Inga matchande inställningar.</translation>
     </message>
     <message>
         <source>Select a page from this category.</source>
@@ -6604,12 +6684,68 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
 <context>
     <name>scenes</name>
     <message>
+        <source>Preset library</source>
+        <translation>Förinställningsbibliotek</translation>
+    </message>
+    <message>
+        <source>Folder containing .milk presets</source>
+        <translation>Mapp som innehåller .milk-förinställningar</translation>
+    </message>
+    <message>
         <source>Full screen</source>
         <translation>Helskärm</translation>
     </message>
     <message>
+        <source>Shuffle presets</source>
+        <translation>Blanda förinställningar</translation>
+    </message>
+    <message>
+        <source>Time between auto preset changes</source>
+        <translation>Tid mellan automatiska förinställningsbyten</translation>
+    </message>
+    <message>
+        <source>Auto preset blend time</source>
+        <translation>Auto-förinställnings-blandningstid</translation>
+    </message>
+    <message>
+        <source>Enable hard cuts</source>
+        <translation>Sätt på hårda övergångar</translation>
+    </message>
+    <message>
+        <source>Average time between hard cuts</source>
+        <translation>Genomsnittlig tid mellan hårda övergångar</translation>
+    </message>
+    <message>
+        <source>Hard cut sensitivity</source>
+        <translation>Hård-övergångs-känslighet</translation>
+    </message>
+    <message>
+        <source>Beat sensitivity</source>
+        <translation>Taktslagskänslighet</translation>
+    </message>
+    <message>
+        <source>Mesh size</source>
+        <translation>Mesh-storlek</translation>
+    </message>
+    <message>
+        <source>default</source>
+        <translation>default</translation>
+    </message>
+    <message>
+        <source>Max. frame rate</source>
+        <translation>Max. uppdateringsfrekvens</translation>
+    </message>
+    <message>
+        <source>Scan for presets recursively</source>
+        <translation>Skanna efter förinställningar rekursivt</translation>
+    </message>
+    <message>
         <source>Categories</source>
         <translation>Kategorier</translation>
+    </message>
+    <message>
+        <source>Correct aspect ratio</source>
+        <translation>Korrekta proportioner</translation>
     </message>
 </context>
 <context>
@@ -6633,10 +6769,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Reset colours</source>
         <translation>Återställ färger</translation>
-    </message>
-    <message>
-        <source>Filter</source>
-        <translation type="unfinished">Filter</translation>
     </message>
     <message>
         <source>Item</source>
@@ -6730,6 +6862,10 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
 </context>
 <context>
     <name>searches</name>
+    <message>
+        <source>Manage library filters…</source>
+        <translation>Hantera biblioteksfilter…</translation>
+    </message>
     <message>
         <source>Search results</source>
         <translation>Sökresultat</translation>
@@ -6950,10 +7086,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>No</source>
         <translation>Nej</translation>
-    </message>
-    <message>
-        <source>Yes</source>
-        <translation>Ja</translation>
     </message>
 </context>
 <context>

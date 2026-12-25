@@ -484,12 +484,24 @@
         <translation>Nome da predefinição</translation>
     </message>
     <message>
+        <source>Are you sure?</source>
+        <translation>Tem certeza?</translation>
+    </message>
+    <message>
+        <source>Metadata in the associated files will be overwritten.</source>
+        <translation type="unfinished">Os metadados nos ficheiros associados serão substituídos.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Gravar</translation>
     </message>
     <message>
         <source>Delete</source>
         <translation>Apagar</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation type="unfinished">Importar</translation>
     </message>
     <message>
         <source>Exclude</source>
@@ -509,6 +521,14 @@
     <message>
         <source>None</source>
         <translation type="unfinished">Nada</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>Editar…</translation>
     </message>
     <message>
         <source>Name:</source>
@@ -782,6 +802,14 @@
         <source>Browse…</source>
         <translation>Navegar…</translation>
     </message>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished">Estado</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation type="unfinished">Pormenores</translation>
+    </message>
 </context>
 <context>
     <name>covers</name>
@@ -802,13 +830,6 @@
     <message>
         <source>General</source>
         <translation>Geral</translation>
-    </message>
-</context>
-<context>
-    <name>details</name>
-    <message>
-        <source>Details</source>
-        <translation type="unfinished">Pormenores</translation>
     </message>
 </context>
 <context>
@@ -1031,10 +1052,6 @@
         <source>File Name</source>
         <translation>Nome do ficheiro</translation>
     </message>
-    <message>
-        <source>OK</source>
-        <translation type="unfinished">OK</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
@@ -1048,6 +1065,17 @@
     <message>
         <source>off</source>
         <translation type="unfinished">desligado</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>Selecione Fonte</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filtro</translation>
     </message>
 </context>
 <context>
@@ -1219,10 +1247,6 @@
     <message>
         <source>Format</source>
         <translation type="unfinished">Formato</translation>
-    </message>
-    <message>
-        <source>Status</source>
-        <translation type="unfinished">Estado</translation>
     </message>
 </context>
 <context>
@@ -2387,14 +2411,17 @@
     </message>
 </context>
 <context>
+    <name>scenes</name>
+    <message>
+        <source>default</source>
+        <translation>predefinição</translation>
+    </message>
+</context>
+<context>
     <name>script_page</name>
     <message>
         <source>Variables</source>
         <translation>Variáveis</translation>
-    </message>
-    <message>
-        <source>Filter</source>
-        <translation type="unfinished">Filtro</translation>
     </message>
     <message>
         <source>Item</source>

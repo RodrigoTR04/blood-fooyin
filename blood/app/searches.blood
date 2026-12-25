@@ -61,6 +61,7 @@ pub struct KeptSearches {
     /// The name of the one that's open, or empty for the whole library.
     pub on: str = ""
     pub query: fycore.script.Query = fycore.script.Query.all()
+    priv settled: bool = false
 }
 
 priv const SEARCH_KIND: str = "search"
@@ -74,8 +75,44 @@ pub fn Player.has_searches(p: Player) -> bool { ((p.tab == Tab.List { id: LIBRAR
 pub fn Player.searches_space(p: Player) -> f32 { if p.has_searches() { TOOLS_HEIGHT } else { 0.0 } }
 
 priv fn use_search(mut p: Player, name: str, text: str) needs { std.sys.Clock } {
+    if p.flag("SavedFilters/RememberLastFilter") { p.set_option("SavedFilters/LastFilter", name) }
     p.kept.on = name.clone()
     p.kept.query = if text.is_empty() { fycore.script.Query.all() } else { fycore.script.Query.parse_with(text, p.search_rules) }
+}
+
+/// What the whole library is called where one of them is chosen.
+priv fn Player.whole_library(p: Player) -> str { let own = fycore.text.trimmed(p.opt("SavedFilters/AllLibraryName")); if own.is_empty() { p.look.say("All") } else { own } }
+
+/// Those to choose from, with the way to where they can be changed.
+fn search_items(p: Player) -> Vec<MenuItem> {
+    let out: Vec<MenuItem> = [entry(p.whole_library(), .Searches(.All)).rounded(p.kept.on.is_empty())]
+    for i in p.kept_searches() { out.push(entry(p.presets[i].name, .Searches(.Go(i))).rounded(p.presets[i].name == p.kept.on)) }
+    out.push(line())
+    out.push(worded(p, "Manage library filters…", .Prefs(.Go("Library/Filters"))))
+    out
+}
+
+/// One of them at a time, in a box to choose from.
+fn draw_search_chooser(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let label = p.flag("SavedFilters/ShowLabel")
+    let text = "${p.look.say("Filter")}:"
+    if label { v.text("label", text, v.style(ui.Style { color: .Some(p.look.colours.text) })) }
+    let before = if label { v.measure_text(text, ui.Font {}) + 12.0 } else { 0.0 }
+    choice_button(p, mut v, "filter", if p.kept.on.is_empty() { p.whole_library() } else { p.kept.on.clone() }, .SavedSearch, std.num.max(width - before - 8.0, 60.0), BUTTON_HEIGHT)
+}
+
+/// Opens the one that was open the last time, if that's wanted. `p.kept.settled` is for doing that once.
+fn Player.settle_search(mut p: Player) needs { std.sys.Clock } {
+    if p.kept.settled || p.lists[0].entries.is_empty() { return }
+    p.kept.settled = true
+    let last = p.opt("SavedFilters/LastFilter")
+    if last.is_empty() || !p.flag("SavedFilters/RememberLastFilter") { return }
+    for i in p.kept_searches() { if p.presets[i].name == last {
+        let one = p.presets[i].clone()
+        use_search(mut p, one.name, one.text)
+        refresh(mut p)
+        return
+    } }
 }
 
 pub fn Player.update_searches(mut p: Player, msg: SearchesMsg) needs { std.sys.Clock } {

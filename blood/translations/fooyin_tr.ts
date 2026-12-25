@@ -272,6 +272,14 @@
         <translation type="unfinished">Hiçbiri</translation>
     </message>
     <message>
+        <source>OK</source>
+        <translation type="unfinished">Tamam</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>Düzenle…</translation>
+    </message>
+    <message>
         <source>Name:</source>
         <translation type="unfinished">Ad:</translation>
     </message>
@@ -482,16 +490,23 @@
         <source>Source</source>
         <translation type="unfinished">Kaynak</translation>
     </message>
-    <message>
-        <source>OK</source>
-        <translation type="unfinished">Tamam</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
     <message>
         <source>Rating</source>
         <translation type="unfinished">Puanlama</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>Font seç</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filtrele</translation>
     </message>
 </context>
 <context>
@@ -1151,13 +1166,6 @@
     <message>
         <source>No artwork present</source>
         <translation>Albüm kapağı yok</translation>
-    </message>
-</context>
-<context>
-    <name>script_page</name>
-    <message>
-        <source>Filter</source>
-        <translation type="unfinished">Filtrele</translation>
     </message>
 </context>
 <context>

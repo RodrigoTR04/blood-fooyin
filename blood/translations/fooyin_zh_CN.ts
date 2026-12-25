@@ -1451,12 +1451,32 @@ Changes apply to newly opened streams.</source>
         <translation>删除布局“%1”？</translation>
     </message>
     <message>
+        <source>There are unsaved tag changes. Save before switching tracks?</source>
+        <translation>有未保存的标签更改。切换曲目前是否需要保存？</translation>
+    </message>
+    <message>
+        <source>Are you sure?</source>
+        <translation>你确定吗？</translation>
+    </message>
+    <message>
+        <source>Metadata in the associated files will be overwritten.</source>
+        <translation>关联文件中的元数据标签将被覆盖。.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>保存</translation>
     </message>
     <message>
         <source>Delete</source>
         <translation>删除</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>导入</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>是</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1493,6 +1513,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Reset</source>
         <translation>重置</translation>
+    </message>
+    <message>
+        <source>Do not ask again</source>
+        <translation>不再询问</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -1534,6 +1558,34 @@ Changes apply to newly opened streams.</source>
         <translation>包含所有曲目</translation>
     </message>
     <message>
+        <source>Values are durations in seconds. Empty lines are ignored.</source>
+        <translation>数值代表时长（以秒为单位）。空行会被忽略。.</translation>
+    </message>
+    <message>
+        <source>Enter whole numbers. Empty lines are ignored.</source>
+        <translation>请输入整数。空行将被忽略。.</translation>
+    </message>
+    <message>
+        <source>Half-star ratings are supported. Empty lines are ignored.</source>
+        <translation>支持半星评分。空行会被忽略。.</translation>
+    </message>
+    <message>
+        <source>Empty lines are ignored.</source>
+        <translation>空行会被忽略。.</translation>
+    </message>
+    <message>
+        <source>Edit Values</source>
+        <translation>编辑值</translation>
+    </message>
+    <message>
+        <source>Values (one per line)</source>
+        <translation>值（每行一个）</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>确定</translation>
+    </message>
+    <message>
         <source>Enter a tag name for rule %1.</source>
         <translation>为规则 %1 输入标签名称。.</translation>
     </message>
@@ -1544,10 +1596,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Enter ratings from 0 to 5 in half-star steps.</source>
         <translation>输入 0 到 5 之间的评分，以半颗星为增量。.</translation>
-    </message>
-    <message>
-        <source>Enter whole numbers. Empty lines are ignored.</source>
-        <translation>请输入整数。空行将被忽略。.</translation>
     </message>
     <message>
         <source>Enter a valid value on each line.</source>
@@ -1572,6 +1620,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Tag name</source>
         <translation>标签名称</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>编辑…</translation>
     </message>
     <message>
         <source>Remove rule</source>
@@ -2211,6 +2263,22 @@ Changes apply to newly opened streams.</source>
         <source>Verify converted output</source>
         <translation>验证转换后的输出</translation>
     </message>
+    <message>
+        <source>Failed</source>
+        <translation>已失败</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>状态</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>详细信息</translation>
+    </message>
+    <message>
+        <source>Converted: %1 | Skipped: %2 | Failed: %3 | Cancelled: %4</source>
+        <translation>已转换：%1 | 已跳过：%2 | 已失败：%3 | 已取消：%4</translation>
+    </message>
 </context>
 <context>
     <name>covers</name>
@@ -2231,13 +2299,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>General</source>
         <translation>常规</translation>
-    </message>
-</context>
-<context>
-    <name>details</name>
-    <message>
-        <source>Details</source>
-        <translation>详细信息</translation>
     </message>
 </context>
 <context>
@@ -2576,10 +2637,6 @@ Changes apply to newly opened streams.</source>
         <source>File Name</source>
         <translation>文件名称</translation>
     </message>
-    <message>
-        <source>OK</source>
-        <translation>确定</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
@@ -2593,6 +2650,17 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>off</source>
         <translation>关闭</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>选择字体</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">筛选器</translation>
     </message>
 </context>
 <context>
@@ -3209,6 +3277,26 @@ Changes apply to newly opened streams.</source>
         <translation>更新文件</translation>
     </message>
     <message>
+        <source>This local track is not matched to a retrieved track.</source>
+        <translation>此本地音轨与检索到的音轨不匹配。.</translation>
+    </message>
+    <message>
+        <source>This match was set manually.</source>
+        <translation>此匹配项为手动设置。.</translation>
+    </message>
+    <message>
+        <source>Automatic match confidence: %1%.</source>
+        <translation>自动匹配置信度：%1%。.</translation>
+    </message>
+    <message>
+        <source>The local and retrieved durations differ by more than 10 seconds.</source>
+        <translation>本地时长与获取的时长相差超过 10 秒。.</translation>
+    </message>
+    <message>
+        <source>This automatic match is ambiguous.</source>
+        <translation>这种自动匹配存在歧义。.</translation>
+    </message>
+    <message>
         <source>Unmatched</source>
         <translation>独一无二</translation>
     </message>
@@ -3239,10 +3327,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Barcode</source>
         <translation>条形码</translation>
-    </message>
-    <message>
-        <source>Status</source>
-        <translation>状态</translation>
     </message>
     <message>
         <source>Open release page</source>
@@ -3593,10 +3677,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Critical</source>
         <translation>严重</translation>
-    </message>
-    <message>
-        <source>Failed</source>
-        <translation>已失败</translation>
     </message>
     <message>
         <source>Copy log</source>
@@ -4608,6 +4688,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Reset Page</source>
         <translation>重置</translation>
+    </message>
+    <message>
+        <source>No matching settings.</source>
+        <translation>没有匹配的设置。.</translation>
     </message>
     <message>
         <source>Select a page from this category.</source>
@@ -6665,12 +6749,68 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>scenes</name>
     <message>
+        <source>Preset library</source>
+        <translation>预设库</translation>
+    </message>
+    <message>
+        <source>Folder containing .milk presets</source>
+        <translation>包含 .milk 预设的文件夹</translation>
+    </message>
+    <message>
         <source>Full screen</source>
         <translation>全屏</translation>
     </message>
     <message>
+        <source>Shuffle presets</source>
+        <translation>打乱预设</translation>
+    </message>
+    <message>
+        <source>Time between auto preset changes</source>
+        <translation>自动预设更改之间的间隔时间</translation>
+    </message>
+    <message>
+        <source>Auto preset blend time</source>
+        <translation>自动预设混合时间</translation>
+    </message>
+    <message>
+        <source>Enable hard cuts</source>
+        <translation>启用硬剪切</translation>
+    </message>
+    <message>
+        <source>Average time between hard cuts</source>
+        <translation>硬剪之间的平均时间</translation>
+    </message>
+    <message>
+        <source>Hard cut sensitivity</source>
+        <translation>硬剪切敏感度</translation>
+    </message>
+    <message>
+        <source>Beat sensitivity</source>
+        <translation>节拍灵敏度</translation>
+    </message>
+    <message>
+        <source>Mesh size</source>
+        <translation>网格大小</translation>
+    </message>
+    <message>
+        <source>default</source>
+        <translation>默认</translation>
+    </message>
+    <message>
+        <source>Max. frame rate</source>
+        <translation>最大帧速率</translation>
+    </message>
+    <message>
+        <source>Scan for presets recursively</source>
+        <translation>递归扫描预设</translation>
+    </message>
+    <message>
         <source>Categories</source>
         <translation>类别</translation>
+    </message>
+    <message>
+        <source>Correct aspect ratio</source>
+        <translation>正确的宽高比</translation>
     </message>
 </context>
 <context>
@@ -6694,10 +6834,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Reset colours</source>
         <translation>重置颜色</translation>
-    </message>
-    <message>
-        <source>Filter</source>
-        <translation type="unfinished">筛选器</translation>
     </message>
     <message>
         <source>Item</source>
@@ -6791,6 +6927,10 @@ Changes apply to newly opened streams.</source>
 </context>
 <context>
     <name>searches</name>
+    <message>
+        <source>Manage library filters…</source>
+        <translation>管理库筛选器…</translation>
+    </message>
     <message>
         <source>Search results</source>
         <translation>搜索结果</translation>
@@ -7011,10 +7151,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>No</source>
         <translation>编号</translation>
-    </message>
-    <message>
-        <source>Yes</source>
-        <translation>是</translation>
     </message>
 </context>
 <context>

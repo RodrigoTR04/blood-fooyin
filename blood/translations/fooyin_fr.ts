@@ -756,12 +756,24 @@
         <translation>Nom du Préréglage</translation>
     </message>
     <message>
+        <source>Are you sure?</source>
+        <translation>Êtes-vous sûr(e) ?</translation>
+    </message>
+    <message>
+        <source>Metadata in the associated files will be overwritten.</source>
+        <translation type="unfinished">Les métadonnées des fichiers associés seront écrasées.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Enregistrer</translation>
     </message>
     <message>
         <source>Delete</source>
         <translation>Supprimer</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>Importer</translation>
     </message>
     <message>
         <source>Open</source>
@@ -797,6 +809,14 @@
     <message>
         <source>None</source>
         <translation type="unfinished">Non Assigné</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>Édition…</translation>
     </message>
     <message>
         <source>Name:</source>
@@ -1225,6 +1245,14 @@
         <source>Verify converted output</source>
         <translation>Vérifier la sortie du convertisseur</translation>
     </message>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished">Statut</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation type="unfinished">Détails</translation>
+    </message>
 </context>
 <context>
     <name>covers</name>
@@ -1245,13 +1273,6 @@
     <message>
         <source>General</source>
         <translation>Général</translation>
-    </message>
-</context>
-<context>
-    <name>details</name>
-    <message>
-        <source>Details</source>
-        <translation type="unfinished">Détails</translation>
     </message>
 </context>
 <context>
@@ -1474,10 +1495,6 @@
         <source>File Name</source>
         <translation>Nom du Fichier</translation>
     </message>
-    <message>
-        <source>OK</source>
-        <translation type="unfinished">OK</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
@@ -1491,6 +1508,17 @@
     <message>
         <source>off</source>
         <translation type="unfinished">désactiver</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>Choisir la police</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filtre</translation>
     </message>
 </context>
 <context>
@@ -1718,10 +1746,6 @@
     <message>
         <source>Manual</source>
         <translation type="unfinished">Manuel</translation>
-    </message>
-    <message>
-        <source>Status</source>
-        <translation type="unfinished">Statut</translation>
     </message>
 </context>
 <context>
@@ -3178,11 +3202,14 @@
     </message>
 </context>
 <context>
-    <name>script_page</name>
+    <name>scenes</name>
     <message>
-        <source>Filter</source>
-        <translation type="unfinished">Filtre</translation>
+        <source>default</source>
+        <translation type="unfinished">par Défaut</translation>
     </message>
+</context>
+<context>
+    <name>script_page</name>
     <message>
         <source>Category</source>
         <translation>Catégorie</translation>

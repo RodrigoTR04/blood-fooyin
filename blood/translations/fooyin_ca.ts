@@ -696,6 +696,14 @@
         <translation>Nom predefinit</translation>
     </message>
     <message>
+        <source>Are you sure?</source>
+        <translation>N'estàs segur?</translation>
+    </message>
+    <message>
+        <source>Metadata in the associated files will be overwritten.</source>
+        <translation type="unfinished">Les metadades dels fitxers associats se sobreescriuran.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Desa</translation>
     </message>
@@ -721,6 +729,14 @@
     <message>
         <source>None</source>
         <translation type="unfinished">Cap</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">D'acord</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>Edita…</translation>
     </message>
     <message>
         <source>Name:</source>
@@ -994,6 +1010,14 @@
         <source>Browse…</source>
         <translation>Navega…</translation>
     </message>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished">Estat</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation type="unfinished">Detalls</translation>
+    </message>
 </context>
 <context>
     <name>covers</name>
@@ -1014,13 +1038,6 @@
     <message>
         <source>General</source>
         <translation type="unfinished">General</translation>
-    </message>
-</context>
-<context>
-    <name>details</name>
-    <message>
-        <source>Details</source>
-        <translation type="unfinished">Detalls</translation>
     </message>
 </context>
 <context>
@@ -1219,10 +1236,6 @@
         <source>File Name</source>
         <translation>Nom del fitxer</translation>
     </message>
-    <message>
-        <source>OK</source>
-        <translation type="unfinished">D'acord</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
@@ -1236,6 +1249,17 @@
     <message>
         <source>off</source>
         <translation>desactivat</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>Selecciona font</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filtre</translation>
     </message>
 </context>
 <context>
@@ -1431,10 +1455,6 @@
     <message>
         <source>Manual</source>
         <translation type="unfinished">Manual</translation>
-    </message>
-    <message>
-        <source>Status</source>
-        <translation type="unfinished">Estat</translation>
     </message>
 </context>
 <context>
@@ -2724,11 +2744,14 @@
     </message>
 </context>
 <context>
-    <name>script_page</name>
+    <name>scenes</name>
     <message>
-        <source>Filter</source>
-        <translation type="unfinished">Filtre</translation>
+        <source>default</source>
+        <translation type="unfinished">per defecte</translation>
     </message>
+</context>
+<context>
+    <name>script_page</name>
     <message>
         <source>Category</source>
         <translation>Categoria</translation>

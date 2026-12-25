@@ -1255,12 +1255,28 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Usunąć układ „%1”?</translation>
     </message>
     <message>
+        <source>There are unsaved tag changes. Save before switching tracks?</source>
+        <translation>Istnieją niezapisane zmiany tagów. Zapisać przed zmianą utworu?</translation>
+    </message>
+    <message>
+        <source>Are you sure?</source>
+        <translation>Na pewno?</translation>
+    </message>
+    <message>
+        <source>Metadata in the associated files will be overwritten.</source>
+        <translation>Metadane w powiązanych plikach zostaną nadpisane.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Zapisz</translation>
     </message>
     <message>
         <source>Delete</source>
         <translation>Usuń</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>Importuj</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1295,6 +1311,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Resetuj</translation>
     </message>
     <message>
+        <source>Do not ask again</source>
+        <translation>Nie pytaj ponownie</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Anuluj</translation>
     </message>
@@ -1312,6 +1332,14 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>None</source>
         <translation type="unfinished">Brak</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>Edycja…</translation>
     </message>
     <message>
         <source>Name:</source>
@@ -1852,6 +1880,14 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <source>Verify converted output</source>
         <translation>Sprawdź poprawność pliku wynikowego</translation>
     </message>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished">Stan</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation type="unfinished">Szczegóły</translation>
+    </message>
 </context>
 <context>
     <name>covers</name>
@@ -1872,13 +1908,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>General</source>
         <translation>Ogólne</translation>
-    </message>
-</context>
-<context>
-    <name>details</name>
-    <message>
-        <source>Details</source>
-        <translation type="unfinished">Szczegóły</translation>
     </message>
 </context>
 <context>
@@ -2177,10 +2206,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <source>File Name</source>
         <translation>Nazwa Pliku</translation>
     </message>
-    <message>
-        <source>OK</source>
-        <translation type="unfinished">OK</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
@@ -2194,6 +2219,17 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>off</source>
         <translation>wyłączone</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>Wybierz font</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>Filtr</translation>
     </message>
 </context>
 <context>
@@ -2604,10 +2640,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Country</source>
         <translation type="unfinished">Kraj</translation>
-    </message>
-    <message>
-        <source>Status</source>
-        <translation type="unfinished">Stan</translation>
     </message>
 </context>
 <context>
@@ -5150,12 +5182,68 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
 <context>
     <name>scenes</name>
     <message>
+        <source>Preset library</source>
+        <translation>Biblioteka motywów</translation>
+    </message>
+    <message>
+        <source>Folder containing .milk presets</source>
+        <translation>Folder z motywami .milk</translation>
+    </message>
+    <message>
         <source>Full screen</source>
         <translation>Pełny ekran</translation>
     </message>
     <message>
+        <source>Shuffle presets</source>
+        <translation>Losuj motywy</translation>
+    </message>
+    <message>
+        <source>Time between auto preset changes</source>
+        <translation>Czas pomiędzy automatycznymi zmianami motywów</translation>
+    </message>
+    <message>
+        <source>Auto preset blend time</source>
+        <translation>Czas automatycznego przenikania motywów</translation>
+    </message>
+    <message>
+        <source>Enable hard cuts</source>
+        <translation>Włącz ostre cięcia</translation>
+    </message>
+    <message>
+        <source>Average time between hard cuts</source>
+        <translation>Średni czas między ostrymi cięciami</translation>
+    </message>
+    <message>
+        <source>Hard cut sensitivity</source>
+        <translation>Czułość ostrych cięć</translation>
+    </message>
+    <message>
+        <source>Beat sensitivity</source>
+        <translation>Czułość wykrywania rytmu</translation>
+    </message>
+    <message>
+        <source>Mesh size</source>
+        <translation>Rozmiar siatki</translation>
+    </message>
+    <message>
+        <source>default</source>
+        <translation>domyślny</translation>
+    </message>
+    <message>
+        <source>Max. frame rate</source>
+        <translation>Maks. liczba ramek na sekundę</translation>
+    </message>
+    <message>
+        <source>Scan for presets recursively</source>
+        <translation>Rekursywnie szukaj motywów</translation>
+    </message>
+    <message>
         <source>Categories</source>
         <translation>Kategorie</translation>
+    </message>
+    <message>
+        <source>Correct aspect ratio</source>
+        <translation>Poprawny współczynnik proporcji</translation>
     </message>
 </context>
 <context>
@@ -5163,10 +5251,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Variables</source>
         <translation>Zmienne</translation>
-    </message>
-    <message>
-        <source>Filter</source>
-        <translation>Filtr</translation>
     </message>
     <message>
         <source>Item</source>

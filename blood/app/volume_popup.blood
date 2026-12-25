@@ -53,12 +53,15 @@ priv fn action_place(name: str) -> u64 {
     0
 }
 
-/// Notices when the pointer is on the icon.
-fn notice_volume(mut v: ui.View<Msg>, shown: bool) {
+/// Notices when the pointer is on the icon. It's over the button, which wouldn't tell about that, so it does the button's work too.
+fn notice_volume(p: Player, mut v: ui.View<Msg>, shown: bool) {
+    let mutes = action_place("mute")
+    v.rect("notices", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(p.look.colours.accent.with_alpha(0.25)), radius: 5.0 }) })
     let ups = action_place("louder")
     let downs = action_place("quieter")
     v.on_input { move e => match e.kind {
         .Wheel { dy, .. } => if dy == 0.0 { ui.Reply.Take } else { ui.Reply.Send(Msg.Keys(.Run(if dy < 0.0 { ups } else { downs }))) }
+        .Down { button, .. } if button is .Left => ui.Reply.Send(Msg.Keys(.Run(mutes)))
         .Move if !shown => ui.Reply.Send(Msg.VolumePopup(.Over { x: e.rect.x, y: e.rect.y, w: e.rect.w, h: e.rect.h }))
         .Leave if shown => ui.Reply.Send(Msg.VolumePopup(.Leave))
         _ => .Pass

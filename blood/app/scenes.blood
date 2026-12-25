@@ -456,8 +456,8 @@ pub fn draw_scenes_page(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fi
     v.scroll("scenes-page", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
         let line = ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 820.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }
         v.row("folder", line) { mut v =>
-            v.text_box("label", look.say("Scenes"), .Fixed { pt: 70.0 }, .Hug, muted)
-            v.field("scenes-folder", look.say("The folders with projectM's presets, with ; between them"), p.scenes.typed, field) { move text => Msg.Scenes(.Folder(text)) }
+            v.text_box("label", look.say("Preset library"), .Fixed { pt: 110.0 }, .Hug, muted)
+            v.field("scenes-folder", look.say("Folder containing .milk presets"), p.scenes.typed, field) { move text => Msg.Scenes(.Folder(text)) }
             button(mut v, look, "use", look.say("Use"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Scenes(.Use))
         }
         let words = if !p.scenes.problem.is_empty() { look.say(p.scenes.problem) } else if p.scene_show() is .None { look.say("Choose projectM under \"Moving with the music\" in the settings to see them.") } else if p.scenes.count == 0 { look.say("Play something to see them.") } else { look.fill("%1 of %2: %3", ["${p.scenes.at + 1}", "${p.scenes.count}", p.scenes.name()]) }
@@ -470,36 +470,36 @@ pub fn draw_scenes_page(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fi
                 button(mut v, look, "full-scene", look.say("Full screen"), small, .FullScenes)
             }
         }
-        draw_switch(mut v, look, "locked", look.say("Stay with this scene"), s.locked, with_scenes(SceneSettings { locked: !s.locked, ..s.clone() }))
-        draw_switch(mut v, look, "shuffle", look.say("In any order"), s.shuffle, with_scenes(SceneSettings { shuffle: !s.shuffle, ..s.clone() }))
-        draw_switch(mut v, look, "remember", look.say("Start with the last one again"), s.remember, with_scenes(SceneSettings { remember: !s.remember, ..s.clone() }))
+        draw_switch(mut v, look, "locked", look.say("Lock preset"), s.locked, with_scenes(SceneSettings { locked: !s.locked, ..s.clone() }))
+        draw_switch(mut v, look, "shuffle", look.say("Shuffle presets"), s.shuffle, with_scenes(SceneSettings { shuffle: !s.shuffle, ..s.clone() }))
+        draw_switch(mut v, look, "remember", look.say("Remember last preset"), s.remember, with_scenes(SceneSettings { remember: !s.remember, ..s.clone() }))
         let lengths: [u64; 11] = [5, 10, 16, 20, 30, 45, 60, 90, 120, 180, 300]
-        draw_steps(mut v, look, "seconds", look.say("Each scene stays for"), "${s.seconds} s", with_scenes(SceneSettings { seconds: next_to(lengths, s.seconds, false), ..s.clone() }), with_scenes(SceneSettings { seconds: next_to(lengths, s.seconds, true), ..s.clone() }))
+        draw_steps(mut v, look, "seconds", look.say("Time between auto preset changes"), "${s.seconds} s", with_scenes(SceneSettings { seconds: next_to(lengths, s.seconds, false), ..s.clone() }), with_scenes(SceneSettings { seconds: next_to(lengths, s.seconds, true), ..s.clone() }))
         let softs: [u64; 9] = [0, 5, 10, 20, 27, 40, 60, 100, 300]
-        draw_steps(mut v, look, "soft", look.say("Going over into the next takes"), "${tenths(s.soft)} s", with_scenes(SceneSettings { soft: next_to(softs, s.soft, false), ..s.clone() }), with_scenes(SceneSettings { soft: next_to(softs, s.soft, true), ..s.clone() }))
-        draw_switch(mut v, look, "hard", look.say("Loud beats can bring the next one"), s.hard, with_scenes(SceneSettings { hard: !s.hard, ..s.clone() }))
+        draw_steps(mut v, look, "soft", look.say("Auto preset blend time"), "${tenths(s.soft)} s", with_scenes(SceneSettings { soft: next_to(softs, s.soft, false), ..s.clone() }), with_scenes(SceneSettings { soft: next_to(softs, s.soft, true), ..s.clone() }))
+        draw_switch(mut v, look, "hard", look.say("Enable hard cuts"), s.hard, with_scenes(SceneSettings { hard: !s.hard, ..s.clone() }))
         if s.hard {
-            draw_steps(mut v, look, "hard-seconds", look.say("After at least"), "${s.hard_seconds} s", with_scenes(SceneSettings { hard_seconds: next_to(lengths, s.hard_seconds, false), ..s.clone() }), with_scenes(SceneSettings { hard_seconds: next_to(lengths, s.hard_seconds, true), ..s.clone() }))
-            draw_steps(mut v, look, "hard-ease", look.say("How loud they have to be"), tenths(s.hard_ease), with_scenes(SceneSettings { hard_ease: stepped(s.hard_ease.to_i64(), -1, 0, 50).to_u64(), ..s.clone() }), with_scenes(SceneSettings { hard_ease: stepped(s.hard_ease.to_i64(), 1, 0, 50).to_u64(), ..s.clone() }))
+            draw_steps(mut v, look, "hard-seconds", look.say("Average time between hard cuts"), "${s.hard_seconds} s", with_scenes(SceneSettings { hard_seconds: next_to(lengths, s.hard_seconds, false), ..s.clone() }), with_scenes(SceneSettings { hard_seconds: next_to(lengths, s.hard_seconds, true), ..s.clone() }))
+            draw_steps(mut v, look, "hard-ease", look.say("Hard cut sensitivity"), tenths(s.hard_ease), with_scenes(SceneSettings { hard_ease: stepped(s.hard_ease.to_i64(), -1, 0, 50).to_u64(), ..s.clone() }), with_scenes(SceneSettings { hard_ease: stepped(s.hard_ease.to_i64(), 1, 0, 50).to_u64(), ..s.clone() }))
         }
-        draw_steps(mut v, look, "beat", look.say("How much beats move it"), tenths(s.beat), with_scenes(SceneSettings { beat: stepped(s.beat.to_i64(), -1, 0, 50).to_u64(), ..s.clone() }), with_scenes(SceneSettings { beat: stepped(s.beat.to_i64(), 1, 0, 50).to_u64(), ..s.clone() }))
+        draw_steps(mut v, look, "beat", look.say("Beat sensitivity"), tenths(s.beat), with_scenes(SceneSettings { beat: stepped(s.beat.to_i64(), -1, 0, 50).to_u64(), ..s.clone() }), with_scenes(SceneSettings { beat: stepped(s.beat.to_i64(), 1, 0, 50).to_u64(), ..s.clone() }))
         let meshes: [u64; 7] = [16, 32, 48, 64, 96, 128, 256]
-        draw_steps(mut v, look, "mesh", look.say("Detail of the movement"), "${s.mesh} × ${s.mesh * 3 / 4}", with_scenes(SceneSettings { mesh: next_to(meshes, s.mesh, false), ..s.clone() }), with_scenes(SceneSettings { mesh: next_to(meshes, s.mesh, true), ..s.clone() }))
+        draw_steps(mut v, look, "mesh", look.say("Mesh size"), "${s.mesh} x ${s.mesh * 3 / 4}${if s.mesh == 48 { " (${look.say("default")})" } else { "" }}", with_scenes(SceneSettings { mesh: next_to(meshes, s.mesh, false), ..s.clone() }), with_scenes(SceneSettings { mesh: next_to(meshes, s.mesh, true), ..s.clone() }))
         let highs: [u64; 8] = [0, 12, 24, 36, 48, 72, 96, 192]
         draw_steps(mut v, look, "mesh-high", look.say("Mesh height"), if s.mesh_high == 0 { look.say("Automatic") } else { "${s.mesh_high}" }, with_scenes(SceneSettings { mesh_high: next_to(highs, s.mesh_high, false), ..s.clone() }), with_scenes(SceneSettings { mesh_high: next_to(highs, s.mesh_high, true), ..s.clone() }))
         let rates: [u64; 8] = [15, 24, 30, 40, 60, 90, 120, 144]
-        draw_steps(mut v, look, "fps", look.say("Maximum frame rate"), "${s.fps}", with_scenes(SceneSettings { fps: next_to(rates, s.fps, false), ..s.clone() }), with_scenes(SceneSettings { fps: next_to(rates, s.fps, true), ..s.clone() }))
-        draw_switch(mut v, look, "deep", look.say("Scan subdirectories"), s.deep, with_scenes(SceneSettings { deep: !s.deep, ..s.clone() }))
+        draw_steps(mut v, look, "fps", look.say("Max. frame rate"), "${s.fps}", with_scenes(SceneSettings { fps: next_to(rates, s.fps, false), ..s.clone() }), with_scenes(SceneSettings { fps: next_to(rates, s.fps, true), ..s.clone() }))
+        draw_switch(mut v, look, "deep", look.say("Scan for presets recursively"), s.deep, with_scenes(SceneSettings { deep: !s.deep, ..s.clone() }))
         let kinds = p.scenes.all_kinds()
         if kinds.len() > 1 {
             v.text("kinds-title", look.say("Categories"), strong)
             let rows = rows_of_names(kinds, std.num.min(width - 14.0, 820.0))
             for n in 0..rows.len() { v.row("kinds-$n", line) { mut v => for i in rows[n] { button(mut v, look, "kind-$i", kinds[i], ui.kit.ButtonStyle { kind: if s.kinds.contains(kinds[i]) { .Primary } else { .Secondary }, size: .Sm }, .Scenes(.Kind(kinds[i].clone()))) } } }
         }
-        draw_switch(mut v, look, "aspect", look.say("Keep circles round"), s.aspect, with_scenes(SceneSettings { aspect: !s.aspect, ..s.clone() }))
+        draw_switch(mut v, look, "aspect", look.say("Correct aspect ratio"), s.aspect, with_scenes(SceneSettings { aspect: !s.aspect, ..s.clone() }))
         let list = p.scenes.listed()
         v.row("scene-find", line) { mut v =>
-            v.field("find", look.say("Search the scenes"), p.scenes.find, field) { move text => Msg.Scenes(.Find(text)) }
+            v.field("find", look.say("Search presets"), p.scenes.find, field) { move text => Msg.Scenes(.Find(text)) }
             button(mut v, look, "only", look.say("Only favourites"), ui.kit.ButtonStyle { kind: if p.scenes.only_favourites { .Primary } else { .Secondary }, size: .Sm }, .Scenes(.OnlyFavourites))
         }
         let plain = v.style(ui.Style { color: .Some(look.colours.text), clip_children: true })

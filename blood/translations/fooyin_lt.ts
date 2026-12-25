@@ -300,6 +300,14 @@
         <translation type="unfinished">Tuščia</translation>
     </message>
     <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>Redaguoti…</translation>
+    </message>
+    <message>
         <source>Name:</source>
         <translation type="unfinished">Pavadinimas:</translation>
     </message>
@@ -561,16 +569,23 @@
         <source>File Name</source>
         <translation>Failo pavadinimas</translation>
     </message>
-    <message>
-        <source>OK</source>
-        <translation type="unfinished">OK</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
     <message>
         <source>Rating</source>
         <translation type="unfinished">Įvertinimas</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>Pasirinkti fontą</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filtras</translation>
     </message>
 </context>
 <context>
@@ -1155,13 +1170,6 @@
     <message>
         <source>Bit depth</source>
         <translation>Bitų gylis</translation>
-    </message>
-</context>
-<context>
-    <name>script_page</name>
-    <message>
-        <source>Filter</source>
-        <translation type="unfinished">Filtras</translation>
     </message>
 </context>
 <context>

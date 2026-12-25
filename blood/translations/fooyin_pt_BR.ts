@@ -464,6 +464,14 @@
         <translation>Nome da predefinição</translation>
     </message>
     <message>
+        <source>Are you sure?</source>
+        <translation type="unfinished">Tem certeza?</translation>
+    </message>
+    <message>
+        <source>Metadata in the associated files will be overwritten.</source>
+        <translation type="unfinished">Os metadados nos arquivos associados serão substituídos.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Salvar</translation>
     </message>
@@ -485,6 +493,14 @@
     <message>
         <source>None</source>
         <translation type="unfinished">Nenhum</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>Editar…</translation>
     </message>
     <message>
         <source>Name:</source>
@@ -730,6 +746,14 @@
         <source>Browse…</source>
         <translation>Navegar…</translation>
     </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation type="unfinished">Detalhes</translation>
+    </message>
 </context>
 <context>
     <name>covers</name>
@@ -750,13 +774,6 @@
     <message>
         <source>General</source>
         <translation>Geral</translation>
-    </message>
-</context>
-<context>
-    <name>details</name>
-    <message>
-        <source>Details</source>
-        <translation type="unfinished">Detalhes</translation>
     </message>
 </context>
 <context>
@@ -931,10 +948,6 @@
         <source>File Name</source>
         <translation>Nome do arquivo</translation>
     </message>
-    <message>
-        <source>OK</source>
-        <translation type="unfinished">OK</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
@@ -948,6 +961,17 @@
     <message>
         <source>off</source>
         <translation type="unfinished">desligado</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>Selecionar fonte</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filtro</translation>
     </message>
 </context>
 <context>
@@ -1095,10 +1119,6 @@
     <message>
         <source>Manual</source>
         <translation type="unfinished">Manual</translation>
-    </message>
-    <message>
-        <source>Status</source>
-        <translation>Status</translation>
     </message>
 </context>
 <context>
@@ -2084,11 +2104,14 @@
     </message>
 </context>
 <context>
-    <name>script_page</name>
+    <name>scenes</name>
     <message>
-        <source>Filter</source>
-        <translation type="unfinished">Filtro</translation>
+        <source>default</source>
+        <translation type="unfinished">padrão</translation>
     </message>
+</context>
+<context>
+    <name>script_page</name>
     <message>
         <source>Category</source>
         <translation>Categoria</translation>

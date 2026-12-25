@@ -1459,12 +1459,32 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Smazat vzhled „%1“?</translation>
     </message>
     <message>
+        <source>There are unsaved tag changes. Save before switching tracks?</source>
+        <translation>Nebyly uloženy změny tagů. Uložit před změnou skladby?</translation>
+    </message>
+    <message>
+        <source>Are you sure?</source>
+        <translation>Jsi si jistý?</translation>
+    </message>
+    <message>
+        <source>Metadata in the associated files will be overwritten.</source>
+        <translation>Metadata v souborech budou přepsána.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Uložit</translation>
     </message>
     <message>
         <source>Delete</source>
         <translation>Smazat</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>Importovat</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>Ano</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1501,6 +1521,10 @@ Změny se projeví pro nově otevřené streamy.</translation>
     <message>
         <source>Reset</source>
         <translation>Obnovit</translation>
+    </message>
+    <message>
+        <source>Do not ask again</source>
+        <translation>Příště se neptat</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -1542,6 +1566,34 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Zahrnout všechny skladby</translation>
     </message>
     <message>
+        <source>Values are durations in seconds. Empty lines are ignored.</source>
+        <translation>Hodnoty jsou délky v sekundách. Prázdné řádky jsou ignorovány.</translation>
+    </message>
+    <message>
+        <source>Enter whole numbers. Empty lines are ignored.</source>
+        <translation>Zadej celá čísla. Prázdné řádky jsou ignorovány.</translation>
+    </message>
+    <message>
+        <source>Half-star ratings are supported. Empty lines are ignored.</source>
+        <translation>Hodnocení polovičními hvězdami je podporováno. Prázdné řádky jsou ignorovány.</translation>
+    </message>
+    <message>
+        <source>Empty lines are ignored.</source>
+        <translation>Prázdné řádky jsou ignorovány.</translation>
+    </message>
+    <message>
+        <source>Edit Values</source>
+        <translation>Upravit hodnoty</translation>
+    </message>
+    <message>
+        <source>Values (one per line)</source>
+        <translation>Hodnoty (jedna na řádek)</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
         <source>Enter a tag name for rule %1.</source>
         <translation>Zadej název tagu pro pravidlo číslo %1.</translation>
     </message>
@@ -1552,10 +1604,6 @@ Změny se projeví pro nově otevřené streamy.</translation>
     <message>
         <source>Enter ratings from 0 to 5 in half-star steps.</source>
         <translation>Zadej hodnocení od 0 do 5 v krocích po 0.5.</translation>
-    </message>
-    <message>
-        <source>Enter whole numbers. Empty lines are ignored.</source>
-        <translation>Zadej celá čísla. Prázdné řádky jsou ignorovány.</translation>
     </message>
     <message>
         <source>Enter a valid value on each line.</source>
@@ -1580,6 +1628,10 @@ Změny se projeví pro nově otevřené streamy.</translation>
     <message>
         <source>Tag name</source>
         <translation>Název tagu</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>Úpravy…</translation>
     </message>
     <message>
         <source>Remove rule</source>
@@ -2256,6 +2308,22 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
         <source>Verify converted output</source>
         <translation>Ověřit výstup převodu</translation>
     </message>
+    <message>
+        <source>Failed</source>
+        <translation>Selhalo</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Stav</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Podrobnosti</translation>
+    </message>
+    <message>
+        <source>Converted: %1 | Skipped: %2 | Failed: %3 | Cancelled: %4</source>
+        <translation>Převedeno: %1 | Přeskočeno: %2 | Selhalo: %3 | Zrušeno: %4</translation>
+    </message>
 </context>
 <context>
     <name>covers</name>
@@ -2276,13 +2344,6 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>General</source>
         <translation>Obecné</translation>
-    </message>
-</context>
-<context>
-    <name>details</name>
-    <message>
-        <source>Details</source>
-        <translation>Podrobnosti</translation>
     </message>
 </context>
 <context>
@@ -2621,10 +2682,6 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
         <source>File Name</source>
         <translation>Název souboru</translation>
     </message>
-    <message>
-        <source>OK</source>
-        <translation>OK</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
@@ -2638,6 +2695,17 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>off</source>
         <translation>vypnuto</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>Vybrat písmo</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>Filtr</translation>
     </message>
 </context>
 <context>
@@ -3262,6 +3330,26 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
         <translation>Aktualizovat soubory</translation>
     </message>
     <message>
+        <source>This local track is not matched to a retrieved track.</source>
+        <translation>Tato lokální skladba neodpovídá načtené skladbě.</translation>
+    </message>
+    <message>
+        <source>This match was set manually.</source>
+        <translation>Tato shoda byla nastavena ručně.</translation>
+    </message>
+    <message>
+        <source>Automatic match confidence: %1%.</source>
+        <translation>Konfidence shody: %1%.</translation>
+    </message>
+    <message>
+        <source>The local and retrieved durations differ by more than 10 seconds.</source>
+        <translation>Lokání a načtená délka se liší o více než 10 sekund.</translation>
+    </message>
+    <message>
+        <source>This automatic match is ambiguous.</source>
+        <translation>Tato automatická shoda není jednoznačná.</translation>
+    </message>
+    <message>
         <source>Unmatched</source>
         <translation>Neodpovídající</translation>
     </message>
@@ -3292,10 +3380,6 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>Barcode</source>
         <translation>Čárový kód</translation>
-    </message>
-    <message>
-        <source>Status</source>
-        <translation>Stav</translation>
     </message>
     <message>
         <source>Open release page</source>
@@ -3646,10 +3730,6 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>Critical</source>
         <translation>Kritické</translation>
-    </message>
-    <message>
-        <source>Failed</source>
-        <translation>Selhalo</translation>
     </message>
     <message>
         <source>Copy log</source>
@@ -4922,12 +5002,24 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Obnovit stránku</translation>
     </message>
     <message>
+        <source>No matching settings.</source>
+        <translation>Žádná odpovídající nastavení.</translation>
+    </message>
+    <message>
         <source>Select a page from this category.</source>
         <translation>Vyber nějakou stránku z této kategorie.</translation>
     </message>
     <message>
         <source>More</source>
         <translation>Další</translation>
+    </message>
+    <message>
+        <source>Script error</source>
+        <translation>Chyba skriptu</translation>
+    </message>
+    <message>
+        <source>Open in the Script Editor for details</source>
+        <translation>Pro podrobnosti otevři v Editoru skriptů</translation>
     </message>
 </context>
 <context>
@@ -7073,12 +7165,68 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
 <context>
     <name>scenes</name>
     <message>
+        <source>Preset library</source>
+        <translation>Knihovna předvoleb</translation>
+    </message>
+    <message>
+        <source>Folder containing .milk presets</source>
+        <translation>Složka s .milk předvolbami</translation>
+    </message>
+    <message>
         <source>Full screen</source>
         <translation>Na celou obrazovku</translation>
     </message>
     <message>
+        <source>Shuffle presets</source>
+        <translation>Promíchat předvolby</translation>
+    </message>
+    <message>
+        <source>Time between auto preset changes</source>
+        <translation>Doba mezi změnami předvoleb</translation>
+    </message>
+    <message>
+        <source>Auto preset blend time</source>
+        <translation>Délka prolnutí pro změny předvoleb</translation>
+    </message>
+    <message>
+        <source>Enable hard cuts</source>
+        <translation>Povolit tvrdé střihy</translation>
+    </message>
+    <message>
+        <source>Average time between hard cuts</source>
+        <translation>Průměrná doba mezi tvrdými střihy</translation>
+    </message>
+    <message>
+        <source>Hard cut sensitivity</source>
+        <translation>Senzitivita pro tvrdé střihy</translation>
+    </message>
+    <message>
+        <source>Beat sensitivity</source>
+        <translation>Senzitivita detekce rytmu</translation>
+    </message>
+    <message>
+        <source>Mesh size</source>
+        <translation>Velikost mřížky</translation>
+    </message>
+    <message>
+        <source>default</source>
+        <translation>výchozí</translation>
+    </message>
+    <message>
+        <source>Max. frame rate</source>
+        <translation>Max. obnovovací frekvence</translation>
+    </message>
+    <message>
+        <source>Scan for presets recursively</source>
+        <translation>Rekurzivně vyhledat předvolby</translation>
+    </message>
+    <message>
         <source>Categories</source>
         <translation>Kategorie</translation>
+    </message>
+    <message>
+        <source>Correct aspect ratio</source>
+        <translation>Opravit poměr stran</translation>
     </message>
 </context>
 <context>
@@ -7102,10 +7250,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Reset colours</source>
         <translation>Výchozí barvy</translation>
-    </message>
-    <message>
-        <source>Filter</source>
-        <translation>Filtr</translation>
     </message>
     <message>
         <source>Item</source>
@@ -7199,6 +7343,10 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
 </context>
 <context>
     <name>searches</name>
+    <message>
+        <source>Manage library filters…</source>
+        <translation>Spravovat filtry knihovny…</translation>
+    </message>
     <message>
         <source>Search results</source>
         <translation>Výsledky hledání</translation>
@@ -7423,10 +7571,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>No</source>
         <translation>Ne</translation>
-    </message>
-    <message>
-        <source>Yes</source>
-        <translation>Ano</translation>
     </message>
 </context>
 <context>

@@ -22,6 +22,10 @@
         <source>None</source>
         <translation type="unfinished">Geen</translation>
     </message>
+    <message>
+        <source>Edit…</source>
+        <translation>Wysig…</translation>
+    </message>
 </context>
 <context>
     <name>bar</name>

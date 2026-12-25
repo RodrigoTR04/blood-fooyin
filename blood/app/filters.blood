@@ -83,6 +83,8 @@ pub struct FiltersPage {
     pub entry: str = ""
     /// What was chosen the last time, until the library is here.
     pub state: str = ""
+    /// What each group with something chosen has left, by the places in the library.
+    pub found: Map<str, Vec<u64>> = Map.new()
 }
 
 /// The columns of the C++ version.
@@ -205,6 +207,7 @@ pub fn Player.narrow(mut p: Player, among: Vec<u64>) -> Vec<u64> {
     let usual = p.filter_row()
     let order = [i for i in 0..p.filters.columns.len()]
     order.sort_by { a, b => p.filters.columns[a].index.cmp(p.filters.columns[b].index) }
+    p.filters.found = Map.new()
     let groups: Vec<str> = []
     for i in order { if !groups.contains(p.filters.columns[i].group) { groups.push(p.filters.columns[i].group.clone()) } }
     for group in groups {
@@ -220,6 +223,9 @@ pub fn Player.narrow(mut p: Player, among: Vec<u64>) -> Vec<u64> {
             p.filters.columns[i].chosen = chosen
             p.filters.columns[i].take_rows(move rows, high)
         }
+        let any = false
+        for c in p.filters.columns { if c.group == group && !(c.chosen.is_empty() || c.look.of_list) { any = true } }
+        if any { p.filters.found.insert(group.clone(), left.clone()) }
         // What's left is in all the groups.
         if groups.len() == 1 { kept = left } else {
             let these: Set<u64> = Set.new()

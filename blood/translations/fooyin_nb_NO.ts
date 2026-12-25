@@ -157,6 +157,14 @@
         <translation type="unfinished">Ingen</translation>
     </message>
     <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>Rediger…</translation>
+    </message>
+    <message>
         <source>Name:</source>
         <translation type="unfinished">Navn:</translation>
     </message>
@@ -334,10 +342,10 @@
     </message>
 </context>
 <context>
-    <name>fill_page</name>
+    <name>font_page</name>
     <message>
-        <source>OK</source>
-        <translation type="unfinished">OK</translation>
+        <source>Select Font</source>
+        <translation>Velg skrift</translation>
     </message>
 </context>
 <context>

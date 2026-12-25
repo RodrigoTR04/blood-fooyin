@@ -431,6 +431,18 @@
         <translation>Nombre predeterminado</translation>
     </message>
     <message>
+        <source>There are unsaved tag changes. Save before switching tracks?</source>
+        <translation>Hay cambios de etiquetas sin guardar. ¿Guardar antes de cambiar pistas?</translation>
+    </message>
+    <message>
+        <source>Are you sure?</source>
+        <translation type="unfinished">¿Está seguro?</translation>
+    </message>
+    <message>
+        <source>Metadata in the associated files will be overwritten.</source>
+        <translation>Los metadatos en los archivos asociados serán sobrescritos.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation type="unfinished">Guardar</translation>
     </message>
@@ -452,6 +464,14 @@
     <message>
         <source>None</source>
         <translation type="unfinished">Ninguno</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">De acuerdo</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>Editar…</translation>
     </message>
     <message>
         <source>Name:</source>
@@ -693,6 +713,10 @@
         <source>Browse…</source>
         <translation>Navegar…</translation>
     </message>
+    <message>
+        <source>Details</source>
+        <translation type="unfinished">Detalles</translation>
+    </message>
 </context>
 <context>
     <name>covers</name>
@@ -713,13 +737,6 @@
     <message>
         <source>General</source>
         <translation type="unfinished">General</translation>
-    </message>
-</context>
-<context>
-    <name>details</name>
-    <message>
-        <source>Details</source>
-        <translation type="unfinished">Detalles</translation>
     </message>
 </context>
 <context>
@@ -879,16 +896,23 @@
         <source>File Name</source>
         <translation>Nombre de Archivo</translation>
     </message>
-    <message>
-        <source>OK</source>
-        <translation type="unfinished">De acuerdo</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
     <message>
         <source>Rating</source>
         <translation type="unfinished">Clasificación</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>Seleccionar fuente</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filtrar</translation>
     </message>
 </context>
 <context>
@@ -1769,10 +1793,10 @@
     </message>
 </context>
 <context>
-    <name>script_page</name>
+    <name>scenes</name>
     <message>
-        <source>Filter</source>
-        <translation type="unfinished">Filtrar</translation>
+        <source>default</source>
+        <translation type="unfinished">por defecto</translation>
     </message>
 </context>
 <context>

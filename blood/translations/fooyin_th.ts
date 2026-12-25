@@ -40,6 +40,13 @@
     </message>
 </context>
 <context>
+    <name>auto_page</name>
+    <message>
+        <source>Edit…</source>
+        <translation>แก้ไข…</translation>
+    </message>
+</context>
+<context>
     <name>bar</name>
     <message>
         <source>File</source>
@@ -97,6 +104,13 @@
     <message>
         <source>General</source>
         <translation type="unfinished">การตั้งค่าทั่วไป</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>เลือกฟอนต์</translation>
     </message>
 </context>
 <context>

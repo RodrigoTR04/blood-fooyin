@@ -27,3 +27,17 @@ test "searches can be kept as tabs" {
     let _ = doing(mut p, .Searches(.Remove))
     assert p.shown.len() == all && !p.has_searches()
 }
+
+test "the search that was open last is open again" {
+    let p = with_songs()
+    p.set_option("SavedFilters/RememberLastFilter", "true")
+    p.settle_options()
+    let _ = doing(mut p, .Search(p.row_track(0).title.clone()))
+    let _ = doing(mut p, .Searches(.Keep))
+    let name = p.kept.on.clone()
+    p.settle_options()
+    assert !name.is_empty() && p.opt("SavedFilters/LastFilter") == name && search_items(p).len() == 4
+    p.kept = KeptSearches {}
+    provide { std.sys.Clock.Fixed } { p.settle_search() }
+    assert p.kept.on == name
+}

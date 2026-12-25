@@ -116,6 +116,10 @@
 <context>
     <name>auto_page</name>
     <message>
+        <source>Edit…</source>
+        <translation>Sunting…</translation>
+    </message>
+    <message>
         <source>Name:</source>
         <translation type="unfinished">Nama:</translation>
     </message>
@@ -244,6 +248,10 @@
         <source>ReplayGain is applied permanently to the converted audio.</source>
         <translation>ReplayGain diterapkan permanen pada audio yang terkonversi.</translation>
     </message>
+    <message>
+        <source>Details</source>
+        <translation type="unfinished">Rincian</translation>
+    </message>
 </context>
 <context>
     <name>desktop</name>
@@ -257,13 +265,6 @@
     <message>
         <source>General</source>
         <translation type="unfinished">Umum</translation>
-    </message>
-</context>
-<context>
-    <name>details</name>
-    <message>
-        <source>Details</source>
-        <translation type="unfinished">Rincian</translation>
     </message>
 </context>
 <context>
@@ -346,6 +347,13 @@
     <message>
         <source>Alternating row colours</source>
         <translation type="unfinished">Warna row alternatif</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>Pilih Fon</translation>
     </message>
 </context>
 <context>

@@ -126,10 +126,11 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
         }
         "DirectoryBrowser" => v.col("part", whole) { mut v => draw_free_places(p, mut v, width, field) }
         "SearchBar" => v.row("part", line) { mut v => draw_search_bar(p, mut v, at, width) }
-        "SavedFilterSelector" => v.row("part", line) { mut v => draw_searches(p, mut v, width, field) }
+        "SavedFilterSelector" => v.row("part", line) { mut v => draw_search_chooser(p, mut v, width) }
         "TrackActions" => v.row("part", line) { mut v => draw_actions(p, mut v) }
         "ArtworkPanel" => v.col("part", whole) { mut v => draw_art_part(p, mut v, at, width, height) }
         "Lyrics" => v.col("part", whole) { mut v => draw_lyrics(p, mut v, width) }
+        "TrackViewer" => v.col("part", based) { mut v => draw_track_viewer(p, mut v, at, width) }
         "SelectionInfo" => v.col("part", based) { mut v => draw_info_part(p, mut v, width, .Some(at)); opens_menu(mut v, .Info { at }) }
         "ScriptDisplay" => draw_free_text(p, mut v, at, width, height)
         "PlayerControls" => if p.stands(.Some(at), "PlayerControls", width, height) { v.col("part", ui.Box { gap: 0.0, ..whole }) { mut v => draw_playing_buttons(p, mut v, width) } } else { v.row("part", ui.Box { gap: 0.0, ..line }) { mut v => draw_playing_buttons(p, mut v, width) } }
@@ -142,7 +143,7 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
                 return
             }
             let mode = p.num_of(at, "VolumeControls/Mode")
-            if p.stands(.Some(at), "VolumeControls", width, height) {
+            if mode & 2 != 0 && p.stands(.Some(at), "VolumeControls", width, height) {
                 draw_standing_volume(p, mut v, height)
                 return
             }
@@ -154,8 +155,11 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
             }
             if icon {
                 let name = if p.volume == 0.0 { "audio-volume-muted" } else if p.volume < 0.2 { "audio-volume-low" } else if p.volume < 0.4 { "audio-volume-medium" } else { "audio-volume-high" }
-                v.row("volume-icon", ui.Box { w: .Hug, h: .Hug }) { mut v => tool(p, mut v, "mute", name, p.look.say("Mute"), ORDER_WIDTH, TOOL_HEIGHT, false, if message_of("mute") is .Some(m) { m.clone() } else { .Volume(0.0) }) }
-                if mode & 2 == 0 { notice_volume(mut v, p.volume_popup.shown && p.volume_popup.over) } else { wheel_does(mut v, "louder", "quieter") }
+                v.stack("volume-icon", ui.Box { w: .Fixed { pt: ORDER_WIDTH }, h: .Fixed { pt: TOOL_HEIGHT } }) { mut v =>
+                    tool(p, mut v, "mute", name, p.look.say("Mute"), ORDER_WIDTH, TOOL_HEIGHT, false, if message_of("mute") is .Some(m) { m.clone() } else { .Volume(0.0) })
+                    if mode & 2 == 0 { notice_volume(p, mut v, p.volume_popup.shown && p.volume_popup.over) }
+                }
+                if mode & 2 != 0 { wheel_does(mut v, "louder", "quieter") }
             }
         }
         "RatingControl" => if p.stands(.Some(at), "RatingControl", width, height) { v.col("part", whole) { mut v => draw_stars(p, mut v) } } else { v.row("part", ui.Box { gap: 0.0, ..line }) { mut v => draw_stars(p, mut v) } }

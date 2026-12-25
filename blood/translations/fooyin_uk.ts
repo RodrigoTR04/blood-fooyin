@@ -732,6 +732,14 @@
         <translation>Назва пресета</translation>
     </message>
     <message>
+        <source>Are you sure?</source>
+        <translation>Ви впевнені?</translation>
+    </message>
+    <message>
+        <source>Metadata in the associated files will be overwritten.</source>
+        <translation type="unfinished">Метадані у пов'язаних файлах будуть перезаписані.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Зберегти</translation>
     </message>
@@ -757,6 +765,14 @@
     <message>
         <source>None</source>
         <translation type="unfinished">Порожньо</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">Гаразд</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>Зміни…</translation>
     </message>
     <message>
         <source>Name:</source>
@@ -1034,6 +1050,14 @@
         <source>Browse…</source>
         <translation>Переглянути…</translation>
     </message>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished">Статус</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation type="unfinished">Деталі</translation>
+    </message>
 </context>
 <context>
     <name>covers</name>
@@ -1054,13 +1078,6 @@
     <message>
         <source>General</source>
         <translation>Загальне</translation>
-    </message>
-</context>
-<context>
-    <name>details</name>
-    <message>
-        <source>Details</source>
-        <translation type="unfinished">Деталі</translation>
     </message>
 </context>
 <context>
@@ -1263,10 +1280,6 @@
         <source>File Name</source>
         <translation>Ім'я файлу</translation>
     </message>
-    <message>
-        <source>OK</source>
-        <translation type="unfinished">Гаразд</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
@@ -1280,6 +1293,17 @@
     <message>
         <source>off</source>
         <translation type="unfinished">вимк</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>Вибрати шрифт</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Фільтр</translation>
     </message>
 </context>
 <context>
@@ -1491,10 +1515,6 @@
     <message>
         <source>Manual</source>
         <translation type="unfinished">Ручний</translation>
-    </message>
-    <message>
-        <source>Status</source>
-        <translation type="unfinished">Статус</translation>
     </message>
 </context>
 <context>
@@ -2876,11 +2896,14 @@
     </message>
 </context>
 <context>
-    <name>script_page</name>
+    <name>scenes</name>
     <message>
-        <source>Filter</source>
-        <translation type="unfinished">Фільтр</translation>
+        <source>default</source>
+        <translation type="unfinished">за замовчуванням</translation>
     </message>
+</context>
+<context>
+    <name>script_page</name>
     <message>
         <source>Category</source>
         <translation>Категорія</translation>

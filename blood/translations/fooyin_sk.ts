@@ -100,6 +100,10 @@
 <context>
     <name>auto_page</name>
     <message>
+        <source>Edit…</source>
+        <translation>Upraviť…</translation>
+    </message>
+    <message>
         <source>Name:</source>
         <translation type="unfinished">Názov:</translation>
     </message>
@@ -221,6 +225,17 @@
     </message>
 </context>
 <context>
+    <name>convert_page</name>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished">Stav</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation type="unfinished">Detaily</translation>
+    </message>
+</context>
+<context>
     <name>covers</name>
     <message>
         <source>Settings…</source>
@@ -232,13 +247,6 @@
     <message>
         <source>General</source>
         <translation type="unfinished">Všeobecné</translation>
-    </message>
-</context>
-<context>
-    <name>details</name>
-    <message>
-        <source>Details</source>
-        <translation type="unfinished">Detaily</translation>
     </message>
 </context>
 <context>
@@ -313,6 +321,17 @@
     </message>
 </context>
 <context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>Vybrať písmo</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Triediť</translation>
+    </message>
+</context>
+<context>
     <name>free_draw</name>
     <message>
         <source>Mute</source>
@@ -368,13 +387,6 @@
     <message>
         <source>Path</source>
         <translation type="unfinished">Cesta</translation>
-    </message>
-</context>
-<context>
-    <name>lookup</name>
-    <message>
-        <source>Status</source>
-        <translation type="unfinished">Stav</translation>
     </message>
 </context>
 <context>
@@ -651,10 +663,10 @@
     </message>
 </context>
 <context>
-    <name>script_page</name>
+    <name>scenes</name>
     <message>
-        <source>Filter</source>
-        <translation type="unfinished">Triediť</translation>
+        <source>default</source>
+        <translation>Východzí</translation>
     </message>
 </context>
 <context>

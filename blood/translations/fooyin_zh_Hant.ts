@@ -1459,12 +1459,32 @@ Changes apply to newly opened streams.</source>
         <translation>刪除配置 "%1"？</translation>
     </message>
     <message>
+        <source>There are unsaved tag changes. Save before switching tracks?</source>
+        <translation>有尚未儲存的標籤變更。切換曲目之前進行儲存？</translation>
+    </message>
+    <message>
+        <source>Are you sure?</source>
+        <translation>您確定嗎？</translation>
+    </message>
+    <message>
+        <source>Metadata in the associated files will be overwritten.</source>
+        <translation>關聯檔案中的詮釋資料將會被覆蓋。.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>儲存</translation>
     </message>
     <message>
         <source>Delete</source>
         <translation>刪除</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>匯入</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>是</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1501,6 +1521,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Reset</source>
         <translation>重設</translation>
+    </message>
+    <message>
+        <source>Do not ask again</source>
+        <translation>不再詢問</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -1542,6 +1566,34 @@ Changes apply to newly opened streams.</source>
         <translation>包含全部曲目</translation>
     </message>
     <message>
+        <source>Values are durations in seconds. Empty lines are ignored.</source>
+        <translation>數值是持續時間秒數。空白行會被忽略。.</translation>
+    </message>
+    <message>
+        <source>Enter whole numbers. Empty lines are ignored.</source>
+        <translation>輸入完整數字。空白行會被忽略。.</translation>
+    </message>
+    <message>
+        <source>Half-star ratings are supported. Empty lines are ignored.</source>
+        <translation>支援半星評分。空白行會被忽略。.</translation>
+    </message>
+    <message>
+        <source>Empty lines are ignored.</source>
+        <translation>空白行列會被忽略。.</translation>
+    </message>
+    <message>
+        <source>Edit Values</source>
+        <translation>編輯數值</translation>
+    </message>
+    <message>
+        <source>Values (one per line)</source>
+        <translation>數值 (每行一個)</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>確定</translation>
+    </message>
+    <message>
         <source>Enter a tag name for rule %1.</source>
         <translation>輸入標籤名稱，用於規則%1。.</translation>
     </message>
@@ -1552,10 +1604,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Enter ratings from 0 to 5 in half-star steps.</source>
         <translation>輸入評分，由 0 至 5，於半星階級。.</translation>
-    </message>
-    <message>
-        <source>Enter whole numbers. Empty lines are ignored.</source>
-        <translation>輸入完整數字。空白行會被忽略。.</translation>
     </message>
     <message>
         <source>Enter a valid value on each line.</source>
@@ -1580,6 +1628,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Tag name</source>
         <translation>標籤名稱</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>編輯…</translation>
     </message>
     <message>
         <source>Remove rule</source>
@@ -2240,6 +2292,22 @@ Automatic uses the available processor threads.</source>
         <source>Verify converted output</source>
         <translation>驗證已經轉換的輸出</translation>
     </message>
+    <message>
+        <source>Failed</source>
+        <translation>失敗</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>狀態</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>詳細資訊</translation>
+    </message>
+    <message>
+        <source>Converted: %1 | Skipped: %2 | Failed: %3 | Cancelled: %4</source>
+        <translation>轉換： %1 | 忽略： %2 | 失敗： %3 | 取消： %4</translation>
+    </message>
 </context>
 <context>
     <name>covers</name>
@@ -2260,13 +2328,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>General</source>
         <translation>通則</translation>
-    </message>
-</context>
-<context>
-    <name>details</name>
-    <message>
-        <source>Details</source>
-        <translation>詳細資訊</translation>
     </message>
 </context>
 <context>
@@ -2605,10 +2666,6 @@ Automatic uses the available processor threads.</source>
         <source>File Name</source>
         <translation>檔案名稱</translation>
     </message>
-    <message>
-        <source>OK</source>
-        <translation>確定</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
@@ -2622,6 +2679,17 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>off</source>
         <translation>關閉</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>選擇字型</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>篩選器</translation>
     </message>
 </context>
 <context>
@@ -3238,6 +3306,26 @@ Automatic uses the available processor threads.</source>
         <translation>更新檔案</translation>
     </message>
     <message>
+        <source>This local track is not matched to a retrieved track.</source>
+        <translation>此本機曲目不符合所找回的曲目。.</translation>
+    </message>
+    <message>
+        <source>This match was set manually.</source>
+        <translation>此項符合是手動設定的。.</translation>
+    </message>
+    <message>
+        <source>Automatic match confidence: %1%.</source>
+        <translation>自動符合信賴度： %1%。.</translation>
+    </message>
+    <message>
+        <source>The local and retrieved durations differ by more than 10 seconds.</source>
+        <translation>本機與所找回的時長差異，依照超過10秒以上的。.</translation>
+    </message>
+    <message>
+        <source>This automatic match is ambiguous.</source>
+        <translation>此項自動符合是不明確的。.</translation>
+    </message>
+    <message>
         <source>Unmatched</source>
         <translation>無符合的</translation>
     </message>
@@ -3268,10 +3356,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Barcode</source>
         <translation>條碼</translation>
-    </message>
-    <message>
-        <source>Status</source>
-        <translation>狀態</translation>
     </message>
     <message>
         <source>Open release page</source>
@@ -3622,10 +3706,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Critical</source>
         <translation>嚴重</translation>
-    </message>
-    <message>
-        <source>Failed</source>
-        <translation>失敗</translation>
     </message>
     <message>
         <source>Copy log</source>
@@ -4876,6 +4956,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Reset Page</source>
         <translation>重設頁面</translation>
+    </message>
+    <message>
+        <source>No matching settings.</source>
+        <translation>無符合的設定。.</translation>
     </message>
     <message>
         <source>Select a page from this category.</source>
@@ -6941,12 +7025,68 @@ Automatic uses the available processor threads.</source>
 <context>
     <name>scenes</name>
     <message>
+        <source>Preset library</source>
+        <translation>預設集庫藏</translation>
+    </message>
+    <message>
+        <source>Folder containing .milk presets</source>
+        <translation>資料夾包含 .milk 預設集</translation>
+    </message>
+    <message>
         <source>Full screen</source>
         <translation>全螢幕</translation>
     </message>
     <message>
+        <source>Shuffle presets</source>
+        <translation>亂序預設集</translation>
+    </message>
+    <message>
+        <source>Time between auto preset changes</source>
+        <translation>自動預設集變換之間的時間</translation>
+    </message>
+    <message>
+        <source>Auto preset blend time</source>
+        <translation>自動預設集混合時間</translation>
+    </message>
+    <message>
+        <source>Enable hard cuts</source>
+        <translation>啟用硬剪</translation>
+    </message>
+    <message>
+        <source>Average time between hard cuts</source>
+        <translation>硬剪之間的平均時間</translation>
+    </message>
+    <message>
+        <source>Hard cut sensitivity</source>
+        <translation>硬剪靈敏度</translation>
+    </message>
+    <message>
+        <source>Beat sensitivity</source>
+        <translation>節拍靈敏度</translation>
+    </message>
+    <message>
+        <source>Mesh size</source>
+        <translation>網目大小</translation>
+    </message>
+    <message>
+        <source>default</source>
+        <translation>預設</translation>
+    </message>
+    <message>
+        <source>Max. frame rate</source>
+        <translation>最大音框率</translation>
+    </message>
+    <message>
+        <source>Scan for presets recursively</source>
+        <translation>遞迴掃瞄預設集</translation>
+    </message>
+    <message>
         <source>Categories</source>
         <translation>類別</translation>
+    </message>
+    <message>
+        <source>Correct aspect ratio</source>
+        <translation>修正長寬比例</translation>
     </message>
 </context>
 <context>
@@ -6970,10 +7110,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Reset colours</source>
         <translation>重新設定顏色</translation>
-    </message>
-    <message>
-        <source>Filter</source>
-        <translation>篩選器</translation>
     </message>
     <message>
         <source>Item</source>
@@ -7067,6 +7203,10 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>searches</name>
+    <message>
+        <source>Manage library filters…</source>
+        <translation>管理音庫篩選器…</translation>
+    </message>
     <message>
         <source>Search results</source>
         <translation>搜尋結果</translation>
@@ -7291,10 +7431,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>No</source>
         <translation>否</translation>
-    </message>
-    <message>
-        <source>Yes</source>
-        <translation>是</translation>
     </message>
 </context>
 <context>

@@ -195,6 +195,10 @@
 <context>
     <name>auto_page</name>
     <message>
+        <source>Edit…</source>
+        <translation>Muokkaa…</translation>
+    </message>
+    <message>
         <source>Name:</source>
         <translation>Nimi:</translation>
     </message>
@@ -430,6 +434,13 @@
     <message>
         <source>Rating</source>
         <translation type="unfinished">Arvio</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>Valitse Fontti</translation>
     </message>
 </context>
 <context>

@@ -1,0 +1,59 @@
+/// The part with the tracks that a group of filters has left, as a list of its own.
+namespace fooyin
+
+priv const VIEWER_ROW: f32 = 24.0
+
+/// The group that a viewer follows: its own, or that of the first filter if there's none of that name.
+priv fn Player.viewer_group(p: Player, at: u64) -> str {
+    let .Some(l) = p.free.layout else { return "" }
+    let own = if at < l.nodes.len() { l.nodes[at].text_of("Group") } else { "" }
+    for c in p.filters.columns { if c.group == own { return own } }
+    if p.filters.columns.is_empty() { "" } else { p.filters.columns[0].group.clone() }
+}
+
+/// What it shows, by the places in the library. It's empty as long as nothing is chosen in the filters.
+pub fn Player.viewer_rows(p: Player, at: u64) -> Vec<u64> { p.filters.found.lookup(p.viewer_group(at)) ?? [] }
+
+fn Player.fit_viewer(mut p: Player, at: u64, room: f32) {
+    let count = p.viewer_rows(at).len()
+    let high = std.num.max(room - HEADER_HEIGHT, VIEWER_ROW)
+    if p.free.viewer.view == ui.engine.height_units(high) && p.free.viewer.rows.len() == count { return }
+    p.free.viewer = filter_view(count, high, p.free.viewer.offset(), VIEWER_ROW)
+}
+
+fn draw_track_viewer(p: Player, mut v: ui.View<Msg>, at: u64, width: f32) {
+    let l = p.look
+    let c = l.colours.clone()
+    let rows = p.viewer_rows(at)
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let quiet = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    let lit = v.style(ui.Style { color: .Some(c.accent), font: ui.Font { face: ui.FACE_SEMIBOLD }, clip_children: true })
+    let bar = has_more(p.free.viewer)
+    let inner = if bar { width - SCROLLBAR } else { width }
+    let title = if rows.is_empty() { l.say("Tracks") } else { l.fill("%1 track(s)", ["${rows.len()}"]) }
+    draw_heads_row(p, mut v, [HeadCell { name: title, width }]) { _ => Option<Msg>.None }
+    let plain = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(c.bg, c.accent, 0.13)), pad: ui.Insets.xy(6.0, 0.0) })
+    let other = v.style(ui.Style { bg: .Some(l.other), hover_bg: .Some(ui.Color.over_srgb(c.bg, c.accent, 0.13)), pad: ui.Insets.xy(6.0, 0.0) })
+    let room = std.num.max(inner - 12.0 - 34.0 - 56.0 - 16.0, 40.0)
+    let now = if p.playing is .Some(x) { x.track.key() } else { "" }
+    let shown = p.free.viewer.shown()
+    v.row("across", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.list("rows", ui.Box { w: .Fixed { pt: inner }, h: .Fill }, shown) { mut v =>
+            for i in shown.first..std.num.min(shown.end, rows.len()) {
+                if rows[i] >= p.lists[0].entries.len() { continue }
+                let e = p.lists[0].entries[rows[i]].clone()
+                let ink = if e.track.key() == now { lit } else { text }
+                let id = e.id
+                v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: VIEWER_ROW }, gap: 8.0, align: .Center, style: if i % 2 == 1 { other } else { plain } }) { mut v =>
+                    v.text_box("number", e.track.track_number, .Fixed { pt: 34.0 }, .Fixed { pt: 20.0 }, quiet)
+                    v.text_box("title", e.track.display_title(), .Fixed { pt: room * 0.55 }, .Fixed { pt: 20.0 }, ink)
+                    v.text_box("artist", e.track.artist(), .Fixed { pt: room * 0.45 }, .Fixed { pt: 20.0 }, quiet)
+                    v.text_box("length", fycore.format_duration(e.track.duration_ms), .Fixed { pt: 56.0 }, .Fixed { pt: 20.0 }, quiet)
+                }
+                v.on_input { move e => match e.kind { .Down { button, clicks } if button is .Left && clicks == 2 => ui.Reply.Send(Msg.Free(.PlayViewed(id))), _ => .Pass } }
+            }
+        }
+        if bar { draw_scrollbar(mut v, p.look, p.free.viewer, .Viewer) }
+    }
+    v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(Msg.Free(.ScrollViewer(dy))), _ => .Pass } }
+}

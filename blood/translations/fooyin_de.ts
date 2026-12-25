@@ -1347,12 +1347,28 @@ Changes apply to newly opened streams.</source>
         <translation>Layout "%1" löschen?</translation>
     </message>
     <message>
+        <source>There are unsaved tag changes. Save before switching tracks?</source>
+        <translation>Es gibt ungespeicherte Änderungen an Tags. Vor dem Titelwechsel speichern?</translation>
+    </message>
+    <message>
+        <source>Are you sure?</source>
+        <translation>Sicher?</translation>
+    </message>
+    <message>
+        <source>Metadata in the associated files will be overwritten.</source>
+        <translation>Metadaten in den zugehörigen Dateien werden überschrieben.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Speichern</translation>
     </message>
     <message>
         <source>Delete</source>
         <translation>Löschen</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>Importieren</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1391,6 +1407,10 @@ Changes apply to newly opened streams.</source>
         <translation>Zurücksetzen</translation>
     </message>
     <message>
+        <source>Do not ask again</source>
+        <translation>Nicht noch einmal fragen</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
@@ -1408,6 +1428,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>None</source>
         <translation>Keine</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>Bearbeiten…</translation>
     </message>
     <message>
         <source>Name:</source>
@@ -1979,6 +2007,22 @@ Changes apply to newly opened streams.</source>
         <source>Verify converted output</source>
         <translation>Verifiziere konvertierte Ausgabe</translation>
     </message>
+    <message>
+        <source>Failed</source>
+        <translation>Fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Details</translation>
+    </message>
+    <message>
+        <source>Converted: %1 | Skipped: %2 | Failed: %3 | Cancelled: %4</source>
+        <translation>Konvertiert: %1 | Übersprungen: %2 | Fehlgeschlagen: %3 | Abgebrochen: %4</translation>
+    </message>
 </context>
 <context>
     <name>covers</name>
@@ -1999,13 +2043,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>General</source>
         <translation>Allgemein</translation>
-    </message>
-</context>
-<context>
-    <name>details</name>
-    <message>
-        <source>Details</source>
-        <translation>Details</translation>
     </message>
 </context>
 <context>
@@ -2304,10 +2341,6 @@ Changes apply to newly opened streams.</source>
         <source>File Name</source>
         <translation>Dateiname</translation>
     </message>
-    <message>
-        <source>OK</source>
-        <translation>OK</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
@@ -2321,6 +2354,17 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>off</source>
         <translation>aus</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>Schriftart auswählen</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filter</translation>
     </message>
 </context>
 <context>
@@ -2925,10 +2969,6 @@ Changes apply to newly opened streams.</source>
         <translation>Strichcode</translation>
     </message>
     <message>
-        <source>Status</source>
-        <translation>Status</translation>
-    </message>
-    <message>
         <source>%1 across %2.</source>
         <translation>%1 in %2.</translation>
     </message>
@@ -3269,10 +3309,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Critical</source>
         <translation>Kritisch</translation>
-    </message>
-    <message>
-        <source>Failed</source>
-        <translation>Fehlgeschlagen</translation>
     </message>
     <message>
         <source>Copy log</source>
@@ -5745,12 +5781,68 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>scenes</name>
     <message>
+        <source>Preset library</source>
+        <translation>Voreinstellungs-Bibliothek</translation>
+    </message>
+    <message>
+        <source>Folder containing .milk presets</source>
+        <translation>Ordner, der .milk-Voreinstellungen enthält</translation>
+    </message>
+    <message>
         <source>Full screen</source>
         <translation>Vollbild</translation>
     </message>
     <message>
+        <source>Shuffle presets</source>
+        <translation>Mische Voreinstellungen</translation>
+    </message>
+    <message>
+        <source>Time between auto preset changes</source>
+        <translation>Zeit zwischen automatischen Voreinstellungs-Wechseln</translation>
+    </message>
+    <message>
+        <source>Auto preset blend time</source>
+        <translation>Automatische Voreinstellungs-Überblendzeit</translation>
+    </message>
+    <message>
+        <source>Enable hard cuts</source>
+        <translation>Aktiviere harte Übergänge</translation>
+    </message>
+    <message>
+        <source>Average time between hard cuts</source>
+        <translation>Durchschnittliche Zeit zwischen harten Übergängen</translation>
+    </message>
+    <message>
+        <source>Hard cut sensitivity</source>
+        <translation>Harter-Übergang-Empfindlichkeit</translation>
+    </message>
+    <message>
+        <source>Beat sensitivity</source>
+        <translation>Beat-Empfindlichkeit</translation>
+    </message>
+    <message>
+        <source>Mesh size</source>
+        <translation>Mesh-Größe</translation>
+    </message>
+    <message>
+        <source>default</source>
+        <translation>standard</translation>
+    </message>
+    <message>
+        <source>Max. frame rate</source>
+        <translation>Max. Bildrate</translation>
+    </message>
+    <message>
+        <source>Scan for presets recursively</source>
+        <translation>Scanne rekursiv nach Voreinstellungen</translation>
+    </message>
+    <message>
         <source>Categories</source>
         <translation>Kategorien</translation>
+    </message>
+    <message>
+        <source>Correct aspect ratio</source>
+        <translation>Korrigiere Seitenverhältnis</translation>
     </message>
 </context>
 <context>
@@ -5758,10 +5850,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Variables</source>
         <translation>Variablen</translation>
-    </message>
-    <message>
-        <source>Filter</source>
-        <translation type="unfinished">Filter</translation>
     </message>
     <message>
         <source>Item</source>
@@ -5855,6 +5943,10 @@ Changes apply to newly opened streams.</source>
 </context>
 <context>
     <name>searches</name>
+    <message>
+        <source>Manage library filters…</source>
+        <translation>Bibliotheksfilter verwalten…</translation>
+    </message>
     <message>
         <source>Search results</source>
         <translation>Suchergebnisse</translation>

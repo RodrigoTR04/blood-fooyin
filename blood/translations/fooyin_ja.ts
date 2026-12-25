@@ -1459,12 +1459,32 @@ Changes apply to newly opened streams.</source>
         <translation>レイアウト「%1」を削除しますか?</translation>
     </message>
     <message>
+        <source>There are unsaved tag changes. Save before switching tracks?</source>
+        <translation>未保存のタグの変更があります。トラックを切り替える前に保存しますか?</translation>
+    </message>
+    <message>
+        <source>Are you sure?</source>
+        <translation>よろしいですか？</translation>
+    </message>
+    <message>
+        <source>Metadata in the associated files will be overwritten.</source>
+        <translation>関連するファイル内のメタデータは上書きされます。.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>保存</translation>
     </message>
     <message>
         <source>Delete</source>
         <translation>削除</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>インポート</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>はい</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1501,6 +1521,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Reset</source>
         <translation>リセット</translation>
+    </message>
+    <message>
+        <source>Do not ask again</source>
+        <translation>次回から確認しない</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -1542,6 +1566,34 @@ Changes apply to newly opened streams.</source>
         <translation>すべてのトラックを含める</translation>
     </message>
     <message>
+        <source>Values are durations in seconds. Empty lines are ignored.</source>
+        <translation>値は秒単位の長さです。空行は無視されます。.</translation>
+    </message>
+    <message>
+        <source>Enter whole numbers. Empty lines are ignored.</source>
+        <translation>整数を入力してください。空行は無視されます。.</translation>
+    </message>
+    <message>
+        <source>Half-star ratings are supported. Empty lines are ignored.</source>
+        <translation>半星の評価がサポートされています。空行は無視されます。.</translation>
+    </message>
+    <message>
+        <source>Empty lines are ignored.</source>
+        <translation>空行は無視されます。.</translation>
+    </message>
+    <message>
+        <source>Edit Values</source>
+        <translation>値を編集</translation>
+    </message>
+    <message>
+        <source>Values (one per line)</source>
+        <translation>値 (1行に1つ)</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
         <source>Enter a tag name for rule %1.</source>
         <translation>ルール %1 のタグ名を入力してください。.</translation>
     </message>
@@ -1552,10 +1604,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Enter ratings from 0 to 5 in half-star steps.</source>
         <translation>0 から 5 までの評価を半星刻みで入力してください。.</translation>
-    </message>
-    <message>
-        <source>Enter whole numbers. Empty lines are ignored.</source>
-        <translation>整数を入力してください。空行は無視されます。.</translation>
     </message>
     <message>
         <source>Enter a valid value on each line.</source>
@@ -1580,6 +1628,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Tag name</source>
         <translation>タグ名</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>編集…</translation>
     </message>
     <message>
         <source>Remove rule</source>
@@ -2256,6 +2308,22 @@ Automatic uses the available processor threads.</source>
         <source>Verify converted output</source>
         <translation>変換後の出力を検証</translation>
     </message>
+    <message>
+        <source>Failed</source>
+        <translation>失敗</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>状態</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>詳細</translation>
+    </message>
+    <message>
+        <source>Converted: %1 | Skipped: %2 | Failed: %3 | Cancelled: %4</source>
+        <translation>変換済み : %1 | スキップ : %2 | 失敗 : %3 | キャンセル : %4</translation>
+    </message>
 </context>
 <context>
     <name>covers</name>
@@ -2276,13 +2344,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>General</source>
         <translation>全般</translation>
-    </message>
-</context>
-<context>
-    <name>details</name>
-    <message>
-        <source>Details</source>
-        <translation>詳細</translation>
     </message>
 </context>
 <context>
@@ -2621,10 +2682,6 @@ Automatic uses the available processor threads.</source>
         <source>File Name</source>
         <translation>ファイル名</translation>
     </message>
-    <message>
-        <source>OK</source>
-        <translation>OK</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
@@ -2638,6 +2695,17 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>off</source>
         <translation>オフ</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>フォントの選択</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>フィルター</translation>
     </message>
 </context>
 <context>
@@ -3262,6 +3330,26 @@ Automatic uses the available processor threads.</source>
         <translation>ファイルの更新</translation>
     </message>
     <message>
+        <source>This local track is not matched to a retrieved track.</source>
+        <translation>このローカルトラックは、取得したトラックと一致していません。.</translation>
+    </message>
+    <message>
+        <source>This match was set manually.</source>
+        <translation>この一致は手動で設定されました。.</translation>
+    </message>
+    <message>
+        <source>Automatic match confidence: %1%.</source>
+        <translation>自動一致の信頼度 : %1%。.</translation>
+    </message>
+    <message>
+        <source>The local and retrieved durations differ by more than 10 seconds.</source>
+        <translation>ローカルと取得した再生時間が10秒以上異なります。.</translation>
+    </message>
+    <message>
+        <source>This automatic match is ambiguous.</source>
+        <translation>この自動一致は曖昧です。.</translation>
+    </message>
+    <message>
         <source>Unmatched</source>
         <translation>未一致</translation>
     </message>
@@ -3292,10 +3380,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Barcode</source>
         <translation>バーコード</translation>
-    </message>
-    <message>
-        <source>Status</source>
-        <translation>状態</translation>
     </message>
     <message>
         <source>Open release page</source>
@@ -3646,10 +3730,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Critical</source>
         <translation>重大</translation>
-    </message>
-    <message>
-        <source>Failed</source>
-        <translation>失敗</translation>
     </message>
     <message>
         <source>Copy log</source>
@@ -4922,12 +5002,24 @@ Automatic uses the available processor threads.</source>
         <translation>ページをリセット</translation>
     </message>
     <message>
+        <source>No matching settings.</source>
+        <translation>一致する設定がありません。.</translation>
+    </message>
+    <message>
         <source>Select a page from this category.</source>
         <translation>このカテゴリからページを選択してください。.</translation>
     </message>
     <message>
         <source>More</source>
         <translation>その他</translation>
+    </message>
+    <message>
+        <source>Script error</source>
+        <translation>スクリプトエラー</translation>
+    </message>
+    <message>
+        <source>Open in the Script Editor for details</source>
+        <translation>スクリプトエディターで詳細を確認</translation>
     </message>
 </context>
 <context>
@@ -7073,12 +7165,68 @@ Automatic uses the available processor threads.</source>
 <context>
     <name>scenes</name>
     <message>
+        <source>Preset library</source>
+        <translation>プリセットライブラリ</translation>
+    </message>
+    <message>
+        <source>Folder containing .milk presets</source>
+        <translation>.milk プリセットを含むフォルダー</translation>
+    </message>
+    <message>
         <source>Full screen</source>
         <translation>全画面表示</translation>
     </message>
     <message>
+        <source>Shuffle presets</source>
+        <translation>プリセットをシャッフル</translation>
+    </message>
+    <message>
+        <source>Time between auto preset changes</source>
+        <translation>自動プリセット切り替えの間隔</translation>
+    </message>
+    <message>
+        <source>Auto preset blend time</source>
+        <translation>自動プリセット切り替えのブレンド時間</translation>
+    </message>
+    <message>
+        <source>Enable hard cuts</source>
+        <translation>ハードカットを有効にする</translation>
+    </message>
+    <message>
+        <source>Average time between hard cuts</source>
+        <translation>ハードカットの平均間隔</translation>
+    </message>
+    <message>
+        <source>Hard cut sensitivity</source>
+        <translation>ハードカット感度</translation>
+    </message>
+    <message>
+        <source>Beat sensitivity</source>
+        <translation>ビート感度</translation>
+    </message>
+    <message>
+        <source>Mesh size</source>
+        <translation>メッシュサイズ</translation>
+    </message>
+    <message>
+        <source>default</source>
+        <translation>既定</translation>
+    </message>
+    <message>
+        <source>Max. frame rate</source>
+        <translation>最大フレームレート</translation>
+    </message>
+    <message>
+        <source>Scan for presets recursively</source>
+        <translation>プリセットを再帰的にスキャンする</translation>
+    </message>
+    <message>
         <source>Categories</source>
         <translation>カテゴリ</translation>
+    </message>
+    <message>
+        <source>Correct aspect ratio</source>
+        <translation>アスペクト比を補正する</translation>
     </message>
 </context>
 <context>
@@ -7102,10 +7250,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Reset colours</source>
         <translation>色をリセット</translation>
-    </message>
-    <message>
-        <source>Filter</source>
-        <translation>フィルター</translation>
     </message>
     <message>
         <source>Item</source>
@@ -7199,6 +7343,10 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>searches</name>
+    <message>
+        <source>Manage library filters…</source>
+        <translation>ライブラリ フィルターの管理…</translation>
+    </message>
     <message>
         <source>Search results</source>
         <translation>検索結果</translation>
@@ -7423,10 +7571,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>No</source>
         <translation>いいえ</translation>
-    </message>
-    <message>
-        <source>Yes</source>
-        <translation>はい</translation>
     </message>
 </context>
 <context>

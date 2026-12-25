@@ -1459,12 +1459,32 @@ Changes apply to newly opened streams.</source>
         <translation>Удалить макет «%1»?</translation>
     </message>
     <message>
+        <source>There are unsaved tag changes. Save before switching tracks?</source>
+        <translation>Есть несохранённые изменения тегов. Сохранить перед переключением дорожек?</translation>
+    </message>
+    <message>
+        <source>Are you sure?</source>
+        <translation>Вы уверены?</translation>
+    </message>
+    <message>
+        <source>Metadata in the associated files will be overwritten.</source>
+        <translation>Метаданные в связанных файлах будут перезаписаны.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Сохранить</translation>
     </message>
     <message>
         <source>Delete</source>
         <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>Импорт</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>Да</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1501,6 +1521,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Reset</source>
         <translation>Сбросить</translation>
+    </message>
+    <message>
+        <source>Do not ask again</source>
+        <translation>Больше не спрашивать</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -1542,6 +1566,34 @@ Changes apply to newly opened streams.</source>
         <translation>Включить все дорожки</translation>
     </message>
     <message>
+        <source>Values are durations in seconds. Empty lines are ignored.</source>
+        <translation>Значения — длительности в секундах. Пустые строки игнорируются.</translation>
+    </message>
+    <message>
+        <source>Enter whole numbers. Empty lines are ignored.</source>
+        <translation>Введите целые числа. Пустые строки игнорируются.</translation>
+    </message>
+    <message>
+        <source>Half-star ratings are supported. Empty lines are ignored.</source>
+        <translation>Поддерживаются оценки с половиной звезды. Пустые строки игнорируются.</translation>
+    </message>
+    <message>
+        <source>Empty lines are ignored.</source>
+        <translation>Пустые строки игнорируются.</translation>
+    </message>
+    <message>
+        <source>Edit Values</source>
+        <translation>Изменить значения</translation>
+    </message>
+    <message>
+        <source>Values (one per line)</source>
+        <translation>Значения (по одному в строке)</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>ОК</translation>
+    </message>
+    <message>
         <source>Enter a tag name for rule %1.</source>
         <translation>Введите имя тега для правила %1.</translation>
     </message>
@@ -1552,10 +1604,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Enter ratings from 0 to 5 in half-star steps.</source>
         <translation>Введите оценки от 0 до 5 с шагом в половину звезды.</translation>
-    </message>
-    <message>
-        <source>Enter whole numbers. Empty lines are ignored.</source>
-        <translation>Введите целые числа. Пустые строки игнорируются.</translation>
     </message>
     <message>
         <source>Enter a valid value on each line.</source>
@@ -1580,6 +1628,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Tag name</source>
         <translation>Имя тега</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>Правка…</translation>
     </message>
     <message>
         <source>Remove rule</source>
@@ -2256,6 +2308,22 @@ Automatic uses the available processor threads.</source>
         <source>Verify converted output</source>
         <translation>Проверять преобразованный вывод</translation>
     </message>
+    <message>
+        <source>Failed</source>
+        <translation>Ошибка</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Состояние</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Подробности</translation>
+    </message>
+    <message>
+        <source>Converted: %1 | Skipped: %2 | Failed: %3 | Cancelled: %4</source>
+        <translation>Сконвертировано: %1 | Пропущено: %2 | Ошибок: %3 | Отменено: %4</translation>
+    </message>
 </context>
 <context>
     <name>covers</name>
@@ -2276,13 +2344,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>General</source>
         <translation>Основное</translation>
-    </message>
-</context>
-<context>
-    <name>details</name>
-    <message>
-        <source>Details</source>
-        <translation>Подробности</translation>
     </message>
 </context>
 <context>
@@ -2621,10 +2682,6 @@ Automatic uses the available processor threads.</source>
         <source>File Name</source>
         <translation>Имя файла</translation>
     </message>
-    <message>
-        <source>OK</source>
-        <translation>ОК</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
@@ -2638,6 +2695,17 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>off</source>
         <translation>откл</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>Выбрать шрифт</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>Фильтр</translation>
     </message>
 </context>
 <context>
@@ -3262,6 +3330,26 @@ Automatic uses the available processor threads.</source>
         <translation>Обновить файлы</translation>
     </message>
     <message>
+        <source>This local track is not matched to a retrieved track.</source>
+        <translation>Эта локальная дорожка не сопоставлена с полученной дорожкой.</translation>
+    </message>
+    <message>
+        <source>This match was set manually.</source>
+        <translation>Это сопоставление установлено вручную.</translation>
+    </message>
+    <message>
+        <source>Automatic match confidence: %1%.</source>
+        <translation>Достоверность автоматического сопоставления: %1%.</translation>
+    </message>
+    <message>
+        <source>The local and retrieved durations differ by more than 10 seconds.</source>
+        <translation>Длительность локальной и полученной дорожек отличается более чем на 10 секунд.</translation>
+    </message>
+    <message>
+        <source>This automatic match is ambiguous.</source>
+        <translation>Это автоматическое сопоставление неоднозначно.</translation>
+    </message>
+    <message>
         <source>Unmatched</source>
         <translation>Не сопоставлено</translation>
     </message>
@@ -3292,10 +3380,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Barcode</source>
         <translation>Штрихкод</translation>
-    </message>
-    <message>
-        <source>Status</source>
-        <translation>Состояние</translation>
     </message>
     <message>
         <source>Open release page</source>
@@ -3646,10 +3730,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Critical</source>
         <translation>Важное</translation>
-    </message>
-    <message>
-        <source>Failed</source>
-        <translation>Ошибка</translation>
     </message>
     <message>
         <source>Copy log</source>
@@ -4922,12 +5002,24 @@ Automatic uses the available processor threads.</source>
         <translation>Сбросить страницу</translation>
     </message>
     <message>
+        <source>No matching settings.</source>
+        <translation>Подходящих настроек нет.</translation>
+    </message>
+    <message>
         <source>Select a page from this category.</source>
         <translation>Выберите страницу из этой категории.</translation>
     </message>
     <message>
         <source>More</source>
         <translation>Больше</translation>
+    </message>
+    <message>
+        <source>Script error</source>
+        <translation>Ошибка скрипта</translation>
+    </message>
+    <message>
+        <source>Open in the Script Editor for details</source>
+        <translation>Откройте в редакторе скриптов, чтобы узнать подробности</translation>
     </message>
 </context>
 <context>
@@ -7073,12 +7165,68 @@ Automatic uses the available processor threads.</source>
 <context>
     <name>scenes</name>
     <message>
+        <source>Preset library</source>
+        <translation>Библиотека предустановок</translation>
+    </message>
+    <message>
+        <source>Folder containing .milk presets</source>
+        <translation>Папка с предустановками .milk</translation>
+    </message>
+    <message>
         <source>Full screen</source>
         <translation>Полный экран</translation>
     </message>
     <message>
+        <source>Shuffle presets</source>
+        <translation>Перемешивать предустановки</translation>
+    </message>
+    <message>
+        <source>Time between auto preset changes</source>
+        <translation>Время между автоматической сменой предустановок</translation>
+    </message>
+    <message>
+        <source>Auto preset blend time</source>
+        <translation>Время автоматического перехода между предустановками</translation>
+    </message>
+    <message>
+        <source>Enable hard cuts</source>
+        <translation>Включить жёсткие переходы</translation>
+    </message>
+    <message>
+        <source>Average time between hard cuts</source>
+        <translation>Среднее время между жёсткими переходами</translation>
+    </message>
+    <message>
+        <source>Hard cut sensitivity</source>
+        <translation>Чувствительность жёстких переходов</translation>
+    </message>
+    <message>
+        <source>Beat sensitivity</source>
+        <translation>Чувствительность определения битов</translation>
+    </message>
+    <message>
+        <source>Mesh size</source>
+        <translation>Размер сетки</translation>
+    </message>
+    <message>
+        <source>default</source>
+        <translation>по умолчанию</translation>
+    </message>
+    <message>
+        <source>Max. frame rate</source>
+        <translation>Макс. частота кадров</translation>
+    </message>
+    <message>
+        <source>Scan for presets recursively</source>
+        <translation>Сканировать папки с предустановками рекурсивно</translation>
+    </message>
+    <message>
         <source>Categories</source>
         <translation>Категории</translation>
+    </message>
+    <message>
+        <source>Correct aspect ratio</source>
+        <translation>Корректировать соотношение сторон</translation>
     </message>
 </context>
 <context>
@@ -7102,10 +7250,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Reset colours</source>
         <translation>Сбросить цвета</translation>
-    </message>
-    <message>
-        <source>Filter</source>
-        <translation>Фильтр</translation>
     </message>
     <message>
         <source>Item</source>
@@ -7199,6 +7343,10 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>searches</name>
+    <message>
+        <source>Manage library filters…</source>
+        <translation>Управление фильтрами фонотеки…</translation>
+    </message>
     <message>
         <source>Search results</source>
         <translation>Результаты поиска</translation>
@@ -7423,10 +7571,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>No</source>
         <translation>Нет</translation>
-    </message>
-    <message>
-        <source>Yes</source>
-        <translation>Да</translation>
     </message>
 </context>
 <context>

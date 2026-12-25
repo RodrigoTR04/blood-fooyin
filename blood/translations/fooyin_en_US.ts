@@ -1323,12 +1323,28 @@ Changes apply to newly opened streams.</translation>
         <translation>Delete layout “%1”?</translation>
     </message>
     <message>
+        <source>There are unsaved tag changes. Save before switching tracks?</source>
+        <translation>There are unsaved tag changes. Save before switching tracks?</translation>
+    </message>
+    <message>
+        <source>Are you sure?</source>
+        <translation>Are you sure?</translation>
+    </message>
+    <message>
+        <source>Metadata in the associated files will be overwritten.</source>
+        <translation>Metadata in the associated files will be overwritten.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Save</translation>
     </message>
     <message>
         <source>Delete</source>
         <translation>Delete</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>Import</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1363,6 +1379,10 @@ Changes apply to newly opened streams.</translation>
         <translation>Reset</translation>
     </message>
     <message>
+        <source>Do not ask again</source>
+        <translation>Do not ask again</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
@@ -1384,6 +1404,14 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>None</source>
         <translation type="unfinished">None</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>Edit…</translation>
     </message>
     <message>
         <source>Name:</source>
@@ -1936,6 +1964,18 @@ Changes apply to newly opened streams.</translation>
         <source>Verify converted output</source>
         <translation>Verify converted output</translation>
     </message>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished">Status</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation type="unfinished">Details</translation>
+    </message>
+    <message>
+        <source>Converted: %1 | Skipped: %2 | Failed: %3 | Cancelled: %4</source>
+        <translation>Converted: %1 | Skipped: %2 | Failed: %3 | Canceled: %4</translation>
+    </message>
 </context>
 <context>
     <name>covers</name>
@@ -1956,13 +1996,6 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>General</source>
         <translation>General</translation>
-    </message>
-</context>
-<context>
-    <name>details</name>
-    <message>
-        <source>Details</source>
-        <translation type="unfinished">Details</translation>
     </message>
 </context>
 <context>
@@ -2261,10 +2294,6 @@ Changes apply to newly opened streams.</translation>
         <source>File Name</source>
         <translation>File Name</translation>
     </message>
-    <message>
-        <source>OK</source>
-        <translation type="unfinished">OK</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
@@ -2278,6 +2307,17 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>off</source>
         <translation>off</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>Select Font</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filter</translation>
     </message>
 </context>
 <context>
@@ -2706,16 +2746,16 @@ Changes apply to newly opened streams.</translation>
         <translation>Match/Δ</translation>
     </message>
     <message>
+        <source>The local and retrieved durations differ by more than 10 seconds.</source>
+        <translation>The local and retrieved durations differ by more than 10 seconds.</translation>
+    </message>
+    <message>
         <source>Manual</source>
         <translation>Manual</translation>
     </message>
     <message>
         <source>Country</source>
         <translation type="unfinished">Country</translation>
-    </message>
-    <message>
-        <source>Status</source>
-        <translation type="unfinished">Status</translation>
     </message>
 </context>
 <context>
@@ -5548,12 +5588,68 @@ Higher values make side artwork fainter.</translation>
 <context>
     <name>scenes</name>
     <message>
+        <source>Preset library</source>
+        <translation>Preset library</translation>
+    </message>
+    <message>
+        <source>Folder containing .milk presets</source>
+        <translation>Folder containing .milk presets</translation>
+    </message>
+    <message>
         <source>Full screen</source>
         <translation>Full Screen</translation>
     </message>
     <message>
+        <source>Shuffle presets</source>
+        <translation>Shuffle Presets</translation>
+    </message>
+    <message>
+        <source>Time between auto preset changes</source>
+        <translation>Time between auto preset changes</translation>
+    </message>
+    <message>
+        <source>Auto preset blend time</source>
+        <translation>Auto preset blend time</translation>
+    </message>
+    <message>
+        <source>Enable hard cuts</source>
+        <translation>Enable hard cuts</translation>
+    </message>
+    <message>
+        <source>Average time between hard cuts</source>
+        <translation>Average time between hard cuts</translation>
+    </message>
+    <message>
+        <source>Hard cut sensitivity</source>
+        <translation>Hard cut sensitivity</translation>
+    </message>
+    <message>
+        <source>Beat sensitivity</source>
+        <translation>Beat sensitivity</translation>
+    </message>
+    <message>
+        <source>Mesh size</source>
+        <translation>Mesh size</translation>
+    </message>
+    <message>
+        <source>default</source>
+        <translation>default</translation>
+    </message>
+    <message>
+        <source>Max. frame rate</source>
+        <translation>Max frame rate</translation>
+    </message>
+    <message>
+        <source>Scan for presets recursively</source>
+        <translation>Scan for presets recursively</translation>
+    </message>
+    <message>
         <source>Categories</source>
         <translation>Categories</translation>
+    </message>
+    <message>
+        <source>Correct aspect ratio</source>
+        <translation>Correct aspect ratio</translation>
     </message>
 </context>
 <context>
@@ -5565,10 +5661,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Reset colours</source>
         <translation>Reset colors</translation>
-    </message>
-    <message>
-        <source>Filter</source>
-        <translation type="unfinished">Filter</translation>
     </message>
     <message>
         <source>Item</source>

@@ -2314,8 +2314,17 @@ priv fn simple_field_declare_spec<Msg>(mut v: View<Msg>, key: str, label: str, v
 /// Accepts bare `fn` pointers as well as inline and capturing closures.
 @inline
 pub fn View.field<Msg>(mut v: View<Msg>, key: str, label: str, value: str, spec: ui.FieldSpec, send: |move str| -> Msg) {
-    let emitted = simple_field_declare_spec(mut v, key, label, value, spec)
+    let shown = if value.is_empty() && !label.is_empty() { quiet_spec(mut v, spec) } else { spec }
+    let emitted = simple_field_declare_spec(mut v, key, label, value, shown)
     if emitted is .Some(next) { v.reply = .Some(send(move next)) }
+}
+
+/// The same with fainter text, for what an empty field says it's for.
+priv fn quiet_spec<Msg>(mut v: View<Msg>, spec: ui.FieldSpec) -> ui.FieldSpec {
+    let style = v.decl.styles[resolve_style_slot(v.decl, spec.style).to_u64()].clone()
+    let Some(ink) = style.color else { return spec }
+    style.color = .Some(ink.with_alpha(ink.a * 0.5))
+    ui.FieldSpec { style: v.style(style), ..spec }
 }
 
 /// The identity of the last declaration, for linking its paint-only affordances.

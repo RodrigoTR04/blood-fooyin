@@ -155,6 +155,14 @@
         <translation type="unfinished">Null</translation>
     </message>
     <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>Redacter…</translation>
+    </message>
+    <message>
         <source>Name:</source>
         <translation type="unfinished">Nómine:</translation>
     </message>
@@ -315,6 +323,14 @@
         <source>Browse…</source>
         <translation>Trovar…</translation>
     </message>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished">Statu</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation type="unfinished">Detallies</translation>
+    </message>
 </context>
 <context>
     <name>covers</name>
@@ -335,13 +351,6 @@
     <message>
         <source>General</source>
         <translation type="unfinished">General</translation>
-    </message>
-</context>
-<context>
-    <name>details</name>
-    <message>
-        <source>Details</source>
-        <translation type="unfinished">Detallies</translation>
     </message>
 </context>
 <context>
@@ -410,16 +419,23 @@
         <source>File Name</source>
         <translation>Nómine de file</translation>
     </message>
-    <message>
-        <source>OK</source>
-        <translation type="unfinished">OK</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
     <message>
         <source>Rating</source>
         <translation type="unfinished">Evaluation</translation>
+    </message>
+</context>
+<context>
+    <name>font_page</name>
+    <message>
+        <source>Select Font</source>
+        <translation>Selecter un fonde</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filtre</translation>
     </message>
 </context>
 <context>
@@ -500,10 +516,6 @@
     <message>
         <source>ID</source>
         <translation type="unfinished">ID</translation>
-    </message>
-    <message>
-        <source>Status</source>
-        <translation type="unfinished">Statu</translation>
     </message>
 </context>
 <context>
@@ -829,11 +841,14 @@
     </message>
 </context>
 <context>
-    <name>script_page</name>
+    <name>scenes</name>
     <message>
-        <source>Filter</source>
-        <translation type="unfinished">Filtre</translation>
+        <source>default</source>
+        <translation type="unfinished">predefinit</translation>
     </message>
+</context>
+<context>
+    <name>script_page</name>
     <message>
         <source>Category</source>
         <translation type="unfinished">Categorie</translation>
