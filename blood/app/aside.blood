@@ -1,0 +1,89 @@
+namespace fooyin
+
+/// Tracks of the library that play as a list of their own, which isn't shown anywhere: what's pressed in the tree or in a
+/// filter plays without a playlist being changed for it.
+pub struct Aside {
+    /// Its entries have the ids they have in the library.
+    pub list: fycore.playlist.Playlist = fycore.playlist.Playlist.new(0, "")
+    /// Whether all of it was pressed, and not one track of it.
+    pub whole: bool = false
+}
+
+/// Whether what plays is one of those.
+fn Player.plays_aside(p: Player) -> bool { p.active == LIBRARY && !p.aside.list.entries.is_empty() }
+
+/// Plays the tracks of the library at `rows`, from the one at `first` of those.
+fn Player.play_aside(mut p: Player, rows: Vec<u64>, first: u64, whole: bool, mut out: Vec<fyaudio.Command>) {
+    if first >= rows.len() { return }
+    let list = fycore.playlist.Playlist.new(LIBRARY, "")
+    list.entries = [p.lists[0].entries[i].clone() for i in rows if i < p.lists[0].entries.len()]
+    if first >= list.entries.len() { return }
+    list.group_by(p.grouping)
+    let entry = list.entries[first].id
+    p.aside = Aside { list, whole }
+    start(mut p, .Entry { list: LIBRARY, entry }, mut out)
+}
+
+/// What comes after the current one there, without those that have left the library.
+fn Player.next_aside(mut p: Player, forward: bool) -> Option<Place> {
+    for _ in 0..p.aside.list.entries.len() {
+        let random = p.random
+        let next = p.aside.list.next(forward, p.mode, mut random)
+        p.random = random
+        let entry = next?
+        if !(p.lists[0].index_of(entry) is .None) { return .Some(.Entry { list: LIBRARY, entry }) }
+        p.aside.list.remove([entry])
+    }
+    .None
+}
+
+/// Follows what plays there, and forgets the list once something else does.
+fn Player.keep_aside(mut p: Player, list: u64, entry: u64) {
+    if list == LIBRARY && !(p.aside.list.index_of(entry) is .None) { p.aside.list.current = .Some(entry) } else { p.aside = Aside {} }
+}
+
+/// Plays a row of the tree. One track goes on with those next to it, from there.
+fn Player.play_branch(mut p: Player, row: u64, mut out: Vec<fyaudio.Command>) {
+    if row == 0 {
+        p.play_aside([i for i in 0..p.lists[0].entries.len()], 0, true, mut out)
+        return
+    }
+    if row <= p.browse.rows.len() { p.play_node(p.browse.rows[row - 1], mut out) }
+}
+
+priv fn Player.play_node(mut p: Player, at: u64, mut out: Vec<fyaudio.Command>) {
+    if !p.browse.tree.nodes[at].children.is_empty() {
+        p.play_aside(p.browse.tree.nodes[at].tracks.clone(), 0, true, mut out)
+        return
+    }
+    let beside = p.browse.tree.roots.clone()
+    for n in p.browse.tree.nodes { if n.children.contains(at) { beside = n.children.clone(); break } }
+    let rows: Vec<u64> = []
+    let first: u64 = 0
+    for other in beside {
+        if !p.browse.tree.nodes[other].children.is_empty() { continue }
+        if other == at { first = rows.len() }
+        for i in p.browse.tree.nodes[other].tracks { rows.push(i) }
+    }
+    p.play_aside(rows, first, false, mut out)
+}
+
+/// Plays what's chosen in the tree or a filter, if all of it is in the library.
+fn Player.play_picked(mut p: Player, mut out: Vec<fyaudio.Command>) -> bool {
+    if p.browse.chosen is .Some(path) {
+        if p.browse.tree.find(path) is .Some(at) {
+            let node = p.browse.tree.nodes[at]
+            // One track there goes on with its album, as when it's pressed twice.
+            if node.children.is_empty() && node.tracks.len() == 1 && p.picked.len() == 1 && p.lists[0].entries[node.tracks[0]].track.key() == p.picked[0].key() {
+                p.play_node(at, mut out)
+                return true
+            }
+        }
+    }
+    let where: Map<str, u64> = Map.new()
+    for i in 0..p.lists[0].entries.len() { where.insert(p.lists[0].entries[i].track.key(), i) }
+    let rows: Vec<u64> = []
+    for t in p.picked { if where.lookup(t.key()) is .Some(i) { rows.push(i) } else { return false } }
+    p.play_aside(rows, 0, true, mut out)
+    true
+}

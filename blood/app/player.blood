@@ -709,6 +709,7 @@ pub struct Player {
     pub message_since: i64 = 0
     /// What's chosen in the library's tree or filters, while that's what was used last.
     pub picked: Vec<fycore.Track> = []
+    pub aside: Aside = Aside {}
     /// Whether playlists or the queue have changed since they were last saved.
     priv unsaved: bool = false
     priv random: fycore.playlist.Random
@@ -1034,6 +1035,7 @@ priv fn decide(mut p: Player, forward: bool) -> Option<Place> {
     }
     if forward && !p.queue.items.is_empty() { return .Some(.Queued { item: p.queue.items[0].id }) }
     if forward && p.habits.ends_with_queue && !p.queue.keeps { if p.playing is .Some(play) { if play.place is .Queued { .. } { return .None } } }
+    if p.plays_aside() { return p.next_aside(forward) }
     let at = p.list_at(p.active)?
     let random = p.random
     let entry = p.lists[at].next(forward, p.mode, mut random)
@@ -1090,6 +1092,7 @@ priv fn begin(mut p: Player, move play: Play) {
         .Entry { list, entry } => {
             p.active = list
             if p.list_at(list) is .Some(at) { p.lists[at].current = .Some(entry) }
+            p.keep_aside(list, entry)
             if p.habits.cursor_follows && p.tab == (Tab.List { id: list }) { show_row(mut p, entry) }
         }
         .Queued { item } => {
@@ -1144,12 +1147,14 @@ priv fn through_queue(mut p: Player, place: Place) -> Place {
     if !p.queue.keeps { return place }
     let .Entry { list, entry } = place else { return place }
     let .Some(at) = p.list_at(list) else { return place }
-    let .Some(row) = p.lists[at].index_of(entry) else { return place }
-    let entries = p.lists[at].entries
+    let .Some(in_list) = p.lists[at].index_of(entry) else { return place }
+    let in_aside: Option<u64> = if list == LIBRARY { p.aside.list.index_of(entry) } else { .None }
+    let row = in_aside ?? in_list
+    let entries = if in_aside is .None { p.lists[at].entries } else { p.aside.list.entries }
     let some: Vec<u64> = match p.habits.takes {
         .List => [i for i in 0..entries.len()]
         // What's selected counts if it's what was pressed.
-        .Selected | .Next => if (p.tab == Tab.List { id: list }) && p.selected.contains(entry) { [i for i in 0..entries.len() if p.selected.contains(entries[i].id)] } else { [row] }
+        .Selected | .Next => if !(in_aside is .None) { if p.aside.whole { [i for i in 0..entries.len()] } else { [row] } } else if (p.tab == Tab.List { id: list }) && p.selected.contains(entry) { [i for i in 0..entries.len() if p.selected.contains(entries[i].id)] } else { [row] }
         .Album => fycore.playlist.album_with(entries, row, p.grouping)
     }
     let first: u64 = 0
@@ -1941,6 +1946,7 @@ fn Player.keep_apart(mut p: Player) {
 
 priv fn play_selected(mut p: Player, mut out: Vec<fyaudio.Command>) -> bool {
     if !p.picked.is_empty() {
+        if p.play_picked(mut out) { return true }
         let tracks = p.picked.clone()
         p.place_tracks(tracks, 4, true, common_name(tracks), "", mut out)
         return true
@@ -1948,6 +1954,7 @@ priv fn play_selected(mut p: Player, mut out: Vec<fyaudio.Command>) -> bool {
     for at in 0..p.shown.len() {
         if !p.selected.contains(p.row_id(p.shown[at])) { continue }
         if place_at(p, at) is .Some(place) {
+            p.aside = Aside {}
             start(mut p, place, mut out)
             return true
         }
@@ -2456,6 +2463,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .PressRow { at, twice } => p.press_row(at, twice, mut out, mut jobs)
         .PlayAt(at) => {
             select(mut p, at, false, false)
+            p.aside = Aside {}
             if place_at(p, at) is .Some(place) { start(mut p, place, mut out) }
         }
         .PlaySelected => { let _ = play_selected(mut p, mut out) }

@@ -94,3 +94,20 @@ test "groupings can be given names" {
     let _ = doing(mut p, .Presets(.Remove(0)))
     assert own_groupings(p) == 1
 }
+
+test "a track of the tree plays with those next to it, and leaves the playlist that's open alone" {
+    let p = browsing()
+    p.free.apart = true
+    let id = add_list(mut p, "Mine", [song("Other", "Z", "1")])
+    open_tab(mut p, .List { id })
+    let _ = doing(mut p, .Browse(.Unfold(2)))
+    let _ = doing(mut p, .Browse(.Unfold(3)))
+    assert rows(p) == "A B  02. Two 10. Ten"
+    // Not the first of what's open.
+    assert doing(mut p, .Browse(.Press { row: 4, twice: true })) == "load /Two, queue /Ten"
+    assert p.tab == Tab.List { id } && titles(p) == "Other"
+    assert doing(mut p, .Browse(.Press { row: 5, twice: true })) == "load /Ten"
+    // It ends there, and doesn't go on with the rest of the library.
+    assert p.upcoming is .None
+    assert doing(mut p, .Browse(.Play(1))) == "load /One"
+}
