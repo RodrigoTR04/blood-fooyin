@@ -1,0 +1,278 @@
+/// The window for writing scripts: the script with its parts in colours, what it gives below, and beside them how it's built,
+/// everything scripts can use, and the settings of the editor.
+namespace fooyin
+
+/// What a piece of a script is.
+@derive(Copy, Eq)
+pub enum ScriptKind { Plain, Variable, Function, Conditional, Quoted, Mark, Comment }
+
+pub struct ScriptPiece {
+    pub text: str
+    pub kind: ScriptKind
+    /// How many functions and conditionals it's inside of.
+    pub depth: u64
+}
+
+priv fn is_word(c: u8) -> bool { (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' }
+
+/// Takes a script apart. Together the pieces are the script again.
+pub fn script_pieces(script: str) -> Vec<ScriptPiece> {
+    let out: Vec<ScriptPiece> = []
+    let closes: Vec<ScriptKind> = []
+    let n = script.len()
+    let at: u64 = 0
+    let plain: u64 = 0
+    while at < n {
+        let c = script.byte(at)
+        let end = at
+        let kind = ScriptKind.Plain
+        let depth = closes.len()
+        if c == '\\' {
+            at = std.num.min(at + 2, n)
+            continue
+        }
+        if c == '%' {
+            end = at + 1
+            while end < n && script.byte(end) != '%' && script.byte(end) != '\n' { end += 1 }
+            end = std.num.min(end + 1, n)
+            kind = .Variable
+        } else if c == '"' {
+            end = at + 1
+            while end < n && script.byte(end) != '"' { end += 1 }
+            end = std.num.min(end + 1, n)
+            kind = .Quoted
+        } else if c == '/' && at + 1 < n && script.byte(at + 1) == '/' && (at == 0 || script.byte(at - 1) == '\n') {
+            end = at
+            while end < n && script.byte(end) != '\n' { end += 1 }
+            kind = .Comment
+        } else if c == '$' && at + 1 < n && is_word(script.byte(at + 1)) {
+            end = at + 1
+            while end < n && is_word(script.byte(end)) { end += 1 }
+            if end < n && script.byte(end) == '(' {
+                end += 1
+                closes.push(.Function)
+            }
+            kind = .Function
+        } else if c == ')' && !closes.is_empty() && closes[closes.len() - 1] == .Function {
+            let _ = (try closes.pop()).ok()
+            depth -= 1
+            end = at + 1
+            kind = .Function
+        } else if c == '[' {
+            closes.push(.Conditional)
+            end = at + 1
+            kind = .Conditional
+        } else if c == ']' && !closes.is_empty() && closes[closes.len() - 1] == .Conditional {
+            let _ = (try closes.pop()).ok()
+            depth -= 1
+            end = at + 1
+            kind = .Conditional
+        } else if c == '<' {
+            let from = if at + 1 < n && script.byte(at + 1) == '/' { at + 2 } else { at + 1 }
+            let stop = from
+            while stop < n && is_word(script.byte(stop)) { stop += 1 }
+            if fycore.formatting.is_known(std.text.lower(script[from..stop].clone())) {
+                while stop < n && script.byte(stop) != '>' { stop += 1 }
+                end = std.num.min(stop + 1, n)
+                kind = .Mark
+            }
+        }
+        if kind == .Plain {
+            at += 1
+            // Never in the middle of a character.
+            while at < n && script.byte(at) & 0xc0 == 0x80 { at += 1 }
+            continue
+        }
+        if at > plain { out.push(ScriptPiece { text: script[plain..at].clone(), kind: .Plain, depth: if kind == .Function || kind == .Conditional { std.num.max(depth, 0) } else { depth } }) }
+        out.push(ScriptPiece { text: script[at..end].clone(), kind, depth })
+        at = end
+        plain = at
+    }
+    if n > plain { out.push(ScriptPiece { text: script[plain..n].clone(), kind: .Plain, depth: closes.len() }) }
+    out
+}
+
+/// The parts of a script as a tree: how deep each is, and what it says.
+pub fn script_tree(script: str) -> Vec<(u64, str)> {
+    let out: Vec<(u64, str)> = []
+    for x in script_pieces(script) {
+        let said = fycore.text.trimmed(x.text)
+        if said.is_empty() || said == ")" || said == "]" || (x.kind == .Plain && said.replace(",", "").is_empty()) { continue }
+        out.push((x.depth, match x.kind { .Function => said.replace("(", ""), .Conditional => "[ ]", .Plain => fycore.text.trimmed(said.replace(",", " ")), _ => said }))
+    }
+    out
+}
+
+/// The function that the end of a script is in, as in `$if(cond,then`.
+priv fn open_function(script: str) -> str {
+    let open: Vec<str> = []
+    for x in script_pieces(script) { if x.kind == .Function { if x.text.ends_with("(") { open.push(x.text.clone()) } else if x.text == ")" { let _ = (try open.pop()).ok() } } }
+    if open.is_empty() { "" } else { open[open.len() - 1].clone() }
+}
+
+/// What could be meant by the end of a script: names that start that way.
+pub fn script_offers(script: str) -> Vec<u64> {
+    let start = script.len()
+    while start > 0 && is_word(script.byte(start - 1)) { start -= 1 }
+    if start == 0 || script.len() - start < 1 { return [] }
+    let sign = script.byte(start - 1)
+    if sign != '%' && sign != '$' { return [] }
+    // The end of a variable isn't the start of another.
+    if sign == '%' { let count: u64 = 0; for i in 0..start { if script.byte(i) == '%' { count += 1 } }; if count % 2 == 0 { return [] } }
+    let wanted = std.text.lower(script[start - 1..].clone())
+    let out: Vec<u64> = []
+    for i in 0..fycore.script.REFERENCE.len() { if out.len() < 6 && std.text.lower(fycore.script.REFERENCE[i].0).starts_with(wanted) { out.push(i) } }
+    out
+}
+
+/// The script with one of those in place of what was started.
+pub fn with_offer(script: str, at: u64) -> str {
+    let start = script.len()
+    while start > 0 && is_word(script.byte(start - 1)) { start -= 1 }
+    let whole = fycore.script.REFERENCE[at].0
+    let name = if (try whole.find("(")).ok() is .Some(open) { whole[..open + 1].clone() } else { whole.clone() }
+    "${script[..std.num.max(start, 1) - 1]}$name"
+}
+
+fn script_editor_options() -> Vec<(str, str, str, str, str, str)> {
+    [
+        ("Interface/ScriptEditor/WordWrap", "", "flag", "true", "Word wrap", ""), ("Interface/ScriptEditor/Autocomplete", "", "flag", "true", "Autocomplete", ""), ("Interface/ScriptEditor/FunctionHints", "", "flag", "true", "Function parameter hints", "")
+        ("Interface/ScriptEditor/ShowWhitespace", "", "flag", "false", "Show whitespace", ""), ("Interface/ScriptEditor/ShowLineNumbers", "", "flag", "true", "Show line numbers", "")
+        ("Interface/ScriptEditor/VariableColour", "", "colour", "", "Variables", ""), ("Interface/ScriptEditor/FunctionColour", "", "colour", "", "Functions", ""), ("Interface/ScriptEditor/ConditionalColour", "", "colour", "", "Conditionals", "")
+        ("Interface/ScriptEditor/OperatorColour", "", "colour", "", "Operators", ""), ("Interface/ScriptEditor/QuotedTextColour", "", "colour", "", "Quoted text", ""), ("Interface/ScriptEditor/FormattingTagColour", "", "colour", "", "Formatting tags", "")
+    ]
+}
+
+/// The colour of a kind, for a dark or a light background.
+priv fn Player.script_ink(p: Player, kind: ScriptKind) -> ui.Color {
+    let dark = p.look.colours.bg.r + p.look.colours.bg.g + p.look.colours.bg.b < 1.0
+    let (key, usual): (str, u32) = match kind {
+        .Variable => ("VariableColour", if dark { 0x61afef } else { 0x0969da })
+        .Function => ("FunctionColour", if dark { 0xe5c07b } else { 0x8250df })
+        .Conditional => ("ConditionalColour", if dark { 0xc678dd } else { 0x9a6700 })
+        .Quoted => ("QuotedTextColour", if dark { 0x98c379 } else { 0x1a7f37 })
+        .Mark => ("FormattingTagColour", if dark { 0x56b6c2 } else { 0x0550ae })
+        .Comment => ("OperatorColour", if dark { 0xabb2bf } else { 0x57606a })
+        .Plain => return p.look.colours.text
+    }
+    p.tint("Interface/ScriptEditor/$key") ?? rgb(usual)
+}
+
+pub fn draw_scripts(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, field: ui.FieldSpec) {
+    let s = p.scripts
+    let l = p.look
+    let c = l.colours.clone()
+    let plain = v.style(ui.Style { color: .Some(c.text) })
+    let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    let bad = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xDA4453, 1.0)), clip_children: true })
+    let left = std.f32.round((width - 8.0) * 0.64)
+    let right = width - 8.0 - left
+    let frame = v.style(ui.Style { pad: ui.Insets.all(6.0), ..l.frame(false) })
+    v.row("scripts", ui.Box { w: .Fill, h: .Fixed { pt: height }, gap: 8.0 }) { mut v =>
+        v.col("document", ui.Box { w: .Fixed { pt: left }, h: .Fill, gap: 6.0 }) { mut v =>
+            v.row("script-row", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, align: .Center }) { mut v => v.field("script", l.say("Script"), s.script.replace("\n", " ⏎ "), field) { move text => Msg.Scripts(.Type(text.replace(" ⏎ ", "\n"))) } }
+            let offers = if p.flag("Interface/ScriptEditor/Autocomplete") { script_offers(s.script) } else { [] }
+            let inside = if p.flag("Interface/ScriptEditor/FunctionHints") { open_function(s.script) } else { "" }
+            v.row("help", ui.Box { w: .Fill, h: .Fixed { pt: 24.0 }, gap: 6.0, align: .Center }) { mut v =>
+                if !offers.is_empty() { for i in offers { button(mut v, l, "offer-$i", fycore.script.REFERENCE[i].0, ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Scripts(.Offer(i))) } } else if !inside.is_empty() {
+                    let hint = ""
+                    for r in fycore.script.REFERENCE { if hint.is_empty() && r.0.starts_with(inside) { hint = "${r.0}   ${r.2}" } }
+                    v.text_box("hint", hint, .Fill, .Fixed { pt: 20.0 }, muted)
+                } else { v.text_box("about", if s.problem.is_empty() { s.about.clone() } else { s.problem.clone() }, .Fill, .Fixed { pt: 20.0 }, if s.problem.is_empty() { muted } else { bad }) }
+            }
+            let high = height - BUTTON_HEIGHT - 24.0 - 12.0
+            v.col("coloured", ui.Box { w: .Fill, h: .Fixed { pt: std.f32.round(high * 0.6) }, style: frame }) { mut v => v.scroll("lines", ui.Box { w: .Fill, h: .Fill }) { mut v => draw_script_text(p, mut v, s.script, left - 14.0 - SCROLLBAR) } }
+            v.col("result", ui.Box { w: .Fill, h: .Fill, style: frame }) { mut v => v.scroll("lines", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                if s.problem.is_empty() {
+                    let lines = marked_lines(s.result)
+                    for i in 0..lines.len() { draw_marks(mut v, "line-$i", lines[i], left - 14.0 - SCROLLBAR, line_height_of(lines[i]), .Left, c.text, 0u8, p.free.families) }
+                } else { v.text_box("problem", s.problem, .Fill, .Hug, bad) }
+            } }
+        }
+        v.col("side", ui.Box { w: .Fixed { pt: right }, h: .Fill }) { mut v =>
+            v.row("tabs", ui.Box { w: .Fill, h: .Fixed { pt: TAB_HEIGHT }, align: .End }) { mut v => for i in 0..3 { tab_button(mut v, l, "tab-$i", l.say(["Structure", "Reference", "Settings"][i]), s.tab == i, .Ghost, .Scripts(.Tab(i))) } }
+            v.col("body", ui.Box { w: .Fill, h: .Fill, gap: 6.0, pad: ui.Insets.all(6.0), style: v.style(ui.Style { border: .Some(l.line), border_w: 1.0 }) }) { mut v => match s.tab {
+                0 => v.scroll("tree", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                    let all = script_tree(s.script)
+                    for i in 0..all.len() { v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: 22.0 }, align: .Center }) { mut v =>
+                        v.spacer("before", .Fixed { pt: 4.0 + INDENT * all[i].0.to_f32() }, .Fixed { pt: 1.0 })
+                        v.text_box("name", all[i].1, .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(c.text), clip_children: true }))
+                    } }
+                }
+                1 => draw_reference(p, mut v, right - 14.0, field)
+                _ => draw_options(p, mut v, "ScriptEditor", .None, right - 14.0, field)
+            } }
+        }
+    }
+    let _ = plain
+}
+
+/// A script in its colours, a line for each of its lines and more for those that are too long.
+priv fn draw_script_text(p: Player, mut v: ui.View<Msg>, script: str, width: f32) {
+    let spaces = p.flag("Interface/ScriptEditor/ShowWhitespace")
+    let numbers = p.flag("Interface/ScriptEditor/ShowLineNumbers")
+    let wraps = p.flag("Interface/ScriptEditor/WordWrap")
+    let font = ui.Font.sized(13.0, 0u8)
+    let room = width - if numbers { 34.0 } else { 0.0 }
+    let quiet = v.style(ui.Style { color: .Some(p.look.colours.muted), text_align: .Some(.Right) })
+    // Which line each piece is in, and whether that's the start of one.
+    let lines: Vec<(u64, Vec<(str, ScriptKind)>)> = [(1, [])]
+    let number: u64 = 1
+    let used: f32 = 0.0
+    for x in script_pieces(script) {
+        let parts = x.text.split("\n")
+        for i in 0..parts.len() {
+            if i > 0 {
+                number += 1
+                lines.push((number, []))
+                used = 0.0
+            }
+            if parts[i].is_empty() { continue }
+            let text = if spaces { parts[i].replace(" ", "·") } else { parts[i].clone() }
+            let wide = v.measure_text(text, font)
+            if wraps && used > 0.0 && used + wide > room {
+                lines.push((0, []))
+                used = 0.0
+            }
+            used += wide
+            lines[lines.len() - 1].1.push((text, x.kind))
+        }
+    }
+    for i in 0..lines.len() {
+        v.row_ix(i, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 20.0 }, align: .Center }) { mut v =>
+            if numbers {
+                v.text_box("number", if lines[i].0 > 0 { "${lines[i].0}" } else { "" }, .Fixed { pt: 24.0 }, .Fixed { pt: 20.0 }, quiet)
+                v.spacer("gap", .Fixed { pt: 10.0 }, .Fixed { pt: 1.0 })
+            }
+            for n in 0..lines[i].1.len() {
+                let x = lines[i].1[n]
+                v.text("piece-$n", x.0, v.style(ui.Style { color: .Some(p.script_ink(x.1)), font }))
+            }
+        }
+    }
+}
+
+/// Everything scripts can use, in three lists.
+priv fn draw_reference(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let s = p.scripts
+    let l = p.look
+    v.row("find-row", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, align: .Center }) { mut v => v.field("find", l.say("Filter"), s.find, field) { move text => Msg.Scripts(.Find(text)) } }
+    v.row("kinds", ui.Box { w: .Fill, h: .Fixed { pt: TAB_HEIGHT }, align: .End }) { mut v => for i in 0..3 { tab_button(mut v, l, "kind-$i", l.say(["Variables", "Functions", "Formatting"][i]), s.kind == i, .Ghost, .Scripts(.Kind(i))) } }
+    let some = [i for i in found_in_reference(s.find) if reference_kind(fycore.script.REFERENCE[i].0) == s.kind]
+    let heads: Vec<HeadCell> = [HeadCell { name: l.say("Item"), width: width * 0.4 }, HeadCell { name: l.say("Category"), width: width * 0.22 }, HeadCell { name: l.say("Description"), width: width * 0.38 - 18.0 }]
+    let text = v.style(ui.Style { color: .Some(l.colours.text), clip_children: true })
+    let line = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(l.colours.bg, l.colours.accent, 0.13)) })
+    v.col("table", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(2.0), style: v.style(l.frame(false)) }) { mut v =>
+        draw_heads_row(p, mut v, heads) { _ => Option<Msg>.None }
+        v.scroll("reference", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            for i in some {
+                let r = fycore.script.REFERENCE[i]
+                v.row("ref-$i", ui.Box { w: .Fixed { pt: width - 18.0 }, h: .Fixed { pt: 22.0 }, align: .Center, style: line }) { mut v =>
+                    for x in [("name", r.0, heads[0].width), ("kind", l.say(r.1), heads[1].width), ("what", l.say(r.2), heads[2].width)] { v.text_box(x.0, " ${x.1}", .Fixed { pt: x.2 }, .Fixed { pt: 20.0 }, text) }
+                }
+                v.on_input { move e => match e.kind { .Down { button, clicks } if button is .Left && clicks == 2 => ui.Reply.Send(Msg.Scripts(.Use(i))), _ => .Pass } }
+            }
+        }
+    }
+}
+priv fn reference_kind(name: str) -> u64 { if name.starts_with("%") { 0 } else if name.starts_with("$") { 1 } else { 2 } }

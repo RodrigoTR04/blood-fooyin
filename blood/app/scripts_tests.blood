@@ -38,3 +38,22 @@ test "scripts can say how the sound is played" {
     assert p.sound_preset().is_empty()
     assert effect_names(fyaudio.Effects { speed: 1.5, pitch: -2.0, fixed_rate: 48000 }, true, 44100) == ["Tempo Shift (150.0%)", "Pitch Shift (-2.00 st)", "Resampler (SoX): 48000 Hz", "Equaliser"]
 }
+
+test "scripts are taken apart for their colours" {
+    let script = "$$if(%genre%,[<b>%title%</b>],\"a, b\") \\$$x ä"
+    let all = script_pieces(script)
+    assert std.text.join([x.text.clone() for x in all], "") == script
+    let kinds = [x.kind for x in all if x.kind != .Plain]
+    assert kinds == [ScriptKind.Function, .Variable, .Conditional, .Mark, .Variable, .Mark, .Conditional, .Quoted, .Function]
+    let tree = script_tree(script)
+    assert tree[0] == (0u64, "$$if") && tree[1] == (1u64, "%genre%") && tree[2] == (1u64, "[ ]") && tree[4] == (2u64, "%title%")
+    assert script_pieces("<x> 1 < 2")[0].kind == .Plain
+}
+
+test "names are offered while they're typed" {
+    let some = script_offers("%artist% - %tit")
+    assert !some.is_empty() && fycore.script.REFERENCE[some[0]].0 == "%title%"
+    assert with_offer("%artist% - %tit", some[0]) == "%artist% - %title%" && script_offers("%artist% tit").is_empty() && script_offers("%artist%tit").is_empty()
+    let f = script_offers("$$uppe")
+    assert !f.is_empty() && with_offer("$$uppe", f[0]) == "$$upper("
+}
