@@ -61,9 +61,12 @@ cp /work/fooyin fooyin
 DESTDIR="$A" python3 tools/install.py /usr > /dev/null
 rm -r "$A/usr/bin"
 mv "$A/usr/share/fooyin-blood" "$A/share/fooyin-blood"
-ln -s usr/share/applications/org.fooyin.fooyin.desktop "$A/org.fooyin.fooyin.desktop"
+version="$(sed -n 's/^const VERSION: str = "\(.*\)"/\1/p' app/command_line.blood)"
+# Real files instead of links at the top, as programs that manage AppImages take just these out.
+sed "/^\[Desktop Entry\]/a X-AppImage-Version=${version:?}" "$A/usr/share/applications/org.fooyin.fooyin.desktop" \
+    > "$A/org.fooyin.fooyin.desktop"
 cp "$A/usr/share/icons/hicolor/256x256/apps/org.fooyin.fooyin.png" "$A/org.fooyin.fooyin.png"
-ln -s org.fooyin.fooyin.png "$A/.DirIcon"
+cp "$A/org.fooyin.fooyin.png" "$A/.DirIcon"
 cp ../COPYING "$A/share/licenses/fooyin"
 
 # The loader of the C library has the player's name, so that this is what the program is called wherever it's looked up.
@@ -72,9 +75,10 @@ install -m755 tools/appimage/fooyin-projectm "$A/bin/fooyin-projectm"
 install -m755 tools/appimage/AppRun "$A/AppRun"
 
 du -sh "$A"
-version="$(sed -n 's/^const VERSION: str = "\(.*\)"/\1/p' app/command_line.blood)"
 out="/out/fooyin-blood-${version:?}-x86_64.AppImage"
-mksquashfs "$A" /work/a.squashfs -root-owned -noappend -comp zstd -Xcompression-level 19 -b 256K -quiet -no-progress
+# Without the extra attributes, which are this container's SELinux labels: unpacking fails on a system that can't set them, and
+# with it Gear Lever and others that read the name and the icon this way.
+mksquashfs "$A" /work/a.squashfs -root-owned -noappend -no-xattrs -comp zstd -Xcompression-level 19 -b 256K -quiet -no-progress
 cat /runtime-x86_64 /work/a.squashfs > "$out.new"
 chmod 755 "$out.new"
 mv "$out.new" "$out"
