@@ -1,0 +1,112 @@
+namespace fooyin
+
+priv fn converting(mut p: Player, move msg: ConvertMsg) { let _ = doing(mut p, .Convert(move msg)) }
+
+test "converting asks for the selected tracks as they're set" {
+    let p = with_songs()
+    converting(mut p, .Open)
+    converting(mut p, .Start)
+    assert p.convert_page.to_convert is .None
+    for e in p.lists[0].entries { let _ = p.selected.insert(e.id) }
+    converting(mut p, .UseFormat(5))
+    assert p.convert.choice.format == "mp3" && p.convert.choice.quality == 2.0
+    converting(mut p, .UseRate(2))
+    converting(mut p, .Amount(1.0))
+    assert p.convert.choice.kbps == 320
+    converting(mut p, .Folder("Converted"))
+    converting(mut p, .Start)
+    assert p.convert_page.to_convert is .None && p.message == "The folder has to start with / or ~/"
+    converting(mut p, .Folder("~/Converted"))
+    converting(mut p, .Pattern("%title%"))
+    converting(mut p, .Gain(1))
+    converting(mut p, .Start)
+    let .Some(r) = p.convert_page.to_convert.clone() else { assert false; return }
+    assert r.files.len() == p.lists[0].entries.len() && r.files[0].path == "~/Converted/${r.files[0].track.title}.mp3"
+    assert !r.replace && r.tags && !(r.gain is .None)
+    p.converted([.Progress { done: 1, percent: 40, name: "x" }])
+    assert p.convert_page.percent == 40
+    p.converted([.Done { made: 2, skipped: 1, failed: [("x", "why")], stopped: false }])
+    assert p.message == "Made 2 files, 1 there already, 1 with problems" && p.convert_page.total == 0
+    // Tracks that would have the same name aren't written over each other.
+    converting(mut p, .Pattern("same"))
+    converting(mut p, .Start)
+    let .Some(one) = p.convert_page.to_convert.clone() else { assert false; return }
+    assert one.files.len() == 1 && p.convert_page.failed.len() == p.lists[0].entries.len() - 1
+}
+
+test "how things were converted is remembered" {
+    let s = ConvertSettings { choice: fycore.convert.Choice { format: "opus", rate: .Constant, kbps: 96, level: 3 }, folder: "/a b/=c", pattern: "%title%", tags: false, replace: true, gain: 2 }
+    let back = read_session("convert=${s.text()}\n").convert.clone()
+    assert back.text() == s.text() && back.choice == s.choice && back.folder == "/a b/=c"
+    assert read_convert("nonsense").choice.format == "flac" && read_convert("mp3\tlossless\t9999\t99\t99\t24\t-t\t9\t\t").choice == fycore.convert.Choice { format: "mp3", rate: .Quality, kbps: 320, quality: 9.0, level: 9 }
+}
+
+test "settings from before there were more of them can still be read" {
+    let s = ConvertSettings { others: "*.jpg", verify: true, folder: "/x" }
+    assert read_convert(s.text()).others == "*.jpg" && read_convert(s.text()).verify
+    // The last part is from later still.
+    let newest = s.text()
+    let whole = newest[0..(try newest.rfind("\t")).ok() ?? 0].clone()
+    let last = (try whole.rfind("\t")).ok() ?? 0
+    let old = whole[0..last].clone()
+    let end = (try old.rfind("\t")).ok() ?? 0
+    assert read_convert(old[0..end].clone()).folder == "/x" && read_convert(old[0..end].clone()).others == ""
+}
+
+test "dither, effects and trying out are chosen" {
+    let p = with_songs()
+    p.sound.effects.mono = true
+    provide { std.sys.Clock.Fixed } {
+        p.update_convert(.Open)
+        p.update_convert(.Folder("/new"))
+        p.update_convert(.Dither(.Always))
+        p.update_convert(.ToggleSound)
+        p.update_convert(.Part(20))
+    }
+    let back = read_convert(p.convert.text())
+    assert back.choice.dither == fycore.convert.Dither.Always && back.sound
+    let _ = doing(mut p, .SelectAll)
+    provide { std.sys.Clock.Fixed } { p.update_convert(.Start) }
+    if p.convert_page.to_convert is .Some(r) {
+        assert r.part == 20 && r.choice.dither == fycore.convert.Dither.Always
+        if r.sound is .Some(x) { assert x.effects.mono } else { assert false }
+    } else { assert false }
+    // Nothing that's on means nothing to do.
+    p.sound.effects.mono = false
+    p.convert_page = ConvertPage { open: true }
+    provide { std.sys.Clock.Fixed } { p.update_convert(.Start) }
+    if p.convert_page.to_convert is .Some(r) { assert r.sound is .None && r.part == 100 } else { assert false }
+}
+
+test "what the window for converting offers does what it says" {
+    let p = with_songs()
+    let _ = doing(mut p, .SelectAll)
+    converting(mut p, .Open)
+    converting(mut p, .Tab(1))
+    assert p.convert_page.examples.len() == 3
+    converting(mut p, .Place(2))
+    assert p.convert.place() == 2
+    converting(mut p, .Place(0))
+    converting(mut p, .Start)
+    // It asks where to first.
+    assert p.convert_page.to_convert is .None && p.convert.ask
+    converting(mut p, .TogglePlays)
+    converting(mut p, .WithGain(-3.5))
+    converting(mut p, .Unclipped)
+    converting(mut p, .Gain(2))
+    converting(mut p, .ToggleShows)
+    let back = read_convert(p.convert.text())
+    assert back.ask && back.plays && back.with_gain == -3.5 && !back.unclipped && back.shows && back.report
+    converting(mut p, .Into("/new"))
+    let .Some(r) = p.convert_page.to_convert.clone() else { assert false; return }
+    assert r.plays && r.files[0].path.starts_with("/new/") && p.convert.ask && p.convert.folder.is_empty()
+    if r.gain is .Some(g) { assert g.with_gain == -3.5 && !g.prevent_clipping && g.kind == .Album } else { assert false }
+    p.converted([.Done { made: 3, skipped: 0, failed: [], stopped: false }])
+    assert p.quick.to_run == ["/new"]
+    // The last conversion can be done again from a menu, whatever the window says.
+    p.convert_page.to_convert = .None
+    p.convert = ConvertSettings {}
+    p.settle_options()
+    converting(mut p, .Again)
+    assert (if p.convert_page.to_convert is .Some(x) { x.plays } else { false }) && !p.convert.plays
+}

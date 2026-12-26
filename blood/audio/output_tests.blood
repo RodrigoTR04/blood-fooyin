@@ -1,0 +1,37 @@
+namespace fyaudio
+
+priv fn heard_at(channels: u64, speakers: u64) -> str {
+    let m = pulse_map(channels, speakers)
+    std.text.join(["${m.map[i]}" for i in 0..channels], " ")
+}
+
+test "channels go to the speakers they're for" {
+    assert heard_at(1, 0x4) == "0" && heard_at(2, 0x3) == "1 2" && heard_at(2, 0) == "1 2"
+    // 5.1 with the speakers at the back or the sides, 7.1, and four that are front, center and back.
+    assert heard_at(6, 0x3f) == "1 2 3 7 5 6" && heard_at(6, 0x60f) == "1 2 3 7 10 11" && heard_at(8, 0x63f) == "1 2 3 7 5 6 10 11" && heard_at(4, 0x107) == "1 2 3 4"
+    // One that doesn't fit isn't used.
+    assert heard_at(4, 0x3) == "1 2 5 6" && heard_at(9, 0) == "12 13 14 15 16 17 18 19 20"
+}
+
+test "music for many speakers can be opened" {
+    provide { Speaker } {
+        let Some(probe) = Output.open(48000, 2, 0, "", .Float, 150) else { return }
+        probe.close()
+        for channels in [4u64, 6, 7, 8] {
+            let Some(o) = Output.open(48000, channels, 0, "", .Float, 150) else {
+                assert false
+                return
+            }
+            o.close()
+        }
+    }
+}
+
+test "surround is mixed down to two channels" {
+    let mix = stereo_mix(6, 0x3f)
+    // The left side, the middle and the left back make up the left. The low one is left out.
+    let sum = 1.0 + 2.0 * HALF_POWER
+    let left = mix.view_of()[0..6]
+    for i in 0..6 { assert std.f64.abs(left[i] - [1.0 / sum, 0.0, HALF_POWER / sum, 0.0, HALF_POWER / sum, 0.0][i]) < 0.000001 }
+    assert stereo_mix(9, 0).len() == 18 && stereo_mix(9, 0)[0] > stereo_mix(9, 0)[2]
+}

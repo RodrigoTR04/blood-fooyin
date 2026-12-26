@@ -1,0 +1,81 @@
+namespace fooyin
+
+test "lists are as they were when they're shown again" {
+    let p = with_songs()
+    let _ = doing(mut p, .SelectAll)
+    let _ = doing(mut p, .Send(.ToNamed))
+    let id = p.lists[1].id
+    let _ = doing(mut p, .Select { at: 2, toggle: false, extend: false })
+    let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+    assert p.selected.len() == 3
+    let _ = doing(mut p, .Show(.List { id }))
+    assert p.selected.len() == 1 && p.first_selected_title() == "Ten"
+}
+
+test "pressing tracks does what's wanted" {
+    let p = with_songs()
+    p.set_option("PlaylistWidget/DoubleClickBehaviour", "6")
+    p.set_option("PlaylistWidget/MiddleClickBehaviour", "8")
+    p.settle_options()
+    let _ = doing(mut p, .PressRow { at: 0, twice: true })
+    let _ = doing(mut p, .PressRow { at: 2, twice: false })
+    assert [q.track.title.clone() for q in p.queue.items] == ["Ten", "One"] && p.playing is .None
+    p.set_option("PlaylistWidget/DoubleClickBehaviour", "5")
+    p.set_option("PlaylistWidget/MiddleClickBehaviour", "0")
+    p.settle_options()
+    let _ = doing(mut p, .PressRow { at: 1, twice: false })
+    assert p.playing is .None
+    assert doing(mut p, .PressRow { at: 1, twice: true }).starts_with("load /Two")
+}
+
+test "columns have a side for their text" {
+    let drafts = column_drafts("A 4r = %title% | B 2c = %artist% | C 3 = x | D r = y")
+    assert drafts[0].side == .Right && drafts[0].width == 4 && drafts[1].side == .Middle && drafts[2].side == .Left && drafts[3].name == "D r"
+    assert columns_text(drafts) == "A 4r = %title% | B 2c = %artist% | C 3 = x | D r 4 = y"
+    let p = with_songs()
+    let _ = doing(mut p, .Columns(.Open))
+    let _ = doing(mut p, .Columns(.Side(1)))
+    let _ = doing(mut p, .Columns(.Side(1)))
+    assert p.shown_columns()[1].side == .Right && p.shown_columns()[1].name == "Title"
+}
+
+test "lists are ordered by ready scripts and one's own" {
+    let p = with_songs()
+    let _ = doing(mut p, .SelectAll)
+    let _ = doing(mut p, .Send(.ToNamed))
+    let _ = doing(mut p, .Arrange(.By(2)))
+    assert titles(p) == "One Ten Two"
+    let _ = doing(mut p, .Arrange(.Script("$$sub(0,%track%)")))
+    let _ = doing(mut p, .Presets(.Name("Backwards")))
+    let _ = doing(mut p, .Presets(.Save(.Sort)))
+    let _ = doing(mut p, .Arrange(.By(2)))
+    let _ = doing(mut p, .Presets(.Use(0)))
+    assert p.arrange.script == "$$sub(0,%track%)" && read_preset(p.presets[0].line()) is .Some(_)
+}
+
+test "groups of playlists are renamed, taken apart and deleted" {
+    let p = with_songs()
+    for x in [("b", "Mine"), ("a", "Mine"), ("c", "Mine/Old"), ("d", "")] {
+        let id = add_list(mut p, x.0, [song(x.0, "", "1")])
+        if p.list_at(id) is .Some(at) { p.lists[at].group = x.1.clone() }
+    }
+    opening(mut p, .Group { at: 1 })
+    let _ = pressing(mut p, "Sort by name")
+    assert [l.name.clone() for l in p.lists] == ["Library", "a", "b", "c", "d"]
+    opening(mut p, .Group { at: 1 })
+    let _ = pressing(mut p, "Rename group")
+    let _ = doing(mut p, .Ask(.Type("Yours")))
+    let _ = doing(mut p, .Ask(.Done))
+    assert [l.group.clone() for l in p.lists] == ["", "Yours", "Yours", "Yours/Old", ""]
+    // One inside another keeps that.
+    let _ = doing(mut p, .Switcher(.AskGroup { name: "Yours/Old", deletes: false }))
+    let _ = doing(mut p, .Ask(.Type("New")))
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.lists[3].group == "Yours/New"
+    let _ = doing(mut p, .Switcher(.Ungroup("Yours/New")))
+    assert p.lists[3].group == "Yours"
+    let _ = doing(mut p, .Switcher(.AskGroup { name: "Yours", deletes: true }))
+    assert p.lists.len() == 5
+    let _ = doing(mut p, .Ask(.Done))
+    assert [l.name.clone() for l in p.lists] == ["Library", "d"] && p.switcher.gone.len() == 3
+}

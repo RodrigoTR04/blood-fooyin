@@ -1,0 +1,245 @@
+/// Changing the tags in music files.
+namespace fyaudio
+
+/// The files whose tags can be changed. TagLib can open more, but the C++ version leaves those alone.
+priv const WRITABLE: [str; 19] = [
+    ".mp1", ".mp2", ".mp3", ".ogg", ".oga", ".opus", ".m4a", ".m4b", ".mp4", ".wav", ".wv", ".flac", ".wma", ".asf", ".mpc", ".aiff", ".aif",
+    ".ape", ".dsf",
+]
+
+priv fn ends_with_any(path: str, endings: Vec<str>) -> bool {
+    let lower = std.text.lower(path)
+    for e in endings { if lower.ends_with(e) { return true } }
+    false
+}
+
+/// Stands for how often a track has been played, as `RATING` does for its rating.
+pub const PLAYS: str = "#PLAYS"
+
+pub fn can_write(path: str) -> bool { !fycore.playlist.is_remote(path) && !fycore.archive.is_inside(path) && ends_with_any(path, [e.clone() for e in WRITABLE] ) }
+
+/// Whether a file keeps a number and its total together, as in `3/12`.
+priv fn pairs_numbers(path: str) -> bool { ends_with_any(path, [".mp1", ".mp2", ".mp3", ".aif", ".aiff", ".wav", ".dsf", ".m4a", ".m4b", ".mp4"]) }
+
+priv fn is_mp4(path: str) -> bool { ends_with_any(path, [".m4a", ".m4b", ".mp4"]) }
+
+priv fn is_wma(path: str) -> bool { ends_with_any(path, [".wma", ".asf"]) }
+
+priv fn is_number(s: str) -> bool {
+    for i in 0..s.len() { if !std.text.is_ascii_digit(s.byte(i)) { return false } }
+    s.len() < 5
+}
+
+priv fn one(value: str) -> Vec<str> { if value.is_empty() { [] } else { [value.clone()] } }
+
+/// Adds what to do for a number that has a total. `other` is the total's other name.
+priv fn number_changes(mut out: Vec<fycore.Tag>, path: str, name: str, total_name: str, other: str, number: str, total: str) {
+    if pairs_numbers(path) {
+        let both = if total.is_empty() { number.clone() } else { "$number/$total" }
+        out.push(fycore.Tag { name: name.clone(), values: one(both) })
+        out.push(fycore.Tag { name: total_name.clone(), values: [] })
+    } else {
+        out.push(fycore.Tag { name: name.clone(), values: one(number) })
+        out.push(fycore.Tag { name: total_name.clone(), values: one(total) })
+    }
+    out.push(fycore.Tag { name: other.clone(), values: [] })
+}
+
+/// The changes that give the file of `t` the tags in `names` as they are in `t`. `RATING` stands for its rating.
+priv fn changes_for(t: fycore.Track, names: Vec<str>, style: TagStyle) -> Vec<fycore.Tag> {
+    let out: Vec<fycore.Tag> = []
+    let number = false
+    let disc = false
+    for name in names {
+        match name {
+            "TRACKNUMBER" | "TRACKTOTAL" => { number = true }
+            "DISCNUMBER" | "DISCTOTAL" => { disc = true }
+            "RATING" => {
+                let r = t.stats.rating
+                out.push(fycore.Tag { name: "FMPS_RATING", values: if r > 0.0 { [fycore.number.general(r)] } else { [] } })
+                let other = if style.scale == 5 { fycore.number.general((r * 10.0 + 0.5).floor() / 2.0) } else { "${(r * style.scale.to_f64() + 0.5).to_u64()}" }
+                out.push(fycore.Tag { name: "RATING", values: if r > 0.0 && style.scale > 0 { [other] } else { [] } })
+                if style.shared && is_wma(t.path) { out.push(fycore.Tag { name: fycore.SHARED_RATING.clone(), values: if r > 0.0 { ["${fycore.shared_value(r)}"] } else { [] } }) }
+            }
+            "#PLAYS" => {
+                let n = t.stats.play_count
+                let (goes, not) = if style.plain_plays { ("PLAYCOUNT", "FMPS_PLAYCOUNT") } else { ("FMPS_PLAYCOUNT", "PLAYCOUNT") }
+                out.push(fycore.Tag { name: goes, values: if n > 0 { ["$n"] } else { [] } })
+                out.push(fycore.Tag { name: not, values: [] })
+            }
+            _ => out.push(fycore.Tag { name: name.clone(), values: t.tag(name) })
+        }
+        if name == "ALBUMARTIST" { out.push(fycore.Tag { name: "ALBUM ARTIST", values: [] }) }
+    }
+    if number { number_changes(mut out, t.path, "TRACKNUMBER", "TRACKTOTAL", "TOTALTRACKS", t.track_number, t.track_total) }
+    if disc { number_changes(mut out, t.path, "DISCNUMBER", "DISCTOTAL", "TOTALDISCS", t.disc_number, t.disc_total) }
+    out
+}
+
+priv fn set_values(file: u64, c: fycore.Tag) needs { TagLib, std.Unsafe } fails { std.Malformed } {
+    provide { std.mem.Arena } {
+        let name = std.ffi.CStr.from_str(c.name)?
+        TagLib.clear_property(file, name, 0)
+        for value in c.values { TagLib.add_property(file, name, std.ffi.CStr.from_str(value)?) }
+    }
+}
+
+/// Changes only the tags in `names` in the file of `t`, to what they are in `t`. `RATING` stands for its rating. Gives
+/// what went wrong, or nothing if the file has the new tags now.
+pub fn write_tags(t: fycore.Track, names: Vec<str>, style: TagStyle) -> str needs { TagLib, std.Unsafe, std.sys.Fs } {
+    if style.opus == .Tags || !fycore.is_opus(t.path) || !(names.contains("R128_TRACK_GAIN") || names.contains("R128_ALBUM_GAIN")) { return write_only_tags(t, names, style) }
+    let .Some(header) = opus_header(t.path) else { return write_only_tags(t, names, style) }
+    // The album's gain can be one the file has already.
+    let whole = t.clone()
+    let now = read_tags(t.path)
+    for name in ["R128_TRACK_GAIN", "R128_ALBUM_GAIN"] { if !names.contains(name) { whole.set_tag(name, now.extra_tag(name)) } }
+    let .Some(moved) = move_opus_gain(whole, header, style.opus) else { return write_only_tags(t, names, style) }
+    let all = names.clone()
+    for name in ["R128_TRACK_GAIN", "R128_ALBUM_GAIN"] { if !all.contains(name) { all.push(name.clone()) } }
+    let wrong = write_only_tags(moved.0, all, style)
+    if !wrong.is_empty() || set_opus_header(t.path, moved.1) { return wrong }
+    // Half of it would make the file too loud or too quiet.
+    let _ = write_only_tags(whole, all, style)
+    "the gain can't be put in its header"
+}
+
+priv fn write_only_tags(t: fycore.Track, names: Vec<str>, style: TagStyle) -> str needs { TagLib, std.Unsafe, std.sys.Fs } {
+    if !can_write(t.path) { return "tags of this kind of file can't be changed" }
+    let numbers = names.contains("TRACKNUMBER") || names.contains("TRACKTOTAL")
+    let discs = names.contains("DISCNUMBER") || names.contains("DISCTOTAL")
+    if pairs_numbers(t.path) {
+        if (numbers && t.track_number.is_empty() && !t.track_total.is_empty()) || (discs && t.disc_number.is_empty() && !t.disc_total.is_empty()) {
+            return "this kind of file can't have a total without a number"
+        }
+    }
+    if is_mp4(t.path) {
+        if (numbers && !(is_number(t.track_number) && is_number(t.track_total))) || (discs && !(is_number(t.disc_number) && is_number(t.disc_total))) {
+            return "track and disc numbers in MP4 files have to be plain numbers"
+        }
+    }
+    let changes = changes_for(t, names, style)
+    for c in changes {
+        // C strings can't have these, so checking first keeps the file from being changed halfway.
+        for value in c.values { if value.contains("\0") { return "the text has characters that can't be saved" } }
+    }
+    let before = read_all(t.path)
+    let keep_newer = style.older && has_newer_frames(t.path)
+    let problem = save_changes(t.path, changes, style, keep_newer)
+    if !problem.is_empty() { return problem }
+    // Saving can copy a value between the kinds of tag in an MP3 file, so that it's there twice. Another go puts right
+    // whatever isn't as it should be.
+    let kept = [b.clone() for b in before if !has(changes, b.name)]
+    let wrong = put_right(t.path, changes, kept, style)
+    let plays = names.contains(PLAYS)
+    if names.contains("RATING") || (plays && style.popm_plays) { set_popm(t.path, if names.contains("RATING") { .Some(t.stats.rating) } else { .None }, if plays && style.popm_plays { .Some(t.stats.play_count) } else { .None }, style) }
+    wrong
+}
+
+/// Puts right any tags that a save has moved. Gives what's still wrong after that.
+priv fn put_right(path: str, changes: Vec<fycore.Tag>, kept: Vec<fycore.Tag>, style: TagStyle) -> str needs { TagLib, std.Unsafe, std.sys.Fs } {
+    let wrong = differences(path, changes, kept)
+    if wrong.is_empty() { return "" }
+    let now: Map<str, Vec<str>> = Map.new()
+    for n in read_all(path) { now.insert(n.name.clone(), n.values.clone()) }
+    // Each save moves the first value of a tag to the end in a WMA file, so the last one goes in first.
+    let again = [fycore.Tag { name: w.name.clone(), values: if now.lookup(w.name) == .Some(moved(w.values, 1)) { moved(w.values, w.values.len() - 1) } else { w.values.clone() } } for w in wrong]
+    // Whatever is missing may be something the older kind of tag can't hold.
+    let _ = save_changes(path, again, style, true)
+    let left = differences(path, changes, kept)
+    if left.is_empty() { "" } else { "its ${left[0].name} didn't come out right" }
+}
+
+/// `values` starting from the one at `from`, with those before it at the end.
+priv fn moved(values: Vec<str>, from: u64) -> Vec<str> { [values[(i + from) % values.len()].clone() for i in 0..values.len()] }
+
+priv fn open_file(path: str) -> u64 needs { TagLib, std.Unsafe } {
+    provide { std.mem.Arena } {
+        try { TagLib.open(std.ffi.CStr.from_str(path)?) } catch { std.Malformed { .. } => 0 }
+    }
+}
+
+priv fn read_all(path: str) -> Vec<fycore.Tag> needs { TagLib, std.Unsafe, std.sys.Fs } {
+    let file = open_file(path)
+    if file == 0 { return [] }
+    let out = if TagLib.is_valid(file) == 0 { [] } else { all_tags(file) }
+    if TagLib.is_valid(file) != 0 && asf_object(file) != 0 { for t in together(asf_tags(path)) { if !has(out, t.name) { out.push(t.clone()) } } }
+    TagLib.free(file)
+    out
+}
+
+/// The tags in a file that aren't as `changes` and `kept` say.
+priv fn differences(path: str, changes: Vec<fycore.Tag>, kept: Vec<fycore.Tag>) -> Vec<fycore.Tag> needs { TagLib, std.Unsafe, std.sys.Fs } {
+    let now: Map<str, Vec<str>> = Map.new()
+    for t in read_all(path) { now.insert(t.name.clone(), t.values.clone()) }
+    let out: Vec<fycore.Tag> = []
+    for t in changes { if (now.lookup(t.name) ?? []) != t.values { out.push(t.clone()) } }
+    for t in kept { if (now.lookup(t.name) ?? []) != t.values { out.push(t.clone()) } }
+    out
+}
+
+/// Makes `changes` to a file. Gives what's wrong if it's been left as it was.
+priv fn save_changes(path: str, changes: Vec<fycore.Tag>, style: TagStyle, keep_newer: bool) -> str needs { TagLib, std.Unsafe, std.sys.Fs } {
+    let file = open_file(path)
+    if file == 0 { return "the file can't be opened" }
+    if style.ape && TagLib.is_valid(file) != 0 && is_untagged(file) {
+        TagLib.free(file)
+        return add_ape(path, changes, style.short)
+    }
+    // One that only has an APE tag doesn't get another kind as well.
+    let (ape, id3) = if TagLib.is_valid(file) == 0 { (false, false) } else { ape_and_id3(file) }
+    if ape && !id3 {
+        TagLib.free(file)
+        return change_ape(path, changes)
+    }
+    let problem = if TagLib.is_valid(file) == 0 { "the file can't be opened" } else { change_open(file, path, changes) }
+    if problem.is_empty() && !save_open(file, style, keep_newer) { problem = "the file can't be written" }
+    TagLib.free(file)
+    // Other players may look at that one first.
+    if problem.is_empty() && ape { return change_ape(path, changes) }
+    problem
+}
+
+priv fn has(changes: Vec<fycore.Tag>, name: str) -> bool {
+    for c in changes { if c.name == name { return true } }
+    false
+}
+
+priv fn all_tags(file: u64) -> Vec<fycore.Tag> needs { TagLib, std.Unsafe } {
+    let out: Vec<fycore.Tag> = []
+    for name in take_strings(TagLib.property_names(file)) { out.push(fycore.Tag { name: name.clone(), values: named_values(file, name) }) }
+    out
+}
+
+priv fn named_values(file: u64, name: str) -> Vec<str> needs { TagLib, std.Unsafe } {
+    provide { std.mem.Arena } {
+        try { values(file, std.ffi.CStr.from_str(name)?) } catch { std.Malformed { .. } => [] }
+    }
+}
+
+/// Changes the tags of an open file without saving it, and says why it shouldn't be saved if something is wrong: either
+/// the file can't hold a change, or another tag would change along with it.
+priv fn change_open(file: u64, path: str, changes: Vec<fycore.Tag>) -> str needs { TagLib, std.Unsafe, std.sys.Fs } {
+    let before = all_tags(file)
+    let wma = asf_object(file)
+    let own = if wma == 0 { [] } else { asf_tags(path) }
+    // What went where TagLib doesn't look.
+    let apart: Vec<str> = []
+    try {
+        for c in changes { set_values(file, c)? }
+        if wma != 0 {
+            for c in changes {
+                if !can_be_asf(c.name) { continue }
+                // If it took something else than this, that's found below.
+                let taken = c.values.is_empty() || !named_values(file, c.name).is_empty()
+                // One of the same name that TagLib doesn't know would show again once its own is gone.
+                set_asf(wma, own, c.name, if taken { [] } else { c.values.clone() })?
+                if !taken { apart.push(c.name.clone()) }
+            }
+        }
+        // TagLib can repeat a value that's in the file twice when it rebuilds the tag.
+        for b in before { if !has(changes, b.name) && named_values(file, b.name) != b.values { set_values(file, b)? } }
+    } catch { std.Malformed { .. } => return "the text has characters that can't be saved" }
+    for c in changes { if !apart.contains(c.name) && named_values(file, c.name) != c.values { return "this kind of file can't have that as its ${c.name}" } }
+    for b in before { if !has(changes, b.name) && named_values(file, b.name) != b.values { return "its ${b.name} would have changed too" } }
+    ""
+}

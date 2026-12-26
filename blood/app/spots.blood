@@ -1,0 +1,31 @@
+/// Going back to where a list was, and what pressing a row twice or with the middle button does.
+namespace fooyin
+
+/// How far a list was scrolled, and what was selected in it.
+pub struct Spot {
+    pub offset: i64 = 0
+    pub selected: Set<u64> = Set.new()
+    pub cursor: Option<u64> = .None
+}
+
+priv fn tab_key(tab: Tab) -> str { match tab { .List { id } => "$id", .Queue => "queue", .Radio => "radio", _ => "" } }
+
+/// Notes where the list that's shown is, before another one is.
+fn Player.leave_spot(mut p: Player) {
+    let key = tab_key(p.tab)
+    if !key.is_empty() { p.spots.insert(key, Spot { offset: p.view.offset(), selected: p.selected.clone(), cursor: p.cursor }) }
+}
+
+/// Goes back to where the list that's shown now was, if it was shown before.
+fn Player.find_spot(mut p: Player) {
+    let .Some(s) = p.spots.lookup(tab_key(p.tab)) else { return }
+    for row in p.shown { let id = p.row_id(row); if s.selected.contains(id) { let _ = p.selected.insert(id) } }
+    p.cursor = s.cursor
+    let _ = p.view.scroll_to(s.offset)
+}
+
+/// Orders that lists can be put in, mostly the C++ version's.
+pub const READY_ORDERS: [(str, str); 6] = [
+    ("Album", "%album% - $$num(%disc%,2) - $$num(%track%,2)"), ("Artist", "%artist% - %date% - $$num(%disc%,2) - $$num(%track%,2)"), ("Title", "%title%")
+    ("Track number", "$$num(%disc%,2) - $$num(%track%,2)"), ("Date", "%date% - %album% - $$num(%disc%,2) - $$num(%track%,2)"), ("When it was added", "%addedtime%")
+]

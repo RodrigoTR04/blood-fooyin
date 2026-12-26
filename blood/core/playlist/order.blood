@@ -1,0 +1,244 @@
+/// Decides what plays before and after a track.
+namespace fycore.playlist
+
+/// How playback goes through a playlist. With nothing set, it plays from top to bottom once.
+@derive(Copy, Eq)
+pub struct Mode {
+    pub repeat_playlist: bool = false
+    pub repeat_album: bool = false
+    pub repeat_track: bool = false
+    pub shuffle_albums: bool = false
+    pub shuffle_tracks: bool = false
+    /// Picks any track each time, so tracks can come up again before others have played.
+    pub random: bool = false
+}
+
+/// A small random number generator (SplitMix64), which tests can seed.
+@derive(Copy)
+pub struct Random { pub state: u64 }
+
+pub fn Random.next(mut r: Random) -> u64 {
+    r.state = r.state.wrapping_add(0x9e37_79b9_7f4a_7c15)
+    let z = r.state
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9)
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb)
+    z ^ (z >> 31)
+}
+
+/// A number below `limit`, or 0 if `limit` is 0.
+pub fn Random.below(mut r: Random, limit: u64) -> u64 { if limit == 0 { 0 } else { r.next() % limit } }
+
+/// Orders made for shuffling, as indexes into the playlist. They're kept so going back returns to what was played.
+pub struct Order {
+    priv shuffled: Vec<u64> = []
+    /// Each album's tracks in order, with the albums shuffled.
+    priv shuffled_albums: Vec<Vec<u64>> = []
+    /// What an album is, if it's not as usual.
+    pub grouping: Option<Grouping> = .None
+}
+
+/// Scripts for what an album is, and the order of its tracks.
+pub struct Grouping {
+    pub group: fycore.script.Script
+    pub sort: fycore.script.Script
+}
+
+priv fn position_in(items: Vec<u64>, wanted: u64) -> Option<u64> {
+    for i in 0..items.len() { if items[i] == wanted { return .Some(i) } }
+    .None
+}
+
+priv fn album_of(albums: Vec<Vec<u64>>, track: u64) -> Option<u64> {
+    for i in 0..albums.len() { if !(position_in(albums[i], track) is .None) { return .Some(i) } }
+    .None
+}
+
+priv fn album_key(t: fycore.Track) -> str { "${t.album_artist()}\u{1}${t.date}\u{1}${t.album}" }
+
+priv fn in_album_order(a: fycore.Track, b: fycore.Track) -> Ordering {
+    let disc = fycore.leading_number(a.disc_number).cmp(fycore.leading_number(b.disc_number))
+    if !(disc is .Equal) { return disc }
+    let number = fycore.leading_number(a.track_number).cmp(fycore.leading_number(b.track_number))
+    if !(number is .Equal) { return number }
+    std.text.cmp(a.display_title(), b.display_title())
+}
+
+/// The same by scripts.
+priv fn grouped(entries: Vec<Entry>, by: Grouping) -> Vec<Vec<u64>> {
+    let cx = fycore.script.Context {}
+    let groups: Vec<Vec<u64>> = []
+    let known: Map<str, u64> = Map.new()
+    for i in 0..entries.len() {
+        let key = by.group.evaluate_with(entries[i].track, cx, 0)
+        if known.lookup(key) is .Some(at) { groups[at].push(i) } else {
+            known.insert(key, groups.len())
+            groups.push([i])
+        }
+    }
+    for g in mut groups {
+        let tracks = [entries[i].track.clone() for i in g]
+        g = [g[at] for at in fycore.script.sorted(by.sort, tracks, false, cx)]
+    }
+    groups
+}
+
+/// Groups tracks by album, in the order the albums first appear.
+pub fn albums_of(tracks: Vec<Entry>, by: Option<Grouping> = .None) -> Vec<Vec<u64>> {
+    if by is .Some(scripts) { return grouped(tracks, scripts) }
+    let albums: Vec<Vec<u64>> = []
+    let known: Map<str, u64> = Map.new()
+    for i in 0..tracks.len() {
+        let key = album_key(tracks[i].track)
+        if known.lookup(key) is .Some(at) {
+            albums[at].push(i)
+        } else {
+            known.insert(key, albums.len())
+            albums.push([i])
+        }
+    }
+    for album in mut albums { album.sort_by { a, b => in_album_order(tracks[a].track, tracks[b].track) } }
+    albums
+}
+
+/// The tracks of the album that the one at `row` is on, in the album's order.
+pub fn album_with(tracks: Vec<Entry>, row: u64, by: Option<Grouping> = .None) -> Vec<u64> {
+    for album in albums_of(tracks, by) { if !(position_in(album, row) is .None) { return album.clone() } }
+    [row]
+}
+
+/// Moves `from` to the front, keeping the rest in order.
+priv fn bring_to_front<T>(mut items: Vec<T>, from: u64) {
+    let i = from
+    while i > 0 {
+        items.swap(i, i - 1)
+        i -= 1
+    }
+}
+
+priv fn shuffle<T>(mut items: Vec<T>, mut random: Random) {
+    let left = items.len()
+    while left > 1 {
+        let pick = random.below(left)
+        left -= 1
+        items.swap(left, pick)
+    }
+}
+
+/// Forgets the shuffled orders, which the next shuffled track makes again.
+pub fn Order.reset(mut o: Order) {
+    o.shuffled = []
+    o.shuffled_albums = []
+}
+
+/// Makes the orders `mode` needs, starting from `current`.
+priv fn prepare(mut o: Order, tracks: Vec<Entry>, current: Option<u64>, mode: Mode, mut random: Random) {
+    if mode.shuffle_tracks && o.shuffled.is_empty() {
+        for i in 0..tracks.len() { o.shuffled.push(i) }
+        shuffle(mut o.shuffled, mut random)
+        if current is .Some(track) { if position_in(o.shuffled, track) is .Some(at) { bring_to_front(mut o.shuffled, at) } }
+    } else if mode.shuffle_albums && o.shuffled_albums.is_empty() {
+        o.shuffled_albums = albums_of(tracks, o.grouping)
+        shuffle(mut o.shuffled_albums, mut random)
+        if current is .Some(track) {
+            if album_of(o.shuffled_albums, track) is .Some(at) { bring_to_front(mut o.shuffled_albums, at) }
+        }
+    }
+}
+
+/// `at` moved one step, going round to the other end if `wrap` is set.
+priv fn step(at: u64, count: u64, forward: bool, wrap: bool) -> Option<u64> {
+    if forward {
+        if at + 1 < count { return .Some(at + 1) }
+        return if wrap && count > 0 { .Some(0) } else { .None }
+    }
+    if at > 0 { return .Some(at - 1) }
+    if wrap && count > 0 { .Some(count - 1) } else { .None }
+}
+
+priv fn step_albums(albums: Vec<Vec<u64>>, current: u64, forward: bool, mode: Mode) -> Option<u64> {
+    let album = album_of(albums, current)?
+    let at = position_in(albums[album], current)?
+    if step(at, albums[album].len(), forward, mode.repeat_album) is .Some(next) { return .Some(albums[album][next]) }
+    let other = step(album, albums.len(), forward, mode.repeat_playlist)?
+    .Some(albums[other][if forward { 0 } else { albums[other].len() - 1 }])
+}
+
+/// The track a playlist starts with, or ends with if `forward` is false.
+priv fn first(o: Order, count: u64, forward: bool, mode: Mode, mut random: Random) -> u64 {
+    if mode.random { return random.below(count) }
+    if mode.shuffle_tracks { return o.shuffled[if forward { 0 } else { count - 1 }] }
+    if mode.shuffle_albums {
+        let album: u64 = if forward { 0 } else { o.shuffled_albums.len() - 1 }
+        return o.shuffled_albums[album][if forward { 0 } else { o.shuffled_albums[album].len() - 1 }]
+    }
+    if forward { 0 } else { count - 1 }
+}
+
+/// The index of what plays after `current`, or before it if `forward` is false. `.None` means playback stops. Tracks that
+/// aren't to be played by themselves are passed over, except for the entries in `chosen`.
+pub fn Order.next(
+    mut o: Order,
+    tracks: Vec<Entry>,
+    current: Option<u64>,
+    forward: bool,
+    mode: Mode,
+    mut random: Random,
+    chosen: Set<u64> = Set.new(),
+) -> Option<u64> {
+    let shuffled = mode.shuffle_tracks || mode.shuffle_albums || mode.random
+    let at = o.step_on(tracks, current, forward, mode, mut random)?
+    if !tracks[at].track.stats.is_skipped(shuffled) || chosen.contains(tracks[at].id) || mode.repeat_track { return .Some(at) }
+    let left = [i for i in 0..tracks.len() if !tracks[i].track.stats.is_skipped(shuffled) || chosen.contains(tracks[i].id)]
+    if left.is_empty() { return .None }
+    // Any of them comes after a random one.
+    if mode.random || (mode.repeat_album && mode.shuffle_tracks) {
+        let there: Set<u64> = Set.new()
+        for i in left { let _ = there.insert(i) }
+        for _ in 0..200 {
+            at = o.step_on(tracks, current, forward, mode, mut random)?
+            if there.contains(at) { return .Some(at) }
+        }
+        return if mode.random { .Some(left[random.below(left.len())]) } else { .None }
+    }
+    for _ in 0..tracks.len() {
+        at = o.step_on(tracks, .Some(at), forward, mode, mut random)?
+        if !tracks[at].track.stats.is_skipped(shuffled) || chosen.contains(tracks[at].id) { return .Some(at) }
+    }
+    .None
+}
+
+/// The same without passing over any.
+priv fn Order.step_on(
+    mut o: Order,
+    tracks: Vec<Entry>,
+    current: Option<u64>,
+    forward: bool,
+    mode: Mode,
+    mut random: Random,
+) -> Option<u64> {
+    let count = tracks.len()
+    if count == 0 { return .None }
+    prepare(mut o, tracks, current, mode, mut random)
+    let .Some(at) = current else { return .Some(first(o, count, forward, mode, mut random)) }
+    if at >= count { return .Some(first(o, count, forward, mode, mut random)) }
+
+    if mode.repeat_track { return .Some(at) }
+    if mode.repeat_album && (mode.shuffle_tracks || mode.random) {
+        let albums = albums_of(tracks, o.grouping)
+        let album = album_of(albums, at)?
+        return .Some(albums[album][random.below(albums[album].len())])
+    }
+    if mode.shuffle_tracks {
+        let next = step(position_in(o.shuffled, at)?, count, forward, mode.repeat_playlist)?
+        return .Some(o.shuffled[next])
+    }
+    if mode.shuffle_albums { return step_albums(o.shuffled_albums, at, forward, mode) }
+    if mode.random { return .Some(random.below(count)) }
+    if mode.repeat_album && !mode.repeat_playlist {
+        let albums = albums_of(tracks, o.grouping)
+        let album = album_of(albums, at)?
+        let next = step(position_in(albums[album], at)?, albums[album].len(), forward, true)?
+        return .Some(albums[album][next])
+    }
+    step(at, count, forward, mode.repeat_playlist)
+}

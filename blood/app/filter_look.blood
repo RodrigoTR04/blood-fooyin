@@ -1,0 +1,121 @@
+/// How a filter looks: the settings of its part, ready to use.
+namespace fooyin
+
+/// The space around something, from the left on clockwise.
+@derive(Copy, Eq)
+pub struct Around {
+    pub left: f32 = 0.0
+    pub top: f32 = 0.0
+    pub right: f32 = 0.0
+    pub bottom: f32 = 0.0
+}
+
+@derive(Copy, Eq)
+pub struct FilterLook {
+    /// A list, a grid of covers or a flow of them, by the C++ version's numbers.
+    pub shows: i64 = 0
+    pub captions: i64 = 1
+    pub on_hover: bool = false
+    pub summary: bool = true
+    pub header: bool = true
+    pub scrollbar: bool = true
+    pub striped: bool = false
+    pub row_high: f32 = 0.0
+    /// From the playlist that's shown, and not the library.
+    pub of_list: bool = false
+    pub cover: fyaudio.Cover = .Front
+    /// Pictures from inside files, or those next to them, or as everywhere else.
+    pub source: i64 = -1
+    pub scaling: i64 = 0
+    pub width: f32 = 130.0
+    pub height: f32 = 130.0
+    pub fits: bool = true
+    pub radius: f32 = 0.0
+    pub gap: f32 = -1.0
+    pub line_gap: f32 = 10.0
+    pub margins: Around = Around {}
+    pub grid: Around = Around {}
+    pub hover_label: bool = true
+    pub chosen_label: bool = true
+    pub hover_frame: f32 = 0.0
+    pub chosen_frame: f32 = 0.0
+    pub expands: bool = false
+    /// Below the row, above it, or whatever fits.
+    pub place: i64 = 0
+}
+
+/// Reads settings of one part, or those for all.
+@derive(Copy)
+pub struct Reading { at: Option<u64> }
+pub fn reading(at: Option<u64>) -> Reading { Reading { at } }
+pub fn Reading.text(r: Reading, p: Player, key: str) -> str { if r.at is .Some(n) { p.opt_of(n, key) } else { p.shared(key) } }
+pub fn Reading.on(r: Reading, p: Player, key: str) -> bool { r.text(p, key) == "true" }
+pub fn Reading.number(r: Reading, p: Player, key: str) -> i64 { as_number(p, key, r.text(p, key)) }
+pub fn Reading.size(r: Reading, p: Player, key: str) -> f32 { r.number(p, key).to_f32() }
+pub fn Reading.around(r: Reading, p: Player, key: str) -> Around { Around { left: r.size(p, "$key/Left"), top: r.size(p, "$key/Top"), right: r.size(p, "$key/Right"), bottom: r.size(p, "$key/Bottom") } }
+
+/// What a filter's own settings are, or those for all if it isn't a part of a layout.
+pub fn Player.filter_look(p: Player, at: Option<u64>) -> FilterLook {
+    let r = reading(at)
+    let width = r.size(p, "Filters/IconWidth")
+    FilterLook {
+        shows: r.number(p, "Filters/Display")
+        captions: r.number(p, "Filters/Captions")
+        on_hover: r.on(p, "Filters/OverlayCaptionsOnInteraction")
+        summary: r.on(p, "Filters/ShowSummary")
+        header: r.on(p, "Filters/ShowHeader")
+        scrollbar: r.on(p, "Filters/ShowScrollbar")
+        striped: r.on(p, "Filters/AlternatingRows")
+        row_high: r.size(p, "Filters/RowHeight")
+        of_list: r.number(p, "Filters/Source") == 1
+        cover: match r.number(p, "Filters/Artwork") { 1 => .Back, 2 => .Artist, _ => .Front }
+        source: fycore.number.to_int(r.text(p, "Filters/CoverSource")) ?? -1
+        scaling: r.number(p, "Filters/ArtworkScaling")
+        width
+        height: r.size(p, "Filters/IconHeight")
+        fits: r.on(p, "Filters/AutoFitArtwork")
+        radius: r.size(p, "Filters/ArtworkCornerRadius")
+        gap: r.size(p, "Filters/IconHorizontalGap")
+        line_gap: r.size(p, "Filters/IconVerticalGap")
+        margins: if r.on(p, "Filters/OverrideArtworkMargins") { r.around(p, "Filters/ArtworkMargins") } else { Around { left: 4.0, top: 4.0, right: 4.0, bottom: 4.0 } }
+        grid: if r.on(p, "Filters/OverrideGridMargins") { r.around(p, "Filters/GridMargins") } else { Around {} }
+        hover_label: r.on(p, "Filters/HighlightHoveredCaptions")
+        chosen_label: r.on(p, "Filters/HighlightSelectedCaptions")
+        hover_frame: if r.on(p, "Filters/ArtworkHoverFrame/Enabled") { r.size(p, "Filters/ArtworkHoverFrame/Width") } else { 0.0 }
+        chosen_frame: if r.on(p, "Filters/ArtworkSelectionFrame/Enabled") { r.size(p, "Filters/ArtworkSelectionFrame/Width") } else { 0.0 }
+        expands: r.on(p, "Filters/ExpandGroups")
+        place: r.number(p, "Filters/ExpansionPosition")
+    }
+}
+
+/// How the flow looks, by the settings.
+pub fn Player.flow_style(p: Player, at: Option<u64>) -> FlowStyle {
+    let r = reading(at)
+    let k = "Filters/CoverFlow"
+    FlowStyle {
+        style: r.number(p, "$k/Style").to_u64()
+        fits: r.on(p, "$k/AutoFitArtwork")
+        size: r.number(p, "Filters/IconWidth")
+        tilt: r.number(p, "$k/SideArtworkTilt")
+        centre: r.number(p, "$k/CentreSpacing")
+        side: r.number(p, "$k/SideSpacing")
+        each: r.number(p, "$k/ItemsPerSide")
+        shrinks: r.number(p, "$k/SizeProgression")
+        least: r.number(p, "$k/MinimumArtworkSize")
+        depth: r.number(p, "$k/Perspective")
+        fades: r.number(p, "$k/BackgroundBlending")
+        reflects: r.on(p, "$k/ShowReflection")
+        reflection: r.number(p, "$k/ReflectionHeight")
+        strength: r.number(p, "$k/ReflectionOpacity")
+        gap: r.number(p, "$k/ReflectionGap")
+        labels: r.on(p, "$k/ShowLabels")
+        above: r.on(p, "$k/LabelsAboveArtwork")
+        over: r.on(p, "$k/LabelsOnArtwork")
+        on_mirror: r.on(p, "$k/OverlayLabelsOnReflections")
+        label_gap: r.number(p, "$k/LabelSpacing")
+        glides: r.on(p, "$k/AnimateScrolling")
+        ms: r.number(p, "$k/AnimationDuration")
+        wheel: r.number(p, "$k/ScrollSensitivity")
+        frame: r.number(p, "$k/FrameWidth")
+    }
+}

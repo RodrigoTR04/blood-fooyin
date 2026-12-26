@@ -1,0 +1,140 @@
+namespace fyaudio
+
+priv fn push_low(mut out: Vec<u8>, n: u64, count: u64) { for i in 0..count { out.push((n >> (i.to_u32() * 8) & 0xff).to_u8()) } }
+
+priv fn push_wide(mut out: Vec<u8>, text: str) {
+    for i in 0..text.len() { push_low(mut out, text.byte(i).to_u64(), 2) }
+    push_low(mut out, 0, 2)
+}
+
+/// One part of a header.
+priv fn asf_part(id: [u8; 16], body: Vec<u8>) -> Vec<u8> {
+    let out: Vec<u8> = [id[i] for i in 0..16]
+    push_low(mut out, 24 + body.len(), 8)
+    for b in body { out.push(b) }
+    out
+}
+
+/// Text attributes, as the usual part of a header has them.
+priv fn asf_texts(all: Vec<(str, str)>) -> Vec<u8> {
+    let body: Vec<u8> = []
+    push_low(mut body, all.len(), 2)
+    for a in all {
+        push_low(mut body, a.0.len() * 2 + 2, 2)
+        push_wide(mut body, a.0)
+        push_low(mut body, 0, 2)
+        push_low(mut body, a.1.len() * 2 + 2, 2)
+        push_wide(mut body, a.1)
+    }
+    asf_part(ASF_CONTENT, body)
+}
+
+/// The start of a WMA file of version 2, in stereo at 44100 Hz. There's no sound after it.
+priv fn small_wma(tags: Vec<(str, str)>) -> Vec<u8> {
+    let stream: Vec<u8> = [0 for _ in 0..54]
+    push_low(mut stream, 0x161, 2)
+    push_low(mut stream, 2, 2)
+    push_low(mut stream, 44_100, 4)
+    push_low(mut stream, 16_000, 4)
+    push_low(mut stream, 1, 2)
+    push_low(mut stream, 16, 2)
+    push_low(mut stream, 0, 2)
+    let body: Vec<u8> = []
+    push_low(mut body, 3, 4)
+    push_low(mut body, 0x201, 2)
+    for part in [
+        asf_part([0xa1, 0xdc, 0xab, 0x8c, 0x47, 0xa9, 0xcf, 0x11, 0x8e, 0xe4, 0x00, 0xc0, 0x0c, 0x20, 0x53, 0x65], [0 for _ in 0..80])
+        asf_part([0x91, 0x07, 0xdc, 0xb7, 0xb7, 0xa9, 0xcf, 0x11, 0x8e, 0xe6, 0x00, 0xc0, 0x0c, 0x20, 0x53, 0x65], stream)
+        asf_texts(tags)
+    ] { for b in part { body.push(b) } }
+    asf_part(ASF_HEADER, body)
+}
+
+test "tags of their own, ratings and plays go in WMA files" {
+    provide { std.sys.Host, TagLib, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = std.path.join(dir.path(), "a.wma")
+        std.sys.Fs.write(path, small_wma([("WMFSDKVersion", "11"), ("WM/Mood", "Calm"), ("myTag", "hey"), ("WM/Provider", "x"), ("FMPS/Rating", "0.6"), ("FMPS/Playcount", "7")]))?
+        let t = read_tags(path)
+        assert t.codec_profile == "V2" && t.encoding == "Lossy" && t.sample_rate == 44100
+        assert t.extra_tag("MYTAG") == ["hey"] && t.extra_tag("MOOD") == ["Calm"] && t.extra.len() == 4
+        assert fycore.rating_in_tags(t, fycore.RatingRead {}) == 0.6 && fycore.plays_in_tags(t) == 7
+
+        t.title = "Söng"
+        t.performers = ["One", "Two 🎵", "Three"]
+        t.track_number = "3"
+        t.track_total = "12"
+        t.set_tag("MYTAG", [])
+        t.set_tag("OTHER", ["a", "b", "c"])
+        t.stats.rating = 0.8
+        t.stats.play_count = 9
+        assert write_tags(t, ["TITLE", "PERFORMER", "TRACKNUMBER", "MYTAG", "OTHER", "RATING", PLAYS], TagStyle { scale: 5 }) == ""
+        let back = read_tags(path)
+        assert back.title == "Söng" && back.performers == ["One", "Two 🎵", "Three"] && back.track_number == "3" && back.track_total == "12"
+        assert back.extra_tag("MYTAG").is_empty() && back.extra_tag("OTHER") == ["a", "b", "c"] && back.extra_tag("MOOD") == ["Calm"]
+        assert back.extra_tag("FMPS_RATING") == ["0.8"] && back.extra_tag("RATING") == ["4"] && back.extra_tag(fycore.SHARED_RATING) == ["75"] && fycore.plays_in_tags(back) == 9
+
+        // Another save leaves all of that as it was, in its order.
+        back.album = "New"
+        assert write_tags(back, ["ALBUM"], TagStyle {}) == ""
+        let again = read_tags(path)
+        assert again.album == "New" && again.performers == back.performers && again.extra_tag("OTHER") == ["a", "b", "c"] && again.extra_tag("RATING") == ["4"]
+        again.stats.rating = 0.0
+        again.stats.play_count = 0
+        assert write_tags(again, ["RATING", PLAYS], TagStyle {}) == ""
+        let none = read_tags(path)
+        assert fycore.rating_in_tags(none, fycore.RatingRead {}) == 0.0 && fycore.plays_in_tags(none) == 0 && none.extra_tag(fycore.SHARED_RATING).is_empty() && none.title == "Söng"
+
+        // Several artists can't be told apart in there, so the file stays as it was.
+        let whole = std.sys.Fs.read(path)?
+        none.artists = ["One", "Two"]
+        assert write_tags(none, ["ARTIST"], TagStyle {}).contains("can't have that") && std.sys.Fs.read(path)? == whole
+
+        // Those with a slash are for names that everybody knows.
+        let bytes = std.sys.Fs.read(path)?
+        none.set_tag("WM/THING", ["x"])
+        assert write_tags(none, ["WM/THING"], TagStyle {}).contains("can't have that") && std.sys.Fs.read(path)? == bytes
+    }
+}
+
+test "Windows's ratings count if there's no other" {
+    provide { std.sys.Host, TagLib, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = std.path.join(dir.path(), "a.wma")
+        std.sys.Fs.write(path, small_wma([]))?
+        let t = read_tags(path)
+        t.stats.rating = 0.6
+        assert write_tags(t, ["RATING"], TagStyle {}) == ""
+        let both = read_tags(path)
+        both.set_tag("FMPS_RATING", [])
+        assert write_tags(both, ["FMPS_RATING"], TagStyle {}) == ""
+        let one = read_tags(path)
+        assert one.extra_tag("FMPS_RATING").is_empty() && fycore.rating_in_tags(one, fycore.RatingRead {}) == 0.6 && fycore.rating_in_tags(one, fycore.RatingRead { shared: false }) == 0.0
+        one.stats.rating = 1.0
+        assert write_tags(one, ["RATING"], TagStyle { shared: false }) == ""
+        assert read_tags(path).extra_tag(fycore.SHARED_RATING) == ["50"]
+    }
+}
+
+test "damaged WMA headers don't matter" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = std.path.join(dir.path(), "a.wma")
+        let whole = small_wma([("mytag", "hey"), ("other", "x")])
+        for cut in [0u64, 10, 29, 30, 60, 210, 260, 300, whole.len() - 1] {
+            std.sys.Fs.write(path, [whole[i] for i in 0..std.num.min(cut, whole.len())])?
+            assert asf_tags(path).len() < 2
+        }
+        for at in 0..whole.len() {
+            let bad = whole.clone()
+            bad[at] = 0xff
+            std.sys.Fs.write(path, bad)?
+            assert asf_tags(path).len() < 3
+        }
+        std.sys.Fs.write(path, whole)?
+        assert asf_tags(path).len() == 2
+    }
+}

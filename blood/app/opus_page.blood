@@ -1,0 +1,104 @@
+/// The window for the gain in the headers of Opus files.
+namespace fooyin
+
+pub enum OpusMsg {
+    Open
+    Close
+    /// Which of the four ways, the gain for the third, and how loud files get for the first two.
+    How(u64)
+    Set(f64)
+    Target(f32)
+    Louder(bool)
+    Start
+}
+
+pub struct OpusPage {
+    pub open: bool = false
+    pub how: u64 = 0
+    pub set: f64 = 0.0
+    pub target: i64 = 89
+    pub louder: bool = false
+}
+
+priv const OPUS_WAYS: [str; 4] = ["Apply track ReplayGain", "Apply album ReplayGain", "Specify header gain", "Clear header gain"]
+
+fn opus_options() -> Vec<(str, str, str, str, str, str)> { [("RGScanner/OpusHeaderTargetVolume", "", "number 70 110 1 dB", "89", "Target volume", ""), ("RGScanner/OpusHeaderLouderOnly", "", "flag", "false", "Make files louder only, do not change if too loud", "")] }
+
+/// The selected tracks whose header can be changed.
+priv fn Player.opus_tracks(p: Player) -> Vec<fycore.Track> { [t.clone() for t in p.rated_tracks() if fycore.is_opus(t.path) && !fycore.playlist.is_remote(t.path) && fycore.archive.on_disk(t.path) == t.path] }
+
+/// Whether all of those have a gain for a way.
+priv fn fits_way(all: Vec<fycore.Track>, how: u64) -> bool {
+    if how > 1 { return true }
+    for t in all { if !fyaudio.has_opus_gain(t, how == 1) { return false } }
+    true
+}
+
+pub fn Player.update_opus(mut p: Player, msg: OpusMsg, mut jobs: Vec<fylibrary.Job>) {
+    match msg {
+        .Open => {
+            let all = p.opus_tracks()
+            if all.is_empty() { p.message = p.look.say("None of the selected files is an Opus file"); return }
+            close_pages(mut p)
+            p.opus = OpusPage { open: true, how: if fits_way(all, 0) { 0 } else if fits_way(all, 1) { 1 } else { 2 }, target: p.num("RGScanner/OpusHeaderTargetVolume"), louder: p.flag("RGScanner/OpusHeaderLouderOnly") }
+        }
+        .Close => { p.opus.open = false }
+        .How(n) => { if fits_way(p.opus_tracks(), n) { p.opus.how = n } }
+        .Set(db) => { p.opus.set = std.num.clamp(db, -128.0, 127.99) }
+        .Target(x) => { p.opus.target = 70 + std.f32.round(x * 40.0).to_i64() }
+        .Louder(on) => { p.opus.louder = on }
+        .Start => {
+            let q = p.opus.clone()
+            p.set_option("RGScanner/OpusHeaderTargetVolume", "${q.target}")
+            p.set_option("RGScanner/OpusHeaderLouderOnly", "${q.louder}")
+            p.settle_options()
+            let rule = fyaudio.OpusRule { to: match q.how { 1 => .Album, 3 => .Nothing, _ => .Track }, set: if q.how == 2 { .Some(q.set) } else { .None }, target: q.target, louder: q.louder }
+            jobs.push(.OpusHeaders { tracks: p.opus_tracks(), rule, style: p.tag_style.clone() })
+            p.message = p.look.say("Updating Opus header gain…")
+            p.opus.open = false
+        }
+    }
+}
+
+/// One of several choices.
+fn round_box(p: Player, mut v: ui.View<Msg>, key: str, label: str, on: bool, move msg: Msg) {
+    let c = p.look.colours.clone()
+    v.row(key, ui.Box { w: .Hug, h: .Fixed { pt: 22.0 }, gap: 6.0, align: .Center }) { mut v =>
+        v.col("ring", ui.Box { w: .Fixed { pt: 16.0 }, h: .Fixed { pt: 16.0 }, align: .Center, justify: .Center, style: v.style(ui.Style { bg: .Some(c.bg), border: .Some(if on { c.accent } else { c.muted }), border_w: 1.0, radius: 8.0 }) }) { mut v => if on { v.rect("dot", ui.Box { w: .Fixed { pt: 8.0 }, h: .Fixed { pt: 8.0 }, style: v.style(ui.Style { bg: .Some(c.accent), radius: 4.0 }) }) } }
+        v.text("label", label, v.style(ui.Style { color: .Some(c.text) }))
+    }
+    v.on_click(move msg)
+}
+
+fn draw_opus_page(p: Player, mut v: ui.View<Msg>, _width: f32) {
+    let l = p.look
+    let q = p.opus
+    let all = p.opus_tracks()
+    let text = v.style(ui.Style { color: .Some(l.colours.text) })
+    let line = ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    for i in 0..4 { v.row("way-$i", line) { mut v =>
+        if fits_way(all, i) { round_box(p, mut v, "box", l.say(OPUS_WAYS[i]), q.how == i, .Opus(.How(i))) } else { v.text("box", "○  ${l.say(OPUS_WAYS[i])}", v.style(ui.Style { color: .Some(l.off) })) }
+        if i == 2 && q.how == 2 {
+            for x in [("lower", "−", -1.0f64), ("less", "‹", -0.1)] { button(mut v, l, x.0, x.1, small, .Opus(.Set(q.set + x.2))) }
+            v.text("now", "${if q.set > 0.0 { "+" } else { "" }}${std.text.fmt_f64_fixed(q.set, 2)} dB", text)
+            for x in [("more", "›", 0.1f64), ("higher", "+", 1.0)] { button(mut v, l, x.0, x.1, small, .Opus(.Set(q.set + x.2))) }
+        }
+    } }
+    if q.how < 2 {
+        v.row("target", line) { mut v =>
+            v.text("name", "${l.say("Target volume")}:", text)
+            slider(mut v, l, "slider", l.say("Target volume"), (q.target - 70).to_f32() / 40.0, ui.kit.SliderSpec { width: 260.0, step: 0.025 }) { x => Msg.Opus(.Target(x)) }
+            v.text("now", "${q.target} dB", text)
+        }
+        round_box(p, mut v, "both", l.say("Make files louder or quieter"), !q.louder, .Opus(.Louder(false)))
+        round_box(p, mut v, "louder", l.say("Make files louder only, do not change if too loud"), q.louder, .Opus(.Louder(true)))
+    }
+    v.spacer("rest", .Fixed { pt: 1.0 }, .Fill)
+    v.text("summary", l.fill("%1 writable Opus file(s) selected", ["${all.len()}"]), text)
+    v.row("done", line) { mut v =>
+        v.space()
+        button(mut v, l, "start", l.say("Start"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: all.is_empty() }, .Opus(.Start))
+        button(mut v, l, "cancel", l.say("Cancel"), small, .Opus(.Close))
+    }
+}

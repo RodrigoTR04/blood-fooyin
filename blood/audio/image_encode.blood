@@ -1,0 +1,115 @@
+/// Turning pictures into files of another kind.
+namespace fyaudio
+
+/// What a picture is written as. `Same` leaves it as it is.
+@derive(Copy, Eq)
+pub enum PictureKind { Same, Jpeg, Png, Webp }
+
+priv const VIDEO: i32 = 0
+priv const YUVJ420P: i32 = 12
+priv const RGB24: i32 = 2
+priv const BGRA: i32 = 28
+/// Where a packet has the size of its data.
+priv const PACKET_BYTES: u64 = 32
+
+priv fn PictureKind.type_name(k: PictureKind) -> str { match k { .Same => "", .Jpeg => "image/jpeg", .Png => "image/png", .Webp => "image/webp" } }
+
+priv fn Image.is_solid(i: Image) -> bool {
+    let at: u64 = 3
+    while at < i.rgba.len() {
+        if i.rgba[at] != 255 { return false }
+        at += 4
+    }
+    true
+}
+
+/// The same on white, for files that can't be see-through.
+fn Image.on_white(i: Image) -> Image {
+    let out = i.clone()
+    for p in 0..i.width * i.height {
+        let part = i.rgba[p * 4 + 3].to_u32()
+        for c in 0..3 { out.rgba[p * 4 + c] = ((i.rgba[p * 4 + c].to_u32() * part + 255 * (255 - part) + 127) / 255).to_u8() }
+        out.rgba[p * 4 + 3] = 255
+    }
+    out
+}
+
+/// FFmpeg's number for a JPEG's quality from 1 to 100, which it counts the other way round.
+priv fn jpeg_scale(quality: u64) -> f64 {
+    let q = std.num.clamp(quality, 1, 100).to_f64()
+    std.num.clamp(if q >= 50.0 { 16.0 - 0.16 * q } else { 400.0 / q }, 1.0, 31.0)
+}
+
+/// A picture as a file. It's empty if that can't be done, such as without the encoder in this FFmpeg.
+pub fn Image.encode(i: Image, kind: PictureKind, quality: u64) -> Vec<u8> needs { Ffmpeg, std.Unsafe } {
+    if !is_supported() || i.width == 0 || i.height == 0 || i.width > 16_383 || i.height > 16_383 || kind == .Same { return [] }
+    let solid = i.is_solid()
+    let image = if kind == .Jpeg && !solid { i.on_white() } else { i.clone() }
+    let format = match kind { .Jpeg => YUVJ420P, .Webp => BGRA, _ => if solid { RGB24 } else { RGBA } }
+    Ffmpeg.set_log_level(LOG_FATAL)
+    let source = Ffmpeg.find_encoder(match kind { .Jpeg => c"mjpeg", .Webp => c"libwebp", _ => c"png" })
+    if source == 0 { return [] }
+    let codec = Ffmpeg.alloc_codec(source)
+    let parameters = Ffmpeg.alloc_parameters()
+    let packet = Ffmpeg.alloc_packet()
+    let from = Ffmpeg.alloc_frame()
+    let frame = Ffmpeg.alloc_frame()
+    defer {
+        Ffmpeg.free_frame(mut frame)
+        Ffmpeg.free_frame(mut from)
+        Ffmpeg.free_packet(mut packet)
+        Ffmpeg.free_parameters(mut parameters)
+        Ffmpeg.free_codec(mut codec)
+    }
+    if codec == 0 || parameters == 0 || packet == 0 || from == 0 || frame == 0 { return [] }
+    let at: u64 = if Ffmpeg.format_version() >> 16 < 61 { 28 } else { 44 }
+    put<i32>(parameters, 0, VIDEO)
+    put<i32>(parameters, 4, field<i32>(source, CODEC_ID))
+    put<i32>(parameters, at, format)
+    put<i32>(parameters, at + 28, image.width.to_i32())
+    put<i32>(parameters, at + 32, image.height.to_i32())
+    if Ffmpeg.set_parameters(codec, parameters) < 0 { return [] }
+    let _ = Ffmpeg.set_option(codec, c"time_base", c"1/25", 0)
+    if kind == .Jpeg {
+        let flags: i64 = 0
+        let _ = Ffmpeg.int_option(codec, c"flags", 0, mut flags)
+        let _ = Ffmpeg.set_int_option(codec, c"flags", flags | FLAG_QUALITY.to_i64(), 0)
+        let _ = Ffmpeg.set_int_option(codec, c"qmin", 1, 0)
+        let _ = Ffmpeg.set_int_option(codec, c"global_quality", (jpeg_scale(quality) * QUALITY_UNIT).to_i64(), 0)
+    } else if kind == .Webp {
+        provide { std.mem.Arena } { if (try std.ffi.CStr.from_str("${std.num.min(quality, 100)}")).ok() is .Some(text) { let _ = Ffmpeg.set_option(codec, c"quality", text, 1) } }
+    }
+    if Ffmpeg.open_codec(codec, source, 0) < 0 { return [] }
+    for one in [(from, RGBA), (frame, format)] {
+        put<i32>(one.0, FRAME_WIDTH, image.width.to_i32())
+        put<i32>(one.0, FRAME_HEIGHT, image.height.to_i32())
+        put<i32>(one.0, FRAME_FORMAT, one.1)
+        if Ffmpeg.fill_frame(one.0, 0) < 0 { return [] }
+    }
+    let row = image.width * 4
+    let to = field<u64>(from, 0)
+    let step = field<i32>(from, FRAME_LINE_SIZE).to_u64()
+    for y in 0..image.height { let _ = Ffmpeg.copy_in(to + y * step, image.rgba.view_of()[y * row..(y + 1) * row], row) }
+    let scaler = Ffmpeg.scaler(image.width.to_i32(), image.height.to_i32(), RGBA, image.width.to_i32(), image.height.to_i32(), format, SCALING, 0, 0, 0)
+    if scaler == 0 { return [] }
+    let scaled = Ffmpeg.scale_frame(scaler, frame, from)
+    Ffmpeg.free_scaler(scaler)
+    if scaled < 0 { return [] }
+    put<i64>(frame, FRAME_PTS, 0)
+    if kind == .Jpeg { put<i32>(frame, if Ffmpeg.format_version() >> 16 < 61 { 168 } else { 160 }, (jpeg_scale(quality) * QUALITY_UNIT).to_i32()) }
+    if Ffmpeg.send_frame(codec, frame) < 0 { return [] }
+    let _ = Ffmpeg.send_frame(codec, 0)
+    if Ffmpeg.receive_packet(codec, packet) < 0 { return [] }
+    let size = field<i32>(packet, PACKET_BYTES).to_u64()
+    let out: Vec<u8> = [0u8 for _ in 0..size]
+    let _ = Ffmpeg.copy_out(mut out.items.slice_mut(0, size), field<u64>(packet, PACKET_DATA), size)
+    out
+}
+
+/// The file of a picture as another kind. It stays as it is if it's that already or that can't be done.
+pub fn picture_as(data: Vec<u8>, kind: PictureKind, quality: u64) -> Vec<u8> needs { Ffmpeg, std.Unsafe } {
+    if kind == .Same || image_type(data) == kind.type_name() { return data.clone() }
+    let .Some(image) = decode_image(data, 100_000) else { return data.clone() }
+    let out = image.encode(kind, quality)
+    if out.is_empty() { data.clone() } else { out }
+}

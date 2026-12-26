@@ -1,0 +1,98 @@
+namespace fycore.layout
+
+priv fn wide(l: Layout) -> Vec<Limits> { [Limits {} for _ in l.nodes] }
+priv fn names(l: Layout, at: u64) -> str {
+    let n = l.nodes[at]
+    if n.children.is_empty() { return n.widget.clone() }
+    let mark = if n.widget == ROWS { "/" } else if n.widget == COLUMNS { "|" } else if n.widget == TABS { "+" } else { "=" }
+    "(${std.text.join([names(l, c) for c in n.children], mark)})"
+}
+priv fn find(l: Layout, widget: str) -> u64 {
+    for i in 0..l.nodes.len() { if l.nodes[i].widget == widget { return i } }
+    0
+}
+
+test "a layout file is read and written" {
+    let text = "{\"Name\":\"Mine\",\"WindowSize\":{\"Width\":800},\"Widgets\":[{\"SplitterVertical\":{\"Locked\":[true,false],\"State\":\"${sizes_text([24, 300], false)}\",\"Widgets\":[{\"SeekBar\":{}},{\"TabStack\":{\"Position\":\"West\",\"LastTab\":1,\"State\":\"A\\u001fB\",\"Widgets\":[{\"ArtworkPanel\":{}},{\"Playlist\":{\"X\":[1,2.50]}}]}}]}}]}"
+    let l = read_layout(text).unwrap_or(Layout {})
+    assert l.name == "Mine" && names(l, l.root) == "(SeekBar/(ArtworkPanel+Playlist))"
+    let tabs = l.nodes[find(l, TABS)]
+    assert tabs.open == 1 && !tabs.locked && tabs.size == 300 && l.nodes[find(l, "SeekBar")].locked
+    assert l.nodes[find(l, "Playlist")].title == "B" && l.nodes[find(l, "Playlist")].config[0].1 == "[1,2.50]"
+    let again = read_layout(l.text()).unwrap_or(Layout {})
+    assert again.text() == l.text() && l.text().contains("\"WindowSize\":{\"Width\":800}") && l.text().contains("\"LastTab\":1")
+    assert read_sizes(sizes_text([0, 70_000, 5], true)) == [0i64, 70_000, 5]
+}
+
+test "what isn't a layout says why" {
+    for x in [("[", "it isn't JSON"), ("[]", "it isn't a layout"), ("{\"Name\":\"A\"}", "there's nothing in it"), ("{\"Name\":\" \",\"Widgets\":[{\"A\":{}}]}", "it has no name"), ("{\"Name\":\"A\",\"Widgets\":[7]}", "there's nothing in it")] {
+        assert (if read_layout(x.0) is .Err(why) { why } else { "read" }) == x.1
+    }
+    // Something in itself a thousand times is cut off, and odd settings don't matter.
+    let deep = "{\"Name\":\"A\",\"Widgets\":["
+    for _ in 0..200 { deep.push("{\"SplitterVertical\":{\"Widgets\":[") }
+    for _ in 0..200 { deep.push("]}}") }
+    deep.push("]}")
+    assert read_layout(deep).unwrap_or(Layout {}).nodes.len() < 70
+    assert names(read_layout("{\"Name\":\"A\",\"Widgets\":[{\"SplitterVertical\":{\"State\":3,\"Locked\":[1,true],\"Widgets\":[{\"A\":7},{\"B\":{}}]}}]}").unwrap_or(Layout {}), 0) == "(A/B)"
+}
+
+test "everything gets its place" {
+    let l = Layout { nodes: [Node { widget: "A", size: 100, locked: true }] }
+    let b = l.insert(0, "B", true, false)
+    let c = l.insert(b, "C", false, false)
+    assert names(l, l.root) == "(A|(B/C))"
+    let p = l.places(wide(l), 401, 201)
+    assert p[find(l, "B")].w == 200 && p[find(l, "B")].x == 201 && p[c] == (Place { x: 201, y: 101, w: 200, h: 100, shown: true })
+    let d = l.add_tab(c, "D", "Dee", "Cee")
+    assert names(l, l.root) == "(A|(B/(C+D)))"
+    p = l.places(wide(l), 401, 201)
+    assert p[d].shown && !p[find(l, "C")].shown && p[d].y == 101 + TABS_HEIGHT && p[d].h == 100 - TABS_HEIGHT
+    // The edge between them is dragged, but no further than the other can shrink.
+    l.drag(l.root, 1, 300, wide(l), p)
+    assert l.places(wide(l), 401, 201)[find(l, "A")].w == 300
+    l.drag(l.root, 1, 900, wide(l), l.places(wide(l), 401, 201))
+    assert l.places(wide(l), 401, 201)[find(l, "A")].w == 360
+}
+
+test "parts are added, moved and removed" {
+    let l = Layout { nodes: [Node { widget: "A" }] }
+    let b = l.insert(0, "B", true, true)
+    assert names(l, l.root) == "(B|A)" && l.nodes[b].widget == "B"
+    let c = l.insert(b, "C", true, false)
+    assert names(l, l.root) == "(B|C|A)"
+    c = l.shift(c, true)
+    assert names(l, l.root) == "(B|A|C)" && l.nodes[c].widget == "C" && l.shift(c, true) == c
+    let d = l.insert(c, "D", false, true)
+    assert names(l, l.root) == "(B|A|(D/C))"
+    d = l.swap(d, find(l, "B"))
+    assert names(l, l.root) == "(D|A|(B/C))" && l.nodes[d].widget == "D"
+    assert l.swap(find(l, "C"), l.root) == find(l, "C")
+    // What's left alone moves up.
+    let near = l.remove(find(l, "B"))
+    assert names(l, l.root) == "(D|A|C)" && l.nodes[near].widget == "C"
+    // Not all of them can be locked.
+    assert l.lock(find(l, "D"), true, []) && l.lock(find(l, "A"), true, []) && !l.lock(find(l, "C"), true, [])
+    let _ = l.remove(find(l, "C"))
+    assert names(l, l.root) == "(D|A)" && !(l.nodes[find(l, "D")].locked && l.nodes[find(l, "A")].locked)
+    let _ = l.remove(find(l, "D"))
+    assert names(l, l.root) == "A" && l.nodes.len() == 1
+    let _ = l.remove(0)
+    assert names(l, l.root) == NOTHING
+    l.replace(0, LISTS)
+    assert names(l, l.root) == "(Playlist)"
+    l.replace(0, "A")
+    assert names(l, l.root) == "A" && l.nodes.len() == 1
+}
+
+test "a layout can say how large the window is" {
+    let l = read_layout("{\"Name\":\"A\",\"WindowSize\":{\"Width\":1200,\"Height\":700},\"Options\":{\"X\":[1],\"ApplyTheme\":true},\"Widgets\":[{\"A\":{}}]}").unwrap_or(Layout {})
+    assert l.window_size() == .Some((1200i64, 700i64)) && l.option("ApplyTheme", false) && !l.option("Y", false)
+    l.set_option("ApplyWindowSize", false)
+    assert l.window_size() is .None && l.option("ApplyTheme", false) && l.text().contains("\"X\":[1]")
+    l.set_rest("WindowSize", "{\"Width\":10,\"Height\":700}")
+    l.set_option("ApplyWindowSize", true)
+    assert l.window_size() is .None
+    l.set_rest("WindowSize", "")
+    assert !l.text().contains("WindowSize\":{") && read_layout(l.text()).unwrap_or(Layout {}).option("ApplyWindowSize", false)
+}

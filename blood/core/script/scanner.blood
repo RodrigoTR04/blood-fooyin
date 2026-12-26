@@ -1,0 +1,287 @@
+/// Splits FooScript and library queries into tokens.
+namespace fycore.script
+
+/// Which whitespace is dropped between tokens. Quoted text always keeps its whitespace.
+@derive(Copy, Eq)
+pub enum WhitespaceMode {
+    Preserve
+    /// Drops line breaks and tabs, so scripts can be laid out over several lines.
+    IgnoreLayout
+    IgnoreAll
+}
+
+@derive(Copy, Eq, Show)
+pub enum TokenKind {
+    Eos
+    Var
+    LeftAngle
+    RightAngle
+    Func
+    Comma
+    Quote
+    LeftParen
+    RightParen
+    LeftSquare
+    RightSquare
+    Slash
+    Contains
+    Equals
+    Not
+    Escape
+    Literal
+    And
+    Or
+    XOr
+    Sort
+    Ascending
+    Descending
+    By
+    All
+    Before
+    After
+    Since
+    During
+    Last
+    Second
+    Minute
+    Hour
+    Day
+    Week
+    Month
+    Year
+    Missing
+    Present
+    Limit
+    Plus
+    Minus
+    Comment
+    Starts
+    Ends
+    In
+    With
+    Any
+    Word
+    Between
+}
+
+/// A token covers the bytes `start..end` of the scanner's input.
+@derive(Copy, Eq)
+pub struct Token {
+    pub kind: TokenKind
+    pub start: u64
+    pub end: u64
+}
+
+pub struct Scanner {
+    pub input: str
+    pub tokens: Vec<Token>
+    pub mode: WhitespaceMode
+    /// Index of the token `next` returns.
+    pub index: u64
+    /// Returned once the tokens run out. It covers the last text scanned, which errors at the end point to.
+    pub eos: Token
+}
+
+/// The byte at `i`, or 0 past the end. A NUL in the input ends the script.
+priv fn byte_at(s: str, i: u64) -> u8 {
+    if i < s.len() { s.byte(i) } else { 0 }
+}
+
+priv fn is_delimiter(c: u8) -> bool {
+    match c {
+        '%' | '<' | '>' | '$' | ',' | '"' | '(' | ')' | '[' | ']' | '/' | ':' | '=' | '!' | '*' | '+' | '-' | '\\' | 0 => true
+        _ => false
+    }
+}
+
+/// Literals stop before these letters, since each one starts at least one keyword.
+priv fn starts_keyword(c: u8) -> bool {
+    match c {
+        'A' | 'B' | 'D' | 'E' | 'G' | 'H' | 'I' | 'L' | 'M' | 'N' | 'O' | 'P' | 'S' | 'W' | 'X' | 'Y' => true
+        _ => false
+    }
+}
+
+priv fn is_layout(c: u8) -> bool { c == '\n' || c == '\r' || c == '\t' }
+
+priv fn skips(mode: WhitespaceMode, c: u8) -> bool {
+    match mode {
+        .Preserve => false
+        .IgnoreLayout => is_layout(c)
+        .IgnoreAll => is_layout(c) || c == ' '
+    }
+}
+
+/// The length in bytes of the uppercase letter at `i`, or 0 if there isn't one. Letters outside ASCII count,
+/// so `ANDÉ` is a word and not `AND` followed by `É`.
+priv fn upper_len(s: str, i: u64) -> u64 {
+    let c = byte_at(s, i)
+    if c < 128 { return if c >= 'A' && c <= 'Z' { 1 } else { 0 } }
+    let rest: view str = s[i..]
+    for cp in rest.chars() {
+        let ch = std.text.Char(cp)
+        // Titlecase letters such as `ǲ` change under both mappings and aren't uppercase.
+        if std.text.upper_char(ch) != ch || std.text.lower_char(ch) == ch { return 0 }
+        return if cp < 0x800 { 2 } else if cp < 0x10000 { 3 } else { 0 }
+    }
+    0
+}
+
+priv fn keyword_kind(word: str) -> Option<TokenKind> {
+    match word {
+        "AFTER" => .Some(.After)
+        "ALL" => .Some(.All)
+        "AND" => .Some(.And)
+        "ANY" => .Some(.Any)
+        "ASCENDING" => .Some(.Ascending)
+        "BEFORE" => .Some(.Before)
+        "BETWEEN" => .Some(.Between)
+        "BY" => .Some(.By)
+        "DAY" | "DAYS" => .Some(.Day)
+        "DESCENDING" => .Some(.Descending)
+        "DURING" => .Some(.During)
+        "ENDS" => .Some(.Ends)
+        "EQUAL" => .Some(.Equals)
+        "GREATER" => .Some(.RightAngle)
+        "HAS" => .Some(.Contains)
+        "HOUR" | "HOURS" => .Some(.Hour)
+        "IN" => .Some(.In)
+        "IS" => .Some(.Equals)
+        "LAST" => .Some(.Last)
+        "LESS" => .Some(.LeftAngle)
+        "LIMIT" => .Some(.Limit)
+        "MINUTE" | "MINUTES" => .Some(.Minute)
+        "MISSING" => .Some(.Missing)
+        "MONTH" | "MONTHS" => .Some(.Month)
+        "NOT" => .Some(.Not)
+        "OR" => .Some(.Or)
+        "PRESENT" => .Some(.Present)
+        "SECOND" | "SECONDS" => .Some(.Second)
+        "SINCE" => .Some(.Since)
+        "SORT" => .Some(.Sort)
+        "STARTS" => .Some(.Starts)
+        "WEEK" | "WEEKS" => .Some(.Week)
+        "WITH" => .Some(.With)
+        "WORD" => .Some(.Word)
+        "XOR" => .Some(.XOr)
+        "YEAR" | "YEARS" => .Some(.Year)
+        _ => .None
+    }
+}
+
+priv fn literal_end(s: str, from: u64, mode: WhitespaceMode) -> u64 {
+    let at = from
+    while true {
+        let c = byte_at(s, at)
+        if is_delimiter(c) || starts_keyword(c) || (mode is .IgnoreLayout && is_layout(c)) { break }
+        at += 1
+    }
+    at
+}
+
+priv fn symbol_kind(c: u8) -> Option<TokenKind> {
+    match c {
+        '%' => .Some(.Var)
+        '<' => .Some(.LeftAngle)
+        '>' => .Some(.RightAngle)
+        '$' => .Some(.Func)
+        ',' => .Some(.Comma)
+        '"' => .Some(.Quote)
+        '(' => .Some(.LeftParen)
+        ')' => .Some(.RightParen)
+        '[' => .Some(.LeftSquare)
+        ']' => .Some(.RightSquare)
+        '/' => .Some(.Slash)
+        ':' => .Some(.Contains)
+        '=' => .Some(.Equals)
+        '!' => .Some(.Not)
+        '*' => .Some(.All)
+        '+' => .Some(.Plus)
+        '-' => .Some(.Minus)
+        '\\' => .Some(.Escape)
+        _ => .None
+    }
+}
+
+priv fn scan_token(s: str, from: u64, mode: WhitespaceMode, in_quote: bool) -> Token {
+    let start = from
+    if !in_quote {
+        while skips(mode, byte_at(s, start)) { start += 1 }
+    }
+    let c = byte_at(s, start)
+    if c == 0 { return Token { kind: .Eos, start, end: start } }
+
+    if starts_keyword(c) {
+        let end = start + 1
+        while true {
+            let n = upper_len(s, end)
+            if n == 0 { break }
+            end += n
+        }
+        let word: view str = s[start..end]
+        if keyword_kind(word) is .Some(kind) { return Token { kind, start, end } }
+        return Token { kind: .Literal, start, end: literal_end(s, end, mode) }
+    }
+
+    if c == '/' && !in_quote && byte_at(s, start + 1) == '/' {
+        let line_start = start == 0 || byte_at(s, start - 1) == '\n' || byte_at(s, start - 1) == '\r'
+        if line_start {
+            let end = start + 2
+            while true {
+                let next = byte_at(s, end)
+                if next == 0 || next == '\n' || next == '\r' { break }
+                end += 1
+            }
+            return Token { kind: .Comment, start, end }
+        }
+    }
+
+    if symbol_kind(c) is .Some(kind) { return Token { kind, start, end: start + 1 } }
+    Token { kind: .Literal, start, end: literal_end(s, start + 1, mode) }
+}
+
+pub fn Scanner.new(move input: str, mode: WhitespaceMode) -> Scanner {
+    let tokens: Vec<Token> = []
+    let at: u64 = 0
+    let in_quote = false
+    let escaped = false
+    let eos = Token { kind: .Eos, start: 0, end: 0 }
+    while byte_at(input, at) != 0 {
+        let token = scan_token(input, at, mode, in_quote)
+        eos = Token { kind: .Eos, start: token.start, end: token.end }
+        if token.kind is .Eos { break }
+        at = token.end
+
+        // Text split only because it contains a keyword's first letter is joined back together.
+        let count = tokens.len()
+        if token.kind is .Literal && count > 0 && tokens[count - 1].kind is .Literal && tokens[count - 1].end == token.start {
+            tokens[count - 1].end = token.end
+        } else {
+            tokens.push(token)
+        }
+
+        if escaped {
+            escaped = false
+        } else if in_quote && token.kind is .Escape {
+            escaped = true
+        } else if token.kind is .Quote {
+            in_quote = !in_quote
+        }
+    }
+    Scanner { input, tokens, mode, index: 0, eos }
+}
+
+pub fn Scanner.next(mut s: Scanner) -> Token {
+    let token = s.peek(1)
+    if s.index < s.tokens.len() { s.index += 1 }
+    token
+}
+
+/// The token `delta` places ahead, where 1 is the one `next` returns.
+pub fn Scanner.peek(s: Scanner, delta: u64) -> Token {
+    let at = s.index + delta
+    if at == 0 || at > s.tokens.len() { return s.eos }
+    s.tokens[at - 1]
+}
+
+pub fn Scanner.text(s: Scanner, token: Token) -> str { s.input[token.start..token.end] }

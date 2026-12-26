@@ -1,0 +1,188 @@
+/// Filter columns: lists of what's in the library, such as its genres and artists. What's chosen in one narrows the next.
+namespace fycore.filter
+
+/// `Name = script`, with columns separated by `|`, as for the columns of the track list.
+pub const DEFAULT_FILTERS: str = "Genre = %<genre>% | Album Artist = %<albumartist>% | Album = %album%"
+
+/// What a list shows side by side: a script, and others for telling rows apart and for their order, if those aren't the
+/// same.
+pub struct Part {
+    pub show: str
+    pub group: str = ""
+    pub sort: str = ""
+}
+
+priv const COLUMN_SEPARATOR: str = "\u{1e}"
+
+/// The scripts of a list. Those of its columns are one script each, so that several values stay together.
+pub struct Scripts {
+    pub count: u64
+    priv show: fycore.script.Script
+    priv group: Option<fycore.script.Script>
+    priv sort: Option<fycore.script.Script>
+    /// Which columns have an order of their own.
+    priv ordered: Vec<bool>
+    /// Whether what's shown is about all the tracks of a row, and for which columns the order is.
+    priv totals: bool
+    priv total_orders: Vec<bool>
+}
+
+/// Whether a script has a variable that's about all tracks of a row.
+priv fn has_totals(script: str) -> bool {
+    let text = std.text.lower(script)
+    for name in ["trackcount", "playtime", "playlist_duration", "playlist_size", "playlist_elapsed", "avgbitrate", "genres"] { if text.contains("%$name%") || text.contains("%<$name>%") { return true } }
+    false
+}
+
+pub fn Scripts.new(parts: Vec<Part>) -> Scripts needs { std.sys.Clock } {
+    let grouped = false
+    let ordered: Vec<bool> = []
+    let sorted = false
+    for p in parts {
+        if !p.group.is_empty() { grouped = true }
+        if !p.sort.is_empty() { sorted = true }
+        ordered.push(!p.sort.is_empty())
+    }
+    let shows = [p.show.clone() for p in parts]
+    let groups = [if p.group.is_empty() { p.show.clone() } else { p.group.clone() } for p in parts]
+    let sorts = [if !p.sort.is_empty() { p.sort.clone() } else if p.group.is_empty() { p.show.clone() } else { p.group.clone() } for p in parts]
+    Scripts {
+        count: parts.len()
+        show: fycore.script.parse(std.text.join(shows, COLUMN_SEPARATOR), .IgnoreLayout)
+        group: if grouped { .Some(fycore.script.parse(std.text.join(groups, COLUMN_SEPARATOR), .IgnoreLayout)) } else { .None }
+        sort: if sorted { .Some(fycore.script.parse(std.text.join(sorts, COLUMN_SEPARATOR), .IgnoreLayout)) } else { .None }
+        ordered
+        totals: has_totals(std.text.join(shows, ""))
+        total_orders: [has_totals(x) for x in sorts]
+    }
+}
+
+priv fn Scripts.is_about_rows(s: Scripts) -> bool {
+    for x in s.total_orders { if x { return true } }
+    s.totals
+}
+
+/// What a track has for a list: what's shown in each column, what it's ordered by, and what tells it apart.
+pub struct Entry {
+    pub key: str
+    pub columns: Vec<str>
+    pub order: Vec<str>
+    /// Which of the track's values it is, and how many there are.
+    pub at: u64 = 0
+    pub of: u64 = 1
+    /// What tells it apart, column by column.
+    pub group: Vec<str> = []
+}
+
+/// The tracks that share a row, as indexes into the library.
+pub struct Row {
+    pub key: str
+    pub columns: Vec<str>
+    pub order: Vec<str>
+    pub tracks: Vec<u64>
+}
+
+priv fn pieces(text: str) -> Vec<Vec<str>> { [[fycore.text.trimmed(c) for c in value.split(COLUMN_SEPARATOR)] for value in text.split(fycore.script.SEPARATOR)] }
+
+/// What each track has for some scripts. A track with several values, such as genres, has several.
+pub fn values_of(s: Scripts, tracks: Vec<fycore.playlist.Entry>, cx: fycore.script.Context) -> Vec<Vec<Entry>> {
+    let here = cx.clone()
+    here.missing = "?"
+    here.no_totals = "1"
+    let plain = cx.clone()
+    plain.missing = ""
+    plain.no_totals = "1"
+    let out: Vec<Vec<Entry>> = []
+    for e in tracks {
+        let shown = pieces(s.show.evaluate(e.track, here))
+        let groups = if s.group is .Some(g) { pieces(g.evaluate(e.track, here)) } else { shown.clone() }
+        let sorts: Vec<Vec<str>> = if s.sort is .Some(o) { pieces(o.evaluate(e.track, plain)) } else { [] }
+        let own: Vec<Entry> = []
+        for i in 0..groups.len() {
+            let group = groups[i].clone()
+            let empty = true
+            for g in group { if !g.is_empty() { empty = false } }
+            if empty { continue }
+            // Scripts that don't give as many values can't be matched up.
+            let columns = shown[if shown.len() == groups.len() { i } else { 0 }].clone()
+            let order: Vec<str> = []
+            if !(s.sort is .None) || !(s.group is .None) {
+                let sort: Vec<str> = if sorts.len() == groups.len() { sorts[i].clone() } else { [] }
+                for c in 0..columns.len() {
+                    if sort.len() == columns.len() && c < s.ordered.len() && s.ordered[c] { order.push(sort[c].clone()) } else { order.push(if c < group.len() { group[c].clone() } else { "" }) }
+                }
+            }
+            own.push(Entry { key: std.text.join(group, ""), columns, order, at: i, of: groups.len(), group })
+        }
+        out.push(own)
+    }
+    out
+}
+
+/// Describes a row again, now that it's known which tracks it has.
+priv fn total_up(mut r: Row, first: Entry, s: Scripts, tracks: Vec<fycore.playlist.Entry>, cx: fycore.script.Context) {
+    let here = cx.clone()
+    here.missing = "?"
+    here.totals = .Some(fycore.script.Totals.of([tracks[i].track.clone() for i in r.tracks]))
+    let t = tracks[r.tracks[0]].track.clone()
+    if s.totals {
+        let shown = pieces(s.show.evaluate(t, here))
+        r.columns = shown[if shown.len() == first.of { first.at } else { 0 }].clone()
+    }
+    let any = false
+    for x in s.total_orders { if x { any = true } }
+    if !any { return }
+    if r.order.is_empty() { r.order = first.group.clone() }
+    while r.order.len() < r.columns.len() { r.order.push("") }
+    here.missing = ""
+    let script = if s.sort is .Some(o) { o.clone() } else if s.group is .Some(g) { g.clone() } else { s.show.clone() }
+    let sorts = pieces(script.evaluate(t, here))
+    let fits = sorts.len() == first.of && sorts[first.at].len() == r.columns.len()
+    for c in 0..r.columns.len() { if c < s.total_orders.len() && s.total_orders[c] { r.order[c] = if fits { sorts[first.at][c].clone() } else if c < first.group.len() { first.group[c].clone() } else { "" } } }
+}
+
+/// What a row is ordered by in a column.
+pub fn Row.order_in(r: Row, column: u64) -> str { if column < r.order.len() { r.order[column].clone() } else if column < r.columns.len() { r.columns[column].clone() } else { "" } }
+
+/// The rows for the tracks in `among`, in the order of a column. `descending` has them the other way round.
+pub fn rows_of(values: Vec<Vec<Entry>>, among: Vec<u64>, column: u64, descending: bool, s: Scripts, tracks: Vec<fycore.playlist.Entry>, cx: fycore.script.Context) -> Vec<Row> {
+    let rows: Vec<Row> = []
+    let firsts: Vec<Entry> = []
+    let again = s.is_about_rows()
+    let known: Map<str, u64> = Map.new()
+    for at in among {
+        for v in values[at] {
+            if known.lookup(v.key) is .Some(row) {
+                rows[row].tracks.push(at)
+            } else {
+                known.insert(v.key.clone(), rows.len())
+                if again { firsts.push(v.clone()) }
+                rows.push(Row { key: v.key.clone(), columns: v.columns.clone(), order: v.order.clone(), tracks: [at] })
+            }
+        }
+    }
+    if again { for i in 0..rows.len() { total_up(mut rows[i], firsts[i], s, tracks, cx) } }
+    let keys = [fycore.text.sort_key(r.order_in(column)) for r in rows]
+    let order: Vec<u64> = [i for i in 0..rows.len()]
+    order.sort_by { a, b =>
+        let by = fycore.text.compare_keys(keys[a], keys[b])
+        if by is .Equal { a.cmp(b) } else if descending { fycore.text.compare_keys(keys[b], keys[a]) } else { by }
+    }
+    [rows[i].clone() for i in order]
+}
+
+/// The tracks of `among` that are in the rows whose keys are in `chosen`, still in their order. Keys that aren't there any
+/// more are taken out of `chosen`, and without any left it's every track.
+pub fn narrowed(rows: Vec<Row>, among: Vec<u64>, mut chosen: Set<str>) -> Vec<u64> {
+    if chosen.len() == 0 { return among.clone() }
+    let kept: Set<str> = Set.new()
+    let tracks: Set<u64> = Set.new()
+    for r in rows {
+        if !chosen.contains(r.key) { continue }
+        let _ = kept.insert(r.key.clone())
+        for at in r.tracks { let _ = tracks.insert(at) }
+    }
+    chosen = kept
+    if chosen.len() == 0 { return among.clone() }
+    [at for at in among if tracks.contains(at)]
+}

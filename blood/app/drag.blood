@@ -1,0 +1,269 @@
+/// Dragging tracks to another place in a list, or to another list.
+namespace fooyin
+
+/// Where dragged tracks can go.
+@derive(Copy, Eq)
+pub enum DropAt {
+    /// Before or after a row of the list that's shown, by its id, or after all of them.
+    Row { id: u64, after: bool }
+    End
+    List(u64)
+    NewList
+    Queue
+}
+
+pub enum DragMsg {
+    /// The left button was pressed there, moved with, and let go.
+    Take { x: f32, y: f32 }
+    /// The button was pressed where dragging selects rows, at a place in the list that's `within` a row, or below all of them.
+    /// The same on a row of the tree or of a filter, which is chosen too.
+    TakeBranch { row: u64, x: f32, y: f32 }
+    TakeValue { filter: u64, row: u64, toggle: bool, extend: bool, x: f32, y: f32 }
+    Sweep { row: Option<u64>, within: f32, x: f32, y: f32, left: f32 }
+    Move { x: f32, y: f32 }
+    Release
+    /// The pointer is over something while tracks are dragged. Nothing is for what they can't go to.
+    Over { at: Option<DropAt>, x: f32, y: f32 }
+    /// The button was let go with them.
+    Drop
+    /// Files of another program are over the window, or no longer.
+    Files(bool)
+    /// They were let go here.
+    Dropped(Vec<str>)
+    /// The tracks have left the window, so what they're over is up to the system.
+    Carried
+    /// They're over the window again if it's 2, elsewhere if it's 3, and no longer dragged if it's less.
+    Back(i32)
+    Cancel
+}
+
+pub struct Drag {
+    /// Where the button was pressed, and whether that's still so.
+    priv from: (f32, f32) = no_place()
+    priv held: bool = false
+    /// Whether tracks are being dragged, where the pointer is, and what they're over.
+    pub on: bool = false
+    /// Whether they come from the tree or a filter, and those tracks once they're dragged.
+    priv brings: bool = false
+    pub brought: Vec<fycore.Track> = []
+    /// A row of a filter to choose alone once the button is let go without dragging.
+    priv alone_there: Option<(u64, u64)> = .None
+    pub place: (f32, f32) = no_place()
+    /// Whether it's files of another program, and where those were last, since they only come after they're let go.
+    pub files: bool = false
+    priv left_at: Option<DropAt> = .None
+    /// Whether tracks are dragged out of the window, or were and have come back.
+    pub carried: bool = false
+    pub over: Option<DropAt> = .None
+    /// The row to select once the button is let go without dragging, since the others may be about to be dragged.
+    priv alone: Option<u64> = .None
+    /// Whether the window should stop thinking that the row has the pointer, so that others notice it.
+    pub lets_go: bool = false
+    /// The column to change once the button is let go without dragging.
+    pub edits: Option<u64> = .None
+    /// The one to change once it's this late, unless something else is pressed until then.
+    pub edits_at: Option<(u64, i64)> = .None
+    /// Rows that are being selected by dragging over them, and where the list is in the window.
+    pub band: Option<Band> = .None
+    pub band_top: Option<f32> = .None
+    pub band_left: f32 = 0.0
+}
+
+priv fn no_place() -> (f32, f32) { (0.0, 0.0) }
+
+/// How far the pointer has to move for it to be dragging.
+priv const DRAG_FROM: f32 = 6.0
+
+/// Notes a press on a row. Says whether selecting it has to wait.
+fn Player.take_row(mut p: Player, at: u64) -> bool {
+    p.drag.alone = .None
+    if p.selected.len() < 2 || at >= p.shown.len() || !p.selected.contains(p.row_id(p.shown[at])) { return false }
+    p.drag.alone = .Some(at)
+    true
+}
+
+pub fn Player.update_drag(mut p: Player, msg: DragMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    match msg {
+        .Take { x, y } => {
+            p.drag.from = (x, y)
+            p.drag.held = true
+        }
+        .TakeBranch { row, x, y } => {
+            p.update(.Browse(.Choose(row)), mut out, mut jobs)
+            p.drag = Drag { from: (x, y), held: true, brings: true }
+        }
+        .TakeValue { filter, row, toggle, extend, x, y } => {
+            if filter >= p.filters.columns.len() { return }
+            // One of several that are chosen may be about to be dragged with the others.
+            let several = !toggle && !extend && row > 0 && p.filters.columns[filter].chosen.len() > 1 && p.filters.has_chosen(filter, row)
+            if !several { p.update(.Filter(.Choose { filter, row, toggle, extend }), mut out, mut jobs) }
+            p.drag = Drag { from: (x, y), held: !toggle && !extend, brings: true, alone_there: if several { .Some((filter, row)) } else { .None } }
+        }
+        .Sweep { row, within, x, y, left } => {
+            let place = if row is .Some(at) { p.view.rows.top(at) + ui.engine.height_units(within) } else { p.view.rows.total() + ui.engine.height_units(within) }
+            p.drag.held = true
+            p.drag.band = .Some(Band { row: row ?? 0, from: (x, y), to: (x, y), place })
+            p.drag.band_top = .Some(y - ui.engine.points(place - p.view.offset()))
+            p.drag.band_left = left
+            if row is .None { p.selected = Set.new() }
+        }
+        .Move { x, y } => {
+            if p.drag.held && !(p.drag.band is .None) {
+                p.sweep(x, y)
+                return
+            }
+            if !p.drag.held || p.drag.on || (p.selected.len() == 0 && !p.drag.brings) { return }
+            if std.f32.abs(x - p.drag.from.0) < DRAG_FROM && std.f32.abs(y - p.drag.from.1) < DRAG_FROM { return }
+            if p.drag.brings {
+                if p.drag.brought.is_empty() {
+                    take_all(mut p)
+                    p.drag.brought = selected_tracks(p)
+                }
+                p.drag.alone_there = .None
+                if p.drag.brought.is_empty() { return }
+            }
+            p.drag.on = true
+            p.drag.edits = .None
+            p.drag.alone = .None
+            p.drag.place = (x, y)
+            p.drag.over = .None
+            p.drag.lets_go = true
+        }
+        .Release => {
+            p.drag.held = false
+            // The row is told that the button was let go as soon as it drags something.
+            if !p.drag.on { p.drag.brought = [] }
+            p.drag.band = .None
+            if std.mem.take(mut p.drag.alone_there) is .Some(x) { p.update(.Filter(.Choose { filter: x.0, row: x.1, toggle: false, extend: false }), mut out, mut jobs) }
+            if std.mem.take(mut p.drag.edits) is .Some(n) {
+                let wait = p.num("PlaylistWidget/InlineEditDelayMs")
+                if wait > 0 { p.drag.edits_at = .Some((n, fycore.date.now_ms() + wait)) } else { p.update_cell(.Start(.Some(n))) }
+            }
+            if std.mem.take(mut p.drag.alone) is .Some(at) { p.update(.Select { at, toggle: false, extend: false }, mut out, mut jobs) }
+        }
+        .Over { at, x, y } => {
+            if !p.drag.on { return }
+            p.drag.over = at
+            p.drag.place = (x, y)
+        }
+        .Files(on) => {
+            if on == p.drag.files { return }
+            p.drag = Drag { on, files: on, left_at: if on { .None } else { p.drag.over } }
+        }
+        .Dropped(paths) => {
+            let at = p.drag.left_at
+            p.drag = Drag {}
+            if paths.is_empty() { return }
+            let shown = p.tab
+            let into: fylibrary.Into = match at {
+                .Some(.List(id)) => .List(id)
+                .Some(.Queue) => .Queue
+                .Some(.NewList) => .New { name: if paths.len() == 1 { fycore.archive.last_name(paths[0]) } else { "" }, plays: false }
+                .Some(.Row { id, after }) => .Put { list: if shown is .List { id: list } { .Some(list) } else { .None }, by: .Some((id, after)) }
+                .Some(.End) => .Put { list: if shown is .List { id: list } { .Some(list) } else { .None }, by: .None }
+                .None => return
+            }
+            if into is .Put { list: .Some(id), .. } { if !p.can_move() || id == LIBRARY {
+                p.message = p.look.say("This list can't be changed by hand")
+                return
+            } }
+            jobs.push(.Gather { paths: paths.clone(), into })
+        }
+        .Carried => { p.drag = Drag { carried: true, brought: p.drag.brought.clone() } }
+        .Back(how) => { p.drag = Drag { carried: how >= 2, on: how == 2, brought: if how >= 2 { p.drag.brought.clone() } else { [] } } }
+        .Cancel => { p.drag = Drag {} }
+        .Drop => {
+            let was = p.drag.on
+            let over = p.drag.over
+            let brought = std.mem.take(mut p.drag.brought)
+            p.drag = Drag {}
+            if !was { return }
+            let .Some(to) = over else { return }
+            if !brought.is_empty() {
+                let by: Option<(u64, bool)> = if to is .Row { id, after } { .Some((id, after)) } else { .None }
+                let into: fylibrary.Into = match to {
+                    .List(id) => .List(id)
+                    .NewList => .New { name: common_name(brought), plays: false }
+                    .Queue => .Queue
+                    .Row { .. } | .End => .Put { list: if p.tab is .List { id } { .Some(id) } else { .None }, by }
+                }
+                if into is .Put { .. } { if !p.can_edit() {
+                    p.message = p.look.say("This list can't be changed by hand")
+                    return
+                } }
+                p.gathered(brought, into, mut out)
+                return
+            }
+            match to {
+                .List(id) => { if p.tab != (Tab.List { id }) { p.update(.AddTo(id), mut out, mut jobs) } }
+                .NewList => p.update(.Send(.ToNamed), mut out, mut jobs)
+                .Queue => { if !(p.tab is .Queue) { p.update(.Enqueue, mut out, mut jobs) } }
+                .Row { .. } | .End => {
+                    let by: Option<(u64, bool)> = if to is .Row { id, after } { .Some((id, after)) } else { .None }
+                    if p.tab is .Queue {
+                        p.queue.put_by(p.selected, by)
+                    } else {
+                        let .Some(at) = tab_list(p) else { return }
+                        if !p.can_move() {
+                            p.message = p.look.say("This list can't be changed by hand")
+                            return
+                        }
+                        p.remember_list(at)
+                        p.lists[at].put_by(p.selected, by)
+                        p.sorted_by = .None
+                    }
+                    edited(mut p, mut out)
+                }
+            }
+        }
+    }
+}
+
+/// Has what was drawn last be somewhere that dragged tracks can go.
+pub fn takes_drops(p: Player, mut v: ui.View<Msg>, at: DropAt) {
+    if !p.drag.on { return }
+    v.on_input { move e => match e.kind { .Move => ui.Reply.Send(Msg.Drag(.Over { at: .Some(at), x: e.rect.x + e.x, y: e.rect.y + e.y })), _ => .Pass } }
+}
+
+/// Says how many tracks are dragged, next to the pointer.
+pub fn draw_drag(p: Player, mut v: ui.View<Msg>) {
+    if !p.drag.on { return }
+    let c = p.look.colours.clone()
+    let n = if p.drag.brought.is_empty() { p.selected.len() } else { p.drag.brought.len() }
+    let some = if p.drag.files { p.look.say("Files") } else if n == 1 { p.look.say("1 track") } else { p.look.fill("%1 tracks", ["$n"]) }
+    let to = match p.drag.over {
+        .Some(.List(id)) => if p.list_at(id) is .Some(at) { p.look.fill("%1 to %2", [some, p.lists[at].name.clone()]) } else { some }
+        .Some(.NewList) => p.look.fill("%1 to %2", [some, p.look.say("a new playlist")])
+        .Some(.Queue) => p.look.fill("%1 to %2", [some, p.look.say("the queue")])
+        _ => some
+    }
+    let cover = v.style(ui.Style { overlay: true, blocks_input: false })
+    let label = v.style(ui.Style { overlay: true, blocks_input: false, bg: .Some(c.surface), color: .Some(c.text), border_w: 1.0, border: .Some(c.accent), radius: 5.0, pad: ui.Insets.xy(10.0, 4.0) })
+    v.stack("dragged", ui.Box { w: .Fill, h: .Fill, style: cover }) { mut v =>
+        v.col("place", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: p.drag.place.1 + 14.0 })
+            v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+                v.spacer("before", .Fixed { pt: p.drag.place.0 + 12.0 }, .Fixed { pt: 1.0 })
+                v.row("label", ui.Box { w: .Hug, h: .Hug, style: label }) { mut v => v.text_box("text", to, .Hug, .Hug, v.style(ui.Style { color: .Some(c.text) })) }
+            }
+        }
+    }
+}
+
+/// Has a playlist's name open its menu, take dragged tracks, and delete it with the middle button.
+fn tab_input(p: Player, mut v: ui.View<Msg>, id: u64, organiser: bool) {
+    let closes = organiser || p.flag("PlaylistTabs/CloseOnMiddleClick")
+    let dragging = p.drag.on
+    let takes = id != LIBRARY && !p.is_fixed(id)
+    v.on_input { move e =>
+        let x = e.rect.x + e.x
+        let y = e.rect.y + e.y
+        match e.kind {
+            .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Tab { list: id }, x, y }))
+            .Down { button, .. } if button is .Middle && id != LIBRARY && closes => ui.Reply.Send(Msg.Ask(.Open(.Delete(id))))
+            .Down { button, clicks } if button is .Left && clicks == 2 => ui.Reply.Send(Msg.PressList { id, organiser })
+            .Move if dragging => ui.Reply.Send(Msg.Drag(.Over { at: if takes { .Some(DropAt.List(id)) } else { .None }, x, y }))
+            _ => .Pass
+        }
+    }
+}

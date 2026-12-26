@@ -1,0 +1,83 @@
+/// Files that say how to play music instead of having its sound: tracker modules, and music from games.
+namespace fycore.songs
+
+priv const MODULES: [str; 55] = [
+    ".mptm", ".mod", ".s3m", ".xm", ".it", ".667", ".669", ".amf", ".ams", ".c67", ".cba", ".dbm", ".digi", ".dmf", ".dsm", ".dsym", ".dtm", ".etx", ".far", ".fc", ".fc13", ".fc14", ".fmt", ".fst", ".ftm", ".imf", ".ims", ".j2b"
+    ".m15", ".mdl", ".med", ".mt2", ".mtm", ".okt", ".plm", ".psm", ".pt36", ".ptm", ".rtm", ".sfx", ".sfx2", ".smod", ".st26", ".stk", ".stm", ".stx", ".stp", ".symmod", ".gdm", ".gmc", ".gt2", ".ult", ".mo3", ".umx", ".xmf"
+]
+priv const GAMES: [str; 10] = [".ay", ".gbs", ".hes", ".kss", ".nsf", ".nsfe", ".sap", ".spc", ".vgm", ".vgz"]
+
+pub fn is_module(path: str) -> bool {
+    let name = std.text.lower(path)
+    for e in MODULES { if name.ends_with(e) { return true } }
+    false
+}
+
+pub fn is_game(path: str) -> bool {
+    let name = std.text.lower(path)
+    for e in GAMES { if name.ends_with(e) { return true } }
+    false
+}
+
+pub fn is_song_file(path: str) -> bool { is_game(path) || is_module(path) }
+
+/// Which song of its file a track is, from 0 on.
+pub fn number_of(t: fycore.Track) -> u64 { if t.cue == fycore.cue.EMBEDDED && is_song_file(t.path) { t.cue_start } else { 0 } }
+
+/// How songs are played. The first ones are for tracker modules, and the last four for games.
+@derive(Copy, Eq)
+pub struct SongStyle {
+    /// How much louder or quieter they are, in hundredths of a decibel.
+    pub gain: i32 = 0
+    /// How far apart left and right are, in percent.
+    pub width: u64 = 100
+    /// How many milliseconds changes of the volume take, or -1 for libopenmpt's choice.
+    pub ramping: i32 = -1
+    /// How samples are smoothed: 0 for the usual way, or 1, 2, 4 or 8 for how many points go into it.
+    pub smoothing: u64 = 0
+    /// Whether modules from an Amiga sound like one.
+    pub amiga: bool = true
+    /// How often they start over at the end.
+    pub again: u64 = 0
+    /// How long a song plays that doesn't say so, and how often it plays if it says where it repeats.
+    pub usual_ms: u64 = 180_000
+    pub loops: u64 = 2
+    pub fade_ms: u64 = 4000
+    /// Whether songs that don't repeat fade out too.
+    pub fade_all: bool = false
+    /// What decodes files. It's here since this comes along wherever one is opened.
+    pub by: fycore.loaders.Loaders = fycore.loaders.Loaders {}
+}
+
+pub const SMOOTHINGS: [u64; 5] = [0, 1, 2, 4, 8]
+
+pub fn SongStyle.text(s: SongStyle) -> str {
+    let amiga = if s.amiga { "1" } else { "0" }
+    let fade_all = if s.fade_all { "1" } else { "0" }
+    "${s.gain + 1200} ${s.width} ${s.ramping + 1} ${s.smoothing} $amiga ${s.again} ${s.usual_ms} ${s.loops} ${s.fade_ms} $fade_all ${s.by.text()}"
+}
+
+pub fn read_song_style(text: str) -> SongStyle {
+    let n = [fycore.leading_number(x) for x in text.split(" ")]
+    if n.len() != 10 && n.len() != 13 { return SongStyle {} }
+    SongStyle {
+        gain: std.num.min(n[0], 2400).to_i32() - 1200
+        width: std.num.min(n[1], 200)
+        ramping: std.num.min(n[2], 11).to_i32() - 1
+        smoothing: if n[3] <= 2 || n[3] == 4 || n[3] == 8 { n[3] } else { 0 }
+        amiga: n[4] == 1
+        again: std.num.min(n[5], 16)
+        usual_ms: std.num.clamp(n[6], 60_000, 3_600_000)
+        loops: std.num.clamp(n[7], 1, 16)
+        fade_ms: std.num.min(n[8], 10_000)
+        fade_all: n[9] == 1
+        by: if n.len() == 13 { fycore.loaders.Loaders { off: n[10], plain_first: n[11] == 1, every: n[12] == 1 } } else { fycore.loaders.Loaders {} }
+    }
+}
+
+/// Whether games' songs have other lengths.
+pub fn SongStyle.lasts_like(s: SongStyle, o: SongStyle) -> bool { s.usual_ms == o.usual_ms && s.loops == o.loops && s.fade_ms == o.fade_ms && s.fade_all == o.fade_all }
+
+/// The endings of tracker modules, and of games' files.
+fn module_types() -> Vec<str> { [e.clone() for e in MODULES] }
+pub fn game_types() -> Vec<str> { [e.clone() for e in GAMES] }

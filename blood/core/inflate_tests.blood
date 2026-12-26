@@ -1,0 +1,14 @@
+namespace fycore.inflate
+
+priv fn text_of(packed: str) -> str { if unpack(from_base64(packed)) is .Some(b) { std.text.from_utf8_lossy(b) } else { "-" } }
+
+test "what zlib packed comes out again" {
+    assert text_of("eNrzSK0EAAIeASc=") == "Hey" && text_of("eNoDAAAAAAE=") == "" && text_of("eAEBCAD3/2FzIGl0IGlzDHcCzg==") == "as it is"
+    assert text_of("eNpLTBwFo4D6AADuuuNZ") == std.text.repeat("a", 600)
+    let long = ""
+    for i in 0..60 { long.push("[00:${if i < 10 { "0" } else { "" }}$i.00]Line ${i * i} of a söng\n") }
+    let packed = "eNptlL1RBjEMRHOquAoY/dpnaqADhoAAGJKPgN5ogMYYEkvMu3hHlvS82ieRB5F7kefHj9vrIcfn2/FyfP18397vnv403ZpCs60FNN/aghb15oCYW7SEOLborJw1DnueWxwcdm3xxJZadFTARxsfY20R0kBb9cYBE2ujtLCsNkzkpKNBZG2BspN9i5QbZ17tB7CvFasgKytWEaxtbjrR14pVGma2YpUT+1qxGmRlxWpc1BaredG3WM2LmZutuK8Xq0VWXqwWOXvzlfCTvBlL+MPenKW0h2ezNHn5aDKN6QVMna72s18EJy9kmrynaLc4CC3aMQ5ecjRqkykQjdrJBIl+j0yfaAcppBbtIpWpF+0kTdi7qJkLJy9qFoK9U1oakFoWNRsX1UXNJnuntzDh5FnUbHHvLGp+QS1b3iuZ5+xRxd4tyZz/nS3K4r9bfgFGfxoQ"
+    assert text_of(packed) == long
+    // One that isn't whole, or isn't right.
+    assert text_of(packed[..packed.len() - 8]) == "-" && text_of(packed.replace("NN/a", "AAAA")) == "-" && text_of("") == "-" && text_of("%%") == "-"
+}

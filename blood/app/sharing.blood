@@ -1,0 +1,199 @@
+/// The page for which tracks share their ratings and plays, and what becomes of those when that changes.
+namespace fooyin
+
+pub enum SharingMsg {
+    Open
+    Close
+    Script(str)
+    /// The usual script to start from, or none for the usual way.
+    Start
+    Usual
+    Plays(fycore.regroup.Plays)
+    Ratings(fycore.regroup.Ratings)
+    Loves(fycore.regroup.Loves)
+    ForgetFirst
+    ForgetLast
+    ForgetSplit
+    Look
+    Do
+    /// Whether play counts or ratings that change go in the files' tags as well, this time.
+    WritePlays
+    WriteRatings
+}
+
+pub struct SharingPage {
+    pub open: bool = false
+    /// Those that are used, and those on the page.
+    pub rules: fycore.regroup.Rules = fycore.regroup.Rules {}
+    pub draft: fycore.regroup.Rules = fycore.regroup.Rules {}
+    pub problem: str = ""
+    /// What would happen, or did.
+    pub said: Vec<str> = []
+    pub waiting: bool = false
+    /// The numbers of what would happen.
+    pub counts: Option<fycore.regroup.Outcome> = .None
+    pub write_plays: bool = false
+    pub write_ratings: bool = false
+    /// The plays and ratings from before, for knowing which files have to change.
+    priv before: Map<str, (i64, f64)> = Map.new()
+}
+
+pub fn Player.update_sharing(mut p: Player, msg: SharingMsg, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let q = p.sharing.draft.clone()
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.sharing = SharingPage { open: true, rules: p.sharing.rules.clone(), draft: p.sharing.rules.clone(), write_plays: p.plays_in_files, write_ratings: p.ratings_in_files }
+            return
+        }
+        .WritePlays => { p.sharing.write_plays = !p.sharing.write_plays; return }
+        .WriteRatings => { p.sharing.write_ratings = !p.sharing.write_ratings; return }
+        .Close => { p.sharing.open = false; return }
+        .Look | .Do => {
+            if !p.sharing.problem.is_empty() || p.sharing.waiting { return }
+            p.sharing.waiting = true
+            p.sharing.said = [p.look.say(if msg is .Do { "Updating track statistics…" } else { "Calculating preview…" })]
+            p.sharing.before = Map.new()
+            if msg is .Do && (p.sharing.write_plays || p.sharing.write_ratings) { for e in p.lists[0].entries { p.sharing.before.insert(e.track.key(), (e.track.stats.play_count.to_i64(), e.track.stats.rating)) } }
+            jobs.push(.Regroup { rules: q, does: if msg is .Do { true } else { false } })
+            return
+        }
+        .Script(text) => { q.script = text.clone() }
+        .Start => { q.script = fycore.regroup.USUAL_SCRIPT }
+        .Usual => { q.script = "" }
+        .Plays(x) => { q.plays = x }
+        .Ratings(x) => { q.ratings = x }
+        .Loves(x) => { q.loves = x }
+        .ForgetFirst => { q.forget_first = !q.forget_first }
+        .ForgetLast => { q.forget_last = !q.forget_last }
+        .ForgetSplit => { q.forget_split = !q.forget_split }
+    }
+    p.sharing.problem = fycore.regroup.problem_with(q.script)
+    p.sharing.draft = q
+    // What was found out isn't about these.
+    p.sharing.said = if p.sharing.counts is .None { [] } else { [p.look.say("Preview out of date")] }
+    p.sharing.counts = .None
+}
+
+/// Takes in what the library found out or did.
+pub fn Player.regrouped(mut p: Player, o: fycore.regroup.Outcome, rules: fycore.regroup.Rules, done: bool) {
+    p.sharing.waiting = false
+    if !done {
+        p.sharing.counts = .Some(o.clone())
+        p.sharing.said = [p.look.say(if o.tracks > 0 { "" } else if rules.text() == p.sharing.rules.text() { "No changes required" } else { "Configuration changes only" })]
+        return
+    }
+    p.sharing.rules = rules.clone()
+    p.sharing.draft = rules.clone()
+    p.sharing.counts = .None
+    p.sharing.said = []
+    p.sharing.open = false
+    p.message = if o.tracks == 0 { p.look.say("Statistics configuration saved.") } else { p.look.fill("Track statistics updated. Affected tracks: %1", ["${o.tracks}"]) }
+    // Files get the numbers that aren't what they were.
+    let edits: Vec<fylibrary.TagEdit> = []
+    let before = std.mem.take(mut p.sharing.before)
+    for e in p.lists[0].entries {
+        let Some(was) = before.lookup(e.track.key()) else { continue }
+        if e.track.is_part() || !fyaudio.can_write(e.track.path) { continue }
+        let names: Vec<str> = []
+        if p.sharing.write_plays && was.0 != e.track.stats.play_count.to_i64() { names.push(fyaudio.PLAYS.clone()) }
+        if p.sharing.write_ratings && was.1 != e.track.stats.rating { names.push("RATING") }
+        if !names.is_empty() { edits.push(fylibrary.TagEdit { track: e.track.clone(), names }) }
+    }
+    p.hold_edits(edits)
+}
+
+priv const PLAY_WAYS: [str; 3] = ["Maximum", "Sum across groups", "Clear"]
+priv const RATING_WAYS: [str; 3] = ["Highest", "Lowest rated", "Clear"]
+priv const LOVE_WAYS: [str; 3] = ["Loved if any", "Loved if all", "Clear"]
+priv const SPLIT_WAYS: [str; 2] = ["Copy playcount and played dates to each group", "Clear playcount and played dates"]
+
+priv fn way_of(d: fycore.regroup.Rules, what: u64) -> str {
+    match what {
+        0 => PLAY_WAYS[match d.plays { .Most => 0u64, .Added => 1, .Forgotten => 2 }].clone()
+        1 => RATING_WAYS[match d.ratings { .Highest => 0u64, .Lowest => 1, .Forgotten => 2 }].clone()
+        2 => LOVE_WAYS[match d.loves { .Any => 0u64, .All => 1, .Forgotten => 2 }].clone()
+        _ => SPLIT_WAYS[if d.forget_split { 1u64 } else { 0 }].clone()
+    }
+}
+
+/// The ways to choose from for one of those.
+fn sharing_items(p: Player, what: u64) -> Vec<MenuItem> {
+    let now = way_of(p.sharing.draft, what)
+    let all: Vec<(str, SharingMsg)> = match what {
+        0 => [(PLAY_WAYS[0].clone(), SharingMsg.Plays(.Most)), (PLAY_WAYS[1].clone(), .Plays(.Added)), (PLAY_WAYS[2].clone(), .Plays(.Forgotten))]
+        1 => [(RATING_WAYS[0].clone(), SharingMsg.Ratings(.Highest)), (RATING_WAYS[1].clone(), .Ratings(.Lowest)), (RATING_WAYS[2].clone(), .Ratings(.Forgotten))]
+        2 => [(LOVE_WAYS[0].clone(), SharingMsg.Loves(.Any)), (LOVE_WAYS[1].clone(), .Loves(.All)), (LOVE_WAYS[2].clone(), .Loves(.Forgotten))]
+        _ => [(SPLIT_WAYS[0].clone(), SharingMsg.ForgetSplit), (SPLIT_WAYS[1].clone(), .ForgetSplit)]
+    }
+    let out: Vec<MenuItem> = []
+    // The last one is a switch, which has nothing to do for the way it is.
+    for x in all { out.push(worded(p, x.0, if what == 3 && x.0 == now { Msg.Tick } else { Msg.Sharing(x.1.clone()) }).rounded(x.0 == now)) }
+    out
+}
+
+pub fn draw_sharing(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let s = p.sharing
+    let d = s.draft
+    let l = p.look
+    let c = l.colours.clone()
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let plain = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    let bad = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xDA4453, 1.0)), clip_children: true })
+    let line = ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }
+    let label = 150.0
+    v.text_box("about", l.say("Tracks with the same script result share track statistics. Choose how existing values are combined below. Listening history and listening-time totals will be preserved."), .Fixed { pt: width }, .Hug, plain)
+    v.col("grouping", group_frame(p, mut v, width, 126.0)) { mut v =>
+        group_title(p, mut v, "Statistics grouping")
+        v.row("script", line) { mut v =>
+            v.text_box("label", "${l.say("Script")}:", .Fixed { pt: 60.0 }, .Hug, plain)
+            v.field("script-field", l.say("Original metadata grouping"), d.script, field) { move text => Msg.Sharing(.Script(text)) }
+        }
+        if s.problem.is_empty() { v.text_box("hint", l.say("Leave the script empty to use the original metadata grouping. Empty results also use this grouping."), .Fill, .Fixed { pt: 18.0 }, muted) } else { v.text_box("problem", s.problem, .Fill, .Fixed { pt: 18.0 }, bad) }
+        button(mut v, l, "usual", l.say("Restore original grouping"), ui.kit.ButtonStyle { size: .Sm, disabled: d.script.is_empty() }, .Sharing(.Usual))
+    }
+    v.col("policies", group_frame(p, mut v, width, 226.0)) { mut v =>
+        group_title(p, mut v, "Merge and split policies")
+        let names = ["Playcount", "Rating", "Loved status", "When a group splits"]
+        for i in 0..4 { v.row_at("way", i, line) { mut v =>
+            v.text_box("label", "${l.say(names[i])}:", .Fixed { pt: label }, .Hug, plain)
+            choice_button(p, mut v, "now", l.say(way_of(d, i)), .SharingWay(i), width - label - 26.0, BUTTON_HEIGHT)
+        } }
+        v.row("dates", line) { mut v =>
+            v.text_box("label", "${l.say("Played dates")}:", .Fixed { pt: label }, .Hug, plain)
+            tick_box(p, mut v, "first", l.say("Clear first played"), d.forget_first, .Sharing(.ForgetFirst))
+            tick_box(p, mut v, "last", l.say("Clear last played"), d.forget_last, .Sharing(.ForgetLast))
+        }
+    }
+    let half = (width - 8.0) / 2.0
+    v.row("lower", ui.Box { w: .Fill, h: .Fixed { pt: 160.0 }, gap: 8.0 }) { mut v =>
+        v.col("tags", group_frame(p, mut v, half, 160.0)) { mut v =>
+            group_title(p, mut v, "Write to file tags")
+            tick_box(p, mut v, "plays", l.say("Playcount"), s.write_plays, .Sharing(.WritePlays))
+            tick_box(p, mut v, "ratings", l.say("Ratings"), s.write_ratings, .Sharing(.WriteRatings))
+            v.space()
+            v.text_box("hint", l.say("Applies to this operation only."), .Fill, .Fixed { pt: 18.0 }, muted)
+        }
+        v.col("summary", group_frame(p, mut v, half, 160.0)) { mut v =>
+            group_title(p, mut v, "Preview summary")
+            let counts: Vec<str> = if s.counts is .Some(o) { [grouped(o.tracks), grouped(o.groups), grouped(o.merged), grouped(o.split), grouped(o.fell_back)] } else { ["—" for _ in 0..5] }
+            let names = ["Affected tracks", "Statistics groups", "Groups merging", "Groups splitting", "Tracks using fallback"]
+            for i in 0..5 { v.row_at("count", i, ui.Box { w: .Fill, h: .Fixed { pt: 18.0 }, align: .Center }) { mut v =>
+                v.text_box("name", l.say(names[i]), .Fill, .Fixed { pt: 18.0 }, plain)
+                v.text("number", counts[i], plain)
+            } }
+        }
+    }
+    v.spacer("rest", .Fixed { pt: 1.0 }, .Fill)
+    v.row("do", line) { mut v =>
+        v.text_box("said", std.text.join(s.said, " "), .Fill, .Fixed { pt: 20.0 }, muted)
+        let not = s.waiting || !s.problem.is_empty()
+        let work = if s.counts is .Some(o) { o.tracks > 0 || d.text() != s.rules.text() } else { false }
+        let only = if s.counts is .Some(o) { o.tracks == 0 } else { false }
+        button(mut v, l, "look", l.say("Preview"), ui.kit.ButtonStyle { size: .Sm, disabled: not }, .Sharing(.Look))
+        // It's only done after it's known what it does.
+        button(mut v, l, "apply", l.say(if only { "Save" } else { "Rebuild" }), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: not || !work }, .Sharing(.Do))
+        button(mut v, l, "cancel", l.say("Cancel"), small, .Sharing(.Close))
+    }
+}

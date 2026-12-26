@@ -1,0 +1,117 @@
+/// The devices whose listens are in the history.
+namespace fooyin
+
+pub enum DevicesMsg {
+    Toggle
+    /// Marks one in the table.
+    Mark(i64)
+    /// Types another name for a device, and uses it.
+    Name { id: i64, text: str }
+    Rename(i64)
+    /// Chooses a device to merge into another, and then that one.
+    Merge(i64)
+    /// Forgets it, after asking first.
+    Remove(i64)
+}
+
+pub struct DevicesPage {
+    pub open: bool = false
+    pub marked: i64 = -1
+    pub all: Vec<fylibrary.DeviceInfo> = []
+    /// The device whose name is being typed.
+    pub typing: i64 = -1
+    pub typed: str = ""
+    pub merging: Option<i64> = .None
+    pub removing: Option<i64> = .None
+}
+
+priv fn device_kind(d: DevicesPage, id: i64) -> str {
+    for one in d.all { if one.id == id { return one.kind.clone() } }
+    ""
+}
+
+pub fn Player.update_devices(mut p: Player, msg: DevicesMsg, mut jobs: Vec<fylibrary.Job>) {
+    let removing = std.mem.take(mut p.devices_page.removing)
+    match msg {
+        .Toggle => {
+            p.records.library = false
+            p.records.listens = false
+            p.devices_page = DevicesPage { open: !p.devices_page.open, all: p.devices_page.all.clone() }
+            if p.devices_page.open { jobs.push(.Devices) }
+        }
+        .Mark(id) => {
+            if p.devices_page.merging is .Some(_) { p.update_devices(.Merge(id), mut jobs) }
+            p.devices_page.marked = id
+        }
+        .Name { id, text } => {
+            p.devices_page.typing = id
+            p.devices_page.typed = text.clone()
+        }
+        .Rename(id) => {
+            let name = fycore.text.trimmed(p.devices_page.typed)
+            if p.devices_page.typing != id || name.is_empty() { return }
+            p.devices_page.typing = -1
+            p.devices_page.typed = ""
+            jobs.push(.RenameDevice { id, name })
+        }
+        .Merge(id) => {
+            if p.devices_page.merging is .Some(from) {
+                p.devices_page.merging = .None
+                if from == id || device_kind(p.devices_page, from) != device_kind(p.devices_page, id) || from == 0 { return }
+                jobs.push(.MergeDevice { from, to: id })
+                p.outdated = true
+            } else { p.devices_page.merging = .Some(id) }
+        }
+        .Remove(id) => {
+            if removing != .Some(id) {
+                p.devices_page.removing = .Some(id)
+                return
+            }
+            jobs.push(.RemoveDevice { id })
+            p.outdated = true
+        }
+    }
+}
+
+/// A day as it's written here, or nothing.
+priv fn day_of_moment(m: Option<fycore.Moment>) -> str { if m is .Some(x) { x.text[..std.num.min(x.text.len(), 10)].clone() } else { "–" } }
+
+priv fn draw_devices(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let d = p.devices_page
+    let l = p.look
+    let t = l.colours.clone()
+    let plain = v.style(ui.Style { color: .Some(t.text), clip_children: true })
+    let lit = v.style(ui.Style { color: .Some(l.on_accent), clip_children: true })
+    let room = width - 140.0
+    let wide = [room - 90.0 - 80.0 - 100.0 * 3.0 - 6.0, 90.0, 80.0, 100.0, 100.0, 100.0]
+    let names = ["Device", "App", "Listens", "First listen", "Last listen", "Last imported"]
+    v.text_box("devices-hint", if d.merging is .None { l.say("The devices whose listens make up the listening history. Import the history of another device to add its listens. Each listen is only ever added once, so a newer export can be imported without counting anything twice.") } else { l.say("Choose the device that it's merged into. It has to be of the same kind.") }, .Fixed { pt: width }, .Hug, plain)
+    v.row("devices-body", ui.Box { w: .Fixed { pt: width }, h: .Fill, gap: 8.0 }) { mut v =>
+        v.col("devices-table", ui.Box { w: .Fixed { pt: room }, h: .Fill, style: v.style(l.frame(false)) }) { mut v =>
+            draw_heads_row(p, mut v, [HeadCell { name: l.say(names[n]), width: wide[n] } for n in 0..6]) { _ => Option<Msg>.None }
+            v.scroll("devices", ui.Box { w: .Fill, h: .Fill }) { mut v => for i in 0..d.all.len() {
+                let one = d.all[i].clone()
+                let on = d.marked == one.id
+                let cells = [if one.id == 0 { l.fill("%1 (this device)", [one.name.clone()]) } else { one.name.clone() }, if one.kind == "namida" { "Namida" } else { "fooyin" }, grouped(one.listens), day_of_moment(one.first), day_of_moment(one.last), day_of_moment(one.imported)]
+                v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: 24.0 }, align: .Center, style: v.style(ui.Style { bg: .Some(if on { t.accent } else if i % 2 == 1 { l.other } else { ui.Color.clear() }) }) }) { mut v =>
+                    for n in 0..6 { v.text_box("cell-$n", cells[n], .Fixed { pt: wide[n] }, .Fixed { pt: 20.0 }, if on { lit } else { plain }) }
+                }
+                v.on_click(.Devices(.Mark(one.id)))
+            } }
+        }
+        v.col("devices-side", ui.Box { w: .Fixed { pt: 132.0 }, h: .Fill, gap: 6.0 }) { mut v =>
+            let small = ui.kit.ButtonStyle { size: .Sm }
+            wide_button(mut v, l, "import", l.say("Import…"), 132.0, BUTTON_HEIGHT, small, .Choose(.Open))
+            wide_button(mut v, l, "export", l.say("Export…"), 132.0, BUTTON_HEIGHT, small, .Choose(.Save))
+            for one in d.all { if one.id == d.marked {
+                v.spacer("gap", .Fixed { pt: 1.0 }, .Fixed { pt: 8.0 })
+                v.col("name-box", ui.Box { w: .Fixed { pt: 132.0 }, h: .Hug }) { mut v => v.field("name", l.say("Name"), if d.typing == one.id { d.typed.clone() } else { one.name.clone() }, field) { move text => Msg.Devices(.Name { id: one.id, text }) } }
+                wide_button(mut v, l, "rename", l.say("Rename"), 132.0, BUTTON_HEIGHT, ui.kit.ButtonStyle { size: .Sm, disabled: d.typing != one.id }, .Devices(.Rename(one.id)))
+                if one.id != 0 { wide_button(mut v, l, "merge", l.say(if d.merging is .None { "Merge into…" } else { "Cancel" }), 132.0, BUTTON_HEIGHT, small, .Devices(.Merge(one.id))) }
+                let sure = d.removing == .Some(one.id)
+                if one.listens > 0 || one.id != 0 { wide_button(mut v, l, "remove", if sure { l.say("Really?") } else if one.id == 0 { l.say("Clear…") } else { l.say("Remove…") }, 132.0, BUTTON_HEIGHT, ui.kit.ButtonStyle { kind: if sure { .Danger } else { .Secondary }, size: .Sm }, .Devices(.Remove(one.id))) }
+                if sure { v.text_box("what", l.fill("Forgets its %1.", [times(one.listens)]), .Fill, .Hug, plain) }
+            } }
+        }
+    }
+}

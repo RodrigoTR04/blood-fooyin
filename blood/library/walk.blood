@@ -1,0 +1,62 @@
+/// Going through a folder and everything in it, through links too.
+namespace fylibrary
+
+/// A folder by the path it was found at, and where that really is.
+struct WalkedFolder { path: str, real: str }
+
+/// Goes through folders one by one. A folder that a link leads to comes after all those that are really there, so what's
+/// in a folder twice is found where it is. No folder comes twice, so links in a circle end.
+struct FolderWalk {
+    left_out: LeftOut
+    waiting: Vec<WalkedFolder> = []
+    links: Vec<str> = []
+    /// The real folders that everything in has been seen of, and the one that's being gone through.
+    seen: Vec<str> = []
+    now: str = ""
+}
+
+fn walk_from(root: str, left_out: LeftOut) -> FolderWalk { FolderWalk { left_out: LeftOut { paths: left_out.paths.clone(), types: left_out.types.clone(), only: left_out.only.clone(), more: left_out.more.clone() }, links: [root.clone()] } }
+
+/// Whether a path leads to a folder, also as a link.
+priv fn leads_to_folder(path: str) -> bool needs { std.sys.Fs } { if (try stat_file(path)).ok() is .Some(st) { st.kind is .Dir } else { false } }
+
+/// The next folder, which has to be looked into with `look` for those in it to come.
+fn FolderWalk.next_folder(mut w: FolderWalk) -> Option<WalkedFolder> needs { std.sys.Fs } {
+    while true {
+        if (try w.waiting.pop()).ok() is .Some(p) { return .Some(p) }
+        if !w.now.is_empty() {
+            w.seen.push(w.now.clone())
+            w.now = ""
+        }
+        if w.links.is_empty() { return .None }
+        let path = w.links[0].clone()
+        w.links = [l.clone() for l in w.links[1..]]
+        let real = (try std.sys.Fs.resolve(path)).ok() ?? path.clone()
+        if w.has_seen(real) { continue }
+        w.now = real.clone()
+        return .Some(WalkedFolder { path, real })
+    }
+    .None
+}
+
+priv fn FolderWalk.has_seen(w: FolderWalk, real: str) -> bool {
+    for s in w.seen { if is_in(real, s) { return true } }
+    false
+}
+
+/// Adds the music in a folder to `files`, and has the folders in it come later. One that can't be read is skipped.
+fn FolderWalk.look(mut w: FolderWalk, place: WalkedFolder, mut files: Vec<str>) needs { std.sys.Fs } {
+    let .Some(entries) = (try std.sys.Fs.list(place.path)).ok() else { return }
+    for e in entries {
+        let path = std.path.join(place.path, e.name)
+        if w.left_out.has(path) { continue }
+        if e.kind is .Dir {
+            let real = std.path.join(place.real, e.name)
+            if !w.has_seen(real) { w.waiting.push(WalkedFolder { path, real }) }
+        } else if e.kind is .Symlink && leads_to_folder(path) {
+            w.links.push(path)
+        } else if w.left_out.counts(e.name) || is_sheet(e.name) || fycore.archive.is_archive(e.name) {
+            files.push(path)
+        }
+    }
+}

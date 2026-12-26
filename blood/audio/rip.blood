@@ -1,0 +1,42 @@
+/// Reading the sound of a ripped CD as whole numbers of 32 bits, each a left and a right sample.
+namespace fyaudio
+
+priv const RIP_FRAMES: u64 = 4096
+
+pub struct RipReader {
+    priv d: Decoder
+    priv at: u64
+    priv last: u64
+    priv bytes: Vec<u8>
+}
+
+/// It's `.None` for anything that isn't sound as CDs have it, or can't be decoded.
+pub fn RipReader.open(path: str, part: Part) -> Option<RipReader> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let .Some(d) = move Decoder.open_strict(path, part) else { return .None }
+    if d.kind_out != S_16 || d.rate != 44100 || d.channels != 2 {
+        d.close()
+        return .None
+    }
+    let at = frame_of(part.start, d.rate)
+    if at > 0 { at = d.seek(at) }
+    .Some(RipReader { d, at, last: if part.end > part.start { frame_of(part.end, 44100) } else { std.u64.MAX }, bytes: [0u8 for _ in 0..RIP_FRAMES * 4] })
+}
+
+/// The next samples. There are none at the end, or after something that's damaged.
+pub fn RipReader.read(mut r: RipReader) -> Vec<u32> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    if r.at >= r.last { return [] }
+    let plane: u64 = 0
+    let line: i32 = 0
+    if Ffmpeg.plane_of_bytes(mut plane, mut line, mut r.bytes.items.slice_mut(0, RIP_FRAMES * 4), 2, RIP_FRAMES.to_i32(), S_16, 1) < 0 { return [] }
+    let frames = std.num.min(r.d.read_plane(plane, RIP_FRAMES), r.last - r.at)
+    r.at += frames
+    [r.bytes[i * 4].to_u32() | r.bytes[i * 4 + 1].to_u32() << 8 | r.bytes[i * 4 + 2].to_u32() << 16 | r.bytes[i * 4 + 3].to_u32() << 24 for i in 0..frames]
+}
+
+/// Whether all of it was read without anything wrong.
+pub fn RipReader.is_whole(r: RipReader) -> bool needs { std.Unsafe } { r.d.trouble() == 0 && (r.last == std.u64.MAX || r.at == r.last) }
+
+pub fn RipReader.close(move r: RipReader) needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let h = move r
+    h.d.close()
+}

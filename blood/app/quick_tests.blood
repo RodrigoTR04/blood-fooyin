@@ -1,0 +1,76 @@
+namespace fooyin
+
+priv fn quickly(mut p: Player, move msg: QuickMsg) -> str {
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } { p.update(.Quick(move msg), mut out, mut jobs) }
+    std.text.join([match j { .Rate { rating, .. } => "rate ${(rating * 10.0).to_u64()}", _ => "other" } for j in jobs], " ")
+}
+
+test "quick tags rate and write" {
+    let p = with_songs()
+    p.quick.tags.push(QuickTag { name: "Mood", field: " mood ", values: "Calm;; Wild" })
+    assert p.quick.tags[1].choices() == ["Calm", "Wild"]
+    assert quickly(mut p, .Tag { at: 0, value: "4" }) == "" && p.waiting.is_empty()
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    assert quickly(mut p, .Tag { at: 0, value: "4.5" }) == "rate 9"
+    assert quickly(mut p, .Untag(0)) == "rate 0"
+    let _ = quickly(mut p, .Tag { at: 1, value: "Wild" })
+    assert p.waiting.len() == 1 && p.waiting[0].names == ["MOOD"] && p.waiting[0].track.tag("MOOD") == ["Wild"]
+    let _ = quickly(mut p, .Untag(1))
+    assert p.waiting[0].track.tag("MOOD").is_empty()
+    // Several take a second press of the same button.
+    let _ = doing(mut p, .SelectAll)
+    let _ = quickly(mut p, .Tag { at: 1, value: "Calm" })
+    let _ = quickly(mut p, .Tag { at: 1, value: "Wild" })
+    assert p.waiting.len() == 1 && p.message == "Press it again to change 3 tracks"
+    let _ = quickly(mut p, .Tag { at: 1, value: "Wild" })
+    assert p.waiting.len() == 3
+    let _ = quickly(mut p, .TagText { at: 1, part: 1, text: "a=b" })
+    let _ = quickly(mut p, .Tag { at: 1, value: "x" })
+    let _ = quickly(mut p, .Tag { at: 1, value: "x" })
+    assert p.message.starts_with("The names of tags")
+}
+
+test "services get what their scripts say" {
+    let p = with_songs()
+    p.quick.services = [Service { name: "Web", script: "https://x/?q=$$replace(%artist% %title%, ,+)", most: 2 }, Service { name: "Bad", script: "[%title%" }]
+    let _ = doing(mut p, .SelectAll)
+    let _ = quickly(mut p, .Run(0))
+    assert p.quick.to_run == ["https://x/?q=A+One", "https://x/?q=B+Two"]
+    let _ = quickly(mut p, .Run(1))
+    assert p.quick.to_run.len() == 2 && p.message.contains("Bad")
+    let next = with_songs()
+    next.restore(read_session(p.session(900.0, 600.0).text()))
+    assert next.quick.services.len() == 2 && next.quick.services[0].script == p.quick.services[0].script && next.quick.services[0].most == 2 && next.quick.tags.len() == 1 && next.quick.ask == 1
+}
+
+test "commands are split as a shell would" {
+    assert split_command("a  \"b c\" d\"e f\"g") == ["a", "b c", "de fg"]
+    assert split_command("say \"\"\"hi\"\"\" \"\"") == ["say", "\"hi\""] && split_command("  ").is_empty()
+    assert has_scheme("https://x") && has_scheme("spotify:track:1") && !has_scheme("-x:y") && !has_scheme("a b:c") && !has_scheme("c:\\x")
+}
+
+test "quick buttons can be pressed by their place" {
+    let p = with_songs()
+    p.quick.tags.push(QuickTag { name: "Mood", field: "MOOD", values: "Calm; Wild" })
+    p.quick.services = [Service { name: "Off", script: "x", on: false }, Service { name: "On", script: "go %title%" }]
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    assert quickly(mut p, .Press(3)) == "rate 6"
+    let _ = quickly(mut p, .Press(7))
+    let _ = doing(mut p, .Keys(.Run(action("quick-8"))))
+    assert p.waiting[0].track.tag("MOOD") == ["Wild"] && p.quick.to_run == ["go One"]
+    let _ = quickly(mut p, .Press(9))
+    assert p.message == "There's no quick button 9"
+}
+
+test "services can have a script for a name, and what's missing is told" {
+    let p = with_songs()
+    p.quick.services = [Service { name: "Look up %artist%", script: "x" }, Service {}]
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let t = p.first_rated()
+    assert !(t is .None) && p.service_label(0).starts_with("Look up ") && !p.service_label(0).contains("%")
+    assert p.quick_problem("Integrations/Run Services") == "Service 2: Name is required."
+    p.quick.tags = [QuickTag {}, QuickTag { name: "Mood", field: "MOOD" }]
+    assert p.quick_problem("Tagging/Quick Tagger") == "Row 2: At least one value is required."
+}

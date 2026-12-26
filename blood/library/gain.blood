@@ -1,0 +1,144 @@
+/// Works out ReplayGain for tracks, on threads of its own.
+namespace fylibrary
+
+pub struct GainRequest {
+    /// Tracks that belong together. Without `albums`, the groups don't matter.
+    pub groups: Vec<Vec<fycore.Track>>
+    pub albums: bool
+    /// Whether peaks are looked for between samples too, which takes longer.
+    pub true_peak: bool = false
+    pub songs: fycore.songs.SongStyle = fycore.songs.SongStyle {}
+    pub scanner: fyaudio.Scanner = .Library
+}
+
+pub struct GainResult {
+    pub track: fycore.Track
+    pub gains: fycore.Gains
+}
+
+pub enum GainFound {
+    Progress { done: u64, name: str }
+    /// `failed` is how many files couldn't be measured. Nothing is given if it was stopped.
+    Done { results: Vec<GainResult>, albums: bool, failed: u64, stopped: bool }
+}
+
+/// How many files are measured at once.
+priv const AT_ONCE: u64 = 4
+
+priv struct Measured {
+    at: u64
+    loudness: Option<fyaudio.Loudness>
+}
+
+/// Measures the tracks that `next` counts off, until there are no more.
+priv fn measure_some(tracks: Vec<fycore.Track>, r: GainRequest, next: Atomic<u64>, stop: Atomic<bool>, out: std.sync.Channel<Measured>, helps: bool) needs { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    if helps { for t in tracks { if fycore.disc.is_disc(t.path) { return } } }
+    while true {
+        let at = next.fetch_add(1, .Relaxed)
+        if at >= tracks.len() || stop.load(.Relaxed) { return }
+        let part = fyaudio.styled_part(tracks[at], r.songs)
+        let no_album: Option<fyaudio.AlbumScan> = .None
+        let _ = out.send(Measured { at, loudness: if r.scanner == .Ffmpeg { fyaudio.scan(tracks[at].path, part, r.true_peak, mut no_album, stop) } else { fyaudio.measure(tracks[at].path, part, r.true_peak, stop) } })
+    }
+}
+
+/// Measures every track of a group, and gives what's known about each in their order.
+priv fn measure_group(tracks: Vec<fycore.Track>, r: GainRequest, stop: Atomic<bool>, before: u64, found: std.sync.Channel<GainFound>) -> Vec<Option<fyaudio.Loudness>> needs { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe, std.tasks.Tasks } {
+    let next = Atomic.new<u64>(0)
+    let measured = std.sync.Channel.new<Measured>(0)
+    let all: Vec<Option<fyaudio.Loudness>> = [.None for _ in 0..tracks.len()]
+    scope {
+        let one = fork { measure_some(tracks, r, next, stop, measured, false) }
+        let two = fork { measure_some(tracks, r, next, stop, measured, true) }
+        let three = fork { measure_some(tracks, r, next, stop, measured, true) }
+        let four = fork { measure_some(tracks, r, next, stop, measured, true) }
+        let done: u64 = 0
+        while done < tracks.len() && !stop.load(.Relaxed) {
+            match move measured.recv_timeout(100_000_000) {
+                .Ok(m) => {
+                    done += 1
+                    let _ = found.send(.Progress { done: before + done, name: tracks[m.at].file_name() })
+                    all[m.at] = m.loudness
+                }
+                .Err(_) => {}
+            }
+        }
+        one.join_ok()
+        two.join_ok()
+        three.join_ok()
+        four.join_ok()
+    }
+    // Some can have finished just as it was stopped.
+    let late: Vec<Measured> = []
+    let _ = measured.drain(mut late)
+    for m in late { all[m.at] = m.loudness }
+    std.sync.Channel.release(move measured)
+    all
+}
+
+/// The same with FFmpeg's scanner for an album, which has to hear the tracks one after the other. Gives its gain as well.
+priv fn scan_album(tracks: Vec<fycore.Track>, r: GainRequest, stop: Atomic<bool>, before: u64, found: std.sync.Channel<GainFound>) -> (Vec<Option<fyaudio.Loudness>>, Option<f64>) needs { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    let all: Vec<Option<fyaudio.Loudness>> = []
+    let album: Option<fyaudio.AlbumScan> = .Some(fyaudio.AlbumScan.new())
+    for t in tracks {
+        if stop.load(.Relaxed) {
+            all.push(.None)
+            continue
+        }
+        all.push(fyaudio.scan(t.path, fyaudio.styled_part(t, r.songs), r.true_peak, mut album, stop))
+        let _ = found.send(.Progress { done: before + all.len(), name: t.file_name() })
+    }
+    let gain: Option<f64> = .None
+    if move std.mem.take(mut album) is .Some(a) {
+        gain = a.gain()
+        a.close()
+    }
+    (all, gain)
+}
+
+/// Does each of `requests` until that closes. Setting `stop` ends the one that's being done.
+pub fn run_gains(requests: std.sync.Channel<GainRequest>, stop: Atomic<bool>, found: std.sync.Channel<GainFound>) needs { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe, std.tasks.Tasks } {
+    while (try requests.recv()).ok() is .Some(r) {
+        // This may still be set from the last one. Closing comes before setting it, so that isn't missed.
+        stop.store(false, .Relaxed)
+        if requests.is_closed() { return }
+        let results: Vec<GainResult> = []
+        let failed: u64 = 0
+        let done: u64 = 0
+        for tracks in r.groups {
+            if stop.load(.Relaxed) { break }
+            let album: Option<f64> = .None
+            let whole = r.albums && r.scanner == .Ffmpeg
+            let all: Vec<Option<fyaudio.Loudness>> = []
+            if whole {
+                let both = scan_album(tracks, r, stop, done, found)
+                all = both.0
+                album = both.1
+            } else { all = measure_group(tracks, r, stop, done, found) }
+            done += tracks.len()
+            let known: Vec<fyaudio.Loudness> = []
+            for l in all { if l is .Some(x) { known.push(x) } }
+            if r.albums && !whole && !known.is_empty() { album = fyaudio.album_gain(known) }
+            let album_peak: f64 = 0.0
+            for l in known { album_peak = std.num.max(album_peak, l.peak) }
+            for i in 0..tracks.len() {
+                let Some(l) = all[i] else {
+                    failed += 1
+                    continue
+                }
+                results.push(GainResult {
+                    track: tracks[i].clone()
+                    gains: fycore.Gains {
+                        track: l.gain
+                        track_peak: .Some(l.peak)
+                        album
+                        album_peak: if r.albums { .Some(album_peak) } else { .None }
+                    }
+                })
+            }
+            for l in known { l.close() }
+        }
+        let stopped = stop.load(.Relaxed)
+        let _ = found.send(.Done { results: if stopped { [] } else { results }, albums: r.albums, failed, stopped })
+    }
+}

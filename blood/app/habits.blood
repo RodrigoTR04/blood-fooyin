@@ -1,0 +1,215 @@
+/// The finer points of how playing goes on, and how far seeking goes.
+namespace fooyin
+
+@derive(Copy, Eq)
+pub struct Habits {
+    /// Whether stopping after a track only counts once.
+    pub stop_once: bool = false
+    /// Whether the track that starts playing is selected, and whether the one that's selected plays next.
+    pub cursor_follows: bool = false
+    pub follows_cursor: bool = false
+    /// Whether playback stops when its playlist is deleted, or when the queue has run out.
+    pub stop_if_deleted: bool = false
+    pub ends_with_queue: bool = false
+    /// Whether the queue starts out empty.
+    pub empty_queue: bool = false
+    /// Whether each listen is kept, and not only how many there were.
+    pub history: bool = true
+    /// Whether only the time that was listened is kept then, without what that was.
+    pub only_sums: bool = false
+    /// How far seeking with the keys goes, in seconds.
+    pub step: u64 = 4
+    pub far_step: u64 = 30
+    /// The same in milliseconds, if that was changed since.
+    pub step_ms: u64 = 0
+    pub far_step_ms: u64 = 0
+    /// How much of a track has to be heard for it to count, in percent, and what's enough of a long one, in seconds.
+    pub percent: u64 = 50
+    pub longest: u64 = 240
+    /// Whether tracks follow each other without a gap.
+    pub gapless: bool = true
+    /// How much louder or quieter the keys make it, in percent.
+    pub loudness: u64 = 5
+    /// How many tracks stay in the queue after they've played, if it's what plays, and what playing something puts there.
+    pub played: u64 = ALL_PLAYED
+    pub takes: Takes = .List
+    /// Whether the playlist goes on from a track that came from the queue.
+    pub from_queue: bool = false
+    /// When the window goes to the next track while two overlap: as that starts, halfway, or at its end.
+    pub switches: u64 = 0
+    /// Which of `VOLUME_CURVES` the slider has, and which other programs see.
+    pub curve: u64 = USUAL_CURVE
+    pub told_curve: u64 = EVEN_LEVEL
+    /// Whether it's always at full volume, such as for an amplifier with a knob of its own.
+    pub fixed_volume: bool = false
+    /// Whether playback stops at a track that can't be played, and doesn't go on with the next.
+    pub stops_at_bad: bool = false
+    /// What pressing a track twice did in older sessions, and with the middle button.
+    pub twice: u64 = 1
+    /// Whether pressing a selected track again lets its text be changed.
+    pub edits_cells: bool = false
+    pub middle: u64 = 0
+    /// Which of `TIME_UNITS` listening time is in.
+    pub unit: u64 = 0
+}
+
+/// What's used when these are empty, as in the C++ version. That's done without the scripts then.
+priv const USUAL_GROUP: str = "%albumartist% - %date% - %album%"
+priv const USUAL_SORT: str = "%disc% - %track% - %title%"
+
+priv fn no_scripts() -> (str, str) { ("", "") }
+
+priv fn album_script(text: str, usual: str) -> fycore.script.Script {
+    // The time doesn't matter to these.
+    provide { std.sys.Clock.Fixed } { fycore.script.parse(if fycore.text.trimmed(text).is_empty() { usual } else { text.clone() }, .IgnoreLayout) }
+}
+
+/// Has albums be what scripts say when they're shuffled or repeated. Gives what's wrong, or nothing.
+pub fn Player.use_albums(mut p: Player, group: str, sort: str) -> str {
+    let by: Option<fycore.playlist.Grouping> = .None
+    if !fycore.text.trimmed(group).is_empty() || !fycore.text.trimmed(sort).is_empty() {
+        let g = fycore.playlist.Grouping { group: album_script(group, USUAL_GROUP), sort: album_script(sort, USUAL_SORT) }
+        if !g.group.errors.is_empty() { return "Something's wrong with the script for albums" }
+        if !g.sort.errors.is_empty() { return "Something's wrong with the script for their order" }
+        by = .Some(g)
+    }
+    p.albums_used = (group.clone(), sort.clone())
+    p.album_scripts = (group.clone(), sort.clone())
+    p.grouping = by
+    for list in mut p.lists { list.group_by(p.grouping) }
+    p.queue.group_by(p.grouping)
+    ""
+}
+
+/// What playing something puts in the queue, if that's what plays.
+@derive(Copy, Eq)
+pub enum Takes { List, Selected, Album, Next }
+
+priv const TAKES: [Takes; 4] = [.List, .Selected, .Album, .Next]
+priv fn takes_names() -> Vec<str> { ["Its whole list", "Only what's selected", "Its album", "Itself, after what's playing"] }
+
+pub const ALL_PLAYED: u64 = 1_000_000
+
+
+/// The settings on one line, and back.
+pub fn Habits.text(h: Habits) -> str {
+    let bits = std.text.join([if on { "1" } else { "0" } for on in [h.stop_once, h.cursor_follows, h.follows_cursor, h.stop_if_deleted, h.ends_with_queue, h.empty_queue, h.history]], " ")
+    "$bits ${h.step} ${h.far_step} ${h.percent} ${h.longest} ${if h.gapless { "1" } else { "0" }} ${h.loudness} ${h.played} ${h.takes_at()} ${if h.from_queue { "1" } else { "0" }} ${h.switches} ${h.curve} ${h.told_curve} ${if h.fixed_volume { "1" } else { "0" }} ${h.unit} ${if h.only_sums { "1" } else { "0" }} ${if h.stops_at_bad { "1" } else { "0" }} 1 0 ${if h.edits_cells { "1" } else { "0" }}"
+}
+
+pub fn read_habits(text: str) -> Habits {
+    let n = [fycore.leading_number(x) for x in text.split(" ")]
+    if n.len() != 9 && n.len() != 15 && n.len() != 16 && n.len() != 17 && n.len() != 19 && n.len() != 21 && n.len() != 22 && n.len() != 23 && n.len() != 25 && n.len() != 26 { return Habits {} }
+    let first = Habits { stop_once: n[0] == 1, cursor_follows: n[1] == 1, follows_cursor: n[2] == 1, stop_if_deleted: n[3] == 1, ends_with_queue: n[4] == 1, empty_queue: n[5] == 1, history: n[6] == 1, step: std.num.clamp(n[7], 1, 600), far_step: std.num.clamp(n[8], 1, 3600) }
+    // The others came later.
+    if n.len() == 9 { return first }
+    Habits { edits_cells: n.len() > 25 && n[25] == 1, twice: if n.len() > 24 { std.num.min(n[23], 6) } else { 1 }, middle: if n.len() > 24 { std.num.min(n[24], 6) } else { 0 }, stops_at_bad: n.len() > 22 && n[22] == 1, only_sums: n.len() > 21 && n[21] == 1, percent: std.num.min(n[9], 100), longest: std.num.clamp(n[10], 1, 3600), gapless: n[11] == 1, loudness: std.num.clamp(n[12], 1, 50), played: std.num.min(n[13], ALL_PLAYED), takes: TAKES[std.num.min(n[14], 3)], from_queue: n.len() > 15 && n[15] == 1, fixed_volume: n.len() > 20 && n[19] == 1, unit: if n.len() > 20 { std.num.min(n[20], 3) } else { 0 }, curve: if n.len() > 18 { std.num.min(n[17], 4) } else { USUAL_CURVE }, told_curve: if n.len() > 18 { std.num.min(n[18], 4) } else { EVEN_LEVEL }, switches: if n.len() > 16 { std.num.min(n[16], 2) } else { 0 }, ..first }
+}
+
+fn Habits.takes_at(h: Habits) -> u64 {
+    for i in 0..TAKES.len() { if TAKES[i] == h.takes { return i } }
+    0
+}
+
+/// Whether the window stays with the track before for now, while it overlaps the one that has just started. How long they
+/// overlap shows by how much of it was left.
+priv fn stays(mut p: Player, h: Heard) -> bool {
+    if p.habits.switches == 0 || !(p.seeking is .None) || !p.sound.effects.blend.is_on() { return false }
+    if p.overlap.0 != h.serial {
+        let left = if p.duration_ms() > p.position_ms { p.duration_ms() - p.position_ms } else { 0 }
+        p.overlap = (h.serial, std.num.min(left, p.sound.effects.blend.out_ms) + h.position_ms)
+    }
+    let left = p.overlap.1
+    let until = if p.habits.switches == 1 { left / 2 } else { left }
+    if until < SHORT_OVERLAP || h.position_ms >= until { return false }
+    p.state = h.state
+    p.position_ms = p.duration_ms() - std.num.min(left - h.position_ms, p.duration_ms())
+    true
+}
+
+/// The engine is only heard from now and then, so there's always a little left.
+priv const SHORT_OVERLAP: u64 = 250
+priv fn no_overlap() -> (u64, u64) { (0, 0) }
+
+/// How much of a track has to be heard for it to count.
+pub fn Habits.enough(h: Habits) -> fycore.history.Enough { fycore.history.Enough { percent: h.percent, longest_ms: h.longest * 1000 } }
+
+priv fn with_habits(h: Habits) -> Msg { Msg.Setting(.Habits(h)) }
+
+/// The ones that are on or off.
+priv fn habit_choices(p: Player) -> Vec<Choice> {
+    let h = p.habits
+    [
+        Choice { key: "stop-after", title: "Stop after each track", about: "Playback waits at the end of a track. Play goes on with the next one.", on: p.stop_after, msg: .Setting(.StopAfter) }
+        Choice { key: "queue", title: "Play from the queue", about: "Playing something puts its whole list in the queue, where tracks stay after they've played. Otherwise the queue only comes in between.", on: p.queue.keeps, msg: .Setting(.UseQueue) }
+        Choice { key: "rewind", title: "Previous starts a track again", about: "Once more than five seconds of it have played.", on: p.rewind, msg: .Setting(.Rewind) }
+        Choice { key: "resume", title: "Go on from where you left off", about: "The next time the player opens, with the same track at the same place.", on: p.resume, msg: .Setting(.Resume) }
+        Choice { key: "resume-paused", title: "But wait until I press play", about: if p.resume { "The track is there, and paused, even if it was playing." } else { "Only if it goes on from where you left off." }, on: p.resume_paused, msg: .Setting(.ResumePaused) }
+        Choice { key: "gapless", title: "Tracks follow without a gap", about: "The next one is made ready while one plays. Overlapping them needs this too.", on: h.gapless, msg: with_habits(Habits { gapless: !h.gapless, ..h }) }
+        Choice { key: "stop-once", title: "Stop after a track only once", about: "Stopping after a track turns itself off when it has, or when you go to another track.", on: h.stop_once, msg: with_habits(Habits { stop_once: !h.stop_once, ..h }) }
+        Choice { key: "cursor-follows", title: "Select each track that starts", about: "If its playlist is the one you see, which also scrolls there.", on: h.cursor_follows, msg: with_habits(Habits { cursor_follows: !h.cursor_follows, ..h }) }
+        Choice { key: "follows-cursor", title: "Play what's selected next", about: "Selecting a track while another plays has it come next, before the queue. Not while the queue is what plays.", on: h.follows_cursor, msg: with_habits(Habits { follows_cursor: !h.follows_cursor, ..h }) }
+        Choice { key: "stop-deleted", title: "Stop when the playlist that plays is deleted", about: "Otherwise the track plays on, and the library comes after it.", on: h.stop_if_deleted, msg: with_habits(Habits { stop_if_deleted: !h.stop_if_deleted, ..h }) }
+        Choice { key: "ends-with-queue", title: "Stop when the queue has run out", about: "Otherwise the playlist goes on where it was.", on: h.ends_with_queue, msg: with_habits(Habits { ends_with_queue: !h.ends_with_queue, ..h }) }
+        Choice { key: "stops-at-bad", title: "Stop at a track that can't be played", about: "Otherwise the next one plays, and the message at the bottom says which it was.", on: h.stops_at_bad, msg: with_habits(Habits { stops_at_bad: !h.stops_at_bad, ..h }) }
+        Choice { key: "from-queue", title: "Go on from tracks in the queue", about: "After one, its own playlist goes on from there, and not from where it was.", on: h.from_queue, msg: with_habits(Habits { from_queue: !h.from_queue, ..h }) }
+        Choice { key: "empty-queue", title: "Start with an empty queue", about: "What's in the queue when the player closes isn't there the next time.", on: h.empty_queue, msg: with_habits(Habits { empty_queue: !h.empty_queue, ..h }) }
+        Choice { key: "history", title: "Keep a history of what you play", about: "For the statistics. Without it, only how many times each track has played is counted. What's there already stays.", on: h.history, msg: with_habits(Habits { history: !h.history, ..h }) }
+        Choice { key: "only-sums", title: "Still add up how long you listen", about: "When there's no history, without what it was.", on: h.only_sums, msg: with_habits(Habits { only_sums: !h.only_sums, ..h }) }
+    ]
+}
+
+/// The page about playing.
+pub fn draw_playback(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    v.row("playback-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("title", p.look.say("Playback"), strong)
+        v.space()
+        button(mut v, p.look, "close", p.look.say("Close"), ui.kit.ButtonStyle { size: .Sm }, .Setting(.ClosePlayback))
+    }
+    v.scroll("playback", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
+        let h = p.habits
+        draw_options(p, mut v, "Steps", .None, width, field)
+        draw_switch(mut v, p.look, "fixed", p.look.say("Always at full volume"), h.fixed_volume, with_habits(Habits { fixed_volume: !h.fixed_volume, ..h }))
+        v.row("unit", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
+            v.text_box("label", p.look.say("Listening time is in"), .Fixed { pt: 300.0 }, .Hug, v.style(ui.Style { color: .Some(p.look.colours.text) }))
+            for i in 0..TIME_UNITS.len() { button(mut v, p.look, "unit-$i", p.look.say(TIME_UNITS[i]), ui.kit.ButtonStyle { kind: if h.unit == i { .Secondary } else { .Ghost }, size: .Sm }, with_habits(Habits { unit: i, ..h })) }
+        }
+        for told in [false, true] {
+            v.row(if told { "told-curve" } else { "curve" }, ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
+                v.text_box("label", if told { p.look.say("For other programs, the volume is") } else { p.look.say("The volume's slider is") }, .Fixed { pt: 300.0 }, .Hug, v.style(ui.Style { color: .Some(p.look.colours.text) }))
+                for n in 0..VOLUME_CURVES.len() {
+                    // From the usual one to the others.
+                    let i = (n + 4) % 5
+                    button(mut v, p.look, "curve-$i", p.look.say(VOLUME_CURVES[i]), ui.kit.ButtonStyle { kind: if (if told { h.told_curve } else { h.curve }) == i { .Secondary } else { .Ghost }, size: .Sm }, with_habits(if told { Habits { told_curve: i, ..h } } else { Habits { curve: i, ..h } }))
+                }
+            }
+        }
+        if p.sound.effects.blend.is_on() {
+            v.row("switches", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
+                v.text_box("label", p.look.say("While two tracks overlap, show the next one"), .Fixed { pt: 300.0 }, .Hug, v.style(ui.Style { color: .Some(p.look.colours.text) }))
+                let names: Vec<str> = ["From the start", "From halfway", "At the end"]
+                for i in 0..names.len() { button(mut v, p.look, "switches-$i", p.look.say(names[i]), ui.kit.ButtonStyle { kind: if p.habits.switches == i { .Secondary } else { .Ghost }, size: .Sm }, with_habits(Habits { switches: i, ..p.habits })) }
+            }
+        }
+        if p.queue.keeps {
+            let plain = v.style(ui.Style { color: .Some(p.look.colours.text) })
+            v.text("takes-title", p.look.say("What playing something puts in the queue"), plain)
+            draw_choices(mut v, p.look, "takes", takes_names(), .Some(h.takes_at())) { i => with_habits(Habits { takes: TAKES[i], ..h }) }
+            draw_options(p, mut v, "QueueHistory", .None, width, field)
+        }
+        let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+        v.row("albums", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+            v.text_box("label", p.look.say("Shuffled albums are"), .Fixed { pt: 150.0 }, .Fixed { pt: 20.0 }, muted)
+            v.field("group", USUAL_GROUP, p.album_scripts.0, field) { move text => Msg.Setting(.AlbumGroup(text)) }
+            v.text_box("order", p.look.say("in order of"), .Fixed { pt: 74.0 }, .Fixed { pt: 20.0 }, muted)
+            v.field("sort", USUAL_SORT, p.album_scripts.1, field) { move text => Msg.Setting(.AlbumSort(text)) }
+            button(mut v, p.look, "use", p.look.say("Use"), ui.kit.ButtonStyle { size: .Sm, disabled: p.album_scripts.0 == p.albums_used.0 && p.album_scripts.1 == p.albums_used.1 }, .Setting(.UseAlbums))
+        }
+        for c in habit_choices(p) { draw_choice(p, mut v, c, width) }
+    }
+}
+
+/// How far those keys go, in milliseconds.
+pub fn Habits.near_ms(h: Habits) -> i64 { if h.step_ms > 0 { h.step_ms.to_i64() } else { h.step.to_i64() * 1000 } }
+pub fn Habits.far_ms(h: Habits) -> i64 { if h.far_step_ms > 0 { h.far_step_ms.to_i64() } else { h.far_step.to_i64() * 1000 } }

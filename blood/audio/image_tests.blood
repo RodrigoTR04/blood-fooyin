@@ -1,0 +1,159 @@
+namespace fyaudio
+
+/// A red pixel and then a blue one, as a PNG file.
+priv const PIXELS: [u8; 72] = [
+    137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 2, 0, 0, 0, 1,
+    8, 2, 0, 0, 0, 123, 64, 232, 221, 0, 0, 0, 15, 73, 68, 65, 84, 8, 215, 99, 248, 207, 192, 192,
+    208, 240, 31, 0, 8, 0, 2, 127, 148, 152, 86, 254, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+]
+
+priv fn png() -> Vec<u8> { [b for b in PIXELS] }
+
+test "pictures decode to rows of colours" {
+    provide { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+        let Some(image) = decode_image(png(), 100) else { fail std.NotFound {} }
+        assert image.width == 2
+        assert image.height == 1
+        assert image.rgba == [255, 0, 0, 255, 0, 128, 255, 255]
+        let Some(small) = decode_image(png(), 1) else { fail std.NotFound {} }
+        assert small.width == 1
+        assert small.rgba.len() == 4
+    }
+}
+
+test "damaged pictures and other files aren't shown" {
+    provide { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+        let cut = png()
+        cut.truncate(30)
+        assert decode_image(cut, 100) is .None
+        // One that takes more memory than is allowed isn't opened.
+        let _ = Ffmpeg.most_pixels(1)
+        assert decode_image(png(), 100) is .None
+        limit_pictures(0)
+        assert !(decode_image(png(), 100) is .None)
+        limit_pictures(256)
+        assert decode_image([], 100) is .None
+        assert !is_image(std.bytes.of_str("just some words in a file"))
+        assert is_image(png())
+    }
+}
+
+test "pictures keep their shape" {
+    assert fitted(300, 200, 100) == (100, 66)
+    assert fitted(200, 300, 100) == (66, 100)
+    assert fitted(50, 20, 100) == (50, 20)
+    assert fitted(10_000, 1, 100) == (100, 1)
+}
+
+/// An MP3 file whose tag has a picture of each of `kinds`, which are ID3 picture types. Each ends with its own number.
+priv fn with_pictures(kinds: Vec<u8>) -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let frames: Vec<u8> = []
+    for i in 0..kinds.len() {
+        let body: Vec<u8> = [0]
+        for b in std.bytes.of_str("image/png") { body.push(b) }
+        for b in [0u8, kinds[i], 0] { body.push(b) }
+        for b in png() { body.push(b) }
+        body.push(i.to_u8())
+        for b in std.bytes.of_str("APIC") { frames.push(b) }
+        for b in [0u8, 0, (body.len() / 256).to_u8(), (body.len() % 256).to_u8(), 0, 0] { frames.push(b) }
+        for b in body { frames.push(b) }
+    }
+    let out: Vec<u8> = []
+    for b in std.bytes.of_str("ID3") { out.push(b) }
+    // The length has seven bits in each byte.
+    for b in [3u8, 0, 0, 0, 0, (frames.len() / 128).to_u8(), (frames.len() % 128).to_u8()] { out.push(b) }
+    for b in frames { out.push(b) }
+    for b in std.sys.Fs.read("../tests/data/audio/audiotest.mp3")? { out.push(b) }
+    out
+}
+
+test "the right picture is read from a file" {
+    provide { std.sys.Host, TagLib, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = std.path.join(dir.path(), "a.mp3")
+        // Another kind, two fronts, a back and an artist.
+        std.sys.Fs.write(path, with_pictures([17, 0, 3, 4, 8])?)?
+        let front = read_cover(path, .Front)
+        assert front.len() == png().len() + 1
+        assert front[front.len() - 1] == 2
+        let back = read_cover(path, .Back)
+        assert back[back.len() - 1] == 3
+        let artist = read_cover(path, .Artist)
+        assert artist[artist.len() - 1] == 4
+        assert read_cover("../tests/data/audio/audiotest.mp3", .Front).is_empty()
+        assert read_cover("missing.mp3", .Front).is_empty()
+    }
+}
+
+test "pictures are put in files and taken out, and the rest stays" {
+    provide { std.sys.Host, TagLib, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let other = png()
+        other.push(1)
+        for ext in ["mp3", "flac", "ogg", "opus", "wav", "aiff"] {
+            let path = std.path.join(dir.path(), "a.$ext")
+            std.sys.Fs.write(path, std.sys.Fs.read("../tests/data/audio/audiotest.$ext")?)?
+            let before = read_tags(path)
+            assert write_cover(path, .Front, png(), TagStyle {}) == ""
+            assert write_cover(path, .Back, other, TagStyle {}) == ""
+            assert read_cover(path, .Front) == png()
+            assert write_cover(path, .Front, other, TagStyle {}) == ""
+            assert read_cover(path, .Front) == other
+            assert write_cover(path, .Front, [], TagStyle {}) == ""
+            assert read_cover(path, .Front).is_empty()
+            assert read_cover(path, .Back) == other
+            let after = read_tags(path)
+            assert after.identity() == before.identity()
+            assert after.comment == before.comment
+            assert after.extra.len() == before.extra.len()
+        }
+    }
+}
+
+test "a picture that can't be kept leaves the file alone" {
+    provide { std.sys.Host, TagLib, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = std.path.join(dir.path(), "a.m4a")
+        let bytes = std.sys.Fs.read("../tests/data/audio/audiotest.m4a")?
+        std.sys.Fs.write(path, bytes)?
+        assert write_cover(path, .Back, png(), TagStyle {}).contains("only have a front")
+        assert write_cover(path, .Front, std.bytes.of_str("RIFF....WEBP, or it says so"), TagStyle {}).contains("WebP")
+        assert write_cover(path, .Front, std.bytes.of_str("only words, no picture"), TagStyle {}).contains("isn't a picture")
+        // There's nothing to take out, so there's no need to write.
+        assert write_cover(path, .Front, [], TagStyle {}) == ""
+        assert std.sys.Fs.read(path)? == bytes
+        assert write_cover(path, .Front, png(), TagStyle {}) == ""
+        assert read_cover(path, .Front) == png()
+    }
+}
+
+test "the colour that stands out isn't grey" {
+    let rgba: Vec<u8> = []
+    for i in 0..1000 { for x in if i % 5 == 0 { [200u8, 30u8, 40u8, 255u8] } else if i % 2 == 0 { [90u8, 90u8, 90u8, 255u8] } else { [0u8, 255u8, 0u8, 0u8] } { rgba.push(x) } }
+    assert tint_of(Image { width: 100, height: 10, rgba: rgba.clone() }) == .Some(0xc81e28)
+    assert tint_of(Image { width: 2, height: 1, rgba: [0, 0, 0, 0, 9, 9, 9, 0] }) is .None
+    assert tint_of(Image { width: 2, height: 1, rgba: [80, 80, 80, 255, 80, 80, 80, 255] }) == .Some(0x505050)
+    assert lightness_of(Image { width: 2, height: 1, rgba: [255, 255, 255, 255, 0, 0, 0, 255] }) == 0.5
+}
+
+/// An icon file with a picture of 1 by 1 and one of 2 by 2: red and white over blue and green, from its last row on.
+priv const ICON: [u8; 150] = [0, 0, 1, 0, 2, 0, 1, 1, 0, 0, 1, 0, 32, 0, 48, 0, 0, 0, 38, 0, 0, 0, 2, 2, 0, 0, 1, 0, 32, 0, 64, 0, 0, 0, 86, 0, 0, 0, 40, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 40, 0, 0, 0, 2, 0, 0, 0, 4, 0, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0]
+
+test "the largest picture in an icon is shown" {
+    provide { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+        let all: Vec<u8> = [b for b in ICON]
+        let Some(image) = decode_icon(all, 100) else { fail std.NotFound {} }
+        assert image.width == 2 && image.height == 2
+        assert image.rgba == [255, 0, 0, 255, 255, 255, 255, 255, 0, 0, 255, 255, 0, 255, 0, 255]
+        // Other pictures are as they were, and damaged ones don't matter.
+        if decode_icon(png(), 100) is .Some(p) { assert p.width == 2 } else { assert false }
+        for n in 0..all.len() {
+            let cut = [all[i] for i in 0..n]
+            assert decode_icon(cut, 100) is .None || n > 70
+        }
+        assert largest_in_icon(png()).is_empty()
+    }
+}

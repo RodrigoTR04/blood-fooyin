@@ -1,0 +1,32 @@
+namespace fooyin
+
+test "the guide's sections can be changed" {
+    let p = with_songs()
+    assert guide_text(read_guide("")) == "" && read_guide("").len() == 4 && read_guide("")[0].tags[5] == ("Easy", "easy listening")
+    let _ = doing(mut p, .Radio(.GuidePage(.Open)))
+    let _ = doing(mut p, .Radio(.GuidePage(.AddSection)))
+    let _ = doing(mut p, .Radio(.GuidePage(.Name("Mine"))))
+    let _ = doing(mut p, .Radio(.GuidePage(.AddTag)))
+    let _ = doing(mut p, .Radio(.GuidePage(.Name("Slow"))))
+    let _ = doing(mut p, .Radio(.GuidePage(.Tag("slow jazz"))))
+    let _ = doing(mut p, .Radio(.GuidePage(.Pick { section: 4, tag: .None })))
+    let _ = doing(mut p, .Radio(.GuidePage(.Move(-1))))
+    let all = read_guide(p.opt("RadioBrowser/GuideTags"))
+    p.settle_options()
+    all = read_guide(p.opt("RadioBrowser/GuideTags"))
+    assert all[3].name == "Mine" && all[3].tags == [("Slow", "slow jazz")] && all == p.radio.guide.sections
+    let _ = doing(mut p, .Radio(.GuidePage(.Unfold(true))))
+    let said = [r.title.clone() for r in p.radio.guide_rows()]
+    assert said.contains("Slow") && said.contains("Popular") && said.contains("Countries")
+    let _ = doing(mut p, .Radio(.GuidePage(.Countries)))
+    assert ![r.title.clone() for r in p.radio.guide_rows()].contains("Countries")
+    let _ = doing(mut p, .Radio(.GuidePage(.Remove)))
+    assert p.radio.guide.sections.len() == 4
+    // One of them can be what's there first.
+    let _ = doing(mut p, .Radio(.GuidePage(.Start("tag jazz"))))
+    p.settle_options()
+    p.radio.guide.unfolded = Set.new()
+    let _ = doing(mut p, .Show(.Radio))
+    let _ = doing(mut p, .Tick)
+    assert p.radio.guide.chosen == "tag jazz"
+}

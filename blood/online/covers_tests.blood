@@ -1,0 +1,69 @@
+namespace fyonline
+
+priv const FOUND: str = "{\"data\":[{\"title\":\"Mezzanine\",\"cover_xl\":\"https://x/1.jpg\",\"artist\":{\"name\":\"Massive Attack\",\"picture_xl\":\"https://x/a.jpg\"}},{\"title\":\"Blue Lines\",\"cover_xl\":\"https://x/2.jpg\",\"artist\":{\"name\":\"Massive Attack\",\"picture_xl\":\"https://x/a.jpg\"}},{\"title\":\"Odd\",\"cover_xl\":\"file:///etc/passwd\",\"artist\":{\"name\":\"X\"}}]}"
+
+test "pictures are found and compared" {
+    let all = read_deezer(FOUND, .Front, false)
+    assert all.len() == 2 && all[0].address == "https://x/1.jpg" && all[1].album == "Blue Lines"
+    assert fits_cover(all[0], "massive attack", "Mezzanine (Deluxe)") && !fits_cover(all[1], "Massive Attack", "Mezzanine") && !fits_cover(all[0], "Portishead", "")
+    // The same picture of an artist only counts once.
+    assert read_deezer(FOUND, .Artist, false).len() == 1
+    assert read_deezer("{\"data\":[{\"name\":\"X\",\"picture_xl\":\"https://x/x.jpg\"}]}", .Artist, true)[0].artist == "X" && read_deezer("{}", .Front, false).is_empty()
+}
+
+test "going on somewhere else stays safe" {
+    assert next_hop("https://a.b/c", "https://d.e/f") == .Some("https://d.e/f") && next_hop("https://a.b/c", "http://d.e/f") == .Some("https://d.e/f")
+    assert next_hop("https://a.b/c/d", "/x") == .Some("https://a.b/x") && next_hop("https://a.b", "file:///x") is .None && next_hop("https://a.b", "//x") is .None
+}
+
+test "TheAudioDB and Discogs are read" {
+    let album = "{\"album\":[{\"strArtist\":\"Queen\",\"strAlbum\":\"Opera\",\"strAlbumThumb\":\"https://x/t.jpg\",\"strAlbumThumbHQ\":null,\"strAlbumBack\":\"https://x/b.jpg\"}]}"
+    assert read_audiodb(album, .Front)[0].address == "https://x/t.jpg" && read_audiodb(album, .Back)[0].address == "https://x/b.jpg"
+    assert read_audiodb("{\"album\":null}", .Front).is_empty()
+    assert read_discogs("{\"results\":[{\"resource_url\":\"https://api.discogs.com/masters/1\"},{\"resource_url\":\"https://elsewhere.example/masters/2\"}]}") == ["https://api.discogs.com/masters/1"]
+    assert without_number("Queen (2)") == "Queen" && without_number("Queen (UK)") == "Queen (UK)" && without_number("()") == "()"
+}
+
+test "Discogs is asked for each album" {
+    provide { http.Client.Stub(http.ClientStubConfig.empty()), std.sys.Clock.Fixed } {
+        http.ClientStubCtrl.on(.Get, .Prefix { prefix: "/database/search" }, 200, "{\"results\":[{\"resource_url\":\"https://api.discogs.com/masters/1\"}]}")
+        http.ClientStubCtrl.on(.Get, .Prefix { prefix: "/masters/1" }, 200, "{\"title\":\"Opera\",\"artists\":[{\"name\":\"Queen (3)\",\"resource_url\":\"https://api.discogs.com/artists/7\"}],\"images\":[{\"resource_url\":\"https://i/1.jpg\",\"width\":600,\"height\":590},{\"resource_url\":\"https://i/2.jpg\",\"width\":600,\"height\":200},{\"resource_url\":\"https://i/3.jpg\",\"width\":100,\"height\":100}]}")
+        http.ClientStubCtrl.on(.Get, .Prefix { prefix: "/artists/7" }, 200, "{\"images\":[{\"resource_url\":\"https://i/a.jpg\",\"width\":400,\"height\":400}]}")
+        let last: i64 = 0
+        let front = find_covers("Queen", "Opera", .Front, ["discogs"], mut last)
+        assert front.0.len() == 1 && front.0[0].address == "https://i/1.jpg" && front.0[0].artist == "Queen" && front.1.is_empty()
+        assert find_covers("Queen", "Opera", .Artist, ["discogs"], mut last).0[0].address == "https://i/a.jpg"
+        let asked = http.ClientStubCtrl.requests().len()
+        // It has no backs, so it isn't asked for them.
+        assert find_covers("Queen", "Opera", .Back, ["discogs"], mut last).0.is_empty() && http.ClientStubCtrl.requests().len() == asked
+        http.ClientStubCtrl.on(.Get, .Prefix { prefix: "/api/v1" }, 503, "")
+        assert find_covers("Queen", "Opera", .Back, ["audiodb"], mut last).1 == ["TheAudioDB"]
+    }
+}
+
+test "the archive is asked for the first picture it has" {
+    let t = fycore.Track { path: "/a.flac" }
+    t.set_tag("MUSICBRAINZ_ALBUMID", ["junk"])
+    assert archive_addresses(t).is_empty()
+    t.set_tag("MUSICBRAINZ_RELEASEGROUPID", ["1b0d1c2e-0000-4000-8000-0123456789ab"])
+    let all = archive_addresses(t)
+    assert all.len() == 2 && all[1] == "https://coverartarchive.org/release-group/1b0d1c2e-0000-4000-8000-0123456789ab/front-500"
+    provide { http.Client.Stub(http.ClientStubConfig.empty()) } {
+        http.ClientStubCtrl.on(.Get, .Exact { path: "/release-group/1b0d1c2e-0000-4000-8000-0123456789ab/front-1200" }, 404, "")
+        http.ClientStubCtrl.on(.Get, .Exact { path: "/release-group/1b0d1c2e-0000-4000-8000-0123456789ab/front-500" }, 307, "")
+        assert first_picture(all) == .Some(all[1].clone()) && first_picture([all[0].clone()]) == .Some("")
+    }
+}
+
+test "Last.fm's albums are read" {
+    let body = "{\"results\":{\"albummatches\":{\"album\":[{\"name\":\"Mezzanine\",\"artist\":\"Massive Attack\",\"image\":[{\"#text\":\"https://l/i/34s/a.png\",\"size\":\"small\"},{\"#text\":\"https://l/i/300x300/a.png\",\"size\":\"extralarge\"},{\"#text\":\"https://l/i/64s/a.png\",\"size\":\"medium\"}]},{\"name\":\"None\",\"artist\":\"X\",\"image\":[{\"#text\":\"\",\"size\":\"small\"}]}]}}}"
+    let all = read_lastfm(body)
+    assert all.len() == 1 && all[0].address == "https://l/i/_x_/a.png" && all[0].artist == "Massive Attack" && all[0].album == "Mezzanine"
+    assert read_lastfm("{\"error\":10,\"message\":\"no\"}").is_empty() && read_lastfm("x").is_empty()
+    provide { http.Client.Stub(http.ClientStubConfig.empty()), std.sys.Clock.Fixed } {
+        http.ClientStubCtrl.on(.Get, .Prefix { prefix: "/2.0/" }, 200, body)
+        let last: i64 = 0
+        assert find_covers("Massive Attack", "Mezzanine", .Front, ["lastfm"], mut last).0.len() == 1
+        assert find_covers("Massive Attack", "Mezzanine", .Artist, ["lastfm"], mut last).0.is_empty() && http.ClientStubCtrl.requests().len() == 1
+    }
+}

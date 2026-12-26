@@ -1,0 +1,81 @@
+/// Files with chapters, such as audiobooks. Each chapter is a track of its own.
+namespace fyaudio
+
+/// Where the chapters of an open file are. They've been there since FFmpeg 7, and somewhere else before.
+priv const FORMAT_CHAPTER_COUNT: u64 = 72
+priv const FORMAT_CHAPTERS: u64 = 80
+priv const FIRST_WITH_CHAPTERS: u32 = 61
+priv const CHAPTER_TIME_BASE: u64 = 8
+priv const CHAPTER_START: u64 = 16
+priv const CHAPTER_END: u64 = 24
+priv const CHAPTER_TAGS: u64 = 32
+
+/// More than this is a mistake in the file.
+priv const MOST_CHAPTERS: u64 = 10_000
+
+pub struct Chapter {
+    pub start_ms: u64
+    pub end_ms: u64
+    pub tags: Vec<fycore.Tag> = []
+}
+
+/// What can have chapters, among the files that are music.
+///
+/// TagLib doesn't know them, so FFmpeg is only asked about its files if their endings are in `list` or if it comes first.
+pub fn may_have_chapters(path: str, how: ReadStyle = ReadStyle {}) -> bool {
+    if how.by.plain_first || ends_with_any(path, [".m4b", ".mka", ".webm"]) || !how.by.has(fycore.loaders.TAGLIB) { return true }
+    for e in fycore.text.lower(how.chapters).split(";") { if !e.is_empty() && ends_with_any(path, [".$e"]) { return true } }
+    false
+}
+
+/// The chapters of a file, or none if it has fewer than two.
+pub fn read_chapters(path: str) -> Vec<Chapter> needs { Ffmpeg, std.Unsafe } {
+    if !is_supported() || Ffmpeg.format_version() >> 16 < FIRST_WITH_CHAPTERS { return [] }
+    Ffmpeg.set_log_level(LOG_FATAL)
+    let format: u64 = 0
+    let opened = provide { std.mem.Arena } { try { Ffmpeg.open_input(mut format, std.ffi.CStr.from_str("file:$path")?, 0, 0) } catch { std.Malformed { .. } => -1 } }
+    if opened < 0 { return [] }
+    let out: Vec<Chapter> = []
+    let count = field<u32>(format, FORMAT_CHAPTER_COUNT).to_u64()
+    // The end of the last one may only be known from the sound.
+    if count > 1 && count <= MOST_CHAPTERS && Ffmpeg.find_stream_info(format, 0) >= 0 {
+        let all = field<u64>(format, FORMAT_CHAPTERS)
+        for i in 0..count {
+            let c = field<u64>(all, i * 8)
+            let num = field<i32>(c, CHAPTER_TIME_BASE).to_i64()
+            let den = field<i32>(c, CHAPTER_TIME_BASE + 4).to_i64()
+            if num <= 0 || den <= 0 { continue }
+            let start = std.num.max(Ffmpeg.rescale(field<i64>(c, CHAPTER_START), num * 1000, den), 0)
+            let end = std.num.max(Ffmpeg.rescale(field<i64>(c, CHAPTER_END), num * 1000, den), start)
+            let one = Chapter { start_ms: start.to_u64(), end_ms: end.to_u64() }
+            one.tags = tags_at(field<u64>(c, CHAPTER_TAGS))
+            out.push(one)
+        }
+    }
+    Ffmpeg.close_input(mut format)
+    if out.len() > 1 { out } else { [] }
+}
+
+/// The tracks that the chapters of a file are. `t` is the whole file.
+pub fn split_chapters(t: fycore.Track, chapters: Vec<Chapter>) -> Vec<fycore.Track> {
+    let out: Vec<fycore.Track> = []
+    for i in 0..chapters.len() {
+        let c = chapters[i].clone()
+        let one = t.clone()
+        // The title of the whole is that of a book.
+        if one.album.is_empty() { one.album = t.title.clone() }
+        one.track_number = "${i + 1}"
+        for tag in c.tags {
+            give_tag(mut one, tag.name, tag.values[0])
+        }
+        one.track_total = "${chapters.len()}"
+        one.duration_ms = c.end_ms - c.start_ms
+        one.cue = fycore.cue.EMBEDDED
+        one.cue_number = "${i + 1}c"
+        // A sector is 1/75 of a second.
+        one.cue_start = (c.start_ms * 75 + 500) / 1000
+        one.cue_end = if i + 1 == chapters.len() { 0 } else { (c.end_ms * 75 + 500) / 1000 }
+        out.push(one)
+    }
+    out
+}

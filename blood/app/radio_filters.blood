@@ -1,0 +1,430 @@
+/// The filters for finding radio stations, in a panel below their button or pinned next to it, and stations as pictures.
+namespace fooyin
+
+pub enum StationFilterMsg {
+    /// Opens the panel below its button, or right at the list of what one can be.
+    Open { x: f32, y: f32, which: str }
+    Close
+    /// Shows what one can be, and finds in that.
+    List(str)
+    Find(str)
+    Set { which: str, value: str }
+    Pin(str)
+    Reset
+    /// A row of the pictures.
+    Wheel(f32)
+}
+
+/// What stations have to be like. Each is empty if it's all the same.
+@derive(Eq)
+pub struct StationWant {
+    pub country: str = ""
+    pub language: str = ""
+    pub genre: str = ""
+    pub tag: str = ""
+    pub codec: str = ""
+    pub least: u64 = 0
+    pub most: u64 = 0
+}
+
+pub struct FilterPanel {
+    pub open: bool = false
+    pub x: f32 = 0.0
+    pub y: f32 = 0.0
+    /// Which one's list is shown, or none.
+    pub list: str = ""
+    pub find: str = ""
+}
+
+/// Their keys, names and what's said without one.
+pub const STATION_FILTERS: [(str, str, str); 5] = [("country", "Country", "Any country"), ("language", "Language", "Any language"), ("genre", "Genre", "Any genre"), ("tag", "Tag", "Any tag"), ("codec", "Codec", "Any codec")]
+/// The most that are drawn of a list. More can be found by typing.
+priv const MOST_CATEGORIES: u64 = 300
+priv const MOST_KBPS: u64 = 1000
+
+/// What's typed, and the rest of a search that has filters in it as `word:` and their values.
+pub fn split_search(text: str) -> (str, StationWant) {
+    let w = StationWant {}
+    let name = ""
+    let rest: Vec<str> = []
+    for f in fyonline.station_fields(text) {
+        match f.0.clone() {
+            "name" => { name = f.1.clone() }
+            "countrycode" => { w.country = f.1.clone() }
+            "language" => { w.language = f.1.clone() }
+            "genre" => { w.genre = f.1.clone() }
+            "tag" => { w.tag = f.1.clone() }
+            "codec" => { w.codec = f.1.clone() }
+            "bitrateMin" => { w.least = fycore.leading_number(f.1) }
+            "bitrateMax" => { w.most = fycore.leading_number(f.1) }
+            _ => rest.push("${f.0}:${f.1}")
+        }
+    }
+    // A country by its name is one that was typed.
+    if !rest.is_empty() { name = fycore.text.trimmed("$name ${std.text.join(rest, " ")}") }
+    (name, w)
+}
+
+pub fn StationWant.text(w: StationWant) -> str {
+    let out: Vec<str> = []
+    for x in [("countrycode", w.country.clone()), ("language", w.language.clone()), ("genre", w.genre.clone()), ("tag", w.tag.clone()), ("codec", w.codec.clone()), ("bitrateMin", if w.least > 0 { "${w.least}" } else { "" }), ("bitrateMax", if w.most > 0 { "${std.num.max(w.most, w.least)}" } else { "" })] { if !x.1.is_empty() { out.push("${x.0}:${x.1}") } }
+    std.text.join(out, " ")
+}
+
+pub fn StationWant.of(w: StationWant, which: str) -> str {
+    match which { "country" => w.country.clone(), "language" => w.language.clone(), "genre" => w.genre.clone(), "tag" => w.tag.clone(), "codec" => w.codec.clone(), "least" => "${w.least}", "most" => "${w.most}", _ => "" }
+}
+
+/// How many there are.
+pub fn StationWant.count(w: StationWant) -> u64 {
+    let n: u64 = if w.least > 0 || w.most > 0 { 1 } else { 0 }
+    for f in STATION_FILTERS { if !w.of(f.0).is_empty() { n += 1 } }
+    n
+}
+
+fn station_filter_rows() -> Vec<(str, str, str, str, str, str)> {
+    let out: Vec<(str, str, str, str, str, str)> = [("RadioSearch/ShowFilterText", "ShowFilterText", "flag", "true", "Show label", "")]
+    for x in [("Country", "Country"), ("Language", "Language"), ("Genre", "Genre"), ("Tag", "Tag"), ("Codec", "Codec"), ("Bitrate", "Bitrate")] { out.push(("RadioSearch/${x.0}FilterPinned", "${x.0}FilterPinned", "flag", "false", x.1.clone(), "Pin filter to bar")) }
+    out
+}
+
+fn station_view_rows() -> Vec<(str, str, str, str, str, str)> {
+    let g = "RadioBrowser"
+    let does = "word 0:None|5:Play now|100:Add or remove from My Stations|1:Add to current playlist|2:Add to active playlist|3:Create new playlist|6:Add to playback queue|8:Queue to play next"
+    [
+        ("$g/Tab1", "", "tab", "", "General", ""), ("$g/Title1", "", "title", "", "Click Behaviour", ""), ("$g/DoubleClickAction", "DoubleClickAction", does.clone(), "5", "Double-click", ""), ("$g/MiddleClickAction", "MiddleClickAction", does, "0", "Middle-click", "")
+        ("$g/PlaybackOnSend", "PlaybackOnSend", "flag", "true", "Start playback immediately", ""), ("$g/Title2", "", "title", "", "Search", ""), ("$g/ShowFilterBar", "ShowFilterBar", "flag", "true", "Show search bar", "")
+        ("$g/Columns", "", "text", "0,1,4,5", "Columns", ""), ("$g/LatestSearch", "", "hidden", "", "Latest Search", ""), ("$g/AutoFitArtwork", "AutoFitArtwork", "flag", "false", "Fit icons to available width", "Resize artwork to fill the available width using the preferred size.\nCtrl+Scroll changes the number of columns. Automatic horizontal gaps are treated as zero."), ("$g/SendClicks", "", "flag", "true", "Send clicks to radio-browser.info", "Report played stations to radio-browser.info so click counts and station statistics stay up to date"), ("$g/HideBroken", "HideBroken", "flag", "true", "Hide broken stations", "Exclude stations marked as broken by radio-browser.info from search results"), ("$g/Tab2", "", "tab", "", "Appearance", "")
+        ("$g/Display", "Display", "word 0:Columns|1:Icons", "0", "Display mode", ""), ("$g/Captions", "Captions", "word 0:Right|1:Bottom", "0", "Caption placement", ""), ("$g/ShowHeader", "ShowHeader", "flag", "true", "Show header", ""), ("$g/ShowScrollbar", "ShowScrollbar", "flag", "true", "Show scrollbar", "")
+        ("$g/AlternatingRows", "AlternatingRows", "flag", "true", "Alternating row colours", ""), ("$g/ShowIcons", "ShowIcons", "flag", "true", "Show station icons", ""), ("$g/ShowSavedIcons", "ShowSavedIcons", "flag", "true", "Show saved station icons", "Show an indicator for stations already in My Stations")
+        ("$g/ShowToolTips", "ShowToolTips", "flag", "true", "Show station tooltips", "Show station details when hovering over station rows and icons"), ("$g/SeparateSavedView", "SeparateSavedView", "flag", "false", "Remember My Stations display separately", "Remember display mode and columns separately when browsing My Stations")
+        ("$g/SavedDisplay", "SavedDisplay", "word 0:Columns|1:Icons", "0", "Display mode of My Stations", ""), ("$g/Title3", "", "title", "", "Icon Mode", ""), ("$g/IconSize", "IconSize", "number 16 512 4 px", "36", "Icon size", ""), ("$g/IconCornerRadius", "IconCornerRadius", "number 0 50 1 %", "20", "Icon corner radius", "")
+        ("$g/IconMargins/Left", "IconMargins.Left", "number 0 999 1 px", "0", "Left", ""), ("$g/IconMargins/Top", "IconMargins.Top", "number 0 999 1 px", "0", "Top", ""), ("$g/IconMargins/Right", "IconMargins.Right", "number 0 999 1 px", "0", "Right", ""), ("$g/IconMargins/Bottom", "IconMargins.Bottom", "number 0 999 1 px", "0", "Bottom", ""), ("$g/IconHorizontalGap", "IconHorizontalGap", "number -1 100 1 px", "-1", "Horizontal gap", "Horizontal spacing between stations in icon display mode. Auto uses the view’s default spacing."), ("$g/IconVerticalGap", "IconVerticalGap", "number 0 100 1 px", "8", "Vertical gap", "Vertical spacing between stations in icon display mode."), ("$g/UniformIcons", "UniformIcons", "flag", "true", "Use uniform station icon sizes", "Fit station icons into equally sized areas while preserving their proportions"), ("$g/UseIconGapsForSideCaptions", "UseIconGapsForSideCaptions", "flag", "false", "Use grid spacing with right captions", "Apply horizontal and vertical gaps when captions are displayed to the right of icons. When disabled, columns stretch to fill the available width without gaps between stations. Artwork margins still apply."), ("$g/SavedCaptions", "SavedCaptions", "word 0:Right|1:Bottom", "0", "Caption placement of My Stations", "")
+        ("$g/RowHeight", "RowHeight", "number 0 200 1 px", "0", "Override row height", "")
+        ("$g/Title4", "", "title", "", "Playing Row", ""), ("$g/PlayingRowColour", "PlayingRowColour", "brush", "", "Background", "")
+    ]
+}
+
+/// What a setting of the list is called: stations have some of their own.
+fn Player.list_key(p: Player, name: str) -> str {
+    if !(p.tab is .Radio) { return "PlaylistWidget/$name" }
+    match name.clone() { "Header" => "RadioBrowser/ShowHeader", "Scrollbar" => "RadioBrowser/ShowScrollbar", "AlternatingColours" => "RadioBrowser/AlternatingRows", _ => "PlaylistWidget/$name" }
+}
+
+/// Whether stations are shown as pictures.
+pub fn Player.shows_stations_large(p: Player) -> bool { (p.tab is .Radio) && p.opt(if p.radio.showing_saved && p.flag("RadioBrowser/SeparateSavedView") { "RadioBrowser/SavedDisplay" } else { "RadioBrowser/Display" }) == "1" }
+
+pub fn Player.update_station_filters(mut p: Player, msg: StationFilterMsg, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+    match msg {
+        .Open { x, y, which } => {
+            p.radio.panel = FilterPanel { open: true, x, y }
+            if !which.is_empty() { p.update_station_filters(.List(which.clone()), mut out) }
+        }
+        .Close => { p.radio.panel.open = false }
+        .List(which) => {
+            p.radio.panel.list = which.clone()
+            p.radio.panel.find = ""
+            if which.is_empty() || which == "genre" { return }
+            if p.radio.categories(which).is_empty() && !p.radio.asked_for.contains(which) {
+                let _ = p.radio.asked_for.insert(which.clone())
+                p.radio.to_ask.push(RadioRequest { turn: 0, query: .None, category: which.clone() })
+            }
+        }
+        .Find(text) => { p.radio.panel.find = text.clone() }
+        .Set { which, value } => {
+            let w = p.radio.want.clone()
+            match which.clone() {
+                "country" => { w.country = value.clone() }
+                "language" => { w.language = value.clone() }
+                "genre" => { w.genre = value.clone() }
+                "tag" => { w.tag = value.clone() }
+                "codec" => { w.codec = value.clone() }
+                "least" => { w.least = std.num.min(fycore.leading_number(value), MOST_KBPS) }
+                "most" => { w.most = std.num.min(fycore.leading_number(value), MOST_KBPS) }
+                _ => {}
+            }
+            p.radio.panel.list = ""
+            if w == p.radio.want { return }
+            p.radio.want = w
+            p.update_radio(.Search, mut out)
+        }
+        .Pin(which) => {
+            let key = "RadioSearch/${which}FilterPinned"
+            let at: Option<u64> = if p.shown_part("RadioSearch") is .Some(x) { .Some(x.0) } else { .None }
+            p.update_options(.Set { at, key, value: if p.flag_at(at, key) { "false" } else { "true" } })
+        }
+        .Reset => {
+            p.radio.want = StationWant {}
+            p.radio.text = ""
+            p.radio.panel.open = false
+            p.update_radio(.Search, mut out)
+        }
+        .Wheel(dy) => { let _ = p.radio.grid.scroll_by(dy) }
+    }
+}
+
+/// What one can be, by its name.
+pub fn RadioPage.categories(r: RadioPage, which: str) -> Vec<fyonline.Country> {
+    match which { "country" => r.guide.countries.clone(), "language" => r.languages.clone(), "tag" => r.tags.clone(), "codec" => r.codecs.clone(), "genre" => station_genres(), _ => [] }
+}
+
+/// The kinds of music in the guide.
+priv fn station_genres() -> Vec<fyonline.Country> {
+    let out: Vec<fyonline.Country> = []
+    for g in read_guide("") { for t in g.tags { out.push(fyonline.Country { name: t.0.clone(), code: t.1.clone(), stations: 0 }) } }
+    out.sort_by { a, b => a.name.cmp(b.name) }
+    out
+}
+
+/// What's said on the button for one.
+priv fn Player.filter_name(p: Player, f: (str, str, str)) -> str {
+    let now = p.radio.want.of(f.0)
+    if now.is_empty() { return p.look.say(f.2) }
+    for c in p.radio.categories(f.0) { if c.code == now { return c.name.clone() } }
+    now
+}
+
+/// The search bar's filters: the button, and those that are pinned before it.
+fn draw_filter_buttons(p: Player, mut v: ui.View<Msg>) {
+    let l = p.look
+    let at: Option<u64> = if p.shown_part("RadioSearch") is .Some(x) { .Some(x.0) } else { .None }
+    for f in STATION_FILTERS { if p.flag_at(at, "RadioSearch/${f.1}FilterPinned") {
+        let text = p.filter_name(f)
+        let which = f.0.clone()
+        let t = l.colours
+        let wide = std.num.min(std.f32.ceil(v.measure_text(text, ui.Font.sized(DRAWN, 0u8))) + 34.0, 180.0)
+        v.row("pinned-${f.0}", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: BUTTON_HEIGHT }, align: .Center, style: v.style(ui.Style { bg: .Some(t.surface), border: .Some(l.head_line), hover_border: .Some(t.accent), border_w: 1.0, radius: 5.0, pad: ui.Insets { left: 6.0, top: 0.0, right: 8.0, bottom: 0.0 }, clip_children: true }) }) { mut v =>
+            v.text_box("now", text, .Fixed { pt: wide - 30.0 }, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(t.text), clip_children: true }))
+            draw_down_arrow(mut v, "arrow", t.text)
+        }
+        v.on_input { move e => match e.kind { .Down { .. } => ui.Reply.Send(Msg.Radio(.Filters(.Open { x: e.rect.x, y: e.rect.y + e.rect.h, which: which.clone() }))), _ => .Pass } }
+    } }
+    if p.flag_at(at, "RadioSearch/BitrateFilterPinned") { draw_kbps(p, mut v) }
+    let count = p.radio.want.count()
+    let label = p.flag_at(at, "RadioSearch/ShowFilterText")
+    let text = if count > 0 { if label { l.fill("Filters (%1)", ["$count"]) } else { "($count)" } } else if label { l.say("Filters") } else { "" }
+    v.row("filters", ui.Box { w: .Hug, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 5.0, align: .Center, pad: ui.Insets.xy(6.0, 0.0), style: v.style(ui.Style { radius: 5.0, bg: .Some(l.colours.accent.with_alpha(if p.radio.panel.open { 0.3 } else { 0.0 })), hover_bg: .Some(l.colours.accent.with_alpha(0.2)) }) }) { mut v =>
+        sign(p, mut v, "icon", "view-filter", SMALL_SIGN, false)
+        if !text.is_empty() { v.text("name", text, v.style(ui.Style { color: .Some(l.colours.text) })) }
+    }
+    v.on_input { move e => match e.kind {
+        .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Stations, x: e.rect.x, y: e.rect.y + e.rect.h }))
+        .Down { .. } => ui.Reply.Send(Msg.Radio(.Filters(.Open { x: e.rect.x, y: e.rect.y + e.rect.h, which: "" })))
+        _ => .Pass
+    } }
+}
+
+/// The lowest and highest bit rate, each with its steps.
+priv fn draw_kbps(p: Player, mut v: ui.View<Msg>) {
+    let numbers = field_like(mut v, p.look, "spinBox")
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let w = p.radio.want
+    v.row("kbps", ui.Box { w: .Hug, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 4.0, align: .Center }) { mut v =>
+        for x in [("least", "Min", w.least), ("most", "Max", w.most)] {
+            let which = x.0.clone()
+            button(mut v, p.look, "${x.0}-less", "−", small, .Radio(.Filters(.Set { which: x.0.clone(), value: "${if x.2 > 32 { x.2 - 32 } else { 0 }}" })))
+            v.col("${x.0}-typed", ui.Box { w: .Fixed { pt: 64.0 }, h: .Hug }) { mut v => v.field("value", p.look.say(x.1), if x.2 == 0 { "" } else { "${x.2}" }, numbers) { move text => Msg.Radio(.Filters(.Set { which: which.clone(), value: text })) } }
+            button(mut v, p.look, "${x.0}-more", "+", small, .Radio(.Filters(.Set { which: x.0.clone(), value: "${x.2 + 32}" })))
+        }
+    }
+}
+
+/// The panel with all of them, or the list of what one can be.
+pub fn draw_filter_panel(p: Player, mut v: ui.View<Msg>) {
+    let f = p.radio.panel
+    if !f.open { return }
+    let l = p.look
+    let c = l.colours.clone()
+    let cover = v.style(ui.Style { overlay: true, blocks_input: true })
+    let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(c.surface), border_w: 1.0, border: .Some(l.head_line), radius: 4.0, pad: ui.Insets.all(10.0), shadow_blur: 16.0, shadow_dy: 4.0, shadow_alpha: 0.35 })
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let quiet = v.style(ui.Style { color: .Some(c.muted), clip_children: true, text_align: .Some(.Right) })
+    let field = field_spec(mut v, l)
+    let wide: f32 = 380.0
+    let high: f32 = if f.list.is_empty() { 256.0 } else { 400.0 }
+    let x = place_menu(f.x, wide, v.width())
+    let y = place_menu(f.y, high, v.height())
+    let at: Option<u64> = if p.shown_part("RadioSearch") is .Some(s) { .Some(s.0) } else { .None }
+    v.stack("station-filters", ui.Box { w: .Fill, h: .Fill, style: cover }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .Radio(.Filters(.Close)))
+        v.rect("rest", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(ui.Color.clear()) }) })
+        v.on_input { move e => match e.kind { .Down { .. } => ui.Reply.Send(Msg.Radio(.Filters(.Close))), .Wheel { .. } => .Take, _ => .Pass } }
+        v.col("place", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: x, top: y, right: 0.0, bottom: 0.0 } }) { mut v =>
+            v.col("panel", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: high }, gap: 8.0, style: panel }) { mut v =>
+                if !f.list.is_empty() { draw_category(p, mut v, field, text, quiet); return }
+                for one in STATION_FILTERS { v.row(one.0, ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 6.0, align: .Center }) { mut v =>
+                    v.text_box("name", "${l.say(one.1)}:", .Fixed { pt: 76.0 }, .Fixed { pt: 20.0 }, text)
+                    let which = one.0.clone()
+                    v.row("choice", ui.Box { w: .Fixed { pt: 206.0 }, h: .Fixed { pt: BUTTON_HEIGHT }, align: .Center, style: v.style(ui.Style { bg: .Some(c.surface), border: .Some(l.head_line), hover_border: .Some(c.accent), border_w: 1.0, radius: 5.0, pad: ui.Insets { left: 6.0, top: 0.0, right: 8.0, bottom: 0.0 }, clip_children: true }) }) { mut v =>
+                        v.text_box("now", p.filter_name(one), .Fixed { pt: 176.0 }, .Fixed { pt: 20.0 }, text)
+                        draw_down_arrow(mut v, "arrow", c.text)
+                    }
+                    v.on_click(.Radio(.Filters(.List(which))))
+                    flat_sign(p, mut v, "clear", "edit-clear", l.say("Clear filter"), p.radio.want.of(one.0).is_empty(), .Radio(.Filters(.Set { which: one.0.clone(), value: "" })))
+                    flat_sign(p, mut v, "pin", if p.flag_at(at, "RadioSearch/${one.1}FilterPinned") { "window-unpin" } else { "window-pin" }, l.say("Pin filter to bar"), false, .Radio(.Filters(.Pin(one.1.clone()))))
+                } }
+                v.row("bitrate", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 6.0, align: .Center }) { mut v =>
+                    v.text_box("name", "${l.say("Bitrate")}:", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, text)
+                    draw_kbps(p, mut v)
+                    flat_sign(p, mut v, "pin", if p.flag_at(at, "RadioSearch/BitrateFilterPinned") { "window-unpin" } else { "window-pin" }, l.say("Pin filter to bar"), false, .Radio(.Filters(.Pin("Bitrate"))))
+                }
+            }
+        }
+    }
+}
+
+priv fn draw_category(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec, text: ui.StyleId, quiet: ui.StyleId) {
+    let f = p.radio.panel
+    let l = p.look
+    let which = f.list.clone()
+    let all = p.radio.categories(which)
+    let wanted = fycore.text.lower(fycore.text.trimmed(f.find))
+    let any = ""
+    for one in STATION_FILTERS { if one.0 == which { any = one.2.clone() } }
+    v.row("head", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 6.0, align: .Center }) { mut v =>
+        flat_sign(p, mut v, "back", "go-previous", l.say("Back"), false, .Radio(.Filters(.List(""))))
+        v.col("find", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("text", l.say(any), f.find, field) { move t => Msg.Radio(.Filters(.Find(t))) } }
+    }
+    let line = v.style(ui.Style { hover_bg: .Some(l.colours.accent.with_alpha(0.2)), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
+    v.scroll("rows", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        if wanted.is_empty() {
+            v.row("any", ui.Box { w: .Fill, h: .Fixed { pt: 26.0 }, align: .Center, style: line }) { mut v => v.text_box("name", l.say(any), .Fill, .Fixed { pt: 20.0 }, text) }
+            v.on_click(.Radio(.Filters(.Set { which: which.clone(), value: "" })))
+        }
+        if all.is_empty() {
+            if p.radio.asked_for.contains(which) { v.text("asking", l.say("Asking the directory…"), text) } else {
+                v.row("again", ui.Box { w: .Fill, h: .Fixed { pt: 26.0 }, align: .Center, style: line }) { mut v => v.text_box("name", l.say(match which.clone() { "language" => "Languages unavailable — select to retry", "tag" => "Tags unavailable — select to retry", "codec" => "Codecs unavailable — select to retry", _ => "Countries unavailable — select to retry" }), .Fill, .Fixed { pt: 20.0 }, text) }
+                v.on_click(.Radio(.Filters(.List(which.clone()))))
+            }
+        }
+        let shown: u64 = 0
+        for i in 0..all.len() {
+            if shown >= MOST_CATEGORIES { break }
+            if !wanted.is_empty() && !fycore.text.lower(all[i].name).contains(wanted) { continue }
+            shown += 1
+            v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: 26.0 }, align: .Center, style: line }) { mut v =>
+                v.on_click(.Radio(.Filters(.Set { which: which.clone(), value: all[i].code.clone() })))
+                v.text_box("name", all[i].name, .Fill, .Fixed { pt: 20.0 }, text)
+                if all[i].stations > 0 { v.text_box("count", "${all[i].stations}", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, quiet) }
+            }
+        }
+        // Whatever is typed can be a tag.
+        if which == "tag" && !wanted.is_empty() && shown == 0 {
+            v.row("typed", ui.Box { w: .Fill, h: .Fixed { pt: 26.0 }, align: .Center, style: line }) { mut v => v.text_box("name", f.find, .Fill, .Fixed { pt: 20.0 }, text) }
+            v.on_click(.Radio(.Filters(.Set { which: "tag", value: wanted.clone() })))
+        }
+    }
+}
+
+/// Whether names are below the pictures, and not next to them.
+priv fn Player.names_below(p: Player) -> bool { p.opt(if p.radio.showing_saved && p.flag("RadioBrowser/SeparateSavedView") { "RadioBrowser/SavedCaptions" } else { "RadioBrowser/Captions" }) == "1" }
+
+/// How large the place of one station is, how many are next to each other in `width`, and how large their pictures are.
+priv fn Player.station_cell(p: Player, width: f32) -> (f32, f32, u64, f32) {
+    let side = p.size("RadioBrowser/IconSize")
+    let below = p.names_below()
+    let gap = p.num("RadioBrowser/IconHorizontalGap")
+    let fits = below && p.flag("RadioBrowser/AutoFitArtwork")
+    let spaced = below || p.flag("RadioBrowser/UseIconGapsForSideCaptions")
+    let m = p.station_margins()
+    let across = (if gap < 0 { if fits { 0.0 } else { 8.0 } } else if !spaced { 8.0 } else { gap.to_f32() }) + m.left + m.right
+    let down = (if spaced { p.size("RadioBrowser/IconVerticalGap") } else { 0.0 }) + m.top + m.bottom
+    let wide = if below { std.num.max(side, if fits { 16.0 } else { 72.0 }) + across + 16.0 } else { std.num.max(side + 180.0, 220.0) + across }
+    let count = std.num.max((width / wide).to_u64(), 1)
+    if fits { side = std.num.max(width / count.to_f32() - across - 16.0, 16.0) }
+    let high = if below { side + 40.0 + down + 16.0 } else { std.num.max(side, 38.0) + down + 8.0 }
+    (width / count.to_f32(), high, count, side)
+}
+
+priv fn Player.station_margins(p: Player) -> Around {
+    Around { left: p.size("RadioBrowser/IconMargins/Left"), top: p.size("RadioBrowser/IconMargins/Top"), right: p.size("RadioBrowser/IconMargins/Right"), bottom: p.size("RadioBrowser/IconMargins/Bottom") }
+}
+
+/// How large the pictures of stations are now.
+fn Player.station_side(p: Player) -> f32 { p.station_cell(std.num.max(p.radio.grid_width, 1.0)).3 }
+
+/// Fits the pictures to their room.
+pub fn Player.fit_stations(mut p: Player, width: f32, height: f32) {
+    if !p.shows_stations_large() { return }
+    p.radio.grid_width = width
+    let cell = p.station_cell(width)
+    let rows = (p.shown.len() + cell.2 - 1) / cell.2
+    let units = ui.engine.height_units(cell.1)
+    if p.radio.grid.view == ui.engine.height_units(height) && p.radio.grid.rows.len() == rows && p.radio.grid_high == cell.1 { return }
+    p.radio.grid_high = cell.1
+    let offset = p.radio.grid.offset()
+    p.radio.grid = ui.VList.from(rows, 0, [units for _ in 0..rows], [false for _ in 0..rows], height, cell.1 * 2.0)
+    let _ = p.radio.grid.scroll_to(offset)
+}
+
+/// Stations as pictures with their names next to or below them.
+pub fn draw_stations_large(p: Player, mut v: ui.View<Msg>) {
+    let cell = p.station_cell(p.radio.grid_width)
+    let theme = p.look.colours.clone()
+    let below = p.names_below()
+    let side = cell.3
+    let m = p.station_margins()
+    let around = v.style(ui.Style { pad: ui.Insets { left: m.left, top: m.top, right: m.right, bottom: m.bottom } })
+    let at = p.radio.grid.shown()
+    let bare = ui.Style { radius: 5.0, clip_children: true, pad: ui.Insets.all(4.0) }
+    let plain = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(theme.bg, theme.accent, 0.13)), ..bare })
+    let chosen = v.style(ui.Style { bg: .Some(p.look.chosen_dim), ..bare })
+    let playing = v.style(ui.Style { bg: .Some(as_colour(p.opt("RadioBrowser/PlayingRowColour")) ?? theme.accent.with_alpha(0.18)), ..bare })
+    let name = v.style(ui.Style { color: .Some(theme.text), clip_children: true, text_align: .Some(if below { .Center } else { .Left }) })
+    let quiet = v.style(ui.Style { color: .Some(theme.muted), clip_children: true, text_align: .Some(if below { .Center } else { .Left }) })
+    v.list("stations", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>
+        for r in at.first..at.end { v.row_ix(r, ui.Box { w: .Fill, h: .Fixed { pt: cell.1 } }) { mut v =>
+            for i in r * cell.2..std.num.min((r + 1) * cell.2, p.shown.len()) {
+                let t = p.row_track(p.shown[i])
+                let id = p.row_id(p.shown[i])
+                v.col("one-$i", ui.Box { w: .Fixed { pt: cell.0 }, h: .Fixed { pt: cell.1 }, pad: ui.Insets.all(4.0) }) { mut v =>
+                    let look = if p.selected.contains(id) { chosen } else if p.is_playing(id) { playing } else { plain }
+                    if below {
+                        v.col("cell", ui.Box { w: .Fill, h: .Fill, gap: 4.0, align: .Center, style: look }) { mut v =>
+                            v.col("around", ui.Box { w: .Hug, h: .Hug, style: around }) { mut v => draw_station_picture(p, mut v, t, side) }
+                            v.text_box("name", t.title, .Fill, .Fixed { pt: 20.0 }, name)
+                        }
+                    } else {
+                        v.row("cell", ui.Box { w: .Fill, h: .Fill, gap: 8.0, align: .Center, style: look }) { mut v =>
+                            v.col("around", ui.Box { w: .Hug, h: .Hug, style: around }) { mut v => draw_station_picture(p, mut v, t, side) }
+                            v.col("names", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+                                v.text_box("name", t.title, .Fill, .Fixed { pt: 19.0 }, name)
+                                v.text_box("more", if t.artists.is_empty() { t.album.clone() } else { t.artists[0].clone() }, .Fill, .Fixed { pt: 19.0 }, quiet)
+                            }
+                        }
+                    }
+                    v.on_input { move e => match e.kind {
+                        .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Row { at: i }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
+                        .Down { button, clicks } if button is .Left => if clicks == 2 { ui.Reply.Send(Msg.PressRow { at: i, twice: true }) } else { ui.Reply.Send(Msg.Select { at: i, toggle: e.mods.ctrl || e.mods.cmd, extend: e.mods.shift }) }
+                        .Down { button, .. } if button is .Middle => ui.Reply.Send(Msg.PressRow { at: i, twice: false })
+                        _ => .Pass
+                    } }
+                }
+            }
+        } }
+    }
+    v.on_input { move e => match e.kind {
+        .Wheel { dy, .. } if e.mods.ctrl => ui.Reply.Send(Msg.Option(.Resize { group: "RadioBrowser", up: dy < 0.0 }))
+        .Wheel { dy, .. } => ui.Reply.Send(Msg.Radio(.Filters(.Wheel(dy))))
+        .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Space, x: e.rect.x + e.x, y: e.rect.y + e.y }))
+        _ => .Pass
+    } }
+}
+
+/// A station's picture in any size, or its initials.
+fn draw_station_picture(p: Player, mut v: ui.View<Msg>, t: fycore.Track, side: f32) {
+    let address = p.station_picture(t)
+    let art: Option<Artwork> = if address.is_empty() { .None } else if p.thumbs.lookup("station ${side.to_u64()} $address") is .Some(thumb) { thumb.art } else { .None }
+    let radius = side * p.size("RadioBrowser/IconCornerRadius") / 100.0
+    // Pictures have places of the same size, or are as wide as they are.
+    let room = if art is .Some(a) { if p.flag("RadioBrowser/UniformIcons") { side } else { side * a.width.to_f32() / std.num.max(a.width, a.height).to_f32() } } else { side }
+    v.col("icon", ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: side }, align: .Center, justify: .Center, style: v.style(ui.Style { bg: if art is .None { .Some(ui.Color.from_rgb(station_colour(t.path), 1.0)) } else { .None }, radius, clip_children: true }) }) { mut v =>
+        if art is .Some(a) {
+            let part = side / std.num.max(a.width, a.height).to_f32()
+            v.image("picture", ui.Size { w: a.width.to_f32() * part, h: a.height.to_f32() * part }, a.image)
+        } else {
+            let size = std.num.clamp(side * 0.5, 9.0, 60.0)
+            v.text_box("initials", station_initials(t.title), .Fixed { pt: side }, .Fixed { pt: std.f32.ceil(size * 1.4) }, v.style(ui.Style { color: .Some(ui.Color.from_rgb(0x111111, 1.0)), font: ui.Font.aligned(size, ui.FACE_SEMIBOLD, .Center) }))
+        }
+    }
+}

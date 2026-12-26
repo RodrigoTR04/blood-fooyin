@@ -1,0 +1,198 @@
+/// The page for trying scripts out, with everything they can use.
+namespace fooyin
+
+pub enum ScriptsMsg {
+    Open
+    Close
+    Type(str)
+    Find(str)
+    /// What's done in the text, and which line was the first that was seen.
+    Write { top: u64, does: WriterMsg }
+    /// Puts one of `REFERENCE` where the caret is.
+    Use(u64)
+    Tab(u64)
+    Kind(u64)
+    /// Opens it for the script of a setting, or of a part of the layout.
+    Edit { what: ScriptOf, script: str }
+    /// Puts the script where it's from.
+    Done
+    /// Has the editor look as it did at first, or its colours.
+    Usual { colours: bool }
+}
+
+/// Where the script that's edited is from.
+pub enum ScriptOf {
+    Nothing
+    Pref(str)
+    Option { at: Option<u64>, key: str }
+}
+
+pub struct ScriptsPage {
+    pub open: bool = false
+    pub script: str = "%artist% - %title%"
+    pub writer: Writer = Writer {}
+    pub find: str = ""
+    pub result: str = ""
+    pub problem: str = ""
+    /// What the track is called that it's worked out for.
+    pub about: str = ""
+    /// Which page is beside it, and which list of what can be used.
+    pub tab: u64 = 0
+    pub kind: u64 = 0
+    pub what: ScriptOf = ScriptOf.Nothing
+}
+
+/// Whether it's open over the page that the script is from.
+pub fn Player.edits_script(p: Player) -> bool { p.scripts.open && !(p.scripts.what is .Nothing) }
+
+pub fn Player.update_scripts(mut p: Player, msg: ScriptsMsg) needs { std.sys.Clock } {
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.scripts.open = true
+            p.scripts.what = .Nothing
+            p.scripts.writer.wants_focus = 5
+        }
+        .Close => {
+            p.scripts.open = false
+            p.scripts.what = .Nothing
+        }
+        .Edit { what, script } => {
+            p.scripts.open = true
+            p.scripts.what = what.clone()
+            p.scripts.script = script.clone()
+            p.scripts.writer = Writer { anchor: script.len(), caret: script.len(), wants_focus: 5 }
+        }
+        .Done => {
+            let script = p.scripts.script.clone()
+            match p.scripts.what {
+                .Nothing => {}
+                .Pref(key) => {
+                    p.prefs.typing = .None
+                    p.prefs.changed.insert(key.clone(), script)
+                }
+                .Option { at, key } => p.update_options(.Set { at, key: key.clone(), value: script })
+            }
+            p.scripts.open = false
+            p.scripts.what = .Nothing
+        }
+        .Usual { colours } => { for r in script_editor_options() { if (r.2 == "colour") == colours { p.update_options(.Set { at: .None, key: r.0.clone(), value: r.3.clone() }) } } }
+        .Type(text) => {
+            p.scripts.script = text.clone()
+            p.scripts.writer = Writer { anchor: text.len(), caret: text.len(), focused: p.scripts.writer.focused }
+        }
+        .Write { top, does } => {
+            p.scripts.writer.top = top
+            let some = names_for(p.scripts.script, std.num.min(p.scripts.writer.caret, p.scripts.script.len()))
+            match does {
+                .Take => { if p.scripts.writer.chosen < some.len() { p.scripts.writer.take(mut p.scripts.script, some[p.scripts.writer.chosen]) } }
+                .Offer(at) => { if at < fycore.script.REFERENCE.len() { p.scripts.writer.take(mut p.scripts.script, at) } }
+                .Next(by) => { p.scripts.writer.chosen = std.num.clamp(p.scripts.writer.chosen.to_i64() + by, 0, std.num.max(some.len(), 1).to_i64() - 1).to_u64() }
+                .Dismiss => {
+                    // The list goes first, and then the hint.
+                    if p.scripts.writer.offers && !some.is_empty() { p.scripts.writer.offers = false } else if function_at(p.scripts.script, std.num.min(p.scripts.writer.caret, p.scripts.script.len())) is .Some(f) { p.scripts.writer.dismissed = .Some(f.0) }
+                }
+                _ => {
+                    let copied = ""
+                    let _ = p.scripts.writer.does(mut p.scripts.script, does, mut copied)
+                    if !copied.is_empty() { p.arrange.to_clipboard = copied }
+                }
+            }
+        }
+        .Find(text) => { p.scripts.find = text.clone() }
+        .Tab(n) => { p.scripts.tab = n }
+        .Kind(n) => { p.scripts.kind = n }
+        .Use(at) => { if at < fycore.script.REFERENCE.len() { p.scripts.writer.insert(mut p.scripts.script, at) } }
+    }
+}
+
+/// What the effects that are on are called, in the order that the sound goes through them. The names are the C++ version's.
+pub fn effect_names(e: fyaudio.Effects, equaliser: bool, rate: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    if e.widened { out.push("Convert mono to stereo") }
+    if e.stereo { out.push("Downmix to stereo") }
+    for l in e.links {
+        if l.copy > 0 {
+            if e.own_for(l) is .Some(o) { if o.on { out.push(copy_said(l.what, o)) } }
+            continue
+        }
+        match l.what {
+            .Silence => { if e.skip_silence { out.push("Skip Silence") } }
+            .Swap => { if e.swapped { out.push("Reverse stereo channels") } }
+            .Mono => { if e.mono { out.push("Downmix to mono") } }
+            .Speed => {
+                // The speed is in percent of the usual one.
+                if e.speed != 1.0 { out.push("${if e.keep_pitch { "Tempo Shift" } else { "Playback Rate Shift" }} (${std.text.fmt_f64_fixed(e.speed * 100.0, 1)}%)") }
+                if e.pitch != 0.0 { out.push("Pitch Shift (${std.text.fmt_f64_fixed(e.pitch, 2)} st)") }
+            }
+            .Rate => { if rate > 0 && e.rate_for(rate) != rate { out.push("Resampler (${if e.precision == 0 && e.soxr.is_usual() { "FFmpeg" } else { "SoX" }}): ${e.rate_for(rate)} Hz") } }
+            .Equaliser => { if equaliser { out.push("Equaliser") } }
+        }
+    }
+    out
+}
+
+/// The name of the saved settings for the sound that are used just as they were saved.
+fn Player.sound_preset(p: Player) -> str {
+    let now = SoundSettings { device: "", ..p.sound.clone() }.text()
+    for one in p.presets {
+        if one.kind != "sound" { continue }
+        let parts = one.text.split("\t")
+        if parts.len() != 2 { continue }
+        let saved = SoundSettings { device: "", ..read_sound(parts[0]) }.text()
+        if saved == now && read_equaliser(parts[1]).text() == p.equaliser.text() { return one.name.clone() }
+    }
+    ""
+}
+
+/// What the C++ version calls what reads a file.
+fn decoder_of(t: fycore.Track) -> str { if fycore.disc.is_disc(t.path) { "Audio CD" } else if fycore.songs.is_module(t.path) { "OpenMPT" } else if fycore.songs.is_game(t.path) { "Game Music Emu" } else { "FFmpeg" } }
+
+/// What scripts can know about what's playing, for its own track.
+fn Player.playback(p: Player) -> Option<fycore.script.Playback> {
+    let .Some(play) = p.playing else { return .None }
+    let output = fycore.script.OutputInfo {
+        rate: p.out_rate
+        channels: p.out_channels
+        bits: p.sound.bits_now().count()
+        device: if p.sound.device.is_empty() { "default" } else { p.sound.device.clone() }
+        effects: effect_names(p.sound.effects, p.equaliser.on, play.track.sample_rate)
+        preset: p.sound_preset()
+        volume: p.volume.to_f64()
+        buffer_ms: p.sound.effects.ready_ms
+        gain: p.gain.now(play.track.gains(), p.mode.shuffle_tracks)
+    }
+    .Some(fycore.script.Playback { state: if p.state == fyaudio.PAUSED { .Paused } else { .Playing }, position_ms: p.position_ms, duration_ms: p.duration_ms(), line: p.line_now(), decoder: decoder_of(play.track), kbps: p.kbps, from_queue: p.queue.keeps, output: .Some(output) })
+}
+
+/// Works out what the script gives for the selected track, or the one that's playing.
+pub fn Player.try_script(mut p: Player) needs { std.sys.Clock } {
+    if !p.scripts.open { return }
+    let script = fycore.script.parse(p.scripts.script, .IgnoreLayout)
+    p.scripts.problem = if script.errors.is_empty() { "" } else { "At ${script.errors[0].position + 1}: ${script.errors[0].message}" }
+    let t = p.first_rated()
+    let .Some(track) = t else {
+        p.scripts.about = "Select a track to try it on"
+        p.scripts.result = ""
+        return
+    }
+    p.scripts.about = "For ${track.display_title()}"
+    let cx = p.context()
+    if p.playing is .Some(play) { if play.track.key() == track.key() {
+        cx.playback = p.playback()
+    } }
+    p.scripts.result = script.evaluate(track, cx).replace(fycore.script.SEPARATOR, ", ")
+}
+
+/// The places in `REFERENCE` of what has a text in it.
+pub fn found_in_reference(find: str) -> Vec<u64> {
+    let wanted = fycore.text.upper(fycore.text.trimmed(find))
+    [i for i in 0..fycore.script.REFERENCE.len() if wanted.is_empty() || fycore.text.upper("${fycore.script.REFERENCE[i].0} ${fycore.script.REFERENCE[i].1} ${fycore.script.REFERENCE[i].2}").contains(wanted)]
+}
+
+/// What's wrong with a script, or nothing.
+pub fn script_problem(text: str) -> str {
+    if !text.contains("$") && !text.contains("[") && !text.contains("%") { return "" }
+    let s = provide { std.sys.Clock.Fixed } { fycore.script.parse(text, .IgnoreLayout) }
+    if s.errors.is_empty() { "" } else { s.errors[0].message.clone() }
+}

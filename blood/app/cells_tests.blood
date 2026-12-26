@@ -1,0 +1,42 @@
+namespace fooyin
+
+test "tags are changed in the list" {
+    let p = with_songs()
+    for e in mut p.lists[0].entries { e.track.path = "${e.track.path}.flac" }
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = run_action(mut p, "edit-cell")
+    assert (if p.cell is .Some(c) { c.text == "One" && c.name == "TITLE" } else { false }) && p.focus_cell
+    let _ = doing(mut p, .Cell(.Type("First")))
+    let _ = doing(mut p, .Cell(.Below))
+    // It's waiting to be saved, and the one below is next.
+    assert p.waiting.len() == 1 && p.waiting[0].track.title == "First" && p.waiting[0].names == ["TITLE"]
+    assert (if p.cell is .Some(c) { c.text == "Two" } else { false }) && p.first_selected_title() == "Two"
+    // Nothing changed is nothing to save.
+    let _ = doing(mut p, .Cell(.Save))
+    assert p.waiting.len() == 1 && p.cell is .None
+    // Pressing a selected one does it only if that's wanted.
+    let press = Msg.Press { at: 1, toggle: false, extend: false, x: 5.0, y: 5.0, column: .Some(2) }
+    let _ = doing(mut p, press.clone())
+    let _ = doing(mut p, .Drag(.Release))
+    assert p.cell is .None
+    p.habits.edits_cells = true
+    let _ = doing(mut p, press.clone())
+    let _ = doing(mut p, .Drag(.Release))
+    // It waits a little, since it could be the first of two presses.
+    assert p.cell is .None && !(p.drag.edits_at is .None)
+    let _ = doing(mut p, press.clone())
+    assert p.drag.edits is .None && p.drag.edits_at is .None
+    let _ = doing(mut p, .Drag(.Release))
+    assert p.cell is .None
+    setting(mut p, "PlaylistWidget/InlineEditDelayMs", "0")
+    let _ = doing(mut p, press)
+    let _ = doing(mut p, .Drag(.Release))
+    assert (if p.cell is .Some(c) { c.name == "ARTIST" && c.text == "B" } else { false }) && read_habits(p.habits.text()).edits_cells
+    // Escape leaves it as it was.
+    let _ = doing(mut p, .Back)
+    assert p.cell is .None && p.waiting.len() == 1
+    let _ = doing(mut p, .Cell(.Start(.Some(2))))
+    let _ = doing(mut p, .Cell(.Type("X; Y")))
+    let _ = doing(mut p, .Cell(.Save))
+    assert p.waiting[1].track.artists == ["X", "Y"]
+}

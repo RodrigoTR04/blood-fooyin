@@ -1,0 +1,23 @@
+namespace fooyin
+
+test "what the player says is noted once" {
+    let p = with_songs()
+    p.messages = Messages {}
+    p.message = "One"
+    let _ = doing(mut p, .Volume(0.5))
+    let _ = doing(mut p, .Volume(0.4))
+    p.message = "Two"
+    let _ = doing(mut p, .Volume(0.3))
+    p.message = ""
+    let _ = doing(mut p, .Volume(0.3))
+    p.message = "One"
+    let _ = doing(mut p, .Volume(0.3))
+    assert [m.1.clone() for m in p.messages.all] == ["One", "Two", "One"]
+    let _ = doing(mut p, .Messages(.Open))
+    let _ = doing(mut p, .Messages(.Path("x")))
+    let _ = doing(mut p, .Messages(.Save))
+    assert p.texts.to_write is .None && !p.on_list()
+    let _ = doing(mut p, .Messages(.Path("/tmp/x")))
+    let _ = doing(mut p, .Messages(.Save))
+    assert (if p.texts.to_write is .Some(w) { w.path == "/tmp/x" && w.text.contains("  Two\n") && w.text.split("\n").len() >= 5 } else { false })
+}

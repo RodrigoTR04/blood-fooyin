@@ -1,0 +1,64 @@
+/// What's shown on Discord.
+namespace fooyin
+
+/// Where the picture of what's playing is on the internet, from the sources that are wanted, one after the other. It's empty
+/// while that's being found out, and if there's none. Pictures are only put there if the user chose that.
+priv fn Player.picture_address(mut p: Player, now_ms: i64) -> str {
+    let .Some(play) = p.playing.clone() else { return "" }
+    let mode = p.opt("Discord/ArtworkSource")
+    let steps: Vec<bool> = match mode { "1" => [false, true], "2" => [true], "3" => [true, false], _ => [false] }
+    for uploads in steps {
+        let places = if uploads { [] } else { fyonline.archive_addresses(play.track) }
+        if !uploads && places.is_empty() { continue }
+        let hours = std.num.clamp(p.num("Discord/ArtworkRetentionHours"), 1, 72)
+        let key = if uploads { "put $hours ${play.track.album} ${std.text.join(play.track.album_artists, ";")} ${if play.track.album.is_empty() { play.track.key() } else { "" }}" } else { places[0].clone() }
+        let known = p.discord_pictures.lookup(key)
+        if known is .None {
+            p.discord_pictures.insert(key.clone(), "")
+            if uploads { p.covers.to_save.push(.JpegOf { track: play.track.clone(), places: p.places.clone(), key }) } else { p.scrobble.to_do.push(.Picture { addresses: places }) }
+            return ""
+        }
+        let now = known ?? ""
+        if now.is_empty() { return "" }
+        if now == NO_PICTURE { continue }
+        // Those that were put there only stay for a while.
+        let parts = now.split(" ")
+        if parts.len() < 2 { return now }
+        if (fycore.number.to_int(parts[1]) ?? 0) > now_ms + 300_000 { return parts[0].clone() }
+        let _ = p.discord_pictures.remove(key)
+        return ""
+    }
+    ""
+}
+pub const NO_PICTURE: str = "-"
+
+/// What to tell Discord, if it's anything new.
+pub fn Player.presence(mut p: Player, now_ms: i64) -> Option<fydesktop.Presence> needs { std.sys.Clock } {
+    let about = ""
+    if p.playing is .Some(play) { about = "${play.serial} ${p.state} ${p.jumps} ${p.sound.effects.speed} ${p.duration_ms()} ${play.track.display_title()} ${play.track.artist()} ${play.track.album}" }
+    // A picture that comes later is told then.
+    let picture = if p.discord && p.telling.pictures { p.picture_address(now_ms) } else { "" }
+    let key = if p.discord { "on ${p.telling.text()} $picture $about" } else { "off" }
+    if key == p.told_discord { return .None }
+    p.told_discord = key
+    let out = fydesktop.Presence { on: p.discord, client: p.opt("Discord/ClientId") }
+    if !p.discord { return .Some(out) }
+    if p.playing is .Some(play) {
+        if p.state != fyaudio.STOPPED && !(p.telling.hide_paused && p.state == fyaudio.PAUSED) {
+            out.shown = true
+            out.title = if p.telling.title == "%title%" { play.track.display_title() } else { script_text(p.telling.title, play.track) }
+            out.artist = if p.telling.artist == "%artist%" { play.track.artist() } else { script_text(p.telling.artist, play.track) }
+            out.album = script_text(p.telling.album, play.track)
+            out.icon = p.telling.icon
+            out.picture = picture
+            out.paused = p.state == fyaudio.PAUSED
+            if !out.paused {
+                let speed = p.sound.effects.speed
+                let start = now_ms - (p.position_ms.to_f64() / speed).to_i64()
+                out.start = start / 1000
+                if p.duration_ms() > 0 { out.end = (start + (p.duration_ms().to_f64() / speed).to_i64()) / 1000 }
+            }
+        }
+    }
+    .Some(out)
+}

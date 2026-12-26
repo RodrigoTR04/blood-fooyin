@@ -1,0 +1,51 @@
+namespace fooyin
+
+test "settings get a name, are used again and are remembered" {
+    let p = with_songs()
+    let _ = doing(mut p, .Equaliser(.UsePreset(0)))
+    let _ = doing(mut p, .Presets(.Save(.Equaliser)))
+    assert p.presets.is_empty()
+    let _ = doing(mut p, .Presets(.Name("Mine")))
+    let _ = doing(mut p, .Presets(.Save(.Equaliser)))
+    let _ = doing(mut p, .Organise(.Folder("~/Sorted")))
+    let _ = doing(mut p, .Presets(.Name("Tidy")))
+    let _ = doing(mut p, .Presets(.Save(.Organise)))
+    let _ = doing(mut p, .Equaliser(.Reset))
+    let _ = doing(mut p, .Organise(.Folder("")))
+    let q = with_songs()
+    q.restore(read_session(p.session(900.0, 600.0).text()))
+    assert q.presets.len() == 2 && q.presets[1].name == "Tidy"
+    assert doing(mut q, .Presets(.Use(0))) == "equalise -3.0"
+    let _ = doing(mut q, .Presets(.Use(1)))
+    assert q.organise.folder == "~/Sorted"
+    // The same name takes the place of the one before.
+    let _ = doing(mut q, .Presets(.Name("Mine")))
+    let _ = doing(mut q, .Presets(.Save(.Equaliser)))
+    assert q.presets.len() == 2
+    let _ = doing(mut q, .Presets(.Remove(0)))
+    assert q.presets.len() == 1 && read_preset("x\ty\tz") is .None && read_preset("convert\t\tz") is .None
+}
+
+test "a preset can have the whole sound, but not where it plays" {
+    let p = with_songs()
+    p.sound.device = "speakers"
+    let _ = doing(mut p, .Equaliser(.Rate(2)))
+    let _ = doing(mut p, .Equaliser(.Pitch(1.0)))
+    let _ = doing(mut p, .Equaliser(.UsePreset(0)))
+    let curve = p.equaliser.text()
+    let _ = doing(mut p, .Presets(.Name("Loud")))
+    let _ = doing(mut p, .Presets(.Save(.Sound)))
+    let _ = doing(mut p, .Equaliser(.Reset))
+    let _ = doing(mut p, .Equaliser(.Rate(0)))
+    let _ = doing(mut p, .Equaliser(.Pitch(0.5)))
+    p.sound.device = "headphones"
+    p.presets = read_session(p.session(900.0, 600.0).text()).presets.clone()
+    let _ = doing(mut p, .Presets(.Use(0)))
+    assert p.sound.effects.fixed_rate == 48_000 && p.sound.effects.pitch == 24.0 && p.equaliser.text() == curve && p.sound.device == "headphones"
+}
+
+test "the computer can stay awake without music" {
+    let p = with_songs()
+    let _ = doing(mut p, .Setting(.AlwaysAwake))
+    assert p.always_awake && read_session(p.session(900.0, 600.0).text()).always_awake && !Session {}.always_awake
+}

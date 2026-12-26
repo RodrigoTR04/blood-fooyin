@@ -1,0 +1,291 @@
+namespace fylibrary
+
+priv const SHEET: str = "PERFORMER \"Someone\"\nTITLE \"Album\"\nFILE \"album.wav\" WAVE\n  TRACK 01 AUDIO\n    TITLE \"One\"\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    TITLE \"Two\"\n    INDEX 01 00:01:00\n"
+
+/// The titles in the library after some events, in order.
+priv fn titles_after(all: Vec<Found>) -> str {
+    let titles: Map<str, str> = Map.new()
+    for e in all {
+        match e {
+            .Tracks { tracks } => { for t in tracks { titles.insert(t.key(), t.display_title()) } }
+            .Moved { moves } => {
+                for m in moves { let _ = titles.remove(m.from) }
+                for m in moves { titles.insert(m.track.key(), m.track.display_title()) }
+            }
+            .Removed { paths } => { for path in paths { let _ = titles.remove(path) } }
+            _ => {}
+        }
+    }
+    let out = [title.clone() for title in titles.values_view()]
+    out.sort()
+    std.text.join(out, " ")
+}
+
+priv fn put(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } { std.sys.Fs.write(path, std.bytes.of_str(text))? }
+
+test "a sheet stands for the file it's about, while it's there" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        let sheet = "$music/album.cue"
+        let audio = std.sys.Fs.read("../tests/data/audio/audiotest.flac")?
+        std.sys.Fs.make_dir_all(music)?
+        std.sys.Fs.write("$music/Album.flac", audio)?
+        std.sys.Fs.write("$music/other.flac", audio)?
+        let first = events(db, [.Open { path: music.clone() }])
+        let whole = found_tracks(first)[0].display_title()
+        assert titles_after(first) == "$whole $whole"
+
+        // The sheet says it's a WAV file.
+        put(sheet, SHEET)?
+        let second = events(db, [])
+        assert titles_after(second) == "$whole One Two"
+        assert found_tracks(second).len() == 4
+        let kept = events(db, [])
+        assert titles_after(kept) == "$whole One Two" && found_tracks(kept).len() == 3
+
+        // A track that starts somewhere else is still the same one.
+        put(sheet, SHEET.replace("00:01:00", "00:01:30"))?
+        let moved = events(db, [])
+        let from = ""
+        for e in moved { if e is .Moved { moves } { from = "${moves.len()} ${moves[0].from.ends_with("\u{1f}75")} ${moves[0].track.cue_start}" } }
+        assert from == "1 true 105"
+        assert titles_after(moved) == "$whole One Two"
+
+        std.sys.Fs.remove(sheet)?
+        assert titles_after(events(db, [])) == "$whole $whole"
+        put(sheet, SHEET)?
+        std.sys.Fs.remove("$music/Album.flac")?
+        assert titles_after(events(db, [])) == whole
+    }
+}
+
+test "tags of a part are changed in the sheet" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        let audio = std.sys.Fs.read("../tests/data/audio/audiotest.flac")?
+        std.sys.Fs.make_dir_all(music)?
+        std.sys.Fs.write("$music/album.flac", audio)?
+        put("$music/album.cue", SHEET)?
+        let two = fycore.Track { path: "" }
+        for t in found_tracks(events(db, [.Open { path: music.clone() }])) { if t.title == "Two" { two = t.clone() } }
+        two.title = "Second"
+        two.album = "Renamed"
+        let numbered = two.clone()
+        numbered.track_number = "5"
+        let all = events(db, [
+            .Played { listen: fycore.history.Listen.of(two, fycore.date.now_ms()) }
+            .WriteTags { edits: [TagEdit { track: two, names: ["TITLE", "ALBUM"] }] }
+            .WriteTags { edits: [TagEdit { track: numbered, names: ["TRACKNUMBER"] }] }
+        ])
+        assert titles_after(all) == "One Second"
+        assert messages(all).contains("the number of a track in a CUE sheet can't be changed")
+        assert std.sys.Fs.read_text("$music/album.cue")? == SHEET.replace("\"Two\"", "\"Second\"").replace("PERFORMER \"Someone\"\nTITLE \"Album\"", "TITLE \"Renamed\"\nPERFORMER \"Someone\"")
+        assert std.sys.Fs.read("$music/album.flac")? == audio
+        for t in found_tracks(events(db, [])) { assert t.album == "Renamed" }
+    }
+}
+
+test "a sheet inside a file is read and changed there" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        let song = "$music/album.flac"
+        std.sys.Fs.make_dir_all(music)?
+        std.sys.Fs.write(song, std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+        let file = fyaudio.read_tags(song)
+        file.set_tag("CUESHEET", [SHEET])
+        file.set_tag("CUE_TRACK02_TITLE", ["Special"])
+        assert fyaudio.write_tags(file, ["CUESHEET", "CUE_TRACK02_TITLE"], fyaudio.TagStyle {}) == ""
+        // One next to it that says the same doesn't count.
+        put("$music/album.cue", SHEET.replace("One", "Ignored"))?
+        let first = events(db, [.Open { path: music.clone() }])
+        assert titles_after(first) == "One Special"
+        let two = fycore.Track { path: "" }
+        for t in found_tracks(first) { if t.title == "Special" { two = t.clone() } }
+        two.title = "Mine"
+        assert titles_after(events(db, [.WriteTags { edits: [TagEdit { track: two, names: ["TITLE"] }] }])) == "Mine One"
+        let after = fyaudio.read_tags(song)
+        assert after.extra_tag("CUE_TRACK02_TITLE").is_empty()
+        assert after.extra_tag("CUESHEET")[0].contains("TITLE \"Mine\"")
+    }
+}
+
+test "sheets can be opened, on their own and from playlists" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let at = dir.path().clone()
+        std.sys.Fs.write("$at/album.flac", std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+        put("$at/album.cue", SHEET)?
+        put("$at/list.m3u", "album.cue\n")?
+        let keys: Vec<str> = []
+        let names: Vec<str> = []
+        for e in events(db, [.Open { path: "$at/album.cue" }, .Open { path: "$at/list.m3u" }]) {
+            if e is .Opened { name, tracks } {
+                names.push("$name ${tracks.len()}")
+                keys = [t.key() for t in tracks]
+            }
+        }
+        assert names == ["album 2", "list 2"]
+        // Playlists find them again, although they aren't in the library.
+        let restored = ""
+        let saved = events(db, [.SavePlaylists { playlists: [StoredPlaylist { name: "P", paths: keys.clone() }], queue: [keys[1].clone()], remote: [] }])
+        assert !saved.is_empty()
+        for e in events(db, []) { if e is .Playlists { playlists, queue } { restored = "${playlists[0].tracks[0].title} ${playlists[0].tracks[1].title} ${queue[0].title} ${queue[0].cue_start}" } }
+        assert restored == "One Two Two 75"
+    }
+}
+
+test "only the first of two sheets for a file counts" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        std.sys.Fs.make_dir_all(music)?
+        std.sys.Fs.write("$music/album.flac", std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+        put("$music/album.cue", SHEET)?
+        put("$music/album2.cue", SHEET.replace("One", "Uno").replace("Two", "Dos"))?
+        assert titles_after(events(db, [.Open { path: music.clone() }])) == "One Two"
+        assert titles_after(events(db, [])) == "One Two"
+        std.sys.Fs.remove("$music/album.cue")?
+        assert titles_after(events(db, [])) == "Dos Uno"
+    }
+}
+
+test "what goes first and where changes go can be chosen" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        let sheet = "$music/one.cue"
+        std.sys.Fs.make_dir_all(music)?
+        std.sys.Fs.write("$music/one.flac", std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+        let file = fyaudio.read_tags("$music/one.flac")
+        file.title = "File"
+        assert fyaudio.write_tags(file, ["TITLE"], fyaudio.TagStyle {}) == ""
+        put(sheet, "FILE \"one.flac\" WAVE\n  TRACK 01 AUDIO\n    TITLE \"Sheet\"\n    INDEX 01 00:00:00\n")?
+        assert titles_after(events(db, [.Open { path: music.clone() }])) == "File"
+        let first = events(db, [.UseSheets { rules: fycore.cue.Rules { first: .Sheet, save: .Sheet } }])
+        assert titles_after(first) == "Sheet"
+        // It's still so the next time.
+        let next = events(db, [])
+        assert titles_after(next) == "Sheet"
+        let t = found_tracks(next)[0].clone()
+        t.title = "New"
+        t.stats.rating = 0.6
+        let changed = events(db, [.WriteTags { edits: [TagEdit { track: t, names: ["TITLE", "RATING"] }] }])
+        assert titles_after(changed) == "New" && std.sys.Fs.read_text(sheet)?.contains("TITLE \"New\"")
+        let after = fyaudio.read_tags("$music/one.flac")
+        assert after.title == "File" && fycore.rating_in_tags(after, fycore.RatingRead {}) == 0.6
+        // Tracks that share a file can't be changed in it.
+        std.sys.Fs.remove(sheet)?
+        put(sheet, SHEET.replace("album.wav", "one.wav"))?
+        let shared = events(db, [.UseSheets { rules: fycore.cue.Rules { save: .File } }])
+        assert titles_after(shared) == "One Two"
+        let two = fycore.Track { path: "" }
+        for t in found_tracks(shared) { if t.title == "Two" { two = t.clone() } }
+        two.title = "X"
+        assert messages(events(db, [.WriteTags { edits: [TagEdit { track: two, names: ["TITLE"] }] }])).contains("by your settings")
+    }
+}
+
+/// A number as `count` bytes, the highest first.
+priv fn high_first(n: u64, count: u64) -> Vec<u8> { [(n >> ((count - 1 - i) * 8) & 0xff).to_u8() for i in 0..count] }
+
+/// An ID3 frame. Sizes here are below 128, so they're the same in every version.
+priv fn id3_frame(name: str, body: Vec<u8>) -> Vec<u8> {
+    let out: Vec<u8> = [name.byte(i) for i in 0..4]
+    for b in high_first(body.len(), 4) { out.push(b) }
+    out.push(0)
+    out.push(0)
+    for b in body { out.push(b) }
+    out
+}
+
+priv fn id3_text(name: str, text: str) -> Vec<u8> {
+    let body: Vec<u8> = [0]
+    for i in 0..text.len() { body.push(text.byte(i)) }
+    id3_frame(name, body)
+}
+
+test "chapters are tracks" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let sound = std.sys.Fs.read("../tests/data/audio/audiotest.mp3")?
+        let skip = 10 + sound[6].to_u64() * 2_097_152 + sound[7].to_u64() * 16384 + sound[8].to_u64() * 128 + sound[9].to_u64()
+        let frames = id3_text("TIT2", "The Book")
+        for b in id3_text("TPE1", "A Writer") { frames.push(b) }
+        let chapters: Vec<(str, u64, u64)> = [("One", 0, 400), ("Two", 400, 1000)]
+        for c in chapters {
+            let body: Vec<u8> = [c.0.byte(0), c.0.byte(1), 0]
+            for n in [c.1, c.2, 0xffff_ffff, 0xffff_ffff] { for b in high_first(n, 4) { body.push(b) } }
+            for b in id3_text("TIT2", c.0) { body.push(b) }
+            for b in id3_frame("CHAP", body) { frames.push(b) }
+        }
+        let book: Vec<u8> = ['I', 'D', '3', 3, 0, 0, 0, 0, (frames.len() / 128).to_u8(), (frames.len() % 128).to_u8()]
+        for b in frames { book.push(b) }
+        for i in skip..sound.len() { book.push(sound[i]) }
+        let music = std.path.join(dir.path(), "music")
+        std.sys.Fs.make_dir_all(music)?
+        std.sys.Fs.write("$music/a:b.mp3", book)?
+        let db = std.path.join(dir.path(), "library.db")
+        // MP3 files are only looked through for them if that's asked for.
+        let found = found_tracks(events(db, [.ReadThatWay { how: fyaudio.ReadStyle { chapters: "m4a;mp3" } }, .Open { path: music.clone() }]))
+        let says = ["${t.track_number}/${t.track_total} ${t.title} ${t.album} ${t.artist()} ${t.duration_ms} ${t.cue_start}-${t.cue_end}" for t in found]
+        says.sort()
+        assert says == ["1/2 One The Book A Writer 400 0-30", "2/2 Two The Book A Writer 600 30-0"]
+        // A playlist file can have one of them, and a file whose name ends like that is still found.
+        std.sys.Fs.write("$music/plain#1", [])?
+        std.sys.write_text(std.path.join(dir.path(), "one.m3u"), "$music/a:b.mp3#1\n")?
+        let opened = ""
+        for e in events(db, [.Open { path: std.path.join(dir.path(), "one.m3u") }]) { if e is .Opened { tracks, .. } { opened = std.text.join([t.title.clone() for t in tracks], ",") } }
+        assert opened == "Two"
+        // They're remembered, and their tags stay as they are.
+        assert found_tracks(events(db, [])).len() == 2
+        let changed = found[0].clone()
+        changed.title = "Other"
+        assert messages(events(db, [.WriteTags { edits: [TagEdit { track: changed, names: ["TITLE"] }] }])).contains("only a part of its file")
+    }
+}
+
+test "playlist files keep which song or chapter it is" {
+    let chapter = fycore.Track { path: "/m/book.m4b", cue: fycore.cue.EMBEDDED, cue_number: "3c", title: "Three" }
+    let song = fycore.Track { path: "/m/game.nsf", cue: fycore.cue.EMBEDDED, cue_number: "2", cue_start: 1, title: "Two" }
+    let first = fycore.Track { path: "/m/game.nsf", title: "One" }
+    let sheet = fycore.Track { path: "/m/all.flac", cue: fycore.cue.EMBEDDED, cue_number: "2" }
+    assert fycore.playlist.write_m3u([chapter, song.clone(), first, sheet.clone(), sheet.clone()], "/m", .Short, false) == "book.m4b#2\ngame.nsf#1\ngame.nsf\nall.flac\n"
+    let pls = fycore.playlist.write_pls([song, sheet.clone(), sheet], "/m", .Short, false)
+    assert pls.contains("File1=game.nsf#1\n") && pls.contains("File2=all.flac\n") && !pls.contains("File3")
+    assert fycore.playlist.split_song("/a#b.nsf#12") == ("/a#b.nsf", .Some(12)) && fycore.playlist.split_song("/a#b").0 == "/a#b"
+}
+
+test "a file that's opened by itself comes as the tracks of the sheet next to it" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let at = dir.path().clone()
+        let audio = std.sys.Fs.read("../tests/data/audio/audiotest.flac")?
+        for name in ["Album", "other"] { std.sys.Fs.write("$at/$name.flac", audio)? }
+        put("$at/album.cue", SHEET)?
+        assert sheet_for("$at/Album.flac") == .Some("$at/album.cue") && sheet_for("$at/other.flac") is .None
+        let says: Vec<str> = []
+        for e in events(db, [.Open { path: "$at/Album.flac", outside: true }, .Open { path: "$at/other.flac", outside: true }, .Gather { paths: ["$at/Album.flac"], into: .Queue }]) {
+            if e is .Opened { tracks, .. } { says.push("${tracks.len()} ${tracks[0].title == "One"}") }
+            if e is .Gathered { tracks, .. } { says.push("${tracks.len()}") }
+        }
+        assert says == ["2 true", "1 false", "2"]
+    }
+}

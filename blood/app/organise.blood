@@ -1,0 +1,322 @@
+/// The page for renaming, moving and copying the selected tracks' files.
+namespace fooyin
+
+pub struct OrganisePage {
+    pub open: bool = false
+    pub operation: fylibrary.Operation = .Rename
+    pub folder: str = ""
+    pub pattern: str = "%filename%"
+    pub whole: bool = false
+    pub tidy: bool = false
+    /// Whether archives go in the trash once everything in them has been extracted.
+    pub bin: bool = false
+    /// What would be done, once that's been asked for, and for what.
+    pub steps: Option<Vec<fylibrary.Step>> = .None
+    priv planned: Option<fylibrary.Organising> = .None
+    pub busy: bool = false
+    /// What was typed last and when, for working out what would be done a moment later. `ran` is until something's changed.
+    priv waits_for: str = ""
+    priv since: i64 = 0
+    pub ran: bool = false
+    /// How many are still to do while they're done, and whether that's been stopped.
+    pub to_do: u64 = 0
+    pub stopping: bool = false
+    /// How many weren't done when it was stopped.
+    pub stopped: u64 = 0
+    /// What stayed the last time.
+    pub failed: Vec<fylibrary.Step> = []
+    /// The files that were to be thrown away when that was pressed.
+    pub throwing: Vec<str> = []
+    /// Whether that was for good.
+    pub forever: bool = false
+    /// Whether files were just put in the trash, so that those that couldn't go there are asked about.
+    pub thrown: bool = false
+    /// The folder with the user's data, which has the trash.
+    pub data: str = ""
+}
+
+priv const OPERATIONS: [(str, fylibrary.Operation); 4] = [("rename", .Rename), ("move", .Move), ("copy", .Copy), ("extract", .Extract)]
+
+/// The settings with tabs in between, and back.
+pub fn OrganisePage.text(o: OrganisePage) -> str {
+    let name = ""
+    for one in OPERATIONS { if one.1 == o.operation { name = one.0.clone() } }
+    "$name\t${if o.whole { "whole" } else { "" }}\t${if o.tidy { "tidy" } else { "" }}\t${o.folder}\t${o.pattern}\t${if o.bin { "bin" } else { "" }}"
+}
+
+pub fn OrganisePage.read(mut o: OrganisePage, text: str) {
+    let parts = text.split("\t")
+    if parts.len() < 5 { return }
+    for one in OPERATIONS { if one.0 == parts[0] { o.operation = one.1 } }
+    o.whole = parts[1] == "whole"
+    o.tidy = parts[2] == "tidy"
+    o.folder = parts[3].clone()
+    o.pattern = parts[4].clone()
+    o.bin = parts.len() > 5 && parts[5] == "bin"
+    o.steps = .None
+}
+
+pub enum OrganiseMsg {
+    Open
+    /// The same for one of the operations, or with a preset.
+    OpenFor(fylibrary.Operation)
+    OpenWith(u64)
+    /// Whether to delete them has been answered, or what couldn't go in the trash goes for good.
+    ThrowNow
+    ThrowForever
+    Close
+    Use(fylibrary.Operation)
+    Folder(str)
+    Pattern(str)
+    ToggleWhole
+    ToggleTidy
+    ToggleBin
+    Preview
+    Start
+    Stop
+    /// Puts the files in the trash, or deletes them for good. It has to be pressed twice.
+    Trash { forever: bool }
+}
+
+/// What the page is set to for the selected tracks.
+priv fn organising(p: Player) -> fylibrary.Organising {
+    let o = p.organise
+    let move_it = o.operation != fylibrary.Operation.Rename
+    fylibrary.Organising { operation: o.operation, tracks: selected_tracks(p), folder: fycore.text.trimmed(o.folder), pattern: fycore.text.trimmed(o.pattern), whole: o.whole && move_it, tidy: if o.operation == fylibrary.Operation.Extract { o.bin && o.whole } else { o.tidy && o.operation == fylibrary.Operation.Move }, data: o.data.clone() }
+}
+
+priv fn files_of(p: Player) -> Vec<str> {
+    let once: Set<str> = Set.new()
+    [t.path.clone() for t in selected_tracks(p) if !is_remote(t) && !fycore.archive.is_inside(t.path) && once.insert(t.path.clone())]
+}
+
+pub fn Player.update_organise(mut p: Player, msg: OrganiseMsg, mut jobs: Vec<fylibrary.Job>) {
+    let throwing = std.mem.take(mut p.organise.throwing)
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.organise.open = true
+            p.organise.steps = .None
+            p.organise.failed = []
+        }
+        .OpenFor(what) => {
+            p.update_organise(.Open, mut jobs)
+            p.organise.operation = what
+        }
+        .OpenWith(n) => {
+            p.update_organise(.Open, mut jobs)
+            if n < p.presets.len() { p.organise.read(p.presets[n].text) }
+        }
+        .ThrowNow => {
+            if !throwing.is_empty() { jobs.push(.ThrowAway { paths: throwing, data: p.organise.data.clone(), forever: p.organise.forever, tidy: p.organise.tidy }) }
+            p.organise.thrown = !p.organise.forever
+            return
+        }
+        .ThrowForever => {
+            let paths = [s.from.clone() for s in p.organise.failed]
+            p.organise.failed = []
+            if !paths.is_empty() { jobs.push(.ThrowAway { paths, data: p.organise.data.clone(), forever: true, tidy: p.organise.tidy }) }
+            return
+        }
+        .Close => { p.organise.open = false }
+        .Preview => {
+            let o = organising(p)
+            if o.tracks.is_empty() { return }
+            if o.pattern.is_empty() {
+                p.message = p.look.say("Type how the files should be called")
+                return
+            }
+            if o.operation != fylibrary.Operation.Rename && !o.folder.starts_with("/") && !o.folder.starts_with("~/") {
+                p.message = p.look.say("The folder has to start with / or ~/")
+                return
+            }
+            p.organise.busy = true
+            p.organise.planned = .Some(o.clone())
+            jobs.push(.Plan { organising: o })
+            return
+        }
+        .Start => {
+            let .Some(o) = p.organise.planned.clone() else { return }
+            if o.operation == fylibrary.Operation.Extract && o.tidy && p.flag("FileOps/ConfirmDeleteSourceArchives") { p.ask = .Some(question(.Bin)) } else { p.start_organising(mut jobs) }
+            return
+        }
+        .Trash { forever } => {
+            let files = files_of(p)
+            if files.is_empty() { return }
+            let forever = forever || p.flag("FileOps/ImmediateDelete")
+            p.organise.throwing = files
+            p.organise.forever = forever
+            if p.flag("FileOps/ConfirmDelete") { p.ask = .Some(question(.Discard)) } else { p.update_organise(.ThrowNow, mut jobs) }
+            return
+        }
+        .Stop => {
+            if p.organise.busy && p.organise.ran && !p.organise.stopping {
+                p.organise.stopping = true
+                jobs.push(.StopLooking)
+            }
+            return
+        }
+        .Use(operation) => { p.organise.operation = operation }
+        .Folder(text) => { p.organise.folder = text.clone() }
+        .Pattern(text) => { p.organise.pattern = text.clone() }
+        .ToggleWhole => { p.organise.whole = !p.organise.whole }
+        .ToggleTidy => { p.organise.tidy = !p.organise.tidy }
+        .ToggleBin => { p.organise.bin = !p.organise.bin }
+    }
+    // Whatever was planned isn't what would happen now.
+    p.organise.ran = false
+    p.organise.stopped = 0
+    p.organise.failed = []
+    p.organise.steps = .None
+}
+
+/// The presets for one of them, by their places among all.
+fn Player.operation_presets(p: Player, what: fylibrary.Operation) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for i in 0..p.presets.len() {
+        if p.presets[i].kind != "organise" { continue }
+        let o = OrganisePage {}
+        o.read(p.presets[i].text)
+        if o.operation == what { out.push(i) }
+    }
+    out
+}
+
+/// Does what was planned.
+fn Player.start_organising(mut p: Player, mut jobs: Vec<fylibrary.Job>) {
+    let .Some(o) = p.organise.planned.clone() else { return }
+    let .Some(steps) = p.organise.steps.clone() else { return }
+    p.organise.busy = true
+    p.organise.ran = true
+    p.organise.to_do = 0
+    p.organise.stopping = false
+    p.organise.steps = .None
+    jobs.push(.Organise { organising: o, steps })
+}
+
+/// Takes in what would be done. It doesn't count if something has been changed since.
+pub fn Player.planned(mut p: Player, steps: Vec<fylibrary.Step>) {
+    if !p.organise.busy { return }
+    p.organise.busy = false
+    p.organise.steps = .Some(steps.clone())
+    p.message = if steps.is_empty() { p.look.say("They're all where they should be") } else { "" }
+}
+
+pub fn Player.organised(mut p: Player, result: fylibrary.Organised) {
+    p.organise.busy = false
+    p.organise.failed = result.failed.clone()
+    p.organise.stopping = false
+    p.organise.stopped = result.left.len()
+    // The rest can be done after all.
+    if !result.left.is_empty() {
+        p.organise.failed = []
+        p.organise.steps = .Some(result.left.clone())
+    }
+    if std.mem.take(mut p.organise.thrown) && !result.failed.is_empty() { p.ask = .Some(question(.Forever)) }
+    p.message = result.message.clone()
+}
+
+/// What would be done next, without being asked: once nothing has been changed for a moment.
+fn Player.plan_ahead(mut p: Player, now: i64, mut jobs: Vec<fylibrary.Job>) {
+    let o = p.organise
+    if !o.open || o.busy || !(o.steps is .None) || !o.failed.is_empty() || o.ran { return }
+    let wanted = "${o.text()}\t${p.selected.len()}"
+    if wanted != o.waits_for {
+        p.organise.waits_for = wanted
+        p.organise.since = now
+        return
+    }
+    if o.since == 0 || now - o.since < 300 { return }
+    p.organise.since = 0
+    let what = organising(p)
+    if what.tracks.is_empty() || what.pattern.is_empty() || (what.operation != fylibrary.Operation.Rename && !what.folder.starts_with("/") && !what.folder.starts_with("~/")) { return }
+    p.organise.busy = true
+    p.organise.planned = .Some(what.clone())
+    jobs.push(.Plan { organising: what })
+}
+
+priv const OPERATION_NAMES: [(str, fylibrary.Operation); 4] = [("Copy", .Copy), ("Move", .Move), ("Rename", .Rename), ("Extract", .Extract)]
+
+/// The window for files, with everything where the C++ version has it.
+pub fn draw_organise(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let o = p.organise
+    let l = p.look
+    let t = l.colours.clone()
+    let plain = v.style(ui.Style { color: .Some(t.text), clip_children: true })
+    let line = ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }
+    let tracks = selected_tracks(p)
+    let packed = !tracks.is_empty()
+    let loose = !tracks.is_empty()
+    for x in tracks { if fycore.archive.is_inside(x.path) { loose = false } else { packed = false } }
+    let side = 244.0
+    let what = o.operation
+    let left = width - side - 10.0
+    v.row("top", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT * 3.0 + 16.0 }, gap: 10.0 }) { mut v =>
+        v.col("fields", ui.Box { w: .Fixed { pt: left }, h: .Fill, gap: 8.0 }) { mut v =>
+            v.row("operation", line) { mut v =>
+                v.text_box("name", "${l.say("Operation")}:", .Fixed { pt: 84.0 }, .Fixed { pt: 20.0 }, plain)
+                for x in OPERATION_NAMES {
+                    let can = if x.1 == fylibrary.Operation.Extract { packed } else { loose }
+                    v.row("operation-${x.0}", ui.Box { w: .Hug, h: .Fill, gap: 6.0, align: .Center }) { mut v =>
+                        draw_indicator(mut v, l, what == x.1, true, !can)
+                        v.text("label", l.say(x.0), v.style(ui.Style { color: .Some(if can { t.text } else { l.off }) }))
+                    }
+                    if can { v.on_click(.Organise(.Use(x.1))) }
+                }
+            }
+            v.row("destination", line) { mut v =>
+                v.text_box("name", "${l.say("Destination")}:", .Fixed { pt: 84.0 }, .Fixed { pt: 20.0 }, plain)
+                if what == fylibrary.Operation.Rename { draw_dead_field(p, mut v, o.folder, left - 92.0, BUTTON_HEIGHT) } else {
+                    v.col("typed", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("folder", l.say("Destination"), o.folder, field) { move text => Msg.Organise(.Folder(text)) } }
+                    if !p.folders.is_empty() { choice_button(p, mut v, "roots", "", .Destinations, 30.0, BUTTON_HEIGHT) }
+                    choose_button(p, mut v, .Organise)
+                }
+            }
+            v.row("filename", line) { mut v =>
+                v.text_box("name", "${l.say("Filename")}:", .Fixed { pt: 84.0 }, .Fixed { pt: 20.0 }, plain)
+                v.col("typed", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("pattern", l.say("Filename"), o.pattern, field) { move text => Msg.Organise(.Pattern(text)) } }
+            }
+        }
+        v.col("presets", ui.Box { w: .Fixed { pt: side }, h: .Fill, gap: 6.0, pad: ui.Insets.all(8.0), style: v.style(ui.Style { bg: .Some(l.panel), border: .Some(l.line), border_w: 1.0, radius: 5.0 }) }) { mut v =>
+            v.text_box("title", l.say("Presets"), .Fill, .Fixed { pt: 18.0 }, v.style(ui.Style { color: .Some(t.text), text_align: .Some(.Center) }))
+            preset_box(p, mut v, .Organise, side - 18.0, field)
+            v.row("buttons", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 6.0 }) { mut v => preset_buttons(p, mut v, .Organise) }
+        }
+    }
+    v.row("options", ui.Box { w: .Fill, h: .Fixed { pt: 24.0 }, gap: 14.0, align: .Center }) { mut v =>
+        if what != fylibrary.Operation.Rename { tick_box(p, mut v, "whole", l.say(if what == fylibrary.Operation.Copy { "Copy entire source folder contents" } else if what == fylibrary.Operation.Move { "Move entire source folder contents" } else { "Extract entire source archive contents" }), o.whole, .Organise(.ToggleWhole)) }
+        if what == fylibrary.Operation.Move { tick_box(p, mut v, "tidy", l.say("Remove empty source folders"), o.tidy, .Organise(.ToggleTidy)) }
+        if what == fylibrary.Operation.Extract && o.whole { tick_box(p, mut v, "bin", l.say("Delete archive after extraction"), o.bin, .Organise(.ToggleBin)) }
+    }
+    let steps: Vec<fylibrary.Step> = if o.steps is .Some(s) { s.clone() } else { o.failed.clone() }
+    let able: u64 = 0
+    for s in steps { if s.why.is_empty() { able += 1 } }
+    let inner = width - 4.0 - SCROLLBAR
+    let one = 92.0
+    let last = 150.0
+    let path = (inner - one - last) / 2.0
+    let word = l.say(match what { .Rename => "Rename", .Move => "Move", .Copy => "Copy", .Extract => "Extract" })
+    v.col("table", ui.Box { w: .Fixed { pt: width }, h: .Fill, pad: ui.Insets.all(2.0), style: v.style(l.frame(false)) }) { mut v =>
+        draw_heads_row(p, mut v, [HeadCell { name: l.say("Operation"), width: one }, HeadCell { name: l.say("Source"), width: path }, HeadCell { name: l.say("Destination"), width: path }, HeadCell { name: l.say("Result"), width: last }]) { _ => Option<Msg>.None }
+        let other = v.style(ui.Style { bg: .Some(l.other) })
+        let usual = v.style(ui.Style {})
+        v.scroll("rows", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            for i in 0..std.num.min(steps.len(), 1000) {
+                let s = steps[i]
+                v.row_ix(i, ui.Box { w: .Fixed { pt: inner }, h: .Fixed { pt: 24.0 }, align: .Center, style: if i % 2 == 1 { other } else { usual } }) { mut v =>
+                    let result = if s.why.is_empty() { l.say("Pending") } else if o.steps is .None { l.fill("Failed: %1", [s.why.clone()]) } else { l.fill("Skipped: %1", [s.why.clone()]) }
+                    for cell in [("what", word.clone(), one), ("from", fycore.archive.readable(s.from), path), ("to", s.to.clone(), path), ("result", result, last)] { v.text_box(cell.0, " ${cell.1}", .Fixed { pt: cell.2 }, .Fixed { pt: 20.0 }, plain) }
+                }
+            }
+        }
+    }
+    v.row("below", line) { mut v =>
+        let said = if o.busy && o.ran { if o.to_do > 1 { l.counted("Pending operation(s): %Ln", o.to_do) } else { l.say("Finishing operations…") } } else if o.busy { l.say("Determining operations…") } else if o.stopped > 0 { l.counted("Stopped: %Ln operation(s) not run", o.stopped) } else if o.steps is .Some(_) { if able == 0 { l.say("Nothing to do") } else { l.counted("Pending operation(s): %Ln", able) } } else { p.message.clone() }
+        v.text_box("status", said, .Fill, .Fixed { pt: 20.0 }, plain)
+        if o.busy && o.ran { button(mut v, l, "stop", l.say("Stop"), ui.kit.ButtonStyle { size: .Sm, disabled: o.stopping }, .Organise(.Stop)) } else { button(mut v, l, "run", l.say("Run"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: o.busy || able == 0 }, .Organise(.Start)) }
+        button(mut v, l, "close", l.say("Close"), ui.kit.ButtonStyle { size: .Sm }, .Organise(.Close))
+    }
+}
+
+/// The library's folders, for where files go.
+fn destination_items(p: Player) -> Vec<MenuItem> { [entry(f.path, .Organise(.Folder(f.path.clone()))).rounded(f.path == p.organise.folder) for f in p.folders] }

@@ -1,0 +1,126 @@
+namespace fylibrary
+
+test "a star stands for any text" {
+    assert fits("Folder.JPG", "folder.*")
+    assert fits("folder.old.png", "folder.*")
+    assert !fits("folder", "folder.*")
+    assert !fits("xfolder.jpg", "folder.*")
+    assert fits("abcabd", "*ab?")
+    assert fits("BJÖRK.png", "björk.*")
+    assert fits("", "*")
+    assert !fits("a", "")
+}
+
+test "pictures are found next to a track, in order" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let album = std.path.join(dir.path(), "Album")
+        let shared = std.path.join(dir.path(), "Artwork")
+        std.sys.Fs.make_dir_all(album)?
+        std.sys.Fs.make_dir_all(shared)?
+        let t = fycore.Track { path: std.path.join(album, "a.mp3"), album_artists: ["Someone"] }
+        assert picture_nearby(t, .Front, ArtPlaces {}).path == ""
+
+        // Only the first bytes are looked at here.
+        let gif = "GIF89a, or at least it starts like one"
+        std.sys.write_text(std.path.join(shared, "folder.gif"), gif)?
+        assert picture_nearby(t, .Front, ArtPlaces {}).path.ends_with("/Artwork/folder.gif")
+        std.sys.write_text(std.path.join(album, "Cover.gif"), gif)?
+        std.sys.write_text(std.path.join(album, "folder.txt"), "Not a picture, whatever its name says")?
+        assert picture_nearby(t, .Front, ArtPlaces {}).path.ends_with("/Album/Cover.gif")
+        assert picture_nearby(t, .Back, ArtPlaces {}).path == ""
+        std.sys.write_text(std.path.join(album, "someone.gif"), gif)?
+        assert picture_nearby(t, .Artist, ArtPlaces {}).path.ends_with("/Album/someone.gif")
+    }
+}
+
+test "pictures move between files and folders" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let song = std.path.join(dir.path(), "a.flac")
+        let picture = std.path.join(dir.path(), "cover.gif")
+        std.sys.Fs.write(song, std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+        let t = fyaudio.read_tags(song)
+        let put = TagEdit { track: t.clone(), covers: [CoverEdit { cover: .Front, picture: .Nearby { places: ArtPlaces {} } }] }
+        assert messages(events(db, [.WriteTags { edits: [put.clone()] }])).contains("no picture next to it")
+
+        std.sys.write_text(picture, "GIF89a, as far as anyone can tell")?
+        assert messages(events(db, [.WriteTags { edits: [put.clone()] }])) == "Saved 1 file"
+        assert fyaudio.read_cover(song, .Front) == std.sys.Fs.read(picture)?
+
+        // One that's in the folder already isn't written over.
+        std.sys.write_text(picture, "GIF89a, but another one")?
+        let extract: Vec<fycore.Track> = [t.clone()]
+        let _ = events(db, [.ExtractCovers { tracks: extract, cover: .Front }])
+        assert std.sys.Fs.read_text(picture)? == "GIF89a, but another one"
+        std.sys.Fs.remove(picture)?
+        let again: Vec<fycore.Track> = [t.clone()]
+        let said = ""
+        for e in events(db, [.ExtractCovers { tracks: again, cover: .Front }]) { if e is .Extracted { message } { said = message.clone() } }
+        assert said == "Saved $picture"
+        assert std.sys.Fs.read_text(picture)? == "GIF89a, as far as anyone can tell"
+
+        let empty = std.path.join(dir.path(), "empty.png")
+        std.sys.write_text(empty, "")?
+        let bad = TagEdit { track: t.clone(), covers: [CoverEdit { cover: .Front, picture: .File { path: empty } }] }
+        assert messages(events(db, [.WriteTags { edits: [bad] }])).contains("is empty")
+        assert !fyaudio.read_cover(song, .Front).is_empty()
+        let out = TagEdit { track: t.clone(), covers: [CoverEdit { cover: .Front, picture: .Nothing }] }
+        assert messages(events(db, [.WriteTags { edits: [out] }])) == "Saved 1 file"
+        assert fyaudio.read_cover(song, .Front).is_empty()
+    }
+}
+
+test "pictures are looked for where that's wanted" {
+    let a = ArtPlaces { front: " /a/*.png;; %path%/x.* ;", artist: "" }
+    assert a.scripts(.Front) == ["/a/*.png", "%path%/x.*"] && a.scripts(.Artist).is_empty()
+}
+
+test "a picture of one's own stands in for one that isn't there" {
+    provide { std.sys.Host, fyaudio.TagLib, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let own = std.path.join(dir.path(), "own.png")
+        let red: Vec<u8> = [[200u8, 0u8, 0u8, 255u8][i % 4] for i in 0..64]
+        std.sys.Fs.write(own, fyaudio.Image { width: 4, height: 4, rgba: red }.encode(.Png, 0))?
+        let t = fycore.Track { path: std.path.join(dir.path(), "a.flac") }
+        let r = CoverRequest { key: "", track: t, cover: .Artist, room: 100, places: ArtPlaces { no_artist: own.clone() } }
+        let one = shown_cover(r)
+        assert (if one.0 is .Some(i) { i.width == 4 && i.rgba[0] == 200 } else { false }) && !one.1
+        r.cover = .Front
+        assert shown_cover(r).0 is .None
+        // The front goes before it, if there's one and that's wanted.
+        std.sys.Fs.write(std.path.join(dir.path(), "cover.png"), fyaudio.Image { width: 2, height: 2, rgba: [255u8 for _ in 0..16] }.encode(.Png, 0))?
+        r.cover = .Artist
+        r.places.front_for_artist = true
+        let two = shown_cover(r)
+        assert (if two.0 is .Some(i) { i.width == 2 } else { false }) && two.1
+    }
+}
+
+test "the file that plays isn't changed until another one does" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let music = std.path.join(dir.path(), "music")
+        std.sys.Fs.make_dir_all(music)?
+        let song = "$music/a.flac"
+        std.sys.Fs.write(song, std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+        let db = std.path.join(dir.path(), "library.db")
+        let t = found_tracks(events(db, [.Open { path: music.clone() }]))[0].clone()
+        let old = t.title.clone()
+        t.title = "While it plays"
+        let edit = TagEdit { track: t.clone(), names: ["TITLE"] }
+        // It shows at once, but reading the file again still gives what it had.
+        let seen = [x.title.clone() for x in found_tracks(events(db, [.NowPlaying { path: song.clone() }, .WriteTags { edits: [edit.clone()] }, .ReadAgain { tracks: [t.clone()] }, .NowPlaying { path: "/other" }]))]
+        assert seen.contains("While it plays") && seen.contains(old) && seen[seen.len() - 1] == "While it plays"
+        assert fyaudio.read_tags(song).title == "While it plays"
+        // Closing the player is the last chance.
+        t.title = "Closed"
+        let _ = events(db, [.NowPlaying { path: song.clone() }, .WriteTags { edits: [TagEdit { track: t, names: ["TITLE"] }] }])
+        assert fyaudio.read_tags(song).title == "Closed"
+    }
+}

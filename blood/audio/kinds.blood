@@ -1,0 +1,125 @@
+/// Which format a file's sound is in, as TagLib knows it, with the names that the C++ version uses.
+namespace fyaudio
+
+/// The properties of an open file as a kind of its own, or 0 if they're of another.
+priv fn properties_as(audio: u64, kind: std.ffi.CStr) -> u64 needs { TagLib } {
+    let base = TagLib.find_symbol(0, c"_ZTIN6TagLib15AudioPropertiesE")
+    let wanted = TagLib.find_symbol(0, kind)
+    if audio == 0 || base == 0 || wanted == 0 { return 0 }
+    TagLib.as_kind(audio, base, wanted, 0)
+}
+
+/// Fills in the format of a track, how many bits its samples have and whether it lost any sound.
+priv fn read_kind(mut t: fycore.Track, audio: u64) needs { TagLib } {
+    if audio == 0 { return }
+    let bits: i32 = 0
+    let flac = properties_as(audio, c"_ZTIN6TagLib4FLAC10PropertiesE")
+    let mp4 = properties_as(audio, c"_ZTIN6TagLib3MP410PropertiesE")
+    let pack = properties_as(audio, c"_ZTIN6TagLib7WavPack10PropertiesE")
+    let wma = properties_as(audio, c"_ZTIN6TagLib3ASF10PropertiesE")
+    let ape = properties_as(audio, c"_ZTIN6TagLib3APE10PropertiesE")
+    let wav = properties_as(audio, c"_ZTIN6TagLib4RIFF3WAV10PropertiesE")
+    let aiff = properties_as(audio, c"_ZTIN6TagLib4RIFF4AIFF10PropertiesE")
+    let tta = properties_as(audio, c"_ZTIN6TagLib9TrueAudio10PropertiesE")
+    let dsf = properties_as(audio, c"_ZTIN6TagLib3DSF10PropertiesE")
+    let lossless = true
+    if flac != 0 {
+        t.codec = "FLAC"
+        bits = TagLib.flac_bits(flac)
+    } else if mp4 != 0 {
+        bits = TagLib.mp4_bits(mp4)
+        match TagLib.mp4_codec(mp4) {
+            1 => {
+                t.codec = "AAC"
+                lossless = false
+            }
+            2 => { t.codec = "ALAC" }
+            // Others can only be told apart by a TagLib that's newer than most.
+            _ => {
+                t.bit_depth = std.num.max(bits, 0).to_u64()
+                return
+            }
+        }
+    } else if pack != 0 {
+        t.codec = "WavPack"
+        bits = TagLib.pack_bits(pack)
+        lossless = TagLib.pack_is_lossless(pack) != 0
+    } else if wma != 0 {
+        bits = TagLib.wma_bits(wma)
+        let codec = TagLib.wma_codec(wma)
+        lossless = codec == 4
+        t.codec_profile = match codec { 1 => "V1", 2 => "V2", 3 | 4 => "V9", _ => "" }
+    } else if ape != 0 {
+        t.codec = "Monkey's Audio"
+        bits = TagLib.ape_bits(ape)
+    } else if wav != 0 {
+        t.codec = "PCM"
+        bits = TagLib.wav_bits(wav)
+    } else if aiff != 0 {
+        t.codec = "AIFF"
+        bits = TagLib.aiff_bits(aiff)
+    } else if tta != 0 {
+        bits = TagLib.tta_bits(tta)
+    } else if dsf != 0 {
+        t.codec = "DSD"
+        bits = TagLib.dsf_bits(dsf)
+    } else {
+        lossless = false
+        let kinds: Vec<(str, std.ffi.CStr)> = [("MP3", c"_ZTIN6TagLib4MPEG10PropertiesE"), ("Vorbis", c"_ZTIN6TagLib6Vorbis10PropertiesE"), ("Opus", c"_ZTIN6TagLib3Ogg4Opus10PropertiesE"), ("MPC", c"_ZTIN6TagLib3MPC10PropertiesE")]
+        for k in kinds { if properties_as(audio, k.1) != 0 { t.codec = k.0.clone() } }
+        if t.codec.is_empty() { return }
+    }
+    t.bit_depth = std.num.max(bits, 0).to_u64()
+    t.encoding = if lossless { "Lossless" } else { "Lossy" }
+}
+
+/// How an ID3v2 tag is called with its version.
+priv fn id3_name(tag: u64) -> Vec<str> needs { TagLib } {
+    let header = if tag == 0 { 0 } else { TagLib.tag_header(tag) }
+    if header == 0 { [] } else { ["ID3v2.${TagLib.tag_version(header)}"] }
+}
+
+/// The version of an APE tag, which is 1 or 2.
+priv fn ape_number(tag: u64) -> str needs { TagLib } {
+    let footer = if tag == 0 { 0 } else { TagLib.ape_footer(tag) }
+    if footer == 0 { "" } else { "${TagLib.ape_version(footer) / 1000}" }
+}
+
+/// Fills in the kinds of tags in an open file, and which program made it if it's an MP3 file. They're called and in the
+/// order that the C++ version has them. It says nothing about MP4, WavPack and WMA files.
+priv fn read_origin(mut t: fycore.Track, file: u64, path: str) needs { TagLib, std.sys.Fs } {
+    let mpeg = object_of(file, c"_ZTIN6TagLib4MPEG4FileE")
+    if mpeg != 0 {
+        if TagLib.has_ape_tag(mpeg) != 0 { t.tag_types.push("apev${ape_number(TagLib.mpeg_ape(mpeg, 0))}") }
+        if TagLib.has_short_tag(mpeg) != 0 { t.tag_types.push("ID3v1") }
+        if TagLib.has_mpeg_tag(mpeg) != 0 { for name in id3_name(TagLib.mpeg_tag(mpeg, 0)) { t.tag_types.push(name.clone()) } }
+        let at = TagLib.first_frame(mpeg)
+        if at < 0 { return }
+        let facts = read_mpeg(path, at.to_u64())
+        t.codec_profile = facts.profile
+        t.tool = facts.tool
+        return
+    }
+    let ape = object_of(file, c"_ZTIN6TagLib3APE4FileE")
+    let mpc = object_of(file, c"_ZTIN6TagLib3MPC4FileE")
+    if ape != 0 || mpc != 0 {
+        if (if ape != 0 { TagLib.ape_has_short(ape) } else { TagLib.mpc_has_short(mpc) }) != 0 { t.tag_types.push("ID3v1") }
+        if (if ape != 0 { TagLib.ape_has_ape(ape) } else { TagLib.mpc_has_ape(mpc) }) != 0 { t.tag_types.push("APEv${ape_number(if ape != 0 { TagLib.ape_ape(ape, 0) } else { TagLib.mpc_ape(mpc, 0) })}") }
+        return
+    }
+    let flac = object_of(file, c"_ZTIN6TagLib4FLAC4FileE")
+    if flac != 0 {
+        if TagLib.flac_has_xiph(flac) != 0 { t.tag_types.push("XiphComment") }
+        return
+    }
+    if object_of(file, c"_ZTIN6TagLib6Vorbis4FileE") != 0 || object_of(file, c"_ZTIN6TagLib3Ogg4Opus4FileE") != 0 {
+        t.tag_types.push("XiphComment")
+        return
+    }
+    let aiff = object_of(file, c"_ZTIN6TagLib4RIFF4AIFF4FileE")
+    let wav = object_of(file, c"_ZTIN6TagLib4RIFF3WAV4FileE")
+    let dsf = object_of(file, c"_ZTIN6TagLib3DSF4FileE")
+    if aiff != 0 { if TagLib.aiff_has_tag(aiff) != 0 { t.tag_types = id3_name(TagLib.aiff_tag(aiff)) } }
+    if wav != 0 { if TagLib.wav_has_tag(wav) != 0 { t.tag_types = id3_name(TagLib.wav_tag(wav)) } }
+    if dsf != 0 { t.tag_types = id3_name(TagLib.dsf_tag(dsf)) }
+}

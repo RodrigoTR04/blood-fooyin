@@ -1,0 +1,469 @@
+/// Looking at the sound that's playing: its frequencies, how loud it is, and its shape.
+namespace fyaudio
+
+/// Some sound on its way to the sound server.
+pub struct HeardPiece {
+    pub samples: Vec<f32>
+    pub channels: u64
+    pub rate: u64
+    /// When the first of it is heard, in milliseconds as `fycore.date.now_ms` counts them.
+    pub at_ms: i64
+}
+
+/// How much is kept, in milliseconds.
+priv const KEPT_MS: u64 = 1000
+/// The most that anything looks at, and what can be queued.
+priv const KEPT_FRAMES: u64 = 32_768
+/// Pieces further apart than this don't belong together.
+priv const LOOSE_MS: i64 = 60
+
+/// The last of what's playing, and what's queued to be heard next.
+pub struct Listener {
+    pub samples: Vec<f32> = []
+    pub channels: u64 = 0
+    pub rate: u64 = 0
+    /// When the last of it has been heard.
+    priv end_ms: i64 = 0
+}
+
+pub fn Listener.new() -> Listener { Listener {} }
+
+pub fn Listener.frames(l: Listener) -> u64 { if l.channels == 0 { 0 } else { l.samples.len() / l.channels } }
+
+pub fn Listener.clear(mut l: Listener) { l.samples.clear() }
+
+pub fn Listener.take(mut l: Listener, p: HeardPiece) {
+    if p.channels == 0 || p.rate == 0 { return }
+    let apart = p.at_ms - l.end_ms
+    // After a seek or another track, what was queued before isn't heard.
+    if p.channels != l.channels || p.rate != l.rate || apart > LOOSE_MS || apart < -LOOSE_MS { l.samples.clear() }
+    l.channels = p.channels
+    l.rate = p.rate
+    for x in p.samples { l.samples.push(x) }
+    l.end_ms = p.at_ms + (p.samples.len() / p.channels * 1000 / p.rate).to_i64()
+    let most = std.num.max(KEPT_MS * l.rate / 1000, KEPT_FRAMES) * l.channels
+    // Moving everything each time would be a waste.
+    if l.samples.len() > most * 2 {
+        let from = l.samples.len() - most
+        l.samples = [l.samples[i] for i in from..l.samples.len()]
+    }
+}
+
+/// `frames` of sound around `now_ms`, or ending there. It's `.None` when it's not that much or long gone.
+pub fn Listener.window(l: Listener, now_ms: i64, frames: u64, centred: bool) -> Option<Vec<f32>> {
+    let all = l.frames()
+    if frames == 0 || all < frames || now_ms > l.end_ms + 200 { return .None }
+    let ahead = (std.num.max(l.end_ms - now_ms, 0).to_u64()) * l.rate / 1000
+    let at = all - std.num.min(ahead, all)
+    let back = if centred { frames / 2 } else { frames }
+    let start = std.num.min(at - std.num.min(back, at), all - frames)
+    .Some([l.samples[i] for i in start * l.channels..(start + frames) * l.channels])
+}
+
+/// The size of transform that's nearest to `wanted`, of those the C++ version's library can do.
+pub fn transform_size(wanted: u64) -> u64 {
+    let low = std.num.max(wanted / 32 * 32, 32)
+    while !is_smooth(low) { low -= 32 }
+    if low >= wanted { return low }
+    let high = low + 32
+    while !is_smooth(high) { high += 32 }
+    if wanted - low <= high - wanted { low } else { high }
+}
+
+/// Whether only 2, 3 and 5 divide it. All sizes are multiples of 32, and 32 is one.
+priv fn is_smooth(n: u64) -> bool {
+    let x = n
+    for by in [2u64, 3u64, 5u64] { while x % by == 0 { x /= by } }
+    x == 1
+}
+
+/// Works out how strong each frequency is in a number of samples that `transform_size` gives.
+pub struct Analyser {
+    pub size: u64
+    pub kind: Window
+    priv window: Vec<f32>
+    priv scale: f32
+    /// The size's factors, and points on a circle of that many.
+    priv factors: Vec<u64>
+    priv cos: Vec<f32>
+    priv sin: Vec<f32>
+}
+
+pub fn Analyser.new(size: u64) -> Analyser { Analyser.with_window(size, .BlackmanHarris) }
+
+pub fn Analyser.with_window(size: u64, kind: Window) -> Analyser {
+    let turn = 6.283185307179586
+    let window: Vec<f32> = []
+    let sum = 0.0
+    for i in 0..size {
+        let x = i.to_f64() * turn / (size - 1).to_f64()
+        let gain = match kind {
+            .BlackmanHarris => 0.35875 - 0.48829 * std.f64.cos(x) + 0.14128 * std.f64.cos(2.0 * x) - 0.01168 * std.f64.cos(3.0 * x)
+            .Hann => 0.5 * (1.0 - std.f64.cos(x))
+            .None => 1.0
+        }
+        window.push(gain.to_f32())
+        sum += gain
+    }
+    let factors: Vec<u64> = []
+    let left = size
+    for by in [5u64, 3u64, 4u64, 2u64] { while left % by == 0 { factors.push(by); left /= by } }
+    let cos: Vec<f32> = [std.f64.cos(turn * i.to_f64() / size.to_f64()).to_f32() for i in 0..size]
+    let sin: Vec<f32> = [(-std.f64.sin(turn * i.to_f64() / size.to_f64())).to_f32() for i in 0..size]
+    Analyser { size, kind, window, scale: (1.0 / sum).to_f32(), factors, cos, sin }
+}
+
+/// How strong each frequency is in two sounds, from none up to half the sample rate. A full wave is 1. Both go through it at
+/// once, since each only needs half of what it does.
+pub fn Analyser.pair(t: Analyser, one: Vec<f32>, two: Vec<f32>) -> (Vec<f32>, Vec<f32>) {
+    let n = t.size
+    let first: Vec<f32> = [0.0 for _ in 0..n / 2 + 1]
+    let second: Vec<f32> = [0.0 for _ in 0..n / 2 + 1]
+    if one.len() < n { return (first, second) }
+    let re: Vec<f32> = [one[i] * t.window[i] for i in 0..n]
+    let im: Vec<f32> = if two.len() >= n { [two[i] * t.window[i] for i in 0..n] } else { [0.0 for _ in 0..n] }
+    t.run(mut re, mut im)
+    for k in 0..n / 2 + 1 {
+        let j = (n - k) % n
+        let ar = (re[k] + re[j]) * 0.5
+        let ai = (im[k] - im[j]) * 0.5
+        let br = (im[k] + im[j]) * 0.5
+        let bi = (re[j] - re[k]) * 0.5
+        let whole = (if k == 0 || k == n / 2 { 1.0 } else { 2.0 }) * t.scale
+        first[k] = std.f32.sqrt(ar * ar + ai * ai) * whole
+        second[k] = std.f32.sqrt(br * br + bi * bi) * whole
+    }
+    (first, second)
+}
+
+/// The strongest of any channel for each frequency.
+pub fn Analyser.magnitudes(t: Analyser, samples: Vec<f32>, channels: u64) -> Vec<f32> {
+    let n = t.size
+    let out: Vec<f32> = [0.0 for _ in 0..n / 2 + 1]
+    if channels == 0 || samples.len() < n * channels { return out }
+    let c: u64 = 0
+    while c < channels {
+        let one: Vec<f32> = [samples[i * channels + c] for i in 0..n]
+        let two: Vec<f32> = if c + 1 < channels { [samples[i * channels + c + 1] for i in 0..n] } else { [] }
+        let both = t.pair(one, two)
+        for k in 0..out.len() { out[k] = std.num.max(out[k], std.num.max(both.0[k], both.1[k])) }
+        c += 2
+    }
+    out
+}
+
+/// Stockham's way of doing it, which needs no sorting.
+priv fn Analyser.run(t: Analyser, mut re: Vec<f32>, mut im: Vec<f32>) {
+    let n = t.size
+    let to_re: Vec<f32> = [0.0 for _ in 0..n]
+    let to_im: Vec<f32> = [0.0 for _ in 0..n]
+    let done: u64 = 1
+    for f in t.factors {
+        let part = n / f
+        let step = n / (done * f)
+        if f == 4 {
+            t.by_four(re, im, mut to_re, mut to_im, done)
+        } else if f == 2 {
+            for block in 0..part / done {
+                for k in 0..done {
+                    let from = block * done + k
+                    let wr = t.cos[k * step]
+                    let wi = t.sin[k * step]
+                    let xr = re[from + part]
+                    let xi = im[from + part]
+                    let br = xr * wr - xi * wi
+                    let bi = xr * wi + xi * wr
+                    let to = from + block * done
+                    to_re[to] = re[from] + br
+                    to_im[to] = im[from] + bi
+                    to_re[to + done] = re[from] - br
+                    to_im[to + done] = im[from] - bi
+                }
+            }
+        } else { for block in 0..part / done {
+            for k in 0..done {
+                let from = block * done + k
+                for q in 0..f {
+                    let sr: f32 = 0.0
+                    let si: f32 = 0.0
+                    for m in 0..f {
+                        let w = m * (k + q * done) * step % n
+                        let xr = re[from + m * part]
+                        let xi = im[from + m * part]
+                        sr += xr * t.cos[w] - xi * t.sin[w]
+                        si += xr * t.sin[w] + xi * t.cos[w]
+                    }
+                    let to = block * done * f + k + q * done
+                    to_re[to] = sr
+                    to_im[to] = si
+                }
+            }
+        } }
+        std.mem.swap(mut re, mut to_re)
+        std.mem.swap(mut im, mut to_im)
+        done *= f
+    }
+}
+
+/// Four at once, which saves most of the work.
+priv fn Analyser.by_four(t: Analyser, re: Vec<f32>, im: Vec<f32>, mut to_re: Vec<f32>, mut to_im: Vec<f32>, done: u64) {
+    let part = t.size / 4
+    let step = part / done
+    for block in 0..step {
+        for k in 0..done {
+            let from = block * done + k
+            let w = k * step
+            let ar = re[from]
+            let ai = im[from]
+            let xr = re[from + part]
+            let xi = im[from + part]
+            let br = xr * t.cos[w] - xi * t.sin[w]
+            let bi = xr * t.sin[w] + xi * t.cos[w]
+            let yr = re[from + part * 2]
+            let yi = im[from + part * 2]
+            let cr = yr * t.cos[w * 2] - yi * t.sin[w * 2]
+            let ci = yr * t.sin[w * 2] + yi * t.cos[w * 2]
+            let zr = re[from + part * 3]
+            let zi = im[from + part * 3]
+            let dr = zr * t.cos[w * 3] - zi * t.sin[w * 3]
+            let di = zr * t.sin[w * 3] + zi * t.cos[w * 3]
+            let to = block * done * 4 + k
+            to_re[to] = ar + cr + (br + dr)
+            to_im[to] = ai + ci + (bi + di)
+            to_re[to + done] = ar - cr + (bi - di)
+            to_im[to + done] = ai - ci - (br - dr)
+            to_re[to + done * 2] = ar + cr - (br + dr)
+            to_im[to + done * 2] = ai + ci - (bi + di)
+            to_re[to + done * 3] = ar - cr - (bi - di)
+            to_im[to + done * 3] = ai - ci + (br - dr)
+        }
+    }
+}
+
+@derive(Copy)
+priv struct BandRange {
+    from: u64
+    to: u64
+    key: u64
+    middle: f64
+    there: bool
+}
+
+/// The spectrum as bars from low to high, each from 0 to 1.
+pub struct Bars {
+    pub levels: Vec<f32> = []
+    pub peaks: Vec<f32> = []
+    pub style: SpectrumStyle = SpectrumStyle {}
+    priv hold: Vec<f32> = []
+    priv bar_hold: Vec<f32> = []
+    priv ranges: Vec<BandRange> = []
+    /// The bars at the bottom that share a frequency with others, up to `shared`, and those between which they're drawn.
+    priv shared: Option<u64> = .None
+    priv anchors: Vec<u64> = []
+    priv made_for: u64 = 0
+    priv made_rate: u64 = 0
+}
+
+pub fn Bars.new(style: SpectrumStyle) -> Bars {
+    let count = style.count()
+    Bars { style, levels: [0.0 for _ in 0..count], peaks: [0.0 for _ in 0..count], hold: [0.0 for _ in 0..count], bar_hold: [0.0 for _ in 0..count] }
+}
+
+/// Whether there's anything to see.
+pub fn Bars.is_empty(b: Bars) -> bool {
+    for x in b.peaks { if x > 0.0 { return false } }
+    for x in b.levels { if x > 0.0 { return false } }
+    true
+}
+
+/// Lets time pass. Unless they're meant to take their time, bars only fall when nothing plays any more, since they follow
+/// the music otherwise.
+pub fn Bars.fall(mut b: Bars, ms: f32, stopped: bool) {
+    let s = b.style
+    let range = (s.max_db - s.min_db).to_f32()
+    for i in 0..b.levels.len() {
+        if s.falls && b.bar_hold[i] > 0.0 { b.bar_hold[i] = std.num.max(b.bar_hold[i] - ms, 0.0) } else if s.falls || stopped { b.levels[i] = std.num.max(b.levels[i] - s.fall_db.to_f32() / range / 1000.0 * ms, 0.0) }
+        if b.hold[i] > 0.0 { b.hold[i] = std.num.max(b.hold[i] - ms, 0.0) } else { b.peaks[i] = std.num.max(b.levels[i], b.peaks[i] - s.peak_fall_db.to_f32() / range / 1000.0 * ms) }
+    }
+}
+
+priv fn SpectrumStyle.level(s: SpectrumStyle, magnitude: f32) -> f32 {
+    let db = 20.0 * std.f32.log10(std.num.max(magnitude, 1.0e-9))
+    std.num.clamp((db - s.min_db.to_f32()) / (s.max_db - s.min_db).to_f32(), 0.0, 1.0)
+}
+
+/// Finds out which frequencies belong to each bar.
+priv fn Bars.lay_out(mut b: Bars, size: u64, rate: u64) {
+    if b.made_for == size && b.made_rate == rate { return }
+    b.made_for = size
+    b.made_rate = rate
+    let count = b.levels.len()
+    let last = size / 2
+    let all: Vec<BandRange> = []
+    for i in 0..count {
+        let hz = b.style.hertz(i)
+        // The C++ version works out how far apart they are with less precision.
+        let bin = hz / (rate.to_f32() / size.to_f32()).to_f64()
+        all.push(BandRange { from: 0, to: 0, key: std.num.clamp(std.f64.round(bin).to_u64(), 1, last), middle: std.num.clamp(bin, 1.0, last.to_f64()), there: hz <= rate.to_f64() / 2.0 })
+    }
+    for i in 0..count {
+        let before = all[if i > 0 { i - 1 } else { 0 }].key
+        let here = all[i].key
+        let after = all[std.num.min(i + 1, count - 1)].key
+        let from = std.num.clamp((here - before + 1) / 2 + before, 1, last)
+        let to = std.num.clamp((after - here + 1) / 2 + here, 1, last)
+        all[i].from = from
+        all[i].to = std.num.min(if from >= to { from + 1 } else { to }, last + 1)
+    }
+    b.shared = .None
+    b.anchors = []
+    for i in 1..count { if all[i].there && all[i - 1].there && all[i].key == all[i - 1].key { b.shared = .Some(i) } }
+    if b.shared is .Some(end) {
+        for i in 0..end + 1 { if i == 0 || all[i].key != all[i - 1].key { b.anchors.push(i) } }
+        for i in end + 1..std.num.min(end + 4, count) { b.anchors.push(i) }
+    }
+    b.ranges = all
+}
+
+/// A curve through `values` at `t` of the way from `at` to the one after it.
+priv fn between(values: Vec<f32>, at: u64, t: f32) -> f32 {
+    let last = values.len() - 1
+    let y1 = values[at]
+    let y2 = if at + 1 <= last { values[at + 1] } else { values[last] * 2.0 - values[last - 1] }
+    let y0 = if at > 0 { values[at - 1] } else { values[0] * 2.0 - values[1] }
+    let y3 = if at + 2 <= last { values[at + 2] } else { values[last] * 2.0 - values[last - 1] }
+    let loose: f32 = 0.65 * 0.5
+    let m0 = (y1 - y0) * loose + (y2 - y1) * loose
+    let m1 = (y2 - y1) * loose + (y3 - y2) * loose
+    let t2 = t * t
+    let t3 = t2 * t
+    (2.0 * t3 - 3.0 * t2 + 1.0) * y1 + (t3 - 2.0 * t2 + t) * m0 + (t3 - t2) * m1 + (3.0 * t2 - 2.0 * t3) * y2
+}
+
+/// Shows what a transform found.
+pub fn Bars.show(mut b: Bars, magnitudes: Vec<f32>, rate: u64) {
+    if magnitudes.len() < 3 || rate == 0 { return }
+    b.lay_out((magnitudes.len() - 1) * 2, rate)
+    let count = b.levels.len()
+    let next: Vec<f32> = [0.0 for _ in 0..count]
+    for i in 0..count {
+        let r = b.ranges[i]
+        if !r.there { continue }
+        let most: f32 = 0.0
+        for k in r.from..r.to { most = std.num.max(most, magnitudes[k]) }
+        next[i] = b.style.level(most)
+    }
+    if b.shared is .Some(end) {
+        if !b.style.smooth {
+            for i in 0..end + 1 {
+                // What's between the two frequencies next to it.
+                let middle = b.ranges[i].middle
+                let left = middle.to_u64()
+                let right = std.num.min(left + 1, magnitudes.len() - 1)
+                next[i] = b.style.level(magnitudes[left] + (magnitudes[right] - magnitudes[left]) * (middle - left.to_f64()).to_f32())
+            }
+        } else if b.anchors.len() >= 2 {
+            let points: Vec<f32> = [b.style.level(magnitudes[b.ranges[i].key]) for i in b.anchors]
+            for a in 0..b.anchors.len() - 1 {
+                let from = std.num.min(b.anchors[a], end + 1)
+                let to = std.num.min(std.num.max(b.anchors[a + 1], from + 1), end + 1)
+                if to <= from { break }
+                for i in from..to { next[i] = std.num.clamp(between(points, a, (i - from).to_f32() / (to - from).to_f32()), 0.0, 1.0) }
+                if to > end { break }
+            }
+        }
+    }
+    for i in 0..count {
+        if !b.style.falls || next[i] > b.levels[i] {
+            b.levels[i] = next[i]
+            b.bar_hold[i] = b.style.hold_ms.to_f32()
+        }
+        if next[i] > b.peaks[i] {
+            b.peaks[i] = next[i]
+            b.hold[i] = b.style.peak_hold_ms.to_f32()
+        }
+    }
+}
+
+pub const METER_MIN_DB: f32 = -60.0
+pub const METER_MAX_DB: f32 = 3.0
+
+/// How loud each channel is, in decibels.
+pub struct Meters {
+    pub levels: Vec<f32> = []
+    pub peaks: Vec<f32> = []
+    priv hold: Vec<f32> = []
+}
+
+pub fn Meters.new() -> Meters { Meters {} }
+
+pub fn Meters.is_empty(m: Meters) -> bool {
+    for x in m.peaks { if x > METER_MIN_DB { return false } }
+    true
+}
+
+pub fn Meters.fall(mut m: Meters, ms: f32, s: MeterStyle) {
+    let by = s.fall_db.to_f32() / 1000.0 * ms
+    let peaks_by = s.peak_fall_db.to_f32() / 1000.0 * ms
+    for i in 0..m.levels.len() {
+        m.levels[i] = std.num.max(m.levels[i] - by, METER_MIN_DB)
+        if m.hold[i] > 0.0 { m.hold[i] = std.num.max(m.hold[i] - ms, 0.0) } else { m.peaks[i] = std.num.max(m.levels[i], m.peaks[i] - peaks_by) }
+    }
+}
+
+/// Shows the last samples, by their average power or else by the highest of them.
+pub fn Meters.show(mut m: Meters, samples: Vec<f32>, channels: u64, average: bool, s: MeterStyle) {
+    if channels == 0 { return }
+    if m.levels.len() != channels {
+        m.levels = [METER_MIN_DB for _ in 0..channels]
+        m.peaks = m.levels.clone()
+        m.hold = [0.0 for _ in 0..channels]
+    }
+    let frames = samples.len() / channels
+    for c in 0..channels {
+        let sum = 0.0
+        let most: f32 = 0.0
+        for f in 0..frames {
+            let x = samples[f * channels + c]
+            sum += (x * x).to_f64()
+            most = std.num.max(most, std.f32.abs(x))
+        }
+        let linear = if average { std.f64.sqrt(sum / std.num.max(frames, 1).to_f64()).to_f32() } else { most }
+        let db = std.num.clamp(20.0 * std.f32.log10(std.num.max(linear, 1.0e-12)), METER_MIN_DB, METER_MAX_DB)
+        m.levels[c] = std.num.max(m.levels[c], db)
+        if db > m.peaks[c] {
+            m.peaks[c] = db
+            m.hold[c] = s.hold_ms.to_f32()
+        }
+    }
+}
+
+/// A picture that's transparent where nothing was drawn.
+pub struct Canvas {
+    pub width: u64
+    pub height: u64
+    pub pixels: Vec<u8>
+}
+
+pub fn Canvas.new(width: u64, height: u64) -> Canvas { Canvas { width, height, pixels: [0u8 for _ in 0..width * height * 4] } }
+
+/// Colours one pixel.
+fn Canvas.dot(mut c: Canvas, x: u64, y: u64, colour: u32) {
+    let at = (y * c.width + x) * 4
+    c.pixels[at] = (colour >> 16 & 0xff).to_u8()
+    c.pixels[at + 1] = (colour >> 8 & 0xff).to_u8()
+    c.pixels[at + 2] = (colour & 0xff).to_u8()
+    c.pixels[at + 3] = 255
+}
+
+pub fn Canvas.fill(mut c: Canvas, x: u64, y: u64, w: u64, h: u64, colour: u32) {
+    for line in y..std.num.min(y + h, c.height) {
+        for column in x..std.num.min(x + w, c.width) {
+            let at = (line * c.width + column) * 4
+            c.pixels[at] = (colour >> 16 & 0xff).to_u8()
+            c.pixels[at + 1] = (colour >> 8 & 0xff).to_u8()
+            c.pixels[at + 2] = (colour & 0xff).to_u8()
+            c.pixels[at + 3] = 255
+        }
+    }
+}

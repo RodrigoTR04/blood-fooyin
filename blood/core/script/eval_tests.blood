@@ -1,0 +1,155 @@
+namespace fycore.script
+
+priv fn sample() -> fycore.Track {
+    fycore.Track {
+        path: "/music/Artist/Album/01 - Song.flac"
+        title: "A Song"
+        artists: ["First", "Second"]
+        album: "The Album"
+        album_artists: ["First"]
+        genres: ["Rock", "Pop"]
+        date: "2010-06-14"
+        track_number: "7"
+        disc_number: "1"
+        duration_ms: 245_000
+        sample_rate: 44100
+        channels: 2
+        extra: [fycore.Tag { name: "MOOD", values: ["Calm"] }]
+    }
+}
+
+priv fn result(script: str) -> str {
+    provide { std.sys.Clock.Fixed } { parse(script, .IgnoreLayout).evaluate(sample(), Context {}) }
+}
+
+priv fn finds(search: str) -> bool {
+    provide { std.sys.Clock.Fixed } { Query.parse(search).matches(sample(), Context {}) }
+}
+
+test "variables give a track's tags and details" {
+    assert result("%title% by %artist%") == "A Song by First, Second"
+    assert result("%year% %track% %duration% %channels% %codec%") == "2010 7 04:05 Stereo FLAC"
+    assert result("%mood%/%filename%/%directory%") == "Calm/01 - Song/Album"
+    assert result("%trackartist%") == "Second"
+}
+
+test "brackets show only when something in them has a value" {
+    assert result("[%composer% - ]%title%") == "A Song"
+    assert result("[%album% - ]%title%") == "The Album - A Song"
+    assert result("[just text]") == ""
+}
+
+test "lists expand to every combination" {
+    assert result("%<genre>%: %title%") == "Rock: A Song\u{1f}Pop: A Song"
+    assert result("$$len(%<genre>%)") == "8"
+}
+
+test "conditions only evaluate what they show" {
+    assert result("$$if3(,$$put(x,yes),$$put(x,no),end)$$get(x)") == "yesyes"
+    assert result("$$if(%composer%,a,b)$$if2(%composer%,none)") == "bnone"
+    assert result("$$ifgreater(%track%,5,late,early)") == "late"
+    assert result("$$select(2,a,b,c)") == "b"
+}
+
+test "arithmetic keeps up to six digits" {
+    assert result("$$add(1,2) $$div(1,3) $$mul(1000,1000)") == "3 0.333333 1e+06"
+    assert result("$$num(%track%,3) $$round(2.500,1) $$mod(10,3)") == "007 2.5 1"
+    assert result("$$mod(1,0)") == ""
+}
+
+test "text functions" {
+    assert result("$$caps(TABLA bEAT mother-in-law it's)") == "Tabla Beat Mother-In-Law It's"
+    assert result("$$swapprefix(The Beatles) $$stripprefix(A Song)") == "Beatles, The Song"
+    assert result("$$replace(abcde,b,XX,e,YY) $$abbr(\"Rage Against (the) Machine\")") == "aXXcdYY RAtM"
+    assert result("$$ascii(Björk) $$upper(straße) $$longest(a,ccc,bb)") == "Bjork STRASSE ccc"
+    assert result("$$crc32(123456789) $$hex(255,4) $$pad(a,3)|$$padright(a,3)|") == "3421780262 00FF a  |  a|"
+}
+
+test "regular expressions" {
+    assert result("$$regex_replace(John Smith,\"(\\\\w+) (\\\\w+)\",\"\\\\2 \\\\1\")") == "Smith John"
+    assert result("$$regex_match(a12b345,\"[0-9]+\") $$regex_matches(a12b345,\"[0-9]+\",\"-\")") == "12 12-345"
+    assert result("$$if($$regex_test(ABC,\"b\",i),yes,no)$$regex_match(aab,\"(a)\\\\1\")") == "yesaa"
+    assert result("$$regex_match(abc,\"(\")") == ""
+}
+
+test "searches look for words and compare fields" {
+    assert finds("song first")
+    assert !finds("song nowhere")
+    assert finds("title IS \"a song\" AND year > 2009")
+    assert finds("genre HAS ANY (jazz, pop) AND NOT composer PRESENT")
+    assert finds("date DURING 2010 AND album STARTS WITH the")
+    assert !finds("date BEFORE 2010")
+    assert finds("mood = calm XOR track > 10")
+}
+
+test "searches ignore accents" {
+    let t = fycore.Track { path: "/x", title: "Café Straße" }
+    provide { std.sys.Clock.Fixed } {
+        assert Query.parse("cafe").matches(t, Context {})
+        assert Query.parse("title HAS WORD strasse").matches(t, Context {})
+        assert !Query.parse("title HAS WORD caf").matches(t, Context {})
+    }
+}
+
+priv fn in_order(a: str, b: str) -> bool { fycore.text.compare_keys(fycore.text.sort_key(a), fycore.text.sort_key(b)) is .Less }
+
+test "sorting puts numbers by value and accents next to their letters" {
+    assert in_order("Track 2", "Track 10")
+    assert in_order("a", "ä")
+    assert in_order("äa", "b")
+    assert in_order("a", "A")
+    assert in_order("(x)", "1")
+    assert in_order("9", "a")
+}
+
+test "compilations can be by various artists" {
+    let t = fycore.Track { path: "/x", artists: ["Someone"] }
+    t.set_tag("COMPILATION", ["1"])
+    provide { std.sys.Clock.Fixed } {
+        let by = parse("%albumartist%", .IgnoreLayout)
+        assert by.evaluate(t, Context {}) == "Someone" && by.evaluate(t, Context { various: true }) == "Various Artists"
+        t.set_tag("COMPILATION", ["0"])
+        assert by.evaluate(t, Context { various: true }) == "Someone"
+        t.set_tag("COMPILATION", ["1"])
+        t.album_artists = ["Label"]
+        assert by.evaluate(t, Context { various: true }) == "Label"
+    }
+}
+
+test "everything in the reference is known" {
+    provide { std.sys.Clock.Fixed } {
+        for r in REFERENCE {
+            let s = parse(r.0.replace("[", "").replace("]", "").replace("…", "z"), .IgnoreLayout)
+            if !s.errors.is_empty() { assert "${r.0}: ${s.errors[0].message}" == "" }
+        }
+    }
+}
+
+test "variables about how a file was made" {
+    provide { std.sys.Clock.Fixed } {
+        let t = fycore.Track { path: "/a.mp3", codec_profile: "VBR V0", tool: "LAME3.100", tag_types: ["ID3v1", "ID3v2.4"] }
+        assert parse("%codec_profile%/%tool%/%tagtype%/$$info(tagtype)/$$info(tool)", .IgnoreLayout).evaluate(t, Context {}) == "VBR V0/LAME3.100/ID3v1 | ID3v2.4/ID3v1|ID3v2.4/LAME3.100"
+        assert parse("[%frontcover%]%artistpicture%", .IgnoreLayout).evaluate(t, Context {}) == "%frontcover%%artistpicture%"
+    }
+}
+
+test "variables about the device are for what's playing" {
+    provide { std.sys.Clock.Fixed } {
+        let gain = fycore.GainSettings { apply: true, prevent_clipping: true, with_gain: 2.0 }.now(fycore.Gains { track: .Some(-6.5), track_peak: .Some(0.5) }, false)
+        let output = OutputInfo { rate: 48000, channels: 6, bits: 32, device: "default", effects: ["Skip Silence", "Equaliser"], preset: "Mine", volume: 0.5, buffer_ms: 150, gain }
+        let cx = Context { playback: .Some(Playback { state: .Playing, output: .Some(output.clone()) }) }
+        let all = parse("%output_samplerate%/%output_channels%/%output_channel_mask%/%output_bitdepth%/%output_device%/%output_dsps%/%output_dsp_preset%/%output_volume%/%output_buffer_length%", .IgnoreLayout)
+        assert all.evaluate(sample(), cx) == "48000/6/FL,FR,FC,LFE,BL,BR/32/default/Skip Silence, Equaliser/Mine/-6.02 dB/150"
+        let gains = parse("%output_rg_source%/%output_rg_mode%/%output_rg_gain%/%output_rg_peak%/%output_rg_peak_db%", .IgnoreLayout)
+        assert gains.evaluate(sample(), cx) == "Track/Gain and clip prevention/-4.50 dB/0.2978310718/-10.52 dBFS"
+        assert all.evaluate(sample(), Context {}) == "////////" && gains.evaluate(sample(), Context { playback: .Some(Playback { state: .Stopped, output: .Some(output) }) }) == "////"
+    }
+}
+
+test "values in addresses are written as Qt does it" {
+    let all: [(str, str); 16] = [
+        ("%backcover%", "%25backcover%25"), ("%ba c", "%BA%20c"), ("%20 %", "%2520%20%25"),         ("ßß%20ß", "%C3%9F%C3%9F%20%C3%9F"), ("a=b c", "a%3Db%20c"), ("a%20b", "a%20b"), ("a%3db", "a%3Db"), ("%", "%25"), ("%2", "%252"), ("%zz a", "%25zz%20a"), ("%41b%7e", "Ab~"), ("%2fx", "%2Fx"), ("%26&", "%26%26")
+        ("%c3%a9é", "%C3%A9%C3%A9"), ("a+b%2B", "a+b%2B"), ("é%4", "%C3%A9%254")
+    ]
+    for x in all { assert as_query(x.0) == x.1 }
+}

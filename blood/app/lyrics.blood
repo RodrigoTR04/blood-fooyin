@@ -1,0 +1,895 @@
+/// The page with the lyrics of what's playing, which follows along if they have times.
+namespace fooyin
+
+/// Longer words can be split.
+priv const LONG_WORD: u64 = 24
+
+/// Tracks that lyrics aren't looked for online by themselves, for which this gives anything at all. It's the C++
+/// version's own.
+pub const SKIP_ONLINE: str = "$$if($$stristr(%title%,instrumental),skip,)$$if($$stristr(%genre%,instrumental),skip,)$$if($$stristr(%genre%,classical),skip,)"
+
+pub enum LyricsMsg {
+    /// Shows the next lyrics if there are several.
+    Other
+    SearchOnline
+    ToggleAuto
+    SaveFile
+    SaveTag
+    /// Plays from a line or word.
+    Seek(u64)
+    Scroll(f32)
+    /// Makes the text larger, or smaller if it's negative.
+    Size(i64)
+    /// Goes on to the next way of saving what's found.
+    CycleSaving
+    /// Shows one of several.
+    Choice(u64)
+    /// Where they are, in files and tags.
+    Files(str)
+    Tags(str)
+    TagsFirst
+    UsualPlaces
+    /// Whether to ask one of `fyonline.SITES`.
+    Site(u64)
+    /// Has tracks be looked for again that nothing was found for.
+    ForgetMissing
+    Align(u64)
+    /// The page for searching.
+    Find
+    FindTitle(str)
+    FindArtist(str)
+    FindAlbum(str)
+    /// Marks one of the results, orders them by a column, and uses the marked one.
+    FindMark(u64)
+    FindOrder(u64)
+    FindUse { closes: bool }
+    FindGo
+    Pick(u64)
+}
+
+/// Looking for lyrics by another title or artist.
+pub struct LyricsFind {
+    pub open: bool = false
+    pub title: str = ""
+    pub artist: str = ""
+    pub album: str = ""
+    pub marked: Option<u64> = .None
+    /// The column that they're in the order of, and whether that's turned round.
+    pub order: u64 = 0
+    pub turned: bool = false
+    pub busy: bool = false
+    /// Whether anything has been looked for yet, and what was found.
+    pub asked: bool = false
+    pub results: Vec<fylibrary.TrackLyrics> = []
+}
+
+/// What each column says about one: its title, album, artist, where it's from, and whether it's timed.
+priv fn find_cells(t: fylibrary.TrackLyrics) -> Vec<str> {
+    [t.title.clone(), t.album.clone(), t.artist.clone(), if t.place is .Online { site } { site.clone() } else { "" }, if t.lyrics.kind == .Words { "Word" } else if t.lyrics.is_synced() { "Line" } else { "No" }]
+}
+
+fn LyricsFind.sort(mut f: LyricsFind) {
+    let (n, turned) = (std.num.min(f.order, 4), f.turned)
+    f.marked = .None
+    f.results.sort_by { a, b =>
+        let (x, y) = (fycore.text.lower(find_cells(a)[n]), fycore.text.lower(find_cells(b)[n]))
+        if turned { y.cmp(x) } else { x.cmp(y) }
+    }
+}
+
+/// As much of a line as can't be split, and how wide it is.
+pub struct LyricsPiece {
+    pub text: str
+    /// Which of the line's words it's from.
+    pub word: u64
+    pub width: f32 = 0.0
+}
+
+/// What fits next to each other.
+pub struct LyricsRow {
+    pub line: u64
+    pub pieces: Vec<LyricsPiece>
+}
+
+/// How large the text can be.
+priv const SMALLEST_LYRICS: i64 = 6
+priv const LARGEST_LYRICS: i64 = 72
+/// The sites that are asked unless others are chosen.
+priv fn usual_sites() -> Vec<str> { ["lrclib", "ovh"] }
+
+pub fn LyricsPage.line_height(l: LyricsPage) -> f32 { line_of(l.looks.fonts[0].size) }
+
+/// The kind of font that a line has now: 0 for the usual one, 1 for what's sung, and 2 if its words are sung one by one.
+priv fn LyricsPage.font_kind(l: LyricsPage, line: u64) -> u64 { if !is_synced(l) || line < l.now.0 || line >= l.now.1 { 0 } else if l.choices[l.at].lyrics.kind == .Words { 2 } else { 1 } }
+
+/// How much wider a line's text is than it was measured.
+pub fn LyricsPage.growth(l: LyricsPage, line: u64) -> f32 {
+    let f = l.looks.fonts
+    match l.font_kind(line) { 0 => 1.0, 1 => f[1].size / f[0].size, _ => std.num.max(f[2].size, f[3].size) / f[0].size }
+}
+
+/// How lyrics are saved and where they're looked for, on one line and back. Its first and third number were for how they look.
+pub fn LyricsPage.text(l: LyricsPage) -> str { "18 ${l.saving} 0 ${std.text.join(l.sites, ",")}" }
+
+pub fn LyricsPage.read(mut l: LyricsPage, text: str) {
+    let parts = text.split(" ")
+    if parts.len() != 2 && parts.len() != 4 { return }
+    l.saving = std.num.min(fycore.leading_number(parts[1]), 2)
+    if parts.len() == 2 { return }
+    l.sites = []
+    for name in parts[3].split(",") { for s in fyonline.SITES { if s.0 == name && !l.sites.contains(s.0) { l.sites.push(s.0.clone()) } } }
+}
+
+/// The names of the sites that are asked, as in `A, B and C`.
+pub fn LyricsPage.site_names(l: LyricsPage) -> str {
+    let names: Vec<str> = []
+    for name in l.sites { for s in fyonline.SITES { if s.0 == name { names.push(s.1.clone()) } } }
+    if names.is_empty() { return "no site" }
+    if names.len() == 1 { return names[0].clone() }
+    "${std.text.join([names[i].clone() for i in 0..names.len() - 1], ", ")} and ${names[names.len() - 1]}"
+}
+
+/// Has every line measured again, for another font.
+pub fn LyricsPage.measure_again(mut l: LyricsPage) {
+    let at = l.at
+    show_lyrics(mut l, at)
+}
+
+priv fn no_lines() -> (u64, u64) { (0, 0) }
+
+pub struct LyricsPage {
+    /// Which track the lyrics were last looked for, and its key.
+    pub key: str = ""
+    priv path: str = ""
+    /// Goes up when the lyrics may be others for the same track.
+    pub version: u64 = 0
+    pub loading: bool = false
+    pub searching: bool = false
+    /// Every lyrics found for the track, and which of them are shown.
+    pub choices: Vec<fylibrary.TrackLyrics> = []
+    pub at: u64 = 0
+    /// The rows of the lyrics that are shown, once they've been measured for `room` points.
+    priv pieces: Vec<Vec<LyricsPiece>> = []
+    priv measured: bool = false
+    priv room: f32 = 0.0
+    pub rows: Vec<LyricsRow> = []
+    pub view: ui.VList
+    /// The lines that are being sung, as the first and the one after the last.
+    pub now: (u64, u64) = no_lines()
+    /// Where it's scrolling from and to, and since when.
+    priv from: i64 = 0
+    priv to: i64 = 0
+    priv since: Option<i64> = .None
+    /// What saving was pressed once for, when it would replace something.
+    priv replacing: str = ""
+    /// Whether lyrics are looked for online without being asked, and what wasn't there.
+    pub auto: bool = false
+    /// Whether what's found online is saved without being asked: 1 is in a file and 2 in tags.
+    pub saving: u64 = 0
+    pub to_save: Option<fylibrary.Job> = .None
+    /// Those that are saved once the track has been heard for a while, and where to look.
+    pub kept_back: Option<(fycore.Track, fylibrary.TrackLyrics)> = .None
+    /// How much room is above the first line, and until when someone looks around in them.
+    pub above: f32 = 0.0
+    priv held_until: i64 = 0
+    /// How long the track is.
+    pub long_ms: u64 = 0
+    pub looks: LyricsLooks = LyricsLooks {}
+    /// What's shown for the track that's playing if it has none.
+    pub none_shown: str = ""
+    pub sites: Vec<str> = usual_sites()
+    pub places: fylibrary.LyricsPlaces = fylibrary.LyricsPlaces {}
+    pub find: LyricsFind = LyricsFind {}
+    priv missing: Set<str> = Set.new()
+    /// What to look for online, for whoever has the thread for that.
+    pub to_search: Option<fylibrary.LyricsRequest> = .None
+}
+
+pub fn LyricsPage.shown(l: LyricsPage) -> Option<fylibrary.TrackLyrics> { if l.at < l.choices.len() { .Some(l.choices[l.at].clone()) } else { .None } }
+
+priv fn is_synced(l: LyricsPage) -> bool { l.at < l.choices.len() && l.choices[l.at].lyrics.is_synced() }
+
+/// How often the page has to be drawn while something is playing, in milliseconds.
+pub fn LyricsPage.pace(l: LyricsPage) -> i64 {
+    if !(l.since is .None) { return 16 }
+    if l.at < l.choices.len() && l.choices[l.at].lyrics.kind == .Words { 40 } else { 100 }
+}
+
+/// Whether a line can be split before `c`, as in languages that have no spaces.
+priv fn splits_anywhere(c: u32) -> bool { (c >= 0x2e80 && c < 0xa4d0) || (c >= 0xf900 && c < 0xfb00) || (c >= 0xff00 && c < 0xfff0) || (c >= 0x20000 && c < 0x40000) }
+
+/// Splits a line into what has to stay together.
+priv fn pieces_of(line: fycore.lyrics.Line) -> Vec<LyricsPiece> {
+    let out: Vec<LyricsPiece> = []
+    for w in 0..line.words.len() {
+        let text = line.words[w].text.clone()
+        let long = text.len() > LONG_WORD
+        let part = ""
+        for c in text.chars() {
+            // Spaces stay with what's before them.
+            if !part.is_empty() && !fycore.text.is_space(c) && (splits_anywhere(c) || (long && part.len() >= LONG_WORD / 2)) {
+                out.push(LyricsPiece { text: part, word: w })
+                part = ""
+            }
+            part.push_char(c)
+        }
+        if !part.is_empty() { out.push(LyricsPiece { text: part, word: w }) }
+    }
+    out
+}
+
+/// Puts the pieces of each line into rows of up to `room` points.
+priv fn LyricsPage.wrapped(l: LyricsPage, room: f32) -> Vec<LyricsRow> {
+    let lines = l.pieces
+    let out: Vec<LyricsRow> = []
+    for n in 0..lines.len() {
+        let row = LyricsRow { line: n, pieces: [] }
+        let used: f32 = 0.0
+        let grown = l.growth(n)
+        for piece in lines[n] {
+            if used + piece.width * grown > room && !row.pieces.is_empty() {
+                out.push(row)
+                row = LyricsRow { line: n, pieces: [] }
+                used = 0.0
+            }
+            used += piece.width * grown
+            row.pieces.push(piece.clone())
+        }
+        out.push(row)
+    }
+    out
+}
+
+priv fn row_height(l: LyricsPage, at: u64) -> f32 {
+    let kind = l.font_kind(l.rows[at].line)
+    let size = if kind == 2 { std.num.max(l.looks.fonts[2].size, l.looks.fonts[3].size) } else { l.looks.fonts[kind].size }
+    line_of(size) + l.looks.gap.to_f32() + if at == 0 { l.above } else { 0.0 }
+}
+
+/// Shows the lyrics at `at`, from the top.
+priv fn show_lyrics(mut l: LyricsPage, at: u64) {
+    l.at = at
+    l.replacing = ""
+    l.pieces = if l.shown() is .Some(t) { [pieces_of(line) for line in t.lyrics.lines] } else { [] }
+    l.measured = false
+    l.room = 0.0
+    l.rows = []
+    l.view = rows_view(0, ui.engine.points(l.view.view))
+    l.now = (0, 0)
+    l.since = .None
+}
+
+/// Has this say the same as `other`, with looks of its own.
+fn LyricsPage.copy_from(mut l: LyricsPage, other: LyricsPage, looks: LyricsLooks) {
+    l.long_ms = other.long_ms
+    l.loading = other.loading
+    l.searching = other.searching
+    l.none_shown = other.none_shown.clone()
+    let same = l.key == other.key && l.at == other.at && l.choices.len() == other.choices.len() && (l.choices.is_empty() || l.at >= l.choices.len() || l.choices[l.at].text == other.choices[l.at].text)
+    if !same {
+        l.key = other.key.clone()
+        l.choices = other.choices.clone()
+        show_lyrics(mut l, other.at)
+    }
+    if looks != l.looks {
+        let measures = looks.fonts[0] != l.looks.fonts[0]
+        l.looks = looks.clone()
+        l.room = 0.0
+        if measures { l.measure_again() }
+    }
+}
+
+fn LyricsPage.scrolled(mut l: LyricsPage, dy: f32, now: i64) {
+    // It moves on with the next line.
+    l.since = .None
+    l.held_until = now + 3000
+    let _ = l.view.scroll_by(dy)
+}
+
+/// Every piece whose width has to be measured before the lyrics can be drawn.
+pub fn LyricsPage.unmeasured(l: LyricsPage) -> Vec<str> {
+    let out: Vec<str> = []
+    if !l.measured { for line in l.pieces { for piece in line { out.push(piece.text.clone()) } } }
+    out
+}
+
+/// Takes in the widths of what was `unmeasured`.
+pub fn LyricsPage.measure(mut l: LyricsPage, widths: Vec<f32>) {
+    let at: u64 = 0
+    for line in mut l.pieces {
+        for piece in mut line {
+            piece.width = widths[at]
+            at += 1
+        }
+    }
+    l.measured = true
+}
+
+/// Fits the lyrics in `room` by `height` points, keeping its place. Gives whether anything changed.
+pub fn LyricsPage.fit(mut l: LyricsPage, room: f32, height: f32) -> bool {
+    let bar = if l.looks.scrollbar { SCROLLBAR } else { 0.0 }
+    let inner = std.num.max(room - l.looks.margins[0] - l.looks.margins[2] - bar, 60.0)
+    if !l.measured || (inner == l.room && l.view.view == ui.engine.height_units(height)) { return false }
+    l.room = inner
+    let offset = l.view.offset()
+    l.lay_out(height)
+    let _ = l.view.scroll_to(if l.now.1 > 0 && l.looks.follows { middle(l) } else { offset })
+    l.since = .None
+    true
+}
+
+/// Puts everything into rows for a view that's `height` high.
+priv fn LyricsPage.lay_out(mut l: LyricsPage, height: f32) {
+    l.rows = l.wrapped(l.room)
+    let moves = (is_synced(l) || l.looks.follows_all) && l.rows.len() > 0
+    let centred = std.num.max((height - l.line_height()) / 2.0, 0.0)
+    l.above = if moves && l.looks.first_centred { centred } else { l.looks.margins[1] }
+    let heights = [ui.engine.height_units(row_height(l, i)) for i in 0..l.rows.len()]
+    if !l.rows.is_empty() { heights.push(ui.engine.height_units(if moves && l.looks.last_centred { centred } else { l.looks.margins[3] })) }
+    l.view = ui.VList.from(heights.len(), 0, heights, [false for _ in heights], height, l.line_height() * 4.0)
+}
+
+/// How far to scroll for the lines being sung to be in the middle.
+priv fn middle(l: LyricsPage) -> i64 {
+    let top: i64 = 0
+    let start = ui.engine.height_units(l.above)
+    let end: i64 = 0
+    for i in 0..l.rows.len() {
+        let height = ui.engine.height_units(row_height(l, i))
+        if l.rows[i].line < l.now.0 { start = top + height }
+        if l.rows[i].line < l.now.1 { end = top + height }
+        top += height
+    }
+    let wanted = (start + end - ui.engine.height_units(l.looks.gap.to_f32()) - l.view.view) / 2
+    std.num.clamp(wanted, 0, std.num.max(l.view.rows.total() - l.view.view, 0))
+}
+
+/// Follows the playing track, which is at `position_ms` when the time is `at`. Gives whether anything moved.
+pub fn LyricsPage.follow(mut l: LyricsPage, position_ms: u64, at: i64) -> bool {
+    if l.rows.is_empty() { return false }
+    if !is_synced(l) {
+        // Those without times go from the start to the end with the track.
+        if !l.looks.follows_all || l.long_ms == 0 || at < l.held_until { return false }
+        let most = std.num.max(l.view.rows.total() - l.view.view, 0).to_f64()
+        let to = (most * std.num.min(position_ms.to_f64() / l.long_ms.to_f64(), 1.0)).to_i64()
+        if to == l.view.offset() { return false }
+        let _ = l.view.scroll_to(to)
+        return true
+    }
+    let changed = false
+    let now = l.choices[l.at].lyrics.lines_at(position_ms)
+    if now != l.now {
+        l.now = now
+        l.from = l.view.offset()
+        // The line that's sung can have a larger font.
+        if l.looks.fonts[0] != l.looks.fonts[1] || l.looks.fonts[0] != l.looks.fonts[2] {
+            l.lay_out(ui.engine.points(l.view.view))
+            let _ = l.view.scroll_to(l.from)
+        }
+        // Lines light up either way.
+        l.to = if !l.looks.follows { l.from } else if now.1 == 0 { 0 } else { middle(l) }
+        l.since = if l.from == l.to { .None } else { .Some(at) }
+        changed = true
+    }
+    if l.since is .Some(since) {
+        let part = std.num.clamp((at - since).to_f64() / std.num.max(l.looks.glide_ms, 1).to_f64(), 0.0, 1.0)
+        let left = 1.0 - part
+        let _ = l.view.scroll_to(l.from + ((l.to - l.from).to_f64() * (1.0 - left * left * left)).to_i64())
+        if part >= 1.0 { l.since = .None }
+        changed = true
+    }
+    changed
+}
+
+/// Asks for the lyrics of what's playing, while the page is open and it's not the track they were last looked for.
+pub fn Player.next_lyrics(mut p: Player) -> Option<fylibrary.LyricsRequest> {
+    if !p.sees_lyrics() && !p.shows_line() { return .None }
+    let .Some(play) = p.playing else {
+        if !p.lyrics.key.is_empty() {
+            p.lyrics.key = ""
+            p.lyrics.path = ""
+            p.lyrics.choices = []
+            show_lyrics(mut p.lyrics, 0)
+        }
+        return .None
+    }
+    let t = play.track.clone()
+    // On the radio, another song is at the same address.
+    let which = if is_remote(t) { "${t.key()} ${t.title}" } else { t.key() }
+    let key = "${p.lyrics.version} ${t.modified.ms} ${p.lyrics.looks.none} $which"
+    if key == p.lyrics.key { return .None }
+    if which != p.lyrics.path {
+        p.lyrics.choices = []
+        p.lyrics.searching = false
+        show_lyrics(mut p.lyrics, 0)
+    }
+    p.lyrics.key = key.clone()
+    p.lyrics.path = which
+    p.lyrics.loading = true
+    .Some(fylibrary.LyricsRequest { key, track: t, places: p.lyrics.places.clone() })
+}
+
+/// Whether a column shows what's being sung.
+fn Player.shows_line(p: Player) -> bool { std.text.lower(if p.own_columns().is_empty() { p.columns_text.clone() } else { p.own_columns() }).contains("lyrics_line") }
+
+/// What's being sung in the track that's playing.
+fn Player.line_now(p: Player) -> str { if p.shows_line() && p.lyrics.at < p.lyrics.choices.len() { p.lyrics.choices[p.lyrics.at].lyrics.line_at(p.position_ms) } else { "" } }
+
+/// Where lyrics are looked for on one line, and back.
+pub fn lyrics_places_text(a: fylibrary.LyricsPlaces) -> str { std.text.join([if a.tags_first { "tags" } else { "files" }, a.files.replace("\t", " "), a.tags.replace("\t", " "), "."], "\t") }
+
+pub fn read_lyrics_places(text: str) -> fylibrary.LyricsPlaces {
+    let parts = text.split("\t")
+    if parts.len() != 4 { return fylibrary.LyricsPlaces {} }
+    fylibrary.LyricsPlaces { tags_first: parts[0] == "tags", files: parts[1].clone(), tags: parts[2].clone() }
+}
+
+/// Tells songs apart that were looked for online.
+priv fn song_key(t: fycore.Track) -> str { "${t.key()}\n${t.title}\n${t.artist()}\n${t.album}" }
+
+priv fn search_for(mut p: Player, t: fycore.Track, by_itself: bool) {
+    p.lyrics.searching = true
+    p.lyrics.to_search = .Some(fylibrary.LyricsRequest { key: song_key(t), track: p.lyrics_words(t), sites: p.lyrics.sites.clone(), alike: p.num("Lyrics/MatchThreshold").to_u64(), all: !p.flag("Lyrics/SkipRemaining"), by_itself })
+}
+
+/// A track with what's looked for in place of its title, artist and album, if scripts say something else.
+fn Player.lyrics_words(p: Player, t: fycore.Track) -> fycore.Track {
+    let out = t.clone()
+    let title = p.scripted(p.opt("Lyrics/TitleField"), t, p.context())
+    let artist = p.scripted(p.opt("Lyrics/ArtistField"), t, p.context())
+    let album = p.scripted(p.opt("Lyrics/AlbumField"), t, p.context())
+    if !title.is_empty() { out.title = title }
+    if p.opt("Lyrics/ArtistField") != "%artist%" && !artist.is_empty() { out.artists = [artist] }
+    if p.opt("Lyrics/AlbumField") != "%album%" { out.album = album }
+    out
+}
+
+priv fn may_search(p: Player, t: fycore.Track) -> bool needs { std.sys.Clock } {
+    p.lyrics.auto && !p.lyrics.missing.contains(song_key(t)) && fycore.script.parse(p.opt("Lyrics/AutoSearchSkip"), .IgnoreLayout).evaluate(t, p.context()).is_empty()
+}
+
+/// Takes in lyrics that were found, unless another track is playing by now.
+pub fn Player.lyrics_found(mut p: Player, f: fylibrary.LyricsFound) needs { std.sys.Clock } {
+    let .Some(play) = p.playing else { return }
+    let t = play.track.clone()
+    if f.searched {
+        if !p.lyrics.find.busy || f.key != song_key(t) { return }
+        p.lyrics.find.busy = false
+        p.lyrics.find.results = f.found.clone()
+        p.lyrics.find.sort()
+        p.message = if !f.failed.is_empty() { p.look.fill("%1 can't be reached", ["${std.text.join(f.failed, " and ")}"]) } else { "" }
+        return
+    }
+    if f.online {
+        if f.key != song_key(t) { return }
+        // Pressing the button is answered in words, unlike looking by itself.
+        let asked = p.lyrics.searching && !p.lyrics.auto
+        p.lyrics.searching = false
+        if f.found.is_empty() {
+            if f.failed.is_empty() { let _ = p.lyrics.missing.insert(f.key.clone()) }
+            if asked { p.message = if f.failed.is_empty() { p.look.say("There are no lyrics online for this") } else { p.look.fill("%1 can't be reached", ["${std.text.join(f.failed, " and ")}"]) } }
+            return
+        }
+        let had_none = p.lyrics.choices.is_empty() && !p.lyrics.loading
+        for new in f.found {
+            let place = p.lyrics.choices.len()
+            for i in 0..p.lyrics.choices.len() { if p.lyrics.choices[i].lyrics.same(new.lyrics) { place = i } }
+            if place == p.lyrics.choices.len() { p.lyrics.choices.push(new.clone()) }
+            show_lyrics(mut p.lyrics, place)
+        }
+        if asked { p.message = "" }
+        // Nothing that's there already is ever replaced by this.
+        if had_none { keep_found(mut p, t, f.found[0]) }
+        return
+    }
+    if f.key != p.lyrics.key { return }
+    p.lyrics.loading = false
+    p.lyrics.none_shown = if fycore.text.trimmed(p.lyrics.looks.none).is_empty() { "" } else { fycore.script.parse(p.lyrics.looks.none, .IgnoreLayout).evaluate(t, p.context()).replace(fycore.script.SEPARATOR, ", ") }
+    // What was found online for this track stays, since it's not saved anywhere.
+    let all = f.found.clone()
+    for old in p.lyrics.choices {
+        let known = false
+        for a in all { if a.lyrics.same(old.lyrics) { known = true } }
+        if (old.place is .Online { .. }) && !known { all.push(old.clone()) }
+    }
+    let before = p.lyrics.shown()
+    p.lyrics.choices = all
+    let at: u64 = 0
+    if before is .Some(b) { for i in 0..p.lyrics.choices.len() { if p.lyrics.choices[i].lyrics.same(b.lyrics) { at = i } } }
+    show_lyrics(mut p.lyrics, at)
+    if p.lyrics.choices.is_empty() && !p.lyrics.searching && may_search(p, t) { search_for(mut p, t, true) }
+}
+
+/// Saves lyrics that were found, if the user wants that done by itself.
+priv fn keep_found(mut p: Player, t: fycore.Track, new: fylibrary.TrackLyrics) {
+    if is_remote(t) || fycore.archive.is_inside(t.path) { return }
+    let wanted = p.opt("Lyrics/SavePrefer")
+    if (wanted == "1" && !new.lyrics.is_synced()) || (wanted == "2" && new.lyrics.is_synced()) { return }
+    if p.lyrics.saving == 0 { return }
+    if p.opt("Lyrics/SaveScheme") == "2" {
+        p.lyrics.kept_back = .Some((t.clone(), new.clone()))
+        return
+    }
+    if p.save_shown(t, new, p.lyrics.saving == 2, false) is .Some(job) { p.lyrics.to_save = .Some(job) }
+}
+
+/// Saves those that waited, once the track has been heard for a minute or a third of it.
+fn Player.tick_lyrics(mut p: Player) {
+    let .Some(back) = p.lyrics.kept_back.clone() else { return }
+    let .Some(play) = p.playing else { return }
+    if play.track.key() != back.0.key() {
+        p.lyrics.kept_back = .None
+        return
+    }
+    if p.tracker.listened_ms < std.num.min(60_000, back.0.duration_ms / 3) { return }
+    p.lyrics.kept_back = .None
+    if p.save_shown(back.0, back.1, p.lyrics.saving == 2, false) is .Some(job) { p.lyrics.to_save = .Some(job) }
+}
+
+/// The file that a track's lyrics go in.
+pub fn Player.lyrics_file(p: Player, t: fycore.Track) -> str {
+    let folder = p.opt("Lyrics/SaveDir")
+    let name = p.opt("Lyrics/SaveFilename")
+    if (folder == "%path%" || folder.is_empty()) && (name == "%filename%" || name.is_empty()) { return fylibrary.lyrics_path(t) }
+    let path = provide { std.sys.Clock.Fixed } { fycore.script.parse("$folder/$name.lrc", .IgnoreLayout).evaluate(t, fycore.script.Context {}) }
+    if path.starts_with("/") { std.path.normalize(path) } else { fylibrary.lyrics_path(t) }
+}
+
+/// Lyrics in the form that's wanted for saving.
+priv fn Player.as_saved(p: Player, l: fylibrary.TrackLyrics) -> str {
+    let how = p.num("Lyrics/SaveOptions")
+    if how == 0 { l.text.clone() } else { l.lyrics.written(how & 1 == 1, how & 2 == 2) }
+}
+
+/// Saves lyrics in a tag or a file, and takes them from where they were if that's wanted. Gives what the library does for that.
+fn Player.save_shown(mut p: Player, t: fycore.Track, l: fylibrary.TrackLyrics, tag: bool, replace: bool) -> Option<fylibrary.Job> {
+    let text = p.as_saved(l)
+    let moves = p.opt("Lyrics/SaveConflicts") == "1"
+    let file = p.lyrics_file(t)
+    let name = p.lyrics_tag(l.lyrics)
+    let old_tag = if l.place is .Tag { name: x } { x.clone() } else { "" }
+    let old_file = if l.place is .File { path: x } { x.clone() } else { "" }
+    if tag {
+        if t.is_part() || !fyaudio.can_write(t.path) { return .None }
+        let track = t.clone()
+        track.set_tag(name, [text])
+        let names: Vec<str> = [name.clone()]
+        if !old_tag.is_empty() && old_tag != name {
+            track.set_tag(old_tag, [])
+            names.push(old_tag)
+        }
+        save_soon(mut p, [fylibrary.TagEdit { track, names }])
+        if !moves { return .None }
+        let trash: Vec<str> = [file]
+        if !old_file.is_empty() { trash.push(old_file) }
+        return .Some(.SaveLyrics { track: t.clone(), text: "", replace: false, trash, data: p.organise.data.clone() })
+    }
+    if moves && !t.is_part() && fyaudio.can_write(t.path) {
+        let track = t.clone()
+        let names: Vec<str> = []
+        for x in [name, old_tag] { if !x.is_empty() && !track.extra_tag(x).is_empty() && !names.contains(x) { names.push(x.clone()) } }
+        for x in names { track.set_tag(x, []) }
+        if !names.is_empty() { save_soon(mut p, [fylibrary.TagEdit { track, names }]) }
+    }
+    let trash: Vec<str> = if !old_file.is_empty() && old_file != file { [old_file] } else { [] }
+    .Some(.SaveLyrics { track: t.clone(), text, replace, path: file, trash, data: p.organise.data.clone() })
+}
+
+/// The tag that lyrics are saved in.
+fn Player.lyrics_tag(p: Player, l: fycore.lyrics.Lyrics) -> str {
+    let own = fycore.text.upper(fycore.text.trimmed(p.opt(if l.is_synced() { "Lyrics/SaveSyncedTag" } else { "Lyrics/SaveUnsyncedTag" })))
+    if !own.is_empty() { own } else if l.is_synced() { "LYRICS" } else { "UNSYNCED LYRICS" }
+}
+
+/// Whether some of the lyrics are in a place already, so that saving others there replaces them.
+priv fn is_taken(l: LyricsPage, file: str, tag: str) -> bool {
+    for c in l.choices {
+        if c.place is .File { path } { if path == file { return true } }
+        if c.place is .Tag { name } { if name == tag { return true } }
+    }
+    false
+}
+
+/// Whether saving again to `place` is what replaces what's there.
+pub fn LyricsPage.is_replacing(l: LyricsPage, place: str) -> bool { l.replacing == place }
+
+/// Changes how they look, in the layout if they're a part of it.
+priv fn Player.lyrics_option(mut p: Player, key: str, value: str) needs { std.sys.Clock } { p.update_options(.Set { at: if p.shown_part("Lyrics") is .Some(x) { .Some(x.0) } else { .None }, key: key.clone(), value: value.clone() }) }
+
+pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let replacing = std.mem.take(mut p.lyrics.replacing)
+    match msg {
+        .Other => { if !p.lyrics.choices.is_empty() { show_lyrics(mut p.lyrics, (p.lyrics.at + 1) % p.lyrics.choices.len()) } }
+        .SearchOnline => {
+            let .Some(play) = p.playing else { return }
+            let t = play.track.clone()
+            if p.flag("Lyrics/SkipExternal") { for c in p.lyrics.choices { if !(c.place is .Online { .. }) {
+                p.message = p.look.say("There are lyrics on this computer already. The settings say whether sites are asked then too")
+                return
+            } } }
+            p.message = p.look.say("Looking for lyrics online…")
+            search_for(mut p, t, false)
+        }
+        .Size(by) => {
+            let font = read_qt_font(p.opt("Lyrics/BaseFont"))
+            let size = std.num.clamp((if font.1 == 0 { POINTS } else { font.1.to_i64() }) + by, SMALLEST_LYRICS, LARGEST_LYRICS)
+            p.lyrics_option("Lyrics/BaseFont", "${if font.0.is_empty() { "Noto Sans" } else { font.0 }},$size")
+        }
+        .Site(i) => {
+            let name = fyonline.SITES[i].0
+            // They're asked in the order they were turned on.
+            if p.lyrics.sites.contains(name) { p.lyrics.sites = [s.clone() for s in p.lyrics.sites if s != name] } else { p.lyrics.sites.push(name.clone()) }
+            // Another site may have what others don't.
+            p.lyrics.missing = Set.new()
+        }
+        .Align(n) => p.lyrics_option("Lyrics/Alignment", ["132", "1", "2"][std.num.min(n, 2)])
+        .Choice(n) => { if n < p.lyrics.choices.len() { show_lyrics(mut p.lyrics, n) } }
+        .Files(text) => {
+            p.lyrics.places.files = text.clone()
+            p.lyrics.version += 1
+        }
+        .Tags(text) => {
+            p.lyrics.places.tags = text.clone()
+            p.lyrics.version += 1
+        }
+        .TagsFirst => {
+            p.lyrics.places.tags_first = !p.lyrics.places.tags_first
+            p.lyrics.version += 1
+        }
+        .UsualPlaces => {
+            p.lyrics.places = fylibrary.LyricsPlaces {}
+            p.lyrics.version += 1
+        }
+        .ForgetMissing => {
+            p.lyrics.missing = Set.new()
+            p.lyrics.to_search = .Some(fylibrary.LyricsRequest { key: "", track: fycore.Track { path: "" }, forgets: true })
+        }
+        .CycleSaving => {
+            p.lyrics.saving = (p.lyrics.saving + 1) % 3
+            p.keep_saving()
+            p.settle_options()
+        }
+        .Find => {
+            let open = !p.lyrics.find.open
+            p.lyrics.find = LyricsFind { open }
+            if p.playing is .Some(play) {
+                p.lyrics.find.title = play.track.title.clone()
+                p.lyrics.find.artist = play.track.artist()
+                p.lyrics.find.album = play.track.album.clone()
+            }
+        }
+        .FindTitle(text) => { p.lyrics.find.title = text.clone() }
+        .FindArtist(text) => { p.lyrics.find.artist = text.clone() }
+        .FindAlbum(text) => { p.lyrics.find.album = text.clone() }
+        .FindMark(i) => { p.lyrics.find.marked = .Some(i) }
+        .FindOrder(n) => {
+            if p.lyrics.find.order == n { p.lyrics.find.turned = !p.lyrics.find.turned } else { p.lyrics.find.order = n; p.lyrics.find.turned = false }
+            p.lyrics.find.sort()
+        }
+        .FindUse { closes } => {
+            let i = p.lyrics.find.marked ?? return
+            let find = p.lyrics.find.clone()
+            p.update_lyrics(.Pick(i), mut jobs)
+            if !closes { p.lyrics.find = find }
+        }
+        .FindGo => {
+            let .Some(play) = p.playing else { return }
+            let title = fycore.text.trimmed(p.lyrics.find.title)
+            let artist = fycore.text.trimmed(p.lyrics.find.artist)
+            if title.is_empty() && artist.is_empty() { return }
+            p.lyrics.find.busy = true
+            p.lyrics.find.asked = true
+            p.lyrics.find.results = []
+            p.lyrics.find.marked = .None
+            let t = play.track.clone()
+            p.lyrics.to_search = .Some(fylibrary.LyricsRequest { key: song_key(t), track: t, searching: true, title, artist, album: fycore.text.trimmed(p.lyrics.find.album), sites: p.lyrics.sites.clone() })
+        }
+        .Pick(i) => {
+            if i >= p.lyrics.find.results.len() { return }
+            let new = p.lyrics.find.results[i].clone()
+            let place = p.lyrics.choices.len()
+            for n in 0..p.lyrics.choices.len() { if p.lyrics.choices[n].lyrics.same(new.lyrics) { place = n } }
+            if place == p.lyrics.choices.len() { p.lyrics.choices.push(new) }
+            show_lyrics(mut p.lyrics, place)
+            p.lyrics.find = LyricsFind {}
+        }
+        .ToggleAuto => {
+            p.lyrics.auto = !p.lyrics.auto
+            jobs.push(.Set { name: "Lyrics", value: if p.lyrics.auto { "online" } else { "" } })
+            p.message = if p.lyrics.auto {
+                "While this page is open, the names of songs without lyrics are sent to ${p.lyrics.site_names()}"
+            } else {
+                "Lyrics are only looked for online when you press the button"
+            }
+            // Has the current track looked at again.
+            p.lyrics.version += 1
+        }
+        .SaveFile => {
+            let .Some(play) = p.playing else { return }
+            let .Some(shown) = p.lyrics.shown() else { return }
+            let track = play.track.clone()
+            let taken = is_taken(p.lyrics, p.lyrics_file(track), "")
+            if taken && replacing != "file" {
+                p.lyrics.replacing = "file"
+                return
+            }
+            if p.save_shown(track, shown, false, taken) is .Some(job) { jobs.push(job) }
+        }
+        .SaveTag => {
+            let .Some(play) = p.playing else { return }
+            let .Some(shown) = p.lyrics.shown() else { return }
+            let track = play.track.clone()
+            let tag = p.lyrics_tag(shown.lyrics)
+            if is_taken(p.lyrics, "", tag) && replacing != "tag" {
+                p.lyrics.replacing = "tag"
+                return
+            }
+            if p.save_shown(track, shown, true, true) is .Some(job) { jobs.push(job) }
+        }
+        .Seek(ms) => {
+            if p.playing is .None { return }
+            p.seeking = .Some(ms)
+            p.position_ms = ms
+        }
+        .Scroll(dy) => {
+            if p.scroll_again(dy, fycore.date.now_ms()) { return }
+            p.lyrics.scrolled(dy, fycore.date.now_ms())
+        }
+    }
+}
+
+/// Looks online for the lyrics of each of `requests` until that closes. `busy` is set meanwhile.
+pub fn search_lyrics(requests: std.sync.Channel<fylibrary.LyricsRequest>, found: std.sync.Channel<fylibrary.LyricsFound>, busy: Atomic<bool>, kept: str) needs { std.sys.Clock, std.sys.Fs, http.Client } {
+    let missing = Missing.read(kept)
+    while (try requests.recv()).ok() is .Some(first) {
+        let waiting: Vec<fylibrary.LyricsRequest> = [first]
+        let _ = requests.drain(mut waiting)
+        if requests.is_closed() { return }
+        for w in waiting { if w.forgets { missing.forget() } }
+        let r = waiting[waiting.len() - 1]
+        if r.forgets { continue }
+        missing.goes_for(r)
+        if r.by_itself && missing.has(r.key) {
+            let _ = found.send(fylibrary.LyricsFound { key: r.key.clone(), online: true })
+            continue
+        }
+        busy.store(true, .Release)
+        if r.searching {
+            let (all, failed) = fyonline.search_songs(r.title, r.artist, song_field(r.track, "%album%"), r.sites)
+            busy.store(false, .Release)
+            let results: Vec<fylibrary.TrackLyrics> = []
+            for f in all { results.push(fylibrary.TrackLyrics { place: .Online { site: f.source.clone() }, text: f.text.clone(), lyrics: fycore.lyrics.parse(f.text), about: f.about(), title: f.title.clone(), artist: f.artist.clone(), album: f.album.clone() }) }
+            let _ = found.send(fylibrary.LyricsFound { key: r.key.clone(), found: results, online: true, searched: true, failed })
+            continue
+        }
+        let song = fyonline.Song {
+            title: song_field(r.track, "%title%")
+            artist: song_field(r.track, "%artist%")
+            album: song_field(r.track, "%album%")
+            seconds: r.track.duration_ms / 1000
+            alike: r.alike
+        }
+        let all: Vec<fylibrary.TrackLyrics> = []
+        let failed: Vec<str> = []
+        let turns: Vec<Vec<str>> = if r.all { [[s.clone()] for s in r.sites] } else { [r.sites.clone()] }
+        for sites in turns {
+            let f = fyonline.find_lyrics(song, sites)
+            if !f.source.is_empty() { all.push(fylibrary.TrackLyrics { place: .Online { site: f.source.clone() }, text: f.text.clone(), lyrics: fycore.lyrics.parse(f.text) }) }
+            for x in f.failed { failed.push(x.clone()) }
+        }
+        busy.store(false, .Release)
+        if !all.is_empty() { missing.drop(r.key) } else if failed.is_empty() { missing.add(r.key) }
+        let _ = found.send(fylibrary.LyricsFound { key: r.key.clone(), found: all, online: true, failed })
+    }
+}
+
+priv fn song_field(t: fycore.Track, script: str) -> str needs { std.sys.Clock } {
+    fycore.script.parse(script, .IgnoreLayout).evaluate(t, fycore.script.Context {}).replace(fycore.script.SEPARATOR, ", ")
+}
+
+/// Where the lyrics that are shown are from.
+priv fn origin(p: Player) -> str {
+    let l = p.lyrics
+    let .Some(shown) = l.shown() else { return if l.searching { "Looking online…" } else { "" } }
+    match shown.place {
+        .File { path } => "From ${path[((try path.rfind("/")).ok() ?? 0) + 1..]}"
+        .Tag { name } => "From the $name tag"
+        .Online { site } => "From $site, not saved"
+    }
+}
+fn place_name(t: fylibrary.TrackLyrics) -> str { match t.place { .File { path } => path[((try path.rfind("/")).ok() ?? 0) + 1..].clone(), .Tag { name } => name.clone(), .Online { site } => site.clone() } }
+
+/// What can be done with the lyrics.
+pub fn draw_lyrics_head(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let l = p.lyrics
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+    let shown = l.shown()
+    let count = l.choices.len()
+    v.row("lyrics-head", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text_box("lyrics-origin", origin(p), .Fixed { pt: std.num.max(width - 775.0, 60.0) }, .Hug, muted)
+        v.space()
+        if count > 1 { button(mut v, p.look, "lyrics-other", p.look.fill("Others (%1 of %2)", ["${l.at + 1}", "${count}"]), small, .Lyrics(.Other)) }
+        if shown is .Some(t) {
+            let file = l.is_replacing("file")
+            let tag = l.is_replacing("tag")
+            let has_file = if t.place is .File { .. } { true } else { false }
+            let can_tag = if p.playing is .Some(play) { fyaudio.can_write(play.track.path) && !play.track.is_part() && !(t.place is .Tag { .. }) } else { false }
+            button(mut v, p.look, "lyrics-file", if file { p.look.say("Replace the file?") } else { p.look.say("Save as a file") }, ui.kit.ButtonStyle { kind: if file { .Danger } else { .Secondary }, size: .Sm, disabled: has_file }, .Lyrics(.SaveFile))
+            button(mut v, p.look, "lyrics-tag", if tag { p.look.say("Replace the tag?") } else { p.look.say("Save in tags") }, ui.kit.ButtonStyle { kind: if tag { .Danger } else { .Secondary }, size: .Sm, disabled: !can_tag }, .Lyrics(.SaveTag))
+        }
+        button(mut v, p.look, "lyrics-edit", if shown is .None { p.look.say("Write") } else { p.look.say("Edit") }, ui.kit.ButtonStyle { size: .Sm, disabled: p.playing is .None }, .Words(.Open))
+        button(mut v, p.look, "lyrics-find", p.look.say("Find…"), ui.kit.ButtonStyle { size: .Sm, kind: if l.find.open { .Primary } else { .Secondary }, disabled: p.playing is .None }, .Lyrics(.Find))
+        button(mut v, p.look, "lyrics-search", p.look.say("Search online"), ui.kit.ButtonStyle { size: .Sm, disabled: p.playing is .None || l.searching }, .Lyrics(.SearchOnline))
+        button(mut v, p.look, "lyrics-auto", p.look.fill("By itself: %1", ["${if l.auto { p.look.say("on") } else { p.look.say("off") }}"]), small, .Lyrics(.ToggleAuto))
+    }
+}
+
+/// The page for searching, with what was found, and the settings that don't fit anywhere else.
+pub fn draw_find_lyrics(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let l = p.lyrics
+    let f = l.find
+    let t = p.look.colours.clone()
+    let muted = v.style(ui.Style { color: .Some(t.muted), clip_children: true })
+    let plain = v.style(ui.Style { color: .Some(t.text), clip_children: true })
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let room = width - 14.0
+    let line = ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }
+    v.row("find-options", line) { mut v =>
+        button(mut v, p.look, "lyrics-saving", p.look.fill("Save what's found: %1", ["${if l.saving == 1 { p.look.say("in a file") } else if l.saving == 2 { p.look.say("in tags") } else { p.look.say("no") }}"]), small, .Lyrics(.CycleSaving))
+        v.text("size-label", p.look.say("Size of the text"), muted)
+        button(mut v, p.look, "smaller", "−", small, .Lyrics(.Size(-2)))
+        button(mut v, p.look, "larger", "+", small, .Lyrics(.Size(2)))
+        for i in 0..3 { button(mut v, p.look, "align-$i", ["In the middle", "Left", "Right"][i], ui.kit.ButtonStyle { kind: if l.looks.align == i { .Secondary } else { .Ghost }, size: .Sm }, .Lyrics(.Align(i))) }
+    }
+    v.row("looks", line) { mut v => button(mut v, p.look, "looks", p.look.say("Lyrics settings…"), small, .Option(.Open { group: "Lyrics", at: if p.shown_part("Lyrics") is .Some(x) { .Some(x.0) } else { .None } })) }
+    v.row("find-sites", line) { mut v =>
+        v.text("sites-label", p.look.say("Ask"), muted)
+        for i in 0..fyonline.SITES.len() {
+            let on = l.sites.contains(fyonline.SITES[i].0)
+            let place = 0u64
+            for k in 0..l.sites.len() { if l.sites[k] == fyonline.SITES[i].0 { place = k + 1 } }
+            // The number says when it's asked.
+            button(mut v, p.look, "site-$i", if on && l.sites.len() > 1 { "${place}. ${fyonline.SITES[i].1}" } else { fyonline.SITES[i].1.clone() }, ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, .Lyrics(.Site(i)))
+        }
+    }
+    let side = (room - 8.0) * 0.6
+    let half = (side - 8.0) / 2.0
+    v.row("find-body", ui.Box { w: .Fixed { pt: room }, h: .Fill, gap: 8.0 }) { mut v =>
+        v.col("find-side", ui.Box { w: .Fixed { pt: side }, h: .Fill, gap: 6.0 }) { mut v =>
+            for pair in 0..2 { v.row("find-row-$pair", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+                if pair == 0 {
+                    v.col("a", ui.Box { w: .Fixed { pt: half }, h: .Hug }) { mut v => v.field("find-artist", p.look.say("Artist"), f.artist, field) { move text => Msg.Lyrics(.FindArtist(text)) } }
+                    v.col("b", ui.Box { w: .Fixed { pt: half }, h: .Hug }) { mut v => v.field("find-album", p.look.say("Album"), f.album, field) { move text => Msg.Lyrics(.FindAlbum(text)) } }
+                } else {
+                    v.col("a", ui.Box { w: .Fixed { pt: half }, h: .Hug }) { mut v => v.field("find-title", p.look.say("Title"), f.title, field) { move text => Msg.Lyrics(.FindTitle(text)) } }
+                    button(mut v, p.look, "find-go", if f.busy { p.look.say("Searching…") } else { p.look.say("Search") }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: f.busy || l.sites.is_empty() }, .Lyrics(.FindGo))
+                }
+            } }
+            v.col("find-table", ui.Box { w: .Fill, h: .Fill, style: v.style(p.look.frame(false)) }) { mut v =>
+                let named = (side - 16.0 - 160.0) / 3.0
+                let wide = [named, named, named, 90.0, 70.0]
+                let names = ["Title", "Album", "Artist", "Source", "Synced"]
+                draw_heads_row(p, mut v, [HeadCell { name: p.look.say(names[n]), width: wide[n], order: if f.order != n { 0 } else if f.turned { -1 } else { 1 } } for n in 0..5]) { n => .Some(Msg.Lyrics(.FindOrder(n))) }
+                v.scroll("find-results", ui.Box { w: .Fill, h: .Fill }) { mut v => for i in 0..std.num.min(f.results.len(), 200) {
+                    let on = f.marked == .Some(i)
+                    let cells = find_cells(f.results[i])
+                    v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: 24.0 }, align: .Center, style: v.style(ui.Style { bg: .Some(if on { t.accent } else if i % 2 == 1 { p.look.other } else { ui.Color.clear() }) }) }) { mut v =>
+                        for n in 0..5 { v.text_box("cell-$n", if n == 4 { p.look.say(cells[n]) } else { cells[n].clone() }, .Fixed { pt: wide[n] }, .Fixed { pt: 20.0 }, if on { v.style(ui.Style { color: .Some(p.look.on_accent), clip_children: true }) } else { plain }) }
+                    }
+                    v.on_input { move e => match e.kind { .Down { button, clicks } if button is .Left => if clicks == 2 { ui.Reply.Send(Msg.Lyrics(.Pick(i))) } else { ui.Reply.Send(Msg.Lyrics(.FindMark(i))) }, _ => .Pass } }
+                } }
+            }
+        }
+        v.scroll("find-preview", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(8.0), style: v.style(p.look.frame(false)) }) { mut v =>
+            if f.marked is .Some(i) { if i < f.results.len() { v.text_box("words", f.results[i].text, .Fixed { pt: room - side - 40.0 }, .Hug, v.style(ui.Style { color: .Some(t.text) })) } }
+        }
+    }
+    v.row("find-done", line) { mut v =>
+        v.text("find-status", if f.busy { p.look.say("Searching…") } else if !f.asked { "" } else if f.results.is_empty() { p.look.say("No lyrics found") } else if f.results.len() == 1 { p.look.say("1 result") } else { p.look.fill("%1 results", ["${f.results.len()}"]) }, muted)
+        v.space()
+        button(mut v, p.look, "ok", p.look.say("OK"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: f.marked is .None }, .Lyrics(.FindUse { closes: true }))
+        button(mut v, p.look, "apply", p.look.say("Apply"), ui.kit.ButtonStyle { size: .Sm, disabled: f.marked is .None }, .Lyrics(.FindUse { closes: false }))
+        button(mut v, p.look, "cancel", p.look.say("Cancel"), small, .Lyrics(.Find))
+    }
+}

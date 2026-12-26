@@ -1,0 +1,176 @@
+/// Settings that were given a name, to go back to them.
+namespace fooyin
+
+/// The pages that have them.
+@derive(Copy, Eq)
+pub enum PresetKind { Equaliser, Sound, Convert, Organise, Auto, Tree, Columns, Heads, Sort, Skin, Breakdown }
+
+pub struct Preset {
+    /// `equaliser`, `sound`, `convert`, `organise`, `auto`, `tree`, `columns`, `heads`, `sort` or `search`.
+    pub kind: str
+    pub name: str
+    /// The settings as they're remembered.
+    pub text: str
+}
+
+pub enum PresetMsg {
+    Name(str)
+    Save(PresetKind)
+    Use(u64)
+    Remove(u64)
+}
+
+priv fn kind_name(k: PresetKind) -> str {
+    match k {
+        .Equaliser => "equaliser"
+        .Sound => "sound"
+        .Convert => "convert"
+        .Organise => "organise"
+        .Auto => "auto"
+        .Tree => "tree"
+        .Columns => "columns"
+        .Heads => "heads"
+        .Sort => "sort"
+        .Skin => "skin"
+        .Breakdown => BREAKDOWN_KIND
+    }
+}
+
+/// `kind<tab>name<tab>settings`, and back.
+pub fn Preset.line(p: Preset) -> str { "${p.kind}\t${p.name}\t${p.text}" }
+
+pub fn read_preset(line: str) -> Option<Preset> {
+    let first = (try line.find("\t")).ok()?
+    let rest = line[first + 1..].clone()
+    let second = (try rest.find("\t")).ok()?
+    let kind = line[0..first].clone()
+    if (kind != "equaliser" && kind != "sound" && kind != "convert" && kind != "organise" && kind != "auto" && kind != "tree" && kind != "columns" && kind != "heads" && kind != "sort" && kind != "skin" && kind != BREAKDOWN_KIND && kind != ENCODER_KIND && kind != SEARCH_KIND) || second == 0 { return .None }
+    let name = rest[0..second].clone()
+    let text = rest[second + 1..].clone()
+    .Some(Preset { kind, name, text })
+}
+
+pub fn Player.update_presets(mut p: Player, msg: PresetMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    match msg {
+        .Name(text) => { p.preset_name = text.replace("\t", " ") }
+        .Save(kind) => {
+            let name = fycore.text.trimmed(p.preset_name)
+            if name.is_empty() {
+                p.message = p.look.say("Type a name for it first")
+                return
+            }
+            let text = match kind {
+                .Equaliser => p.equaliser.text()
+                .Sound => "${p.sound.text()}\t${p.equaliser.text()}"
+                .Convert => p.convert.text()
+                .Organise => p.organise.text()
+                .Auto => "${p.auto_page.query}\t${p.auto_page.sort}\t${if p.auto_page.sorted { "sorted" } else { "" }}"
+                .Tree => p.browse.typed.text()
+                .Columns => columns_text(p.columns_page.drafts)
+                .Heads => if p.list_style is .Some(s) { s.text() } else { "" }
+                .Sort => p.arrange.script.clone()
+                .Skin => p.look.skin.json()
+                .Breakdown => p.records.script.clone()
+            }
+            let new = Preset { kind: kind_name(kind), name, text }
+            p.presets.retain({ o => o.kind != new.kind || o.name != new.name })
+            p.message = p.look.fill("Saved “%1”", ["${new.name}"])
+            p.presets.push(new)
+            if kind == .Breakdown {
+                p.records.saved = fycore.text.trimmed(p.preset_name)
+                p.divide_library()
+            }
+        }
+        .Use(n) => {
+            if n >= p.presets.len() { return }
+            let one = p.presets[n].clone()
+            match one.kind {
+                "equaliser" => {
+                    p.equaliser = read_equaliser(one.text)
+                    p.equaliser.on = true
+                    out.push(.SetEqualiser { curve: p.equaliser.curve() })
+                }
+                "sound" => {
+                    if !p.use_sound(one.text) { return }
+                    out.push(.SetEqualiser { curve: p.equaliser.curve() })
+                    out.push(.SetEffects { effects: p.sound.effects.clone() })
+                    prepare_next(mut p, mut out)
+                }
+                "convert" => { p.convert = read_convert(one.text) }
+                "organise" => p.organise.read(one.text)
+                "columns" => {
+                    p.columns_page.drafts = column_drafts(one.text)
+                    p.use_drafts(mut jobs)
+                }
+                "heads" => {
+                    p.put_view(ViewPreset { name: one.name.clone(), style: ListStyle { track: TRACK_TEXT, ..(read_list_style(one.text) ?? return) } })
+                    p.use_view(one.name, mut jobs)
+                }
+                "skin" => { p.look.skin = read_skin(one.text) }
+                "sort" => {
+                    p.arrange.script = one.text.clone()
+                    p.update_arrange(.Sort, mut out, mut jobs)
+                }
+                "tree" => {
+                    p.browse.typed = read_grouping(one.text)
+                    p.update_browser(.UseOwn, mut out)
+                }
+                _ => {
+                    let parts = one.text.split("\t")
+                    if parts.len() < 3 { return }
+                    p.auto_page.query = parts[0].clone()
+                    p.auto_page.sort = parts[1].clone()
+                    p.auto_page.sorted = parts[2] == "sorted"
+                    if fycore.text.trimmed(p.auto_page.name).is_empty() { p.auto_page.name = one.name.clone() }
+                    p.settle_tree()
+                    p.check_auto()
+                }
+            }
+        }
+        .Remove(n) => { p.presets = [p.presets[i].clone() for i in 0..p.presets.len() if i != n] }
+    }
+}
+
+/// The preset of a kind with a name.
+fn Player.preset_called(p: Player, which: str, name: str) -> Option<u64> {
+    for i in 0..p.presets.len() { if p.presets[i].kind == which && p.presets[i].name == name { return .Some(i) } }
+    .None
+}
+
+fn preset_name_items(p: Player, kind: PresetKind) -> Vec<MenuItem> {
+    let which = kind_name(kind)
+    let out: Vec<MenuItem> = [entry(x.name, .Presets(.Name(x.name.clone()))).rounded(x.name == p.preset_name) for x in p.presets if x.kind == which]
+    if out.is_empty() { [worded(p, "None", .Menu(.Close)).off_if(true)] } else { out }
+}
+
+/// The user's own ones for a page: a box with their names, which a new one can be typed in, and what can be done with them.
+priv fn draw_presets(p: Player, mut v: ui.View<Msg>, kind: PresetKind, width: f32, field: ui.FieldSpec) {
+    let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+    v.row("presets-${kind_name(kind)}", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 6.0, align: .Center }) { mut v =>
+        v.text_box("label", "${if kind == .Sound { p.look.say("All of it") } else { p.look.say("Presets") }}:", .Fixed { pt: 80.0 }, .Fixed { pt: 20.0 }, muted)
+        preset_box(p, mut v, kind, 220.0, field)
+        preset_buttons(p, mut v, kind)
+    }
+}
+
+/// The box with the names. It's only for choosing one if that's set.
+fn preset_box(p: Player, mut v: ui.View<Msg>, kind: PresetKind, width: f32, field: ui.FieldSpec) {
+    if !p.flag("Interface/PresetComboBoxMode") {
+        choice_button(p, mut v, "name", if p.preset_called(kind_name(kind), p.preset_name) is .None { "" } else { p.preset_name }, .PresetNames { kind }, width, BUTTON_HEIGHT)
+        return
+    }
+    v.row("name-box", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 2.0 }) { mut v =>
+        v.col("typed", ui.Box { w: .Fixed { pt: width - 32.0 }, h: .Hug }) { mut v => v.field("name", p.look.say("Name for these settings"), p.preset_name, field) { move text => Msg.Presets(.Name(text)) } }
+        choice_button(p, mut v, "names", "", .PresetNames { kind }, 30.0, BUTTON_HEIGHT)
+    }
+}
+
+fn preset_buttons(p: Player, mut v: ui.View<Msg>, kind: PresetKind) {
+    let l = p.look
+    let name = fycore.text.trimmed(p.preset_name)
+    let at = p.preset_called(kind_name(kind), name)
+    let typed = p.flag("Interface/PresetComboBoxMode")
+    button(mut v, l, "load", l.say("Load"), ui.kit.ButtonStyle { size: .Sm, disabled: at is .None }, .Presets(.Use(at ?? 0)))
+    button(mut v, l, "save", l.say(if typed { "Save" } else { "Save…" }), ui.kit.ButtonStyle { size: .Sm, disabled: typed && name.is_empty() }, if !typed { Msg.Ask(.Open(.PresetName { kind })) } else if at is .None { Msg.Presets(.Save(kind)) } else { Msg.Ask(.Open(.Overwrite { kind })) })
+    button(mut v, l, "delete", l.say("Delete"), ui.kit.ButtonStyle { size: .Sm, disabled: at is .None }, .Presets(.Remove(at ?? 0)))
+}

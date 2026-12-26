@@ -1,0 +1,165 @@
+/// The colours of a theme as the C++ version puts them in its layout files, which is how Qt writes things one after the other.
+namespace fycore.qt_theme
+
+/// A colour, for one of the 22 uses in a Qt palette. Colours are `0xaarrggbb`.
+@derive(Copy, Eq, Show)
+pub struct Used {
+    pub role: u64
+    /// 0 for the window that's in use, 1 for what's disabled, 2 for other windows, and 5 for all of them.
+    pub group: u64
+    pub argb: u32
+}
+
+/// A font for a kind of text, or for everything if that's empty. Its size is in points, or in pixels if there are none.
+@derive(Eq)
+pub struct UsedFont {
+    pub of: str
+    pub family: str
+    pub points: f64 = 10.0
+    pub pixels: i64 = -1
+    pub weight: u64 = 400
+    pub italic: bool = false
+}
+
+pub struct Theme {
+    pub name: str
+    pub colours: Vec<Used> = []
+    pub fonts: Vec<UsedFont> = []
+}
+
+priv struct Reader {
+    b: Vec<u8>
+    at: u64 = 0
+}
+
+/// The next so many bytes as a number, the highest first.
+priv fn next(mut r: Reader, count: u64) -> Option<u64> {
+    if r.at + count > r.b.len() { return .None }
+    let n: u64 = 0
+    for i in 0..count { n = n << 8 | r.b[r.at + i].to_u64() }
+    r.at += count
+    .Some(n)
+}
+
+/// Text in UTF-16, after how many bytes it has.
+priv fn next_text(mut r: Reader) -> Option<str> {
+    let size = next(mut r, 4)?
+    if size == 0xffff_ffff { return .Some("") }
+    if size % 2 != 0 || size > r.b.len() { return .None }
+    let units: Vec<u64> = []
+    for _ in 0..size / 2 { units.push(next(mut r, 2)?) }
+    let out = ""
+    let i: u64 = 0
+    while i < units.len() {
+        let u = units[i]
+        i += 1
+        if u >= 0xd800 && u < 0xdc00 && i < units.len() && units[i] >= 0xdc00 && units[i] < 0xe000 {
+            u = 0x10000 + (u - 0xd800) * 0x400 + units[i] - 0xdc00
+            i += 1
+        } else if u >= 0xd800 && u < 0xe000 { u = 0xfffd }
+        out.push_char(std.text.Char(u.to_u32()))
+    }
+    .Some(out)
+}
+
+priv const MOST_COLOURS: u64 = 1000
+
+/// One font, as Qt 6 writes it.
+priv fn next_font(mut r: Reader, of: str) -> Option<UsedFont> {
+    let out = UsedFont { of: of.clone(), family: next_text(mut r)? }
+    let _ = next_text(mut r)?
+    out.points = std.f64.from_bits(next(mut r, 8)?)
+    let pixels = next(mut r, 4)?
+    out.pixels = if pixels >= 0x8000_0000 { -1 } else { pixels.to_i64() }
+    // What it should be like if it isn't there.
+    let _ = next(mut r, 3)?
+    out.weight = next(mut r, 2)?
+    out.italic = next(mut r, 1)? & 1 == 1
+    // How wide it is, the space between letters and words, and how it's drawn.
+    let _ = next(mut r, 7)?
+    let _ = next(mut r, 6)?
+    let names = next(mut r, 4)?
+    if names > 64 { return .None }
+    for _ in 0..names { let _ = next_text(mut r)? }
+    .Some(out)
+}
+
+/// Reads the `Theme` of a layout file, or gives none if it isn't one. Shapes come after the fonts, and aren't read.
+pub fn read(base64: str) -> Option<Theme> {
+    let r = Reader { b: fycore.inflate.from_base64(base64) }
+    let version = next(mut r, 4)?
+    if version < 1 || version > 2 { return .None }
+    // Which one it is, and where in the list.
+    let _ = next(mut r, 8)?
+    let out = Theme { name: next_text(mut r)? }
+    let _ = next(mut r, 1)?
+    let count = next(mut r, 4)?
+    if count > MOST_COLOURS { return .None }
+    for _ in 0..count {
+        let group = next(mut r, 4)?
+        let role = next(mut r, 4)?
+        let kind = next(mut r, 1)?
+        let parts: Vec<u64> = []
+        // How much there is of it, red, green and blue, and something that's always 0.
+        for _ in 0..5 { parts.push(next(mut r, 2)? >> 8) }
+        // Others than red, green and blue are never written.
+        if kind == 1 && role < 22 { out.colours.push(Used { role, group, argb: (parts[0] << 24 | parts[1] << 16 | parts[2] << 8 | parts[3]).to_u32() }) }
+    }
+    // Older ones can end here.
+    if next(mut r, 4) is .Some(fonts) { for _ in 0..std.num.min(fonts, 200) {
+        let .Some(of) = next_text(mut r) else { break }
+        let .Some(f) = next_font(mut r, of) else { break }
+        out.fonts.push(f)
+    } }
+    .Some(out)
+}
+
+priv fn put(mut out: Vec<u8>, n: u64, count: u64) { for i in 0..count { out.push((n >> (8 * (count - 1 - i)) & 255).to_u8()) } }
+
+priv fn put_text(mut out: Vec<u8>, text: str) {
+    let units: Vec<u64> = []
+    for c in text.chars() {
+        let n = c.to_u64()
+        if n >= 0x10000 {
+            units.push(0xd800 + (n - 0x10000) / 0x400)
+            units.push(0xdc00 + (n - 0x10000) % 0x400)
+        } else { units.push(n) }
+    }
+    put(mut out, units.len() * 2, 4)
+    for u in units { put(mut out, u, 2) }
+}
+
+/// The same the other way round, without shapes.
+pub fn Theme.text(t: Theme) -> str {
+    let out: Vec<u8> = []
+    put(mut out, 1, 4)
+    put(mut out, 0, 8)
+    put_text(mut out, t.name)
+    put(mut out, 0, 1)
+    put(mut out, t.colours.len(), 4)
+    for c in t.colours {
+        put(mut out, c.group, 4)
+        put(mut out, c.role, 4)
+        put(mut out, 1, 1)
+        for shift in [24u32, 16, 8, 0] { put(mut out, (c.argb >> shift & 255).to_u64() * 257, 2) }
+        put(mut out, 0, 2)
+    }
+    put(mut out, t.fonts.len(), 4)
+    for f in t.fonts {
+        put_text(mut out, f.of)
+        put_text(mut out, f.family)
+        put(mut out, 0xffff_ffff, 4)
+        put(mut out, std.f64.to_bits(f.points), 8)
+        put(mut out, if f.pixels < 0 { 0xffff_ffff } else { f.pixels.to_u64() }, 4)
+        put(mut out, 0x050001, 3)
+        put(mut out, f.weight, 2)
+        put(mut out, if f.italic { 0x11 } else { 0x10 }, 1)
+        put(mut out, 0, 2)
+        put(mut out, 1, 1)
+        put(mut out, 0, 8)
+        put(mut out, 0, 2)
+        put(mut out, 1, 4)
+        put_text(mut out, f.family)
+    }
+    fycore.layout.to_base64(out)
+}

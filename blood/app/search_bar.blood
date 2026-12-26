@@ -1,0 +1,554 @@
+/// Search bars in the window, the windows for searching the library or a playlist, and the search below a playlist.
+///
+/// A bar that isn't connected to other parts puts what it finds in a playlist, as in the C++ version.
+namespace fooyin
+
+/// The bar of the small window for a quick search, which isn't in the layout.
+pub const QUICK_BAR: u64 = 1_000_000
+/// Where a bar looks, by the C++ version's numbers.
+priv const IN_LIBRARY: u64 = 0
+priv const IN_PLAYLIST: u64 = 1
+priv const IN_ALL: u64 = 3
+/// Most of the found tracks that the windows show.
+priv const RESULT_ROW: f32 = 26.0
+pub const SEARCH_ROOM: f32 = 34.0
+
+@derive(Eq)
+pub enum SearchesIn { Nothing, Library, Playlist, Quick }
+
+/// What's typed in a bar.
+pub struct BarText {
+    pub text: str = ""
+    /// Nothing was found.
+    pub failed: bool = false
+    /// When to look, for a bar that does so by itself.
+    pub due: i64 = 0
+}
+
+pub struct Bars {
+    pub texts: Map<u64, BarText> = Map.new()
+    /// The bar whose parts to connect are being chosen, and the text for its hint.
+    pub connecting: Option<u64> = .None
+    /// The window for searching, what's typed there, and what it found: which list each is in, and its entry there.
+    pub open: SearchesIn = .Nothing
+    pub text: str = ""
+    pub found: Vec<(u64, u64)> = []
+    pub tracks: Vec<fycore.Track> = []
+    pub at: Option<u64> = .None
+    pub view: ui.VList = ui.VList.from(0, 0, [], [], 400.0, 100.0)
+    /// The search below the playlist.
+    pub below: bool = false
+    pub below_text: str = ""
+    pub matches: Vec<u64> = []
+    pub match_at: u64 = 0
+}
+
+pub enum BarMsg {
+    Type { at: u64, text: str }
+    /// Enter was pressed, which can ask for another place to look and for a new playlist.
+    Go { at: u64, place: Option<u64>, new: bool }
+    Clear(u64)
+    /// Puts out the last word.
+    LessWord(u64)
+    Connect(u64)
+    Join { bar: u64, part: u64 }
+    Connected
+    Open(SearchesIn)
+    Close
+    Find(str)
+    Choose { at: u64, twice: bool }
+    Step(i64)
+    Play
+    ShowAll
+    AutoSelect
+    Scroll(f32)
+    /// For the search below the playlist.
+    Below(str)
+    Match(i64)
+    PlayMatch { queue: bool }
+    CloseBelow
+}
+
+fn bar_options() -> Vec<(str, str, str, str, str, str)> {
+    [
+        ("SearchBar/AutoSearch", "AutoSearch", "flag", "true", "Autosearch", "")
+        ("SearchBar/ShowAll", "ShowAll", "flag", "false", "Show all when search is empty", "")
+        ("SearchBar/SearchMode", "SearchMode", "word 0:Library|1:Playlist|3:All Playlists", "0", "Search in", "")
+        ("SearchBar/Placeholder", "Placeholder", "text", "", "Placeholder text", "")
+        ("SearchBar/Widgets", "Widgets", "text", "", "Connected widgets", "")
+    ]
+}
+fn searching_options() -> Vec<(str, str, str, str, str, str)> {
+    [
+        ("Searching/AutoDelay", "", "number 0 30 1", "1", "Autosearch delay", "")
+        ("Searching/ClearOnSuccess", "", "flag", "true", "Clear search on success", "")
+        ("Searching/CloseOnSuccess", "", "flag", "true", "Close quick search on success", "")
+        ("Searching/FocusOnSuccess", "", "flag", "true", "Focus playlist on success", "")
+        ("Searching/PlaylistName", "", "text", "Search Results", "Search results playlist", "")
+        ("Searching/AppendSearchToPlaylist", "", "flag", "false", "Append search to playlist name", "")
+        ("Searching/ErrorBgColour", "", "colour", "", "Background when nothing's found", "")
+        ("Searching/ErrorFgColour", "", "colour", "", "Text when nothing's found", "")
+        ("Searching/AutoSelect", "", "flag", "false", "Auto-select on search", "")
+        ("Searching/ShowAll", "", "flag", "false", "Show all when search is empty", "")
+        ("Playlist/IntegratedSearch", "", "flag", "false", "Integrated search", "")
+        ("Playlist/SearchMode", "", "word 0:Match beginnings of words|1:Match anywhere", "0", "Search mode", "")
+        ("Playlist/SearchScript", "", "script", "[%artist%] [%title%] [%album%]", "Search in", "")
+    ]
+}
+
+/// The parts that a bar is connected to.
+fn Player.joined(p: Player, bar: u64) -> Vec<u64> {
+    let .Some(l) = p.free.layout else { return [] }
+    if bar >= l.nodes.len() { return [] }
+    let ids = l.nodes[bar].text_of("Widgets").split("|")
+    [at for at in l.all() if at != bar && !l.nodes[at].text_of("ID").is_empty() && ids.contains(l.nodes[at].text_of("ID"))]
+}
+
+priv fn Player.bar_flag(p: Player, at: u64, key: str) -> bool { if at == QUICK_BAR && key == "SearchBar/AutoSearch" { false } else { p.flag_of(at, key) } }
+
+/// The rows of a list that a text finds. Without one it's all of them or none.
+priv fn Player.found_in(p: Player, list: u64, query: fycore.script.Query, empty: bool, all: bool) -> Vec<u64> {
+    let cx = p.context()
+    let entries = p.lists[list].entries
+    let rows: Vec<u64> = [i for i in 0..entries.len() if if empty { all } else { query.matches(entries[i].track, cx) }]
+    if empty || !query.arranges() { return rows }
+    [rows[i] for i in query.arrange([entries[i].track.clone() for i in rows], cx)]
+}
+
+/// Puts tracks in the playlist for what was found, or in a new one.
+priv fn Player.keep_found(mut p: Player, tracks: Vec<fycore.Track>, text: str, new: bool) -> u64 {
+    let name = p.opt("Searching/PlaylistName")
+    if name.is_empty() { name = "Search Results" }
+    let says = p.flag("Searching/AppendSearchToPlaylist") && !text.is_empty()
+    if !new { for i in 0..p.lists.len() {
+        if p.lists[i].id == LIBRARY || p.is_fixed(p.lists[i].id) || !p.lists[i].name.starts_with(name) { continue }
+        p.lists[i].name = if says { "$name [$text]" } else { name.clone() }
+        p.lists[i].remove([e.id for e in p.lists[i].entries])
+        p.lists[i].append(tracks)
+        p.unsaved = true
+        return p.lists[i].id
+    } }
+    p.unsaved = true
+    let taken = [l.name.clone() for l in p.lists]
+    let called = if says { "$name ($text)" } else { name.clone() }
+    let n: u64 = 1
+    let one = called.clone()
+    while taken.contains(one) {
+        one = "$called ($n)"
+        n += 1
+    }
+    add_list(mut p, one, tracks)
+}
+
+/// Looks for what's in a bar.
+fn Player.use_bar(mut p: Player, at: u64, place: Option<u64>, new: bool, enter: bool, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+    let bar = p.bars.texts.lookup(at) ?? BarText {}
+    bar.due = 0
+    let text = fycore.text.trimmed(bar.text)
+    let joined = p.joined(at)
+    if !joined.is_empty() {
+        p.bars.texts.insert(at, bar)
+        p.tell_joined(joined, text, mut out)
+        return
+    }
+    let where = place ?? p.num_of(at, "SearchBar/SearchMode").to_u64()
+    let query = fycore.script.Query.parse_with(text, p.search_rules)
+    let all = p.bar_flag(at, "SearchBar/ShowAll")
+    let results = p.opt("Searching/PlaylistName")
+    let lists: Vec<u64> = if where == IN_LIBRARY { [0] } else if where == IN_ALL { [i for i in 1..p.lists.len() if !p.lists[i].name.contains(results)] } else if tab_list(p) is .Some(now) { [now] } else { [] }
+    let tracks: Vec<fycore.Track> = []
+    for i in lists { for row in p.found_in(i, query, text.is_empty(), all) { tracks.push(p.lists[i].entries[row].track.clone()) } }
+    if tracks.is_empty() && !text.is_empty() {
+        bar.failed = true
+        p.bars.texts.insert(at, bar)
+        return
+    }
+    bar.failed = false
+    let auto = p.bar_flag(at, "SearchBar/AutoSearch")
+    let id = p.keep_found(tracks, text, new)
+    open_tab(mut p, .List { id })
+    if (enter || !auto) && p.flag("Searching/ClearOnSuccess") { bar.text = "" }
+    p.bars.texts.insert(at, bar)
+    if enter && at == QUICK_BAR && p.flag("Searching/CloseOnSuccess") { p.bars.open = .Nothing }
+    if (enter || !auto) && p.flag("Searching/FocusOnSuccess") { p.focus_list = true }
+}
+
+/// Has the parts that a bar is connected to show only what's searched for.
+priv fn Player.tell_joined(mut p: Player, parts: Vec<u64>, text: str, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+    let .Some(l) = p.free.layout.clone() else { return }
+    let filters = false
+    let nodes = filter_nodes(l)
+    for at in parts {
+        match window_part(l.nodes[at].widget) {
+            "LibraryTree" => p.update_browser(.Find(text.clone()), mut out)
+            "LibraryFilter" => {
+                for n in 0..nodes.len() { if nodes[n] == at && n < p.filters.columns.len() {
+                    p.filters.columns[n].search = if text.is_empty() { .None } else { .Some(fycore.script.Query.parse_with(text, p.search_rules)) }
+                    filters = true
+                } }
+            }
+            "DirectoryBrowser" => { p.places_page.find = fycore.text.lower(text) }
+            "Playlist" | "RadioBrowser" => {
+                p.search = text.clone()
+                p.query = fycore.script.Query.parse_with(text, p.search_rules)
+                refresh(mut p)
+            }
+            _ => {}
+        }
+    }
+    if filters {
+        refresh(mut p)
+        let _ = p.library_rows()
+    }
+}
+
+/// Finds what's typed in the window for searching.
+fn Player.fill_found(mut p: Player) needs { std.sys.Clock } {
+    let text = fycore.text.trimmed(p.bars.text)
+    let list: u64 = if p.bars.open is .Library { 0 } else if tab_list(p) is .Some(now) { now } else { 0 }
+    let query = fycore.script.Query.parse_with(text, p.search_rules)
+    let rows = p.found_in(list, query, text.is_empty(), p.flag("Searching/ShowAll"))
+    let id = p.lists[list].id
+    p.bars.found = [(id, p.lists[list].entries[i].id) for i in rows]
+    p.bars.tracks = [p.lists[list].entries[i].track.clone() for i in rows]
+    p.bars.at = .None
+    let high = ui.engine.height_units(RESULT_ROW)
+    p.bars.view = ui.VList.from(rows.len(), 0, [high for _ in 0..rows.len()], [false for _ in 0..rows.len()], FOUND_HIGH, RESULT_ROW * 4.0)
+    if p.bars.open is .Playlist && p.flag("Searching/AutoSelect") {
+        p.selected = Set.new()
+        for x in p.bars.found.clone() { let _ = p.selected.insert(x.1) }
+    }
+}
+priv const FOUND_HIGH: f32 = 372.0
+
+priv fn Player.go_to_entry(mut p: Player, entry: u64) {
+    for i in 0..p.shown.len() { if p.row_id(p.shown[i]) == entry {
+        select(mut p, i, false, false)
+        reveal(mut p, i)
+        return
+    } }
+}
+
+/// Finds the rows of the playlist for the search below it.
+priv fn Player.fill_matches(mut p: Player) needs { std.sys.Clock } {
+    p.bars.matches = []
+    p.bars.match_at = 0
+    let text = fycore.text.trimmed(p.bars.below_text)
+    if text.is_empty() { return }
+    let cx = p.context()
+    let rules = fycore.script.SearchRules { starts: p.num("Playlist/SearchMode") == 0, script: p.opt("Playlist/SearchScript"), ..p.search_rules.clone() }
+    let query = fycore.script.Query.parse_with(text, rules)
+    p.bars.matches = [i for i in 0..p.shown.len() if query.matches(p.row_track(p.shown[i]), cx)]
+}
+priv fn Player.go_to_match(mut p: Player) {
+    if p.bars.match_at >= p.bars.matches.len() { return }
+    let row = p.bars.matches[p.bars.match_at]
+    if row >= p.shown.len() { return }
+    select(mut p, row, false, false)
+    reveal(mut p, row)
+}
+
+pub fn Player.update_bars(mut p: Player, msg: BarMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    match msg {
+        .Type { at, text } => {
+            let due = if p.bar_flag(at, "SearchBar/AutoSearch") { fycore.date.now_ms() + (p.num("Searching/AutoDelay") + 1) * 30 } else { 0 }
+            p.bars.texts.insert(at, BarText { text: text.clone(), due })
+        }
+        .Go { at, place, new } => p.use_bar(at, place, new, true, mut out)
+        .Clear(at) => {
+            p.bars.texts.insert(at, BarText {})
+            if !p.joined(at).is_empty() || p.bar_flag(at, "SearchBar/AutoSearch") { p.use_bar(at, .None, false, false, mut out) }
+        }
+        .LessWord(at) => {
+            let now = p.bars.texts.lookup(at) ?? BarText {}
+            p.update_bars(.Type { at, text: less_word(now.text) }, mut out, mut jobs)
+        }
+        .Connect(at) => { p.bars.connecting = .Some(at) }
+        .Connected => { p.bars.connecting = .None }
+        .Join { bar, part } => {
+            let .Some(l) = p.free.layout.clone() else { return }
+            if bar >= l.nodes.len() || part >= l.nodes.len() { return }
+            let id = l.nodes[part].text_of("ID")
+            if id.is_empty() {
+                id = "part$part${fycore.date.now_ms()}"
+                p.change_node(part, "ID", .Some(std.json.encode(id)))
+            }
+            let ids = [x.clone() for x in l.nodes[bar].text_of("Widgets").split("|") if !x.is_empty()]
+            if ids.contains(id) {
+                ids.retain({ x => x != id })
+                p.tell_joined([part], "", mut out)
+            } else { ids.push(id) }
+            p.change_node(bar, "Widgets", if ids.is_empty() { .None } else { .Some(std.json.encode(std.text.join(ids, "|"))) })
+        }
+        .Open(what) => {
+            if what is .Playlist && p.flag("Playlist/IntegratedSearch") && (!p.is_free() || p.has_part("Playlist")) {
+                p.bars.below = true
+                p.focus_below = true
+                return
+            }
+            close_pages(mut p)
+            p.bars.open = what.clone()
+            p.bars.text = ""
+            p.focus_found = true
+            if !(what is .Quick) { p.fill_found() }
+        }
+        .Close => { p.bars.open = .Nothing }
+        .Find(text) => {
+            p.bars.text = text.clone()
+            p.fill_found()
+        }
+        .Choose { at, twice } => {
+            if at >= p.bars.found.len() { return }
+            p.bars.at = .Some(at)
+            if p.bars.open is .Playlist { p.go_to_entry(p.bars.found[at].1) }
+            if twice { p.update_bars(.Play, mut out, mut jobs) }
+        }
+        .Step(by) => {
+            if p.bars.found.is_empty() { return }
+            let next = if p.bars.at is .Some(now) { std.num.clamp(now.to_i64() + by, 0, p.bars.found.len().to_i64() - 1).to_u64() } else { 0 }
+            p.update_bars(.Choose { at: next, twice: false }, mut out, mut jobs)
+            let top = next.to_i64() * ui.engine.height_units(RESULT_ROW)
+            if top < p.bars.view.offset() { let _ = p.bars.view.scroll_to(top) } else if top + ui.engine.height_units(RESULT_ROW) > p.bars.view.offset() + p.bars.view.view { let _ = p.bars.view.scroll_to(top + ui.engine.height_units(RESULT_ROW) - p.bars.view.view) }
+        }
+        .Play => {
+            let at = p.bars.at ?? 0
+            if at >= p.bars.found.len() { return }
+            p.bars.at = .Some(at)
+            let (list, entry) = p.bars.found[at]
+            start(mut p, .Entry { list, entry }, mut out)
+        }
+        .ShowAll => {
+            p.set_option("Searching/ShowAll", if p.flag("Searching/ShowAll") { "false" } else { "true" })
+            p.settle_options()
+            p.fill_found()
+        }
+        .AutoSelect => {
+            p.set_option("Searching/AutoSelect", if p.flag("Searching/AutoSelect") { "false" } else { "true" })
+            p.settle_options()
+        }
+        .Scroll(dy) => { let _ = p.bars.view.scroll_by(dy) }
+        .Below(text) => {
+            p.bars.below_text = text.clone()
+            p.fill_matches()
+            p.go_to_match()
+        }
+        .Match(by) => {
+            let n = p.bars.matches.len().to_i64()
+            if n == 0 { p.fill_matches() } else { p.bars.match_at = ((p.bars.match_at.to_i64() + by + n) % n).to_u64() }
+            p.go_to_match()
+        }
+        .PlayMatch { queue } => {
+            if p.bars.match_at >= p.bars.matches.len() { return }
+            p.update(if queue { .Enqueue } else { .PlaySelected }, mut out, mut jobs)
+        }
+        .CloseBelow => {
+            p.bars.below = false
+            p.bars.below_text = ""
+            p.bars.matches = []
+            p.selected = Set.new()
+        }
+    }
+}
+
+/// Without its last word.
+fn less_word(text: str) -> str {
+    let ink = [c for c in text.chars()]
+    let at: u64 = 0
+    let end: u64 = 0
+    for i in 0..ink.len() {
+        let c = ink[i]
+        at += if c < 128 { 1 } else if c < 2048 { 2 } else if c < 65536 { 3 } else { 4 }
+        let is_word = (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 95 || c > 127
+        if !is_word && i + 1 < ink.len() { end = at }
+    }
+    text[..end].clone()
+}
+
+/// Whether a bar still has to look, so that time is watched more closely.
+pub fn Player.bars_wait(p: Player) -> bool {
+    for x in p.bars.texts.values_view() { if x.due > 0 { return true } }
+    p.records.due > 0
+}
+fn Player.tick_bars(mut p: Player, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+    if !p.bars_wait() { return }
+    let now = fycore.date.now_ms()
+    if p.records.due > 0 && p.records.due <= now { p.divide_library() }
+    let due: Vec<u64> = [x.0 for x in p.bars.texts.entries() if x.1.due > 0 && x.1.due <= now]
+    for at in due { p.use_bar(at, .None, false, false, mut out) }
+}
+
+fn set_here(at: Option<u64>, key: str, value: str) -> Msg { .Option(.Set { at, key: key.clone(), value: value.clone() }) }
+/// Which field a text was typed in.
+enum SearchField { In(u64), Window }
+fn SearchField.typed(f: SearchField, move text: str) -> Msg { match f { .In(at) => .Bars(.Type { at, text }), .Window => .Bars(.Find(text)) } }
+
+/// What a bar's menu has.
+fn bar_menu_items(p: Player, at: u64) -> Vec<MenuItem> {
+    let quick = at == QUICK_BAR
+    let auto = p.bar_flag(at, "SearchBar/AutoSearch")
+    let all = p.flag_of(at, "SearchBar/ShowAll")
+    let mode = p.opt_of(at, "SearchBar/SearchMode")
+    let about: Option<u64> = if quick { .None } else { .Some(at) }
+    let out: Vec<MenuItem> = []
+    if !quick { out.push(worded(p, "Autosearch", set_here(about, "SearchBar/AutoSearch", if auto { "false" } else { "true" })).boxed(auto)) }
+    out.push(worded(p, "Show all when search is empty", set_here(about, "SearchBar/ShowAll", if all { "false" } else { "true" })).boxed(all))
+    if p.joined(at).is_empty() {
+        let places: Vec<MenuItem> = []
+        for x in [("Library", "0"), ("Playlist", "1"), ("All Playlists", "3")] { places.push(worded(p, x.0, set_here(about, "SearchBar/SearchMode", x.1.clone())).boxed(mode == x.1)) }
+        out.push(worded_group(p, "Search in", places))
+        out.push(line())
+    }
+    if !quick {
+        out.push(worded(p, "Change placeholder text", .Option(.Open { group: "SearchBar", at: about })))
+        out.push(worded(p, "Manage connected widgets", .Bars(.Connect(at))))
+    }
+    out.push(worded(p, "Help", .OpenHelp("searching")))
+    out
+}
+/// And that of the window for searching.
+fn found_menu_items(p: Player) -> Vec<MenuItem> {
+    let out: Vec<MenuItem> = []
+    if p.bars.open is .Playlist { out.push(worded(p, "Auto-select on search", .Bars(.AutoSelect)).boxed(p.flag("Searching/AutoSelect"))) }
+    out.push(worded(p, "Show all when search is empty", .Bars(.ShowAll)).boxed(p.flag("Searching/ShowAll")))
+    out.push(worded(p, "Help", .OpenHelp("searching")))
+    out
+}
+
+/// A field with buttons in its end, as the C++ version's line edits have them.
+priv fn draw_line_edit(p: Player, mut v: ui.View<Msg>, label: str, text: str, width: f32, failed: bool, menu: MenuAbout, what: SearchField, move clear: Msg) {
+    let l = p.look
+    let c = l.colours.clone()
+    let bg = if failed { p.tint("Searching/ErrorBgColour") ?? c.bg } else { c.bg }
+    let ink = if text.is_empty() { c.muted } else if failed { p.tint("Searching/ErrorFgColour") ?? c.text } else { c.text }
+    let frame = v.style(ui.Style { bg: .Some(bg), border: .Some(l.line), hover_border: .Some(c.accent), border_w: 1.0, radius: 5.0, clip_children: true, pad: ui.Insets { left: 0.0, top: 0.0, right: 4.0, bottom: 0.0 } })
+    let bare = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ink), pad: ui.Insets.xy(6.0, 4.0) })
+    v.row("edit", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: BUTTON_HEIGHT }, align: .Center, style: frame }) { mut v =>
+        v.col("typed", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 } }) { mut v => v.field("text", label, text, ui.FieldSpec { h: .Fixed { pt: 28.0 }, style: bare }) { move x => what.typed(x) } }
+        if !text.is_empty() {
+            v.stack("clear", ui.Box { w: .Fixed { pt: 22.0 }, h: .Fixed { pt: 22.0 } }) { mut v =>
+                v.col("middle", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => sign(p, mut v, "icon", "edit-clear", SMALL_SIGN, false) }
+                v.button_box("press", l.say("Clear"), .Fill, .Fill, v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() }), move clear)
+            }
+        } else { let _ = move clear }
+        v.col("options", ui.Box { w: .Fixed { pt: 22.0 }, h: .Fixed { pt: 22.0 }, align: .Center, justify: .Center }) { mut v => sign(p, mut v, "icon", "preferences-other", SMALL_SIGN, false) }
+        v.on_input { move e => match e.kind { .Down { .. } => ui.Reply.Send(Msg.Menu(.Open { about: menu, x: e.rect.x, y: e.rect.y + e.rect.h })), _ => .Pass } }
+    }
+}
+
+/// A search bar that's `width` wide.
+pub fn draw_search_bar(p: Player, mut v: ui.View<Msg>, at: u64, width: f32) {
+    let now = p.bars.texts.lookup(at) ?? BarText {}
+    let own = p.opt_of(at, "SearchBar/Placeholder")
+    v.col("bar", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: BUTTON_HEIGHT } }) { mut v =>
+        let l = p.look
+        draw_line_edit(p, mut v, if own.is_empty() { l.say("Search library…") } else { own }, now.text, width, now.failed, .Search { at }, .In(at), .Bars(.Clear(at)))
+        v.key(.Enter, ui.Mods {}, .Bars(.Go { at, place: .None, new: false }))
+        v.key(.Enter, ui.Mods { ctrl: true }, .Bars(.Go { at, place: .None, new: true }))
+        v.key(.Enter, ui.Mods { opt: true }, .Bars(.Go { at, place: .Some(IN_PLAYLIST), new: false }))
+        v.key(.Enter, ui.Mods { shift: true }, .Bars(.Go { at, place: .Some(IN_ALL), new: false }))
+        v.key(.Enter, ui.Mods { ctrl: true, opt: true }, .Bars(.Go { at, place: .Some(IN_PLAYLIST), new: true }))
+        v.key(.Enter, ui.Mods { ctrl: true, opt: true, shift: true }, .Bars(.Go { at, place: .Some(IN_ALL), new: true }))
+        v.key(.Backspace, ui.Mods { ctrl: true }, .Bars(.LessWord(at)))
+        v.key(.Escape, ui.Mods {}, if at == QUICK_BAR { .Bars(.Close) } else { .Bars(.Clear(at)) })
+    }
+}
+
+/// What the window for searching is called.
+fn Player.found_title(p: Player) -> str {
+    let name = match p.bars.open { .Library => p.look.say("Search Library"), .Playlist => p.look.say("Search Playlist"), _ => p.look.say("Quick Search") }
+    if p.bars.open is .Quick || (p.bars.text.is_empty() && !p.flag("Searching/ShowAll")) { return name }
+    let n = p.bars.found.len()
+    "$name (${if n == 1 { p.look.say("1 result") } else { p.look.fill("%1 results", [grouped(n)]) }})"
+}
+
+/// The window for searching: the text, and the tracks that were found below it.
+pub fn draw_found(p: Player, mut v: ui.View<Msg>, width: f32) {
+    if p.bars.open is .Quick {
+        draw_search_bar(p, mut v, QUICK_BAR, width)
+        return
+    }
+    let l = p.look
+    let c = l.colours.clone()
+    let bare = v.style(ui.Style { hover_bg: .Some(c.accent.with_alpha(0.13)), clip_children: true })
+    let other = v.style(ui.Style { bg: .Some(l.other), hover_bg: .Some(c.accent.with_alpha(0.13)), clip_children: true })
+    let chosen = v.style(ui.Style { bg: .Some(l.chosen), clip_children: true })
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let on_chosen = v.style(ui.Style { color: .Some(l.on_accent), clip_children: true })
+    let quiet = v.style(ui.Style { color: .Some(c.muted), text_align: .Some(.Center), clip_children: true })
+    let widths: [f32; 4] = [width * 0.36, width * 0.09, width * 0.40, width * 0.15]
+    v.col("typed", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT } }) { mut v =>
+        draw_line_edit(p, mut v, "", p.bars.text, width, false, .Found, .Window, .Bars(.Find("")))
+        v.key(.Enter, ui.Mods {}, .Bars(.Play))
+        v.key(.Down, ui.Mods {}, .Bars(.Step(1)))
+        v.key(.Up, ui.Mods {}, .Bars(.Step(-1)))
+        v.key(.Escape, ui.Mods {}, .Bars(.Close))
+    }
+    v.col("frame", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.bg), border: .Some(l.line), border_w: 1.0, clip_children: true }) }) { mut v =>
+        v.row("heads", ui.Box { w: .Fill, h: .Fixed { pt: 26.0 }, align: .Center, style: v.style(ui.Style { bg: .Some(c.surface) }) }) { mut v =>
+            let names: [str; 4] = ["Artist/Album", "Track", "Title", "Duration"]
+            for i in 0..4 { v.text_box("head-$i", l.say(names[i]), .Fixed { pt: widths[i] }, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(c.text), text_align: .Some(.Center), clip_children: true })) }
+        }
+        if p.bars.found.is_empty() {
+            v.col("none", ui.Box { w: .Fill, h: .Fill, justify: .Center }) { mut v => v.text_box("why", if p.bars.text.is_empty() && !p.flag("Searching/ShowAll") { l.say("Start typing to search") } else { l.say("No results") }, .Fill, .Fixed { pt: 20.0 }, quiet) }
+            return
+        }
+        let at = p.bars.view.shown()
+        v.list("found", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>
+            for row in at.first..at.end {
+                let t = p.bars.tracks[row]
+                v.row_ix(row, ui.Box { w: .Fill, h: .Fixed { pt: RESULT_ROW }, align: .Center, style: if p.bars.at == .Some(row) { chosen } else if row % 2 == 1 { other } else { bare } }) { mut v =>
+                    let cells: [str; 4] = [if t.album.is_empty() { t.artist() } else { "${t.artist()} - ${t.album}" }, t.track_number.clone(), if t.title.is_empty() { fycore.archive.last_name(t.path) } else { t.title.clone() }, fycore.format_duration(t.duration_ms)]
+                    for i in 0..4 { v.text_box("cell-$i", " ${cells[i]}", .Fixed { pt: widths[i] }, .Fixed { pt: 20.0 }, if p.bars.at == .Some(row) { on_chosen } else { text }) }
+                }
+                v.on_input { move e => match e.kind { .Down { clicks, .. } => ui.Reply.Send(Msg.Bars(.Choose { at: row, twice: clicks == 2 })), _ => .Pass } }
+            }
+        }
+        v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(Msg.Bars(.Scroll(dy))), _ => .Pass } }
+    }
+}
+
+/// The search below the playlist.
+pub fn draw_below(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let n = p.bars.matches.len()
+    let field = field_for(mut v, p.look, p.bars.below_text)
+    v.row("below", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: SEARCH_ROOM }, gap: 6.0, align: .Center, style: v.style(ui.Style { bg: .Some(p.look.window) }) }) { mut v =>
+        v.col("typed", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("text", p.look.say("Search playlist"), p.bars.below_text, field) { move x => Msg.Bars(.Below(x)) } }
+        sign_button(p, mut v, "before", "go-up", p.look.say("Previous match"), false, .Bars(.Match(-1)))
+        sign_button(p, mut v, "next", "go-down", p.look.say("Next match"), false, .Bars(.Match(1)))
+        v.text_box("which", if n == 0 { "0/0" } else { "${p.bars.match_at + 1}/$n" }, .Fixed { pt: 50.0 }, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(p.look.colours.text), text_align: .Some(.Center) }))
+        sign_button(p, mut v, "close", "window-close", p.look.say("Close"), false, .Bars(.CloseBelow))
+        v.key(.Escape, ui.Mods {}, .Bars(.CloseBelow))
+        v.key(.Down, ui.Mods {}, .Bars(.Match(1)))
+        v.key(.Up, ui.Mods {}, .Bars(.Match(-1)))
+        v.key(.Enter, ui.Mods {}, .Bars(.PlayMatch { queue: false }))
+        v.key(.Enter, ui.Mods { ctrl: true }, .Bars(.PlayMatch { queue: true }))
+    }
+}
+
+/// Over the window while parts are connected to a bar: a press on one connects it or takes it away again.
+pub fn draw_joining(p: Player, mut v: ui.View<Msg>) {
+    let .Some(bar) = p.bars.connecting else { return }
+    let .Some(l) = p.free.layout else { return }
+    let c = p.look.colours.clone()
+    let joined = p.joined(bar)
+    let inner = p.free.window.0 - p.free_sides()
+    let places = p.free.places
+    v.col("joining", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) }) }) { mut v => v.key(.Escape, ui.Mods {}, .Bars(.Connected)) }
+    v.on_click(.Bars(.Connected))
+    for at in l.all() {
+        if at >= places.len() || !is_among(["LibraryTree", "LibraryFilter", "DirectoryBrowser", "Playlist", "RadioBrowser"], window_part(l.nodes[at].widget)) { continue }
+        let r = places[at]
+        let on = joined.contains(at)
+        let ink = if on { c.accent } else { c.muted }
+        v.col("join-$at", over_all(mut v)) { mut v =>
+            v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: std.num.max(r.y.to_f32() + p.free_above() + p.free_top(inner), 0.0) })
+            v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+                v.spacer("before", .Fixed { pt: std.num.max(r.x.to_f32() + p.free_left(), 0.0) }, .Fixed { pt: 1.0 })
+                v.col("part", ui.Box { w: .Fixed { pt: r.w.to_f32() }, h: .Fixed { pt: r.h.to_f32() }, align: .Center, justify: .Center, style: v.style(ui.Style { bg: .Some(ink.with_alpha(0.35)), hover_bg: .Some(ink.with_alpha(0.5)), border: .Some(ink), border_w: 2.0, blocks_input: true, clip_children: true }) }) { mut v =>
+                    v.text("name", "${if on { "✓ " } else { "" }}${p.look.say(part_name(l.nodes[at].widget))}", v.style(ui.Style { color: .Some(c.text) }))
+                }
+                v.on_click(.Bars(.Join { bar, part: at }))
+            }
+        }
+    }
+}

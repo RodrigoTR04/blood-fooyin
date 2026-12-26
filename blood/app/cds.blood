@@ -1,0 +1,332 @@
+/// The page for audio CDs: what's in the drives, playing it, and copying it to files.
+namespace fooyin
+
+pub enum CdMsg {
+    Open
+    Close
+    /// Looks at the drives again.
+    Look
+    Drive(u64)
+    /// Whether a track counts, or all of them.
+    Toggle(u64)
+    ToggleAll
+    Play
+    Add
+    /// These put the tracks in a playlist first, unless they're in one.
+    Copy
+    Names
+    /// Opens the tag editor for them.
+    Edit
+    Compare
+    Style(fycore.disc.DriveStyle)
+    /// Asks AccurateRip how much the drive is off.
+    AskOffset
+}
+
+pub enum CdAsk {
+    Look
+    Offset { vendor: str, model: str }
+}
+
+pub enum CdFound {
+    Discs { all: Vec<fyaudio.DiscIn> }
+    /// What others found for the drive, or why there's nothing.
+    Offset { known: Option<fycore.disc.KnownDrive>, why: str }
+}
+
+/// How each drive is read when it copies, by its name.
+@derive(Eq)
+pub struct DriveKept {
+    pub drive: str
+    pub style: fycore.disc.DriveStyle
+}
+
+pub struct CdPage {
+    pub open: bool = false
+    pub looking: bool = false
+    pub asking: bool = false
+    pub drives: Vec<fyaudio.DiscIn> = []
+    pub at: u64 = 0
+    pub tracks: Vec<fycore.Track> = []
+    pub left_out: Set<u64> = Set.new()
+    pub kept: Vec<DriveKept> = []
+    pub said: str = ""
+    pub to_ask: Vec<CdAsk> = []
+}
+
+pub fn DriveKept.line(k: DriveKept) -> str { "drive=${k.style.text()}\t${k.drive}\n" }
+pub fn read_drive_kept(line: str) -> Option<DriveKept> {
+    let parts = line.split("\t")
+    if parts.len() != 2 || parts[1].is_empty() { return .None }
+    .Some(DriveKept { drive: parts[1].clone(), style: fycore.disc.read_drive_style(parts[0]) })
+}
+
+pub fn CdPage.drive(c: CdPage) -> Option<fyaudio.DiscIn> { if c.at < c.drives.len() { .Some(c.drives[c.at].clone()) } else { .None } }
+
+/// How the drive is read that's shown, and whether anybody chose that.
+pub fn CdPage.style(c: CdPage) -> (fycore.disc.DriveStyle, bool) {
+    if c.drive() is .Some(d) { for k in c.kept { if k.drive == d.key() { return (k.style, true) } } }
+    (fycore.disc.DriveStyle {}, false)
+}
+
+/// How the drive is read that has the CD these tracks are from.
+pub fn Player.style_for(p: Player, tracks: Vec<fycore.Track>) -> fycore.disc.DriveStyle {
+    for t in tracks {
+        let id = fycore.disc.id_in(t.path) ?? continue
+        for d in p.cds.drives {
+            if d.contents.id() != id { continue }
+            for k in p.cds.kept { if k.drive == d.key() { return k.style } }
+        }
+        return p.cds.style().0
+    }
+    fycore.disc.DriveStyle {}
+}
+
+/// Where the tracks of the CD that some tracks are from are, for asking MusicBrainz.
+pub fn Player.places_of(p: Player, t: fycore.Track) -> str {
+    let id = fycore.disc.id_in(t.path) ?? return ""
+    for d in p.cds.drives { if d.contents.id() == id { return d.contents.places() } }
+    ""
+}
+
+/// Shows what's in a drive. Names that were found already stay.
+priv fn show_drive(mut p: Player, at: u64) {
+    p.cds.at = at
+    p.cds.left_out = Set.new()
+    p.cds.said = ""
+    let d = p.cds.drive() ?? fyaudio.DiscIn { device: "" }
+    p.cds.tracks = d.contents.track_list(d.text)
+    for i in 0..p.cds.tracks.len() {
+        for list in p.lists { for e in list.entries { if e.track.key() == p.cds.tracks[i].key() { p.cds.tracks[i] = e.track.clone() } } }
+    }
+}
+
+pub fn Player.cd_found(mut p: Player, all: Vec<CdFound>) {
+    for f in all {
+        match f {
+            .Discs { all: drives } => {
+                p.cds.looking = false
+                let device = if p.cds.drive() is .Some(d) { d.device.clone() } else { "" }
+                p.cds.drives = drives.clone()
+                let at: u64 = 0
+                for i in 0..drives.len() { if drives[i].problem.is_empty() && !drives[at].problem.is_empty() { at = i } }
+                for i in 0..drives.len() { if drives[i].device == device && drives[i].problem.is_empty() { at = i } }
+                show_drive(mut p, at)
+            }
+            .Offset { known, why } => {
+                p.cds.asking = false
+                p.cds.said = p.look.say(why)
+                if known is .Some(k) {
+                    if k.gone { p.cds.said = p.look.say("AccurateRip knows this drive, but not how much it's off") } else {
+                        p.cds.said = p.look.fill("%1 others found that. %2 of 100 agree", ["${k.count}", "${k.agree}"])
+                        keep_style(mut p, fycore.disc.DriveStyle { offset: k.offset, ..p.cds.style().0 })
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn keep_style(mut p: Player, style: fycore.disc.DriveStyle) {
+    let d = p.cds.drive() ?? return
+    let key = d.key()
+    p.cds.kept.retain({ k => k.drive != key })
+    p.cds.kept.push(DriveKept { drive: key, style })
+}
+
+priv fn chosen_of_cd(p: Player) -> Vec<fycore.Track> { [p.cds.tracks[i].clone() for i in 0..p.cds.tracks.len() if !p.cds.left_out.contains(i)] }
+
+/// Selects the chosen tracks in a playlist that has them, which is a new one if there's none. Gives whether there are any.
+priv fn select_cd(mut p: Player) -> bool {
+    let tracks = chosen_of_cd(p)
+    if tracks.is_empty() { return false }
+    let found: Option<u64> = .None
+    for list in p.lists {
+        if list.id == LIBRARY || !(found is .None) { continue }
+        let keys: Set<str> = Set.new()
+        for e in list.entries { let _ = keys.insert(e.track.key()) }
+        let all = true
+        for t in tracks { if !keys.contains(t.key()) { all = false } }
+        if all { found = .Some(list.id) }
+    }
+    let id = if found is .Some(old) { old } else {
+        p.unsaved = true
+        add_list(mut p, if tracks[0].album.is_empty() { p.look.say("Audio CD") } else { tracks[0].album.clone() }, tracks)
+    }
+    p.search = ""
+    open_tab(mut p, .List { id })
+    refresh(mut p)
+    let keys: Set<str> = Set.new()
+    for t in tracks { let _ = keys.insert(t.key()) }
+    p.selected = Set.new()
+    for row in p.shown { if keys.contains(p.row_track(row).key()) { let _ = p.selected.insert(p.row_id(row)) } }
+    true
+}
+
+pub fn Player.update_cds(mut p: Player, msg: CdMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.cds.open = true
+            if p.cds.drives.is_empty() { p.update_cds(.Look, mut out, mut jobs) }
+        }
+        .Close => { p.cds.open = false }
+        .Look => {
+            if p.cds.looking { return }
+            p.cds.looking = true
+            p.cds.to_ask.push(.Look)
+        }
+        .Drive(n) => { if n < p.cds.drives.len() { show_drive(mut p, n) } }
+        .Toggle(i) => { if !p.cds.left_out.remove(i) { let _ = p.cds.left_out.insert(i) } }
+        .ToggleAll => {
+            let all = p.cds.left_out.is_empty()
+            p.cds.left_out = Set.new()
+            if all { for i in 0..p.cds.tracks.len() { let _ = p.cds.left_out.insert(i) } }
+        }
+        .Play | .Add => {
+            let tracks = chosen_of_cd(p)
+            if tracks.is_empty() { return }
+            let plays = msg is .Play
+            let name = if plays { if tracks[0].album.is_empty() { p.look.say("Audio CD") } else { tracks[0].album.clone() } } else { "" }
+            p.library([fylibrary.Found.Opened { name, tracks, plays, at: 0 }], mut out)
+        }
+        .Copy => { if select_cd(mut p) { p.update(.Convert(.Open), mut out, mut jobs) } }
+        .Compare => {
+            // Some have files for computers behind the music, which moves what others counted.
+            if p.cds.drive() is .Some(d) { if d.contents.audio().len() != d.contents.tracks.len() {
+                p.message = p.look.say("CDs that also have data on them can't be compared")
+                return
+            } }
+            if select_cd(mut p) {
+            p.update(.Check(.Start), mut out, mut jobs)
+            p.check_page.total = 0
+            p.check_page.to_check = .None
+            p.update(.Check(.Rip), mut out, mut jobs)
+        }
+        }
+        .Names => { if select_cd(mut p) {
+            p.update(.Lookup(.From(1)), mut out, mut jobs)
+        } }
+        .Edit => { if select_cd(mut p) { p.update(.EditTags, mut out, mut jobs) } }
+        .Style(style) => {
+            p.cds.said = ""
+            keep_style(mut p, style)
+        }
+        .AskOffset => { if p.cds.drive() is .Some(d) {
+            if p.cds.asking { return }
+            p.cds.asking = true
+            p.cds.said = p.look.say("Asking AccurateRip…")
+            p.cds.to_ask.push(.Offset { vendor: d.vendor.clone(), model: d.model.clone() })
+        } }
+    }
+}
+
+/// Changes what's known about tracks on CDs, which can't be written there. Gives the edits that are left.
+pub fn Player.edit_cds(mut p: Player, edits: Vec<fylibrary.TagEdit>) -> Vec<fylibrary.TagEdit> {
+    let new: Map<str, fycore.Track> = Map.new()
+    for e in edits { if fycore.disc.is_disc(e.track.path) { new.insert(e.track.key(), e.track.clone()) } }
+    if new.len() == 0 { return [e.clone() for e in edits] }
+    replace_tracks(mut p, new)
+    for i in 0..p.cds.tracks.len() { if new.lookup(p.cds.tracks[i].key()) is .Some(t) { p.cds.tracks[i] = t } }
+    p.unsaved = true
+    refresh(mut p)
+    p.message = p.look.say("Files that are copied from the CD get these")
+    [e.clone() for e in edits if !fycore.disc.is_disc(e.track.path)]
+}
+
+/// Looks at the drives and asks about them until `asks` closes.
+pub fn run_cds(asks: std.sync.Channel<CdAsk>, busy: Atomic<u64>, found: std.sync.Channel<CdFound>) needs { http.Client, fyaudio.Songs, fyaudio.Libarchive, std.Unsafe } {
+    while move (try asks.recv()).ok() is .Some(ask) {
+        match ask {
+            .Look => { let _ = found.send(.Discs { all: fyaudio.find_discs() }) }
+            .Offset { vendor, model } => {
+                let _ = busy.fetch_add(1, .AcqRel)
+                let page = fyonline.ask_drive_offsets()
+                let _ = busy.fetch_sub(1, .AcqRel)
+                let known: Option<fycore.disc.KnownDrive> = if page is .Some(text) { fycore.disc.find_drive(fycore.disc.read_drives(text), vendor, model) } else { .None }
+                let why = if page is .None { "AccurateRip can't be reached" } else if known is .None { "AccurateRip doesn't know this drive" } else { "" }
+                let _ = found.send(.Offset { known, why })
+            }
+        }
+    }
+}
+
+priv fn with_drive(s: fycore.disc.DriveStyle) -> Msg { Msg.Cds(.Style(s)) }
+
+pub fn draw_cds(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let c = p.cds
+    let look = p.look
+    let strong = v.style(ui.Style { color: .Some(look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let plain = v.style(ui.Style { color: .Some(look.colours.text), clip_children: true })
+    let muted = v.style(ui.Style { color: .Some(look.colours.muted), clip_children: true })
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let line = ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }
+    let room = width - 14.0
+    v.row("cds-head", line) { mut v =>
+        v.text("title", look.say("Audio CD"), strong)
+        v.space()
+        button(mut v, look, "again", if c.looking { look.say("Looking…") } else { look.say("Look again") }, ui.kit.ButtonStyle { size: .Sm, disabled: c.looking }, .Cds(.Look))
+        button(mut v, look, "close", look.say("Close"), small, .Cds(.Close))
+    }
+    let d = c.drive() ?? {
+        v.text_box("nothing", if c.looking { look.say("Looking for drives…") } else { look.say("There's no drive for CDs") }, .Fill, .Fill, muted)
+        return
+    }
+    if c.drives.len() > 1 {
+        v.row("drives", line) { mut v => for i in 0..c.drives.len() { button(mut v, look, "drive-$i", c.drives[i].name(), ui.kit.ButtonStyle { kind: if i == c.at { .Secondary } else { .Ghost }, size: .Sm }, .Cds(.Drive(i))) } }
+    }
+    if !d.problem.is_empty() {
+        v.text_box("problem", "${d.name()}: ${look.say(d.problem)}", .Fill, .Fill, muted)
+        return
+    }
+    let none = c.left_out.len() == c.tracks.len()
+    v.row("do", line) { mut v =>
+        button(mut v, look, "play", look.say("Play"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: none }, .Cds(.Play))
+        let off = ui.kit.ButtonStyle { size: .Sm, disabled: none }
+        button(mut v, look, "add", look.say("Add to a playlist"), off, .Cds(.Add))
+        button(mut v, look, "copy", look.say("Copy to files…"), off, .Cds(.Copy))
+        button(mut v, look, "names", look.say("Look up names…"), off, .Cds(.Names))
+        button(mut v, look, "edit", look.say("Edit names…"), off, .Cds(.Edit))
+        button(mut v, look, "compare", look.say("Compare with others…"), ui.kit.ButtonStyle { size: .Sm, disabled: !c.left_out.is_empty() }, .Cds(.Compare))
+        v.space()
+        button(mut v, look, "all", if c.left_out.is_empty() { look.say("None") } else { look.say("All") }, small, .Cds(.ToggleAll))
+    }
+    v.scroll("cd", ui.Box { w: .Fill, h: .Fill, gap: 2.0 }) { mut v =>
+        let t = if c.tracks.is_empty() { fycore.Track { path: "" } } else { c.tracks[0].clone() }
+        let who = if t.album_artists.is_empty() { t.artist() } else { std.text.join(t.album_artists, ", ") }
+        v.text_box("album", if who.is_empty() { t.album.clone() } else { "$who – ${t.album}" }, .Fixed { pt: room }, .Fixed { pt: 24.0 }, strong)
+        for i in 0..c.tracks.len() {
+            let one = c.tracks[i].clone()
+            let on = !c.left_out.contains(i)
+            v.row_at("track", i, ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
+                button(mut v, look, "on", if on { "✓" } else { " " }, ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, .Cds(.Toggle(i)))
+                v.text_box("number", one.track_number, .Fixed { pt: 26.0 }, .Hug, muted)
+                v.text_box("name", one.display_title(), .Fixed { pt: room * 0.45 }, .Hug, if on { plain } else { muted })
+                v.text_box("artist", one.artist(), .Fixed { pt: std.num.max(room * 0.55 - 160.0, 40.0) }, .Hug, muted)
+                v.text_box("length", fycore.format_duration(one.duration_ms), .Fixed { pt: 60.0 }, .Hug, muted)
+            }
+        }
+        let s = c.style()
+        v.text_box("copying", look.fill("Copying with %1", [d.name()]), .Fixed { pt: room }, .Fixed { pt: 34.0 }, strong)
+        let now = s.0
+        v.row("offset", ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
+            v.text_box("label", look.say("It reads too early by"), .Fixed { pt: 220.0 }, .Hug, plain)
+            for by in [-100i64, -10, -1] { button(mut v, look, "less$by", "−${-by}", small, with_drive(fycore.disc.DriveStyle { offset: std.num.max(now.offset + by, -fycore.disc.MOST_OFFSET), ..now })) }
+            v.text_box("value", look.fill("%1 samples", ["${now.offset}"]), .Fixed { pt: 110.0 }, .Hug, muted)
+            for by in [1i64, 10, 100] { button(mut v, look, "more$by", "+$by", small, with_drive(fycore.disc.DriveStyle { offset: std.num.min(now.offset + by, fycore.disc.MOST_OFFSET), ..now })) }
+            button(mut v, look, "ask", look.say("Ask AccurateRip"), ui.kit.ButtonStyle { size: .Sm, disabled: c.asking || d.model.is_empty() }, .Cds(.AskOffset))
+        }
+        if !c.said.is_empty() || !s.1 { v.text_box("said", if c.said.is_empty() { look.say("Until that's right, what's copied starts a little early or late.") } else { c.said.clone() }, .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted) }
+        v.row("care", ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
+            v.text_box("label", look.say("Reads what's damaged"), .Fixed { pt: 220.0 }, .Hug, plain)
+            let cares: Vec<(str, fycore.disc.Care)> = [("Once", .None), ("Again if it differs", .Usual), ("As well as it can", .Most)]
+            for i in 0..cares.len() { button(mut v, look, "care-$i", look.say(cares[i].0), ui.kit.ButtonStyle { kind: if now.care == cares[i].1 { .Secondary } else { .Ghost }, size: .Sm }, with_drive(fycore.disc.DriveStyle { care: cares[i].1, ..now })) }
+        }
+        if d.slows {
+            v.row("speed", ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
+                v.text_box("label", look.say("At most"), .Fixed { pt: 220.0 }, .Hug, plain)
+                for speed in [0u64, 4, 8, 16, 24, 48] { button(mut v, look, "speed-$speed", if speed == 0 { look.say("As fast as it can") } else { "$speed ×" }, ui.kit.ButtonStyle { kind: if now.speed == speed { .Secondary } else { .Ghost }, size: .Sm }, with_drive(fycore.disc.DriveStyle { speed, ..now })) }
+            }
+        }
+    }
+}

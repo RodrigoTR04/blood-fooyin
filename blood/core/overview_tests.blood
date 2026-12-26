@@ -1,0 +1,21 @@
+namespace fycore
+
+test "a library adds up, whole and in groups" {
+    let a = Track { path: "/m/a.flac", genres: ["Jazz", "Folk"], duration_ms: 1000, file_size: 10, sample_rate: 44_100 }
+    a.stats = Stats { rating: 0.8, play_count: 2 }
+    let b = Track { path: "/m/b.mp3", genres: ["Jazz"], duration_ms: 2000, file_size: 20 }
+    let c = Track { path: "/n/b.mp3", duration_ms: 3000, file_size: 20 }
+    let d = c.clone()
+    let all = overview([a.clone(), b.clone(), c.clone(), d])
+    assert all.tracks == 4 && all.duration_ms == 9000 && all.bytes == 50 && all.plays == 2 && all.rated == 1
+    let none = fycore.script.Script {}
+    assert groups_of(divide([a.clone(), b.clone(), c.clone()], .Kind, none, [])) == "MP3 2, FLAC 1"
+    assert groups_of(divide([a.clone(), b.clone(), c.clone()], .Folder, none, [("/m", "Music")])) == "Music 2, Unknown 1"
+    assert groups_of(divide([a.clone(), b.clone()], .Rate, none, [])) == "44100 Hz 1, Unknown 1"
+    assert groups_of(divide([a.clone(), b.clone()], .Rating, none, [])) == "4 out of 5 1, Not rated 1"
+    provide { std.sys.Clock.Fixed } {
+        assert groups_of(divide([a, b, c], .Script, fycore.script.parse("%<genre>%", .IgnoreLayout), [])) == "Jazz 2, Folk 1, Unknown 1"
+    }
+}
+
+priv fn groups_of(all: Vec<Share>) -> str { std.text.join(["${s.name} ${s.tracks}" for s in all], ", ") }

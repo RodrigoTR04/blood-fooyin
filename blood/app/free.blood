@@ -1,0 +1,988 @@
+/// Arranging the window: which parts there are, where they go and how large they are. Without a layout it's the usual window.
+namespace fooyin
+
+/// What's to happen with the part that's picked next.
+@derive(Copy, Eq)
+pub enum Picking { Another, Left, Right, Above, Below, Tab }
+
+pub enum FreeMsg {
+    /// Uses one of the layouts by its number from 1 on, if there are as many.
+    UseNth(u64)
+    /// Puts a filter in a group with others, or takes it out of the one it's in.
+    Group { at: u64, name: str }
+    /// Has no filter be in a group any more.
+    Ungroup
+    /// The windows for saving a layout and taking one from a file.
+    Port(PortMsg)
+    /// Opens the page with the layouts.
+    Open
+    Close
+    /// Uses one of `all_layouts`, or the usual window.
+    Use(u64)
+    Usual
+    /// Starts and ends arranging.
+    Edit
+    Done
+    /// Selects a part, or what it's in.
+    Choose(u64)
+    Around
+    Pick(Picking)
+    Put(str)
+    Shift { later: bool }
+    /// The next part that's pressed changes places with the selected one.
+    Swap
+    Lock
+    Remove
+    Undo
+    Redo
+    /// One of the changes from a part's menu, and that menu.
+    Part(PartEdit)
+    Ask { at: u64, x: f32, y: f32 }
+    /// Dragging a part, or a new one from the list of them. It's nowhere if `x` is below 0.
+    Carry { at: Option<u64>, widget: str, x: f32, y: f32, lets_go: bool }
+    Palette
+    PaletteFind(str)
+    /// Takes everything out of the layout, or has it be as it was kept.
+    Clear
+    Reset
+    /// The page for choosing how everything looks at once.
+    QuickSetup
+    /// Shows a part in a window of its own.
+    Float(str)
+    /// An edge that's dragged. `starts` when it's just been taken hold of.
+    Drag { split: u64, edge: u64, to: f32, starts: bool }
+    Tab { at: u64, open: u64 }
+    /// What the selected part has: the name of its tab, its script or its column.
+    Title(str)
+    Script(str)
+    /// Its font, such as `Noto Sans, 12`, and what's behind it.
+    Font(str)
+    Behind(u64)
+    BehindPath(str)
+    Column(str)
+    /// What a button does, and what's on it.
+    Command(str)
+    Label(str)
+    /// How large the covers of the selected filter are, or 0 for a list of names.
+    Tiles(u64)
+    /// Has the selected filter be a flow of covers, or a list again.
+    Flow
+    /// Has the artwork that's selected be a picture, a CD or a record.
+    Disc(u64)
+    Name(str)
+    Keep
+    /// Has the layout remember how large the window is or its colours, or forget them.
+    /// Whether the selected row of controls stays while a page is open.
+    Stay
+    KeepSize
+    KeepColours
+    Forget(u64)
+    File(str)
+    OpenFile
+    SaveFile
+    /// Shows or hides the rows with everything a layout has no part for.
+    Menu
+    /// Has one of the queue be the next, and puts the queue in any order.
+    QueueFirst(u64)
+    MixQueue
+    HoldEdges
+    ScrollQueue(f32)
+    /// Moves the list of what filters have left, and plays one of its tracks.
+    ScrollViewer(f32)
+    PlayQueued(u64)
+    Unqueue(u64)
+    /// Dragging one of the queue to another place in it.
+    HoldQueued { item: u64, y: f32 }
+    OverQueued { item: u64, after: bool, y: f32 }
+    LetGoQueued
+}
+
+/// A layout file to read, or to write.
+pub enum LayoutWish { Open(str), Save(str), Peek(str), SaveAs { path: str, text: str } }
+
+pub const MOST_LAYOUT_BYTES: u64 = 1_048_576
+
+/// What the usual window has, for going back to it.
+pub struct UsualWindow {
+    pub browsing: bool = false
+    pub filtering: bool = false
+    pub filters: str = ""
+    pub visual: VisualKind = .Off
+    pub guide: bool = true
+}
+
+pub struct FreePage {
+    /// The columns that the layout has for the list, or nothing for the usual ones.
+    pub columns: str = ""
+    /// Whether the library is only in its tree and filters, and not a list among the others.
+    pub apart: bool = false
+    /// Whether the last layout was only for the radio.
+    pub was_radio: bool = false
+    pub layout: Option<fycore.layout.Layout> = .None
+    pub usual: UsualWindow = UsualWindow {}
+    /// The user's own layouts.
+    pub kept: Vec<fycore.layout.Layout> = []
+    pub open: bool = false
+    pub editing: bool = false
+    pub chosen: u64 = 0
+    pub picking: Option<Picking> = .None
+    pub swapping: bool = false
+    /// What was copied, what's dragged, and the list of parts.
+    pub copied: Option<fycore.layout.Layout> = .None
+    pub carried: Option<Carried> = .None
+    pub palette: bool = false
+    /// When the layout was changed for another, while that still moves.
+    pub switched: i64 = 0
+    pub now_ms: i64 = 0
+    pub palette_find: str = ""
+    pub quick: bool = false
+    /// The part that's over the window, or nothing.
+    pub floating: str = ""
+    /// How wide the menu bar's names are.
+    pub menu_width: f32 = 480.0
+    /// Where the menu bar is while it's dragged.
+    menu_drag: Option<(f32, f32)> = .None
+    /// How it was before each change, and what was undone.
+    priv before: Vec<fycore.layout.Layout> = []
+    priv after: Vec<fycore.layout.Layout> = []
+    pub name: str = ""
+    pub path: str = ""
+    pub wish: Option<LayoutWish> = .None
+    pub menu: bool = false
+    /// Whether edges can only be dragged while arranging.
+    pub held: bool = false
+    /// Where each part is now. It's empty while there's something else in the window.
+    pub places: Vec<fycore.layout.Place> = []
+    /// The parts' own fonts, and the families those are from.
+    fonts: Map<str, PartFont> = Map.new()
+    families: Vec<str> = []
+    /// Those that the window has.
+    families_set: Vec<str> = []
+    pub port: Option<LayoutPort> = .None
+    /// Whether slanted letters have their font.
+    slanted: bool = false
+    /// The size that the window should get, if a layout has one.
+    pub wants_size: Option<(f32, f32)> = .None
+    /// How large it is.
+    pub window: (f32, f32) = no_size()
+    /// The layout to go to once there's a picture of the one that's shown, that picture, and whether they can be made.
+    pub switches: Option<u64> = .None
+    pub old_picture: Option<(ui.ImageId, f32, f32)> = .None
+    pub can_picture: bool = false
+    /// How many frames were drawn since then, as the first still has the menu that was used.
+    pub pictured_after: u64 = 0
+    pub queue: ui.VList
+    /// The list of what the filters have left.
+    pub viewer: ui.VList
+    /// Its columns and what they were read from, the entries that are selected in it, and the row that a run of them starts at.
+    pub viewer_columns: Vec<Column> = []
+    viewer_told: str = ""
+    pub viewed: Set<u64> = Set.new()
+    viewer_from: u64 = 0
+    /// The one that the queue was scrolled to, and the one that's held there.
+    priv queue_at: u64 = 0
+    priv held_queued: Option<(u64, f32)> = .None
+    /// What the texts say, by where they are in the layout, and what they were worked out for.
+    pub texts: Map<u64, str> = Map.new()
+    priv told: str = ""
+}
+
+priv const MOST_UNDONE: u64 = 100
+priv fn no_size() -> (f32, f32) { (0.0, 0.0) }
+
+/// A part as it's offered: its name in files, what it's called, and the least and most room it takes.
+priv struct Part {
+    widget: str
+    name: str
+    min_w: i64
+    max_w: i64 = 0
+    min_h: i64 = 27
+    max_h: i64 = 0
+}
+
+priv const PARTS: [Part; 44] = [
+    Part { widget: "Playlist", name: "Playlist", min_w: 200, min_h: 60 }
+    Part { widget: "PlaylistTabs", name: "Playlist Tabs", min_w: 200, min_h: 90 }
+    Part { widget: "PlaylistOrganiser", name: "Playlist Organiser", min_w: 100, min_h: 60 }
+    Part { widget: "PlaybackQueue", name: "Playback Queue", min_w: 100, min_h: 60 }
+    Part { widget: "LibraryTree", name: "Library Tree", min_w: 120, min_h: 80 }
+    Part { widget: "LibraryFilter", name: "Library Filter", min_w: 80, min_h: 80 }
+    Part { widget: "DirectoryBrowser", name: "Directory Browser", min_w: 200, min_h: 90 }
+    Part { widget: "SearchBar", name: "Search Bar", min_w: 100, min_h: 30 }
+    Part { widget: "SavedFilterSelector", name: "Saved Filter Selector", min_w: 200, min_h: 30 }
+    Part { widget: "TrackActions", name: "Track Actions", min_w: 200 }
+    Part { widget: "ArtworkPanel", name: "Artwork Panel", min_w: 40, min_h: 40 }
+    Part { widget: "Lyrics", name: "Lyrics", min_w: 100, min_h: 60 }
+    Part { widget: "TrackViewer", name: "Track Viewer", min_w: 120, min_h: 60 }
+    Part { widget: "SelectionInfo", name: "Selection Info", min_w: 120, min_h: 60 }
+    Part { widget: "ScriptDisplay", name: "Script Display", min_w: 40, min_h: 20 }
+    Part { widget: "PlayerControls", name: "Player Controls", min_w: 130 }
+    Part { widget: "SeekBar", name: "Seekbar", min_w: 200 }
+    Part { widget: "PlaylistControls", name: "Playlist Controls", min_w: 56 }
+    Part { widget: "VolumeControls", name: "Volume Controls", min_w: 28 }
+    Part { widget: "RatingControl", name: "Rating", min_w: 40, max_w: 180 }
+    Part { widget: "LoveControl", name: "Love", min_w: 80, max_w: 90 }
+    Part { widget: "StatusBar", name: "Status Bar", min_w: 100, min_h: 23, max_h: 23 }
+    Part { widget: "MainMenuButton", name: "Main Menu Button", min_w: 70, max_w: 80 }
+    Part { widget: "Spectrum", name: "Spectrum", min_w: 60, min_h: 40 }
+    Part { widget: "VUMeter", name: "VU Meter", min_w: 60, min_h: 24 }
+    Part { widget: "PeakMeter", name: "Peak Meter", min_w: 60, min_h: 24 }
+    Part { widget: "Oscilloscope", name: "Oscilloscope", min_w: 60, min_h: 40 }
+    Part { widget: "Spectrogram", name: "Spectrogram", min_w: 60, min_h: 40 }
+    Part { widget: "WholeSpectrogram", name: "Spectrogram of the Track", min_w: 60, min_h: 40 }
+    Part { widget: "ProjectM", name: "projectM", min_w: 120, min_h: 60 }
+    Part { widget: "RadioGuide", name: "Radio Guide", min_w: 120, min_h: 60 }
+    Part { widget: "RadioSearch", name: "Radio Search", min_w: 300 }
+    Part { widget: "PlaylistSwitcher", name: "Playlist Switcher", min_w: 90 }
+    Part { widget: "OutputSelector", name: "Output Selector", min_w: 70, max_w: 400 }
+    Part { widget: "ReplayGainMode", name: "ReplayGain Mode", min_w: 90, max_w: 260 }
+    Part { widget: "ScrobbleToggle", name: "Scrobble Toggle", min_w: 90, max_w: 100 }
+    Part { widget: "TagEditor", name: "Tag Editor", min_w: 80, max_w: 90 }
+    Part { widget: "RadioBrowser", name: "Radio Browser", min_w: 60 }
+    Part { widget: "CommandButton", name: "Command Button", min_w: 60 }
+    Part { widget: "DspSettings.fooyin.dsp.soundtouch.tempo", name: "Tempo", min_w: 100 }
+    Part { widget: "DspSettings.fooyin.dsp.soundtouch.pitch", name: "Pitch", min_w: 100 }
+    Part { widget: "DspSettings.fooyin.dsp.soundtouch.rate", name: "Playback Rate", min_w: 100 }
+    Part { widget: "DspSettings.fooyin.dsp.equaliser", name: "Equaliser", min_w: 100, min_h: 140 }
+    Part { widget: "Spacer", name: "Spacer", min_w: 8, min_h: 8 }
+]
+
+/// The C++ version's parts that are something else here.
+priv const SAME_PARTS: [(str, str); 4] = [("WaveBar", "SeekBar"), ("PlaylistManager", "PlaylistOrganiser"), ("DspSelector", "OutputSelector"), ("Dummy", "Spacer")]
+
+/// Which part it is here. What isn't known stays what it is.
+pub fn window_part(widget: str) -> str {
+    for x in SAME_PARTS { if x.0 == widget { return x.1.clone() } }
+    widget.clone()
+}
+
+/// What holds other parts, and a place that's still empty.
+priv const HOLDERS: [(str, str); 7] = [("SavedFilterTabs", "Saved Filter Tabs"), ("SplitterVertical", "Splitter (Top/Bottom)"), ("SplitterHorizontal", "Splitter (Left/Right)"), ("TabStack", "Tab Stack"), ("Dummy", "Empty"), ("WaveBar", "Waveform Seekbar"), ("DspSelector", "DSP Selector")]
+
+pub fn part_name(widget: str) -> str {
+    for x in HOLDERS { if x.0 == widget { return x.1.clone() } }
+    let part = window_part(widget)
+    for x in PARTS { if x.widget == part { return x.name.clone() } }
+    widget.clone()
+}
+
+/// The visual a part is, or none.
+fn visual_of(widget: str) -> VisualKind {
+    match widget.clone() { "Spectrum" => .Spectrum, "VUMeter" => .Loudness, "PeakMeter" => .Peaks, "Oscilloscope" => .Shape, "Spectrogram" => .Scrolling, "WholeSpectrogram" => .Whole, "ProjectM" => .Scenes, _ => .Off }
+}
+
+/// How small and large each thing in the layout can be.
+fn Player.layout_limits(p: Player, l: fycore.layout.Layout) -> Vec<fycore.layout.Limits> {
+    let out: Vec<fycore.layout.Limits> = []
+    for n in l.nodes {
+        let one = fycore.layout.Limits {}
+        let part = window_part(n.widget)
+        for x in PARTS {
+            if x.widget != part { continue }
+            one.min_w = x.min_w
+            one.min_h = x.min_h
+            if x.max_w > 0 { one.max_w = x.max_w }
+            if x.max_h > 0 { one.max_h = x.max_h }
+            if x.min_h == 27 && part != "SeekBar" && !one_of_tall(part) { one.max_h = std.num.max(27, one.max_h) }
+            // One button for each that's shown.
+            if part == "PlayerControls" && p.wanted_look.face == 0 {
+                let count: i64 = 0
+                for key in ["ShowStop", "ShowPrevious", "ShowPause", "ShowPlay", "ShowPlayPause", "ShowNext", "ShowRandomTrack"] { if p.flag("PlayerControls/$key") { count += 1 } }
+                one.min_w = std.num.max(count * 65 / 2, 28)
+            }
+        }
+        // A row has room for the whole slider, while a column can be as narrow as the icon.
+        if part == "VolumeControls" { if l.parent(out.len()) is .Some(up) { if l.nodes[up.0].widget == fycore.layout.COLUMNS && p.num_of(out.len(), "VolumeControls/Mode") & 2 != 0 { one.min_w = 104 } } }
+        if part == "SeekBar" && p.draws_wave(n.widget) { one.min_h = WAVE_HEIGHT.to_i64() }
+        out.push(one)
+    }
+    out
+}
+
+/// Whether a seek bar shows the sound. In a window with parts only that part does.
+fn Player.draws_wave(p: Player, widget: str) -> bool { if p.free.apart { widget == "WaveBar" } else { p.wave.on } }
+
+/// Parts that can be as high as anyone likes, though a row is enough for them.
+priv fn one_of_tall(part: str) -> bool { is_among(["PlayerControls", "PlaylistControls", "VolumeControls", "RatingControl"], part) }
+
+/// Whether the parts of a layout are what's in the window now, and not a page.
+pub fn Player.is_free(p: Player) -> bool { !(p.free.layout is .None) && p.on_list() && !p.enlarged && !(p.tab is .Statistics) && !(p.tab is .Lyrics) }
+
+/// Says so if a layout is used, whose parts decide what's open.
+fn Player.layout_decides(mut p: Player) -> bool {
+    if p.free.layout is .None { return false }
+    p.message = p.look.say("Add or remove it by arranging the window")
+    true
+}
+
+/// Whether an edge can be dragged.
+pub fn Player.edges_move(p: Player) -> bool { p.free.editing || !p.free.held }
+
+/// Where a part is that's shown, and where in the layout. If it's there more than once, it's the first.
+pub fn Player.shown_part(p: Player, part: str) -> Option<(u64, fycore.layout.Place)> {
+    let .Some(l) = p.free.layout else { return .None }
+    // Of several it's the one that's used.
+    if p.again.now.lookup(part) is .Some(at) { if at < l.nodes.len() && at < p.free.places.len() && p.free.places[at].shown && window_part(l.nodes[at].widget) == part { return .Some((at, p.free.places[at])) } }
+    for at in l.all() { if at < p.free.places.len() && p.free.places[at].shown && window_part(l.nodes[at].widget) == part { return .Some((at, p.free.places[at])) } }
+    .None
+}
+
+/// Where tracks or stations are listed.
+fn Player.list_part(p: Player) -> Option<(u64, fycore.layout.Place)> { if p.has_part("Playlist") { p.shown_part("Playlist") } else { p.shown_part("RadioBrowser") } }
+
+/// Whether the layout has a part, even if it's behind another tab.
+pub fn Player.has_part(p: Player, part: str) -> bool {
+    let .Some(l) = p.free.layout else { return false }
+    for n in l.nodes { if window_part(n.widget) == part { return true } }
+    false
+}
+
+/// The filters of a layout, in order.
+priv fn filter_nodes(l: fycore.layout.Layout) -> Vec<u64> { [at for at in l.all() if l.nodes[at].widget == "LibraryFilter"] }
+
+/// The columns that the C++ version has from the start, by their numbers.
+priv fn known_column(n: u64) -> str { let one = FILTER_PRESETS[if n < 5 { n } else { 3 }]; "${one.0} = ${one.1}" }
+
+/// What a filter shows, as it's written on the page for the filters.
+priv fn filter_text(n: fycore.layout.Node) -> str {
+    let own = n.text_of("Column")
+    if !own.is_empty() { return own }
+    let ids = n.text_of("Columns")
+    let all = [known_column(fycore.leading_number(x)) for x in ids.split("|")]
+    if all.len() == 1 || ids.is_empty() { return if ids.is_empty() { known_column(3) } else { all[0].clone() } }
+    let names: Vec<str> = []
+    let scripts: Vec<str> = []
+    for x in all {
+        let halves = x.split(" = ")
+        names.push(halves[0].clone())
+        scripts.push(halves[1].clone())
+    }
+    "${std.text.join(names, ", ")} = ${std.text.join(scripts, " then ")}"
+}
+
+/// The numbers that the C++ version has for its columns, and which of `READY_COLUMNS` each is.
+priv const COLUMN_NUMBERS: [(u64, str); 23] = [
+    (0, "Track"), (1, "Title"), (2, "Artist"), (3, "Artist/Album"), (4, "Album Artist"), (5, "Album"), (6, "Playcount"), (7, "Duration"), (8, "Playing"), (9, "Codec"), (10, "Extension"), (11, "Bitrate"), (12, "Sample Rate"), (13, "Front Cover"), (14, "Back Cover")
+    (15, "Artist Picture"), (16, "Channels"), (17, "Last Modified"), (18, "Bit Depth"), (19, "First Played"), (20, "Last Played"), (21, "Rating"), (22, "Love")
+]
+
+/// The columns of the layout's list as they're written here, such as from `8:132|0:2|1`, or nothing if it has none.
+pub fn layout_columns(l: fycore.layout.Layout) -> str {
+    for n in l.nodes { if n.widget == "Playlist" { return columns_of_node(n) } }
+    ""
+}
+
+/// The same for one part.
+fn columns_of_node(n: fycore.layout.Node) -> str {
+    let text = n.text_of("Columns")
+    if text.is_empty() { return "" }
+    let one: Vec<ColumnDraft> = []
+    for x in text.split("|") {
+        let parts = x.split(":")
+        let id = fycore.leading_number(parts[0])
+        let flags = if parts.len() > 1 { fycore.leading_number(parts[1]) } else { 1 }
+        for c in COLUMN_NUMBERS { if c.0 == id { for r in READY_COLUMNS { if r.0 == c.1 {
+            one.push(ColumnDraft { name: r.0.clone(), script: r.1.clone(), width: if r.0 == "Title" { 38 } else { std.num.max(r.2 * 2, 6) }, side: if flags & 2 != 0 { .Right } else if flags & 4 != 0 { .Middle } else { .Left } })
+        } } } }
+    }
+    let order = fycore.layout.read_header(n.text_of("HeaderState"))
+    if order.len() != one.len() { return columns_text(one) }
+    let out: Vec<ColumnDraft> = []
+    for x in order {
+        let c = one[x.0].clone()
+        if x.1 > 0.0 { c.width = std.num.clamp((x.1 * 100.0 + 0.5).to_u64(), 1, 100) }
+        out.push(c)
+    }
+    columns_text(out)
+}
+
+/// Has the library show what the layout's parts choose in it.
+fn follow_layout(mut p: Player) needs { std.sys.Clock } {
+    let .Some(l) = p.free.layout else { return }
+    p.free.columns = layout_columns(l)
+    p.read_columns(p.free.columns.clone())
+    if p.free.apart { p.wave.on = [n.widget.clone() for n in l.nodes].contains("WaveBar") }
+    let tree = p.has_part("LibraryTree")
+    if p.browse.open != tree {
+        p.browse.open = tree
+        p.browse.chosen = .None
+        p.browse.stale = true
+        p.update_tree()
+    }
+    p.radio.guide.open = true
+    let texts = [filter_text(l.nodes[at]) for at in filter_nodes(l)]
+    if texts.len() > 8 { let _ = (try texts.pop()).ok() }
+    let text = std.text.join(texts, " | ")
+    let wanted = !texts.is_empty()
+    if wanted && (!p.filters.open || p.filters.text != text) {
+        p.message = p.use_filters(text)
+        if p.filters.columns.len() != texts.len() { let _ = p.use_filters(std.text.join([known_column(3) for _ in texts], " | ")) }
+    }
+    p.filters.open = wanted
+    p.filters.editing = false
+    p.free.told = ""
+    p.settle_options()
+    p.find_part_fonts()
+    p.fit_rows_again()
+    refresh(mut p)
+}
+
+/// Uses a layout, or the usual window without one.
+pub fn Player.use_layout(mut p: Player, move layout: Option<fycore.layout.Layout>) needs { std.sys.Clock } {
+    if p.free.layout is .None {
+        if layout is .None { return }
+        p.free.usual = UsualWindow { browsing: p.browse.open, filtering: p.filters.open, filters: p.filters.text.clone(), visual: p.visual.kind, guide: p.radio.guide.open }
+    }
+    if !(p.free.layout is .None) && p.flag("Interface/LayoutTransitionEnabled") { p.free.switched = fycore.date.now_ms() }
+    let before = if p.free.layout is .Some(l) { l.name.clone() } else { "" }
+    p.free.layout = move layout
+    if p.free.layout is .Some(l) { if !before.is_empty() && l.name != before { p.wanted_view = view_of(l) } }
+    p.free.places = []
+    p.free.chosen = 0
+    p.free.picking = .None
+    p.free.swapping = false
+    if p.free.layout is .Some(l) {
+        p.free.name = l.name.clone()
+        follow_layout(mut p)
+        return
+    }
+    let u = p.free.usual.clone()
+    p.free.editing = false
+    p.free.menu = false
+    p.browse.open = u.browsing
+    p.browse.chosen = .None
+    p.browse.stale = true
+    p.settle_options()
+    p.find_part_fonts()
+    p.update_tree()
+    p.radio.guide.open = u.guide
+    p.filters.open = u.filtering
+    if p.use_filters(u.filters).is_empty() {} else { p.filters.open = false }
+    p.visual.kind = u.visual
+    p.visual.room = 0.0
+    refresh(mut p)
+}
+
+pub fn FreePage.can_undo(f: FreePage) -> bool { !f.before.is_empty() }
+pub fn FreePage.can_redo(f: FreePage) -> bool { !f.after.is_empty() }
+
+/// The layouts to choose from: those that are always there, and then the user's own.
+pub fn Player.all_layouts(p: Player) -> Vec<fycore.layout.Layout> {
+    let out: Vec<fycore.layout.Layout> = []
+    for text in READY_LAYOUTS { if fycore.layout.read_layout(text) is .Ok(l) { out.push(l) } }
+    for l in p.free.kept { out.push(l.clone()) }
+    out
+}
+
+/// Remembers how it is before a change.
+fn before_change(mut p: Player) {
+    let .Some(l) = p.free.layout else { return }
+    p.free.before.push(l.clone())
+    if p.free.before.len() > MOST_UNDONE { let _ = (try p.free.before.remove(0)).ok() }
+    p.free.after = []
+}
+
+priv fn go_back(mut p: Player, undo: bool) needs { std.sys.Clock } {
+    let .Some(now) = p.free.layout else { return }
+    let old = now.clone()
+    let next = if undo { (try p.free.before.pop()).ok() } else { (try p.free.after.pop()).ok() }
+    let .Some(l) = move next else { return }
+    if undo { p.free.after.push(old) } else { p.free.before.push(old) }
+    p.free.layout = .Some(move l)
+    p.free.chosen = 0
+    p.free.picking = .None
+    follow_layout(mut p)
+}
+
+/// Tabs have the name of what's behind them until they get another.
+priv fn tab_title(l: fycore.layout.Layout, at: u64) -> str { if l.nodes[at].title.is_empty() { part_name(l.nodes[at].widget) } else { l.nodes[at].title.clone() } }
+
+priv const FIRST_SCRIPT: str = "[%title%]$$crlf()[%artist%]$$crlf()[%album%]"
+
+/// Puts the part that was picked where it was wanted.
+priv fn put_part(mut p: Player, widget: str) needs { std.sys.Clock } {
+    let .Some(how) = p.free.picking else { return }
+    let .Some(now) = p.free.layout else { return }
+    let l = now.clone()
+    let at = p.free.chosen
+    if at >= l.nodes.len() { return }
+    before_change(mut p)
+    let new = at
+    match how {
+        .Another => {
+            l.replace(at, widget)
+            new = if at < l.nodes.len() { at } else { 0 }
+        }
+        .Tab => { new = l.add_tab(at, widget, part_name(widget), part_name(l.nodes[at].widget)) }
+        _ => { new = l.insert(at, widget, how == .Left || how == .Right, how == .Left || how == .Above) }
+    }
+    if widget == "ScriptDisplay" { l.nodes[new].set_text("Script", FIRST_SCRIPT) }
+    if widget == fycore.layout.LISTS && l.nodes[new].children.is_empty() {
+        l.nodes[new].children = [l.nodes.len()]
+        l.nodes.push(fycore.layout.Node { widget: "Playlist" })
+    }
+    p.free.layout = .Some(move l)
+    p.free.chosen = new
+    p.free.picking = .None
+    follow_layout(mut p)
+}
+
+pub fn Player.update_free(mut p: Player, msg: FreeMsg, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+    let swapping = std.mem.take(mut p.free.swapping)
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.free.editing = false
+            p.free.open = true
+        }
+        .Close => { p.free.open = false }
+        .Use(n) => {
+            let all = p.all_layouts()
+            if n >= all.len() { return }
+            // The picture of the old one is taken first.
+            if p.free.switches is .None && !(p.free.layout is .None) && p.free.can_picture && p.flag("Interface/LayoutTransitionEnabled") {
+                p.free.switches = .Some(n)
+                p.free.pictured_after = 0
+                return
+            }
+            p.free.switches = .None
+            before_change(mut p)
+            p.use_layout(.Some(all[n].clone()))
+            p.use_what_it_says()
+        }
+        .Usual => p.use_layout(.None)
+        .Edit => {
+            if p.free.layout is .None { if fycore.layout.read_layout(READY_LAYOUTS[0]) is .Ok(l) { p.use_layout(.Some(l)) } }
+            close_pages(mut p)
+            if p.tab is .Statistics || p.tab is .Lyrics { open_tab(mut p, .List { id: LIBRARY }) }
+            p.free.editing = true
+            if p.free.apart && !p.flag("Layout/HideEditHint") { p.ask = .Some(Ask { what: .EditHint }) }
+            p.free.palette = false
+            p.free.menu = false
+            p.free.chosen = 0
+            p.free.picking = .None
+        }
+        .Done => {
+            p.free.editing = false
+            p.free.picking = .None
+        }
+        .Choose(at) => {
+            let .Some(l) = p.free.layout else { return }
+            if swapping {
+                let new = l.clone()
+                before_change(mut p)
+                p.free.chosen = new.swap(p.free.chosen, at)
+                p.free.layout = .Some(move new)
+                follow_layout(mut p)
+                return
+            }
+            if at < l.nodes.len() { p.free.chosen = at }
+            p.free.picking = .None
+        }
+        .Part(edit) => p.edit_part(edit)
+        .Ask { at, .. } => { p.free.chosen = at }
+        .Group { at, name } => p.change_node(at, "Group", if name.is_empty() { .None } else { .Some(std.json.encode(name)) })
+        .UseNth(n) => { if n >= 1 && n <= p.all_layouts().len() { p.update_free(.Use(n - 1), mut out) } }
+        .Ungroup => {
+            let all: Vec<u64> = if p.free.layout is .Some(l) { filter_nodes(l) } else { [] }
+            for at in all { p.change_node(at, "Group", .None) }
+        }
+        .Carry { at, widget, x, y, lets_go } => {
+            if x < 0.0 {
+                p.free.carried = .None
+                return
+            }
+            p.free.carried = .Some(Carried { at, widget: widget.clone(), x, y })
+            if lets_go { p.drop_part() }
+        }
+        .Palette => { p.free.palette = !p.free.palette }
+        .PaletteFind(text) => { p.free.palette_find = text.clone() }
+        .Clear => p.change_layout({ mut l, _ =>
+            l.nodes = [fycore.layout.Node {}]
+            l.root = 0
+            0
+        })
+        .Reset => {
+            let name = if p.free.layout is .Some(l) { l.name.clone() } else { "" }
+            for l in p.all_layouts() { if l.name == name {
+                before_change(mut p)
+                p.use_layout(.Some(l.clone()))
+                return
+            } }
+        }
+        .QuickSetup => {
+            let open = !p.free.quick
+            if open { close_pages(mut p) }
+            p.free.quick = open
+        }
+        .Float(widget) => {
+            if !widget.is_empty() { close_pages(mut p) }
+            p.free.floating = widget.clone()
+        }
+        .Around => { if p.free.layout is .Some(l) { if l.parent(p.free.chosen) is .Some(up) { p.free.chosen = up.0 } } }
+        .Pick(how) => { p.free.picking = if p.free.picking == .Some(how) { .None } else { .Some(how) } }
+        .Put(widget) => put_part(mut p, widget)
+        .Shift { later } => p.change_layout({ mut l, at => l.shift(at, later) })
+        .Swap => { p.free.swapping = !swapping }
+        .Lock => {
+            let places = p.free.places.clone()
+            let on = if p.free.layout is .Some(l) { p.free.chosen < l.nodes.len() && l.nodes[p.free.chosen].locked } else { return }
+            let done = true
+            p.change_layout({ mut l, at =>
+                done = l.lock(at, !on, places)
+                at
+            })
+            if !done { p.message = p.look.say("Something next to it has to change its size with the window") }
+        }
+        .Remove => p.change_layout({ mut l, at => l.remove(at) })
+        .Undo => go_back(mut p, true)
+        .Redo => go_back(mut p, false)
+        .Drag { split, edge, to, starts } => {
+            let .Some(now) = p.free.layout else { return }
+            let l = now.clone()
+            if starts { before_change(mut p) }
+            l.drag(split, edge, std.f32.round(to).to_i64(), p.layout_limits(l), p.free.places, p.flag("Interface/ResizeLockedAdjacentOnly"))
+            p.free.layout = .Some(move l)
+        }
+        .Tab { at, open } => {
+            let .Some(now) = p.free.layout else { return }
+            let l = now.clone()
+            if at >= l.nodes.len() || open >= l.nodes[at].children.len() { return }
+            l.nodes[at].open = open
+            if p.free.editing { p.free.chosen = l.nodes[at].children[open] }
+            p.free.layout = .Some(move l)
+            p.free.told = ""
+        }
+        .Title(text) => p.change_layout({ mut l, at =>
+            l.nodes[at].title = text.clone()
+            at
+        })
+        .Script(text) => p.change_layout({ mut l, at =>
+            l.nodes[at].set_text("Script", text)
+            at
+        })
+        .Font(text) => p.change_layout({ mut l, at =>
+            l.nodes[at].set_text("Font", text.replace(", ", ","))
+            at
+        })
+        .Behind(n) => p.change_layout({ mut l, at =>
+            l.nodes[at].set_number("BackgroundImageMode", n)
+            at
+        })
+        .BehindPath(text) => p.change_layout({ mut l, at =>
+            l.nodes[at].set_text("BackgroundCustomImage", text)
+            at
+        })
+        .Column(text) => p.change_layout({ mut l, at =>
+            l.nodes[at].set_text("Column", text)
+            at
+        })
+        .Command(text) => p.change_layout({ mut l, at =>
+            l.nodes[at].set_text("CommandId", if action_called(text) is .Some(n) { action_id(n) } else { text.clone() })
+            at
+        })
+        .Label(text) => p.change_layout({ mut l, at =>
+            l.nodes[at].set_text("Text", text)
+            at
+        })
+        .Flow => p.change_layout({ mut l, at =>
+            l.nodes[at].set_number("Display", if is_flow(l.nodes[at]) { 0 } else { SHOWS_FLOW })
+            at
+        })
+        .Disc(style) => p.change_layout({ mut l, at =>
+            l.nodes[at].set_number("Style", style)
+            at
+        })
+        .Tiles(size) => p.change_layout({ mut l, at =>
+            l.nodes[at].set_number("Display", if size == 0 { 0 } else { 1 })
+            if size > 0 { l.nodes[at].set_number("IconWidth", size) }
+            if size > 0 { l.nodes[at].set_number("IconHeight", size) }
+            at
+        })
+        .Name(text) => { p.free.name = text.clone() }
+        .Keep => {
+            let name = fycore.text.trimmed(p.free.name)
+            let .Some(now) = p.free.layout else { return }
+            if name.is_empty() { return }
+            for text in READY_LAYOUTS { if fycore.layout.read_layout(text) is .Ok(l) { if l.name == name { name = "$name (mine)" } } }
+            let l = now.clone()
+            l.name = name.clone()
+            p.free.kept = [k.clone() for k in p.free.kept if k.name != name]
+            p.free.kept.push(l.clone())
+            p.free.name = name.clone()
+            p.free.layout = .Some(move l)
+            p.message = p.look.fill("Kept it as %1", ["${name}"])
+        }
+        .Stay => p.change_layout({ mut l, at =>
+            let on = bar_state(l, at).1
+            l.nodes[at].set_flag("Toolbar", !on)
+            at
+        })
+        .KeepSize => {
+            let size = p.free.window
+            if p.free.layout is .Some(l) {
+                let new = l.clone()
+                let has = !(l.window_size() is .None)
+                new.set_rest("WindowSize", if has { "" } else { "{\"Width\":${size.0.to_i64()},\"Height\":${size.1.to_i64()}}" })
+                new.set_option("ApplyWindowSize", !has)
+                p.free.layout = .Some(move new)
+            }
+        }
+        .KeepColours => {
+            if p.free.layout is .Some(l) {
+                let new = l.clone()
+                let has = l.option("ApplyTheme", false)
+                p.put_theme(mut new, if has { 0 } else { 3 })
+                p.free.layout = .Some(move new)
+            }
+        }
+        .Forget(n) => {
+            let ready = READY_LAYOUTS.len()
+            if n >= ready { let _ = (try p.free.kept.remove(n - ready)).ok() }
+        }
+        .Port(m) => p.update_port(m)
+        .File(text) => { p.free.path = text.clone() }
+        .OpenFile => { if fycore.text.trimmed(p.free.path).is_empty() { p.choose(.Layout) } else { p.free.wish = .Some(.Open(fycore.text.trimmed(p.free.path))) } }
+        .SaveFile => {
+            let path = fycore.text.trimmed(p.free.path)
+            if path.is_empty() {
+                p.choose(.SaveLayout)
+                return
+            }
+            p.free.wish = .Some(.Save(if std.text.lower(path).ends_with(".fyl") { path } else { "$path.fyl" }))
+        }
+        .QueueFirst(id) => {
+            let one: Set<u64> = Set.new()
+            let _ = one.insert(id)
+            let first: Option<(u64, bool)> = .None
+            // After the one that's playing, if they stay in the queue.
+            if p.queue.keeps { if p.queue.current is .Some(now) { first = .Some((now, true)) } }
+            if first is .None && !p.queue.items.is_empty() { first = .Some((p.queue.items[0].id, false)) }
+            p.queue.put_by(one, first)
+            p.unsaved = true
+            p.upcoming = .None
+            refresh(mut p)
+            prepare_next(mut p, mut out)
+        }
+        .MixQueue => {
+            let kept = p.selected.clone()
+            p.selected = Set.new()
+            p.arrange_queue(.Mix, mut out)
+            p.selected = kept
+        }
+        .Menu => { p.free.menu = !p.free.menu }
+        .HoldEdges => { p.free.held = !p.free.held }
+        .ScrollQueue(dy) => { let _ = p.free.queue.scroll_by(dy) }
+        .ScrollViewer(dy) => { let _ = p.free.viewer.scroll_by(dy) }
+        .PlayQueued(id) => start(mut p, .Queued { item: id }, mut out)
+        .HoldQueued { item, y } => { p.free.held_queued = .Some((item, y)) }
+        .OverQueued { item, after, y } => {
+            let .Some(held) = p.free.held_queued else { return }
+            // The pointer has to have left the row, so that it doesn't jump back and forth.
+            if held.0 == item || std.f32.abs(y - held.1) < 8.0 { return }
+            let one: Set<u64> = Set.new()
+            let _ = one.insert(held.0)
+            p.queue.put_by(one, .Some((item, after)))
+            p.unsaved = true
+            p.upcoming = .None
+            refresh(mut p)
+            prepare_next(mut p, mut out)
+        }
+        .LetGoQueued => { p.free.held_queued = .None }
+        .Unqueue(id) => {
+            p.queue.remove([id])
+            edited(mut p, mut out)
+        }
+    }
+}
+
+/// Changes the layout, where the selected part is given and what's selected afterwards comes back.
+fn Player.change_layout(mut p: Player, change: |mut fycore.layout.Layout, u64| -> u64) needs { std.sys.Clock } {
+    let .Some(now) = p.free.layout else { return }
+    let l = now.clone()
+    if p.free.chosen >= l.nodes.len() { return }
+    before_change(mut p)
+    p.free.chosen = change(mut l, p.free.chosen)
+    p.free.layout = .Some(move l)
+    follow_layout(mut p)
+}
+
+/// Uses a layout from a file, which stays in the list from then on. Gives what there is to say about it.
+pub fn Player.take_layout(mut p: Player, text: str) -> str needs { std.sys.Clock } {
+    let l = match move fycore.layout.read_layout(text) {
+        .Ok(l) => l
+        .Err(why) => return "That layout can't be used, since $why"
+    }
+    p.free.kept = [k.clone() for k in p.free.kept if k.name != l.name]
+    p.free.kept.push(l.clone())
+    before_change(mut p)
+    let name = l.name.clone()
+    p.use_layout(.Some(move l))
+    p.use_what_it_says()
+    "Using $name"
+}
+
+/// How high what's above the parts is: the rows for arranging, or the menu.
+pub fn Player.free_top(p: Player, width: f32) -> f32 { p.bar_space() + p.strip_room().1 + p.free_rows(width) }
+/// How far from the left of the window they are.
+fn Player.free_left(p: Player) -> f32 { p.free_margin() + p.strip_room().0 }
+/// How much less wide than the window all of them are.
+fn Player.free_sides(p: Player) -> f32 { let r = p.strip_room(); p.free_margin() * 2.0 + r.0 + r.2 }
+
+priv fn Player.free_rows(p: Player, width: f32) -> f32 {
+    if p.free.editing { return p.edit_rows(width).to_f32() * MENU_ROW }
+    if p.free.menu { MENU_ROW * 3.0 } else { 0.0 }
+}
+
+/// A row above the parts, with the space below it.
+priv const MENU_ROW: f32 = 38.0
+
+/// The space around the parts.
+priv const FREE_MARGIN: f32 = 6.0
+priv const FREE_TOP: f32 = 5.0
+/// The same if the user wants something else.
+fn Player.free_margin(p: Player) -> f32 { if p.opt("Interface/EditableLayoutMargin").is_empty() { FREE_MARGIN } else { p.size("Interface/EditableLayoutMargin") } }
+fn Player.free_above(p: Player) -> f32 { if p.opt("Interface/EditableLayoutMargin").is_empty() { FREE_TOP } else { p.size("Interface/EditableLayoutMargin") } }
+
+/// An empty library needs a folder, so there has to be a place to type it.
+pub fn Player.needs_folder(p: Player) -> bool { p.lists[0].entries.is_empty() && !p.scanning }
+
+/// Works out where everything goes in a window of this size, and fits what's in the parts to them. Gives whether the parts
+/// are what's shown.
+pub fn Player.fit_free(mut p: Player, width: f32, height: f32) -> bool {
+    p.free.window = (width, height)
+    p.free.places = []
+    let .Some(l) = p.free.layout else { return false }
+    let gap = if p.opt("Interface/SplitterHandleSize").is_empty() { fycore.layout.GAP } else { std.num.clamp(p.num("Interface/SplitterHandleSize"), 0, 50) }
+    if l.gap != gap {
+        let new = l.clone()
+        new.gap = gap
+        p.free.layout = .Some(move new)
+        return p.fit_free(width, height)
+    }
+    // Whatever moves only does if it can be seen.
+    p.visual.kind = .Off
+    p.visual.room = 0.0
+    let inner = width - p.free_sides()
+    p.free.places = l.places(p.layout_limits(l), inner.to_i64(), (height - p.free_margin() - p.free_above() - p.free_top(inner) - p.strip_room().3).to_i64())
+    // Those with space around them have less inside.
+    for at in l.all() {
+        if l.nodes[at].holds() || l.nodes[at].is_split() || at >= p.free.places.len() { continue }
+        let .Some(m) = l.nodes[at].margins() else { continue }
+        let x = p.free.places[at]
+        if x.w <= m.0 + m.2 || x.h <= m.1 + m.3 { continue }
+        p.free.places[at] = fycore.layout.Place { x: x.x + m.0, y: x.y + m.1, w: x.w - m.0 - m.2, h: x.h - m.1 - m.3, ..x }
+    }
+    p.place_strips(p.free.menu_width)
+    for at in l.all() {
+        let kind = visual_of(l.nodes[at].widget)
+        if kind != .Off && p.free.places[at].shown {
+            p.visual.kind = kind
+            p.visual.room = p.free.places[at].h.to_f32()
+            break
+        }
+    }
+    if visual_of(p.free.floating) != .Off {
+        p.visual.kind = visual_of(p.free.floating)
+        p.visual.room = FLOAT_HEIGHT
+    }
+    if p.list_part() is .Some(x) { p.list_wide = x.1.w.to_f32() }
+    if p.list_part() is .Some(x) { p.resize_list(std.num.max(x.1.h.to_f32() - (if p.shows_header() { HEADER_HEIGHT * p.part_font("Playlist").times() } else { 0.0 }) - p.list_head(), ROW_HEIGHT)) }
+    if p.list_part() is .Some(x) { p.fit_stations(x.1.w.to_f32(), std.num.max(x.1.h.to_f32() - p.list_head(), ROW_HEIGHT)) }
+    if p.free.floating == "LibraryTree" { p.fit_tree(FLOAT_HEIGHT - BUTTON_HEIGHT - 8.0) } else if p.shown_part("LibraryTree") is .Some(x) { p.fit_tree(x.1.h.to_f32()) }
+    if p.shown_part("RadioGuide") is .Some(x) { p.fit_guide(x.1.h.to_f32() - ROW_HEIGHT - 8.0) }
+    let filters = filter_nodes(l)
+    for n in 0..std.num.min(filters.len(), p.filters.columns.len()) {
+        let node = l.nodes[filters[n]]
+        let look = p.filter_look(.Some(filters[n]))
+        p.filters.columns[n].flows = look.shows == 3
+        p.filters.columns[n].flow = p.flow_style(.Some(filters[n]))
+        p.filters.columns[n].group = node.text_of("Group")
+        let index = n.to_i64()
+        for c in node.config { if c.0 == "Index" { index = fycore.number.to_int(c.1) ?? index } }
+        p.filters.columns[n].index = index
+        let turned = p.filters.columns[n].look.of_list != look.of_list
+        p.tile_filter(n, look, p.free.places[filters[n]].w.to_f32())
+        if turned {
+            p.filters.stale = true
+            refresh(mut p)
+        }
+        p.fit_filter(n, std.num.max(p.free.places[filters[n]].h.to_f32() - (if look.header { FILTER_HEAD } else { 0.0 }), 0.0))
+    }
+    if p.free.floating == "PlaybackQueue" { p.fit_queue_part(FLOAT_HEIGHT) } else if p.shown_part("PlaybackQueue") is .Some(x) { p.fit_queue_part(x.1.h.to_f32()) }
+    if p.shown_part("TrackViewer") is .Some(x) { p.fit_viewer(x.0, x.1.h.to_f32()) }
+    if p.shown_part("DirectoryBrowser") is .Some(_) { if p.places_page.folder.is_empty() && !p.places_page.waiting { p.look_at(if p.places_root() == "/" { p.places_page.home.clone() } else { p.places_root() }) } }
+    p.is_free()
+}
+
+/// What's above the header of the list.
+pub fn Player.list_head(p: Player) -> f32 { (if (p.tab is .Radio) && !p.has_part("RadioSearch") { MENU_ROW + p.radio_space() } else { 0.0 }) + if p.shows_searches() { TOOLS_HEIGHT } else { 0.0 } }
+
+/// Whether the kept searches are above the list, since the layout has no part for them.
+pub fn Player.shows_searches(p: Player) -> bool { p.has_searches() && !p.has_part("SavedFilterSelector") && !p.has_part(fycore.layout.SEARCHES) }
+
+/// Whether the lyrics are somewhere in the window.
+pub fn Player.sees_lyrics(p: Player) -> bool { (p.tab is .Lyrics) || !(p.shown_part("Lyrics") is .None) }
+
+/// Works out what the layout's texts say, once a second at most while something plays.
+pub fn Player.tell_free(mut p: Player) needs { std.sys.Clock } {
+    let .Some(l) = p.free.layout else { return }
+    if !p.is_free() { return }
+    let whose: Vec<Option<fycore.Track>> = [if l.nodes[at].widget == "ScriptDisplay" { p.script_track(at) } else { Option<fycore.Track>.None } for at in 0..l.nodes.len()]
+    let who = "${p.options.turn} "
+    for t in whose { if t is .Some(x) { who.push("${x.key()} ${x.modified.ms} ${x.title} ${x.stats.half_stars()} ${x.stats.play_count} ${x.stats.loved} ") } }
+    if p.playing is .Some(play) { who.push("${play.serial}") }
+    let key = "$who ${p.state} ${p.position_ms / 1000}"
+    if key == p.free.told { return }
+    p.free.told = key
+    p.free.texts = Map.new()
+    for at in 0..l.nodes.len() {
+        if l.nodes[at].widget != "ScriptDisplay" { continue }
+        let cx = p.context()
+        let .Some(t) = whose[at] else { continue }
+        if p.playing is .Some(play) { if play.track.key() == t.key() { cx.playback = p.playback() } }
+        let of = if p.playing is .Some(play) { if play.track.key() == t.key() { play.track.clone() } else { t } } else { t }
+        p.free.texts.insert(at, fycore.script.parse(p.opt_of(at, "ScriptDisplay/Script"), .Preserve).evaluate(of, cx).replace(fycore.script.SEPARATOR, ", "))
+    }
+}
+
+/// How large a part is that's over the window.
+pub const FLOAT_WIDTH: f32 = 780.0
+pub const FLOAT_HEIGHT: f32 = 430.0
+
+/// Uses the layout from last time.
+pub fn Player.restore_layout(mut p: Player, s: Session) needs { std.sys.Clock } {
+    for text in s.layouts { if fycore.layout.read_layout(text) is .Ok(l) { p.free.kept.push(l) } }
+    p.free.held = s.edges_held
+    // This is where scripts from the session can be read.
+    p.prepare_style()
+    if s.layout.is_empty() { return }
+    if move fycore.layout.read_layout(s.layout) is .Ok(l) { p.use_layout(.Some(move l)) }
+}
+
+/// Makes the rows of the tree and the queue anew, whose text may have another size now.
+fn Player.fit_rows_again(mut p: Player) {
+    let height = ui.engine.points(p.browse.view.view)
+    browse_rows(mut p, height)
+    p.free.queue = rows_view(0, 0.0)
+    let usual = p.filter_row()
+    for c in mut p.filters.columns { c.refit(ui.engine.points(c.view.view), usual) }
+}
+
+/// Uses the size of the window and the colours that a layout says, which is only done when it's chosen.
+fn Player.use_what_it_says(mut p: Player) {
+    let size: Option<(i64, i64)> = if p.free.layout is .Some(l) { l.window_size() } else { .None }
+    if size is .Some(s) { p.free.wants_size = .Some((s.0.to_f32(), s.1.to_f32())) }
+    let text = ""
+    let name = ""
+    let parts: i64 = if p.free.layout is .Some(l) { theme_parts(l) } else { 0 }
+    if p.free.layout is .Some(l) { if l.option("ApplyTheme", false) { if l.rest_of("Theme") is .Some(x) {
+        text = (try std.json.decode<str>(x)).ok() ?? ""
+        name = l.name.clone()
+    } } }
+    if text.is_empty() { return }
+    let .Some(theme) = fycore.qt_theme.read(text) else { return }
+    if parts & 2 == 2 { p.use_theme_fonts(theme) }
+    if parts & 1 == 0 { return }
+    if colours_of_theme(theme, name) is .Some(c) { p.add_theme(c) }
+}

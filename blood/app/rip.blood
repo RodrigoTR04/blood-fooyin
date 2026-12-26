@@ -1,0 +1,233 @@
+/// Comparing ripped albums with what others got from the same CD, on the page for checking files.
+namespace fooyin
+
+/// What to compare, and how the drive is read if it's a CD.
+pub struct RipAsk {
+    pub tracks: Vec<fycore.Track>
+    pub drive: fycore.disc.DriveStyle = fycore.disc.DriveStyle {}
+}
+
+pub struct RipTrack {
+    pub track: fycore.Track
+    pub sums: fycore.rip.Sums
+    /// How many others got the same.
+    pub confirmed: u64 = 0
+    /// What the others got.
+    pub theirs: Vec<u64> = []
+}
+
+pub enum RipFound {
+    Progress { done: u64, name: str }
+    Done { id: fycore.rip.DiscId, offset: i64, tracks: Vec<RipTrack> }
+    /// It can't be compared, and why.
+    Failed { why: str }
+}
+
+pub struct RipPage {
+    /// How many tracks have to be read while it's working, and how many have been.
+    pub total: u64 = 0
+    pub done: u64 = 0
+    pub name: str = ""
+    pub to_do: Option<Vec<fycore.Track>> = .None
+    pub why: str = ""
+    pub id: fycore.rip.DiscId = no_disc()
+    pub offset: i64 = 0
+    pub tracks: Vec<RipTrack> = []
+}
+
+priv fn no_disc() -> fycore.rip.DiscId { fycore.rip.DiscId {} }
+
+/// The tracks of one whole CD in their order, or what's wrong with them.
+pub fn album_to_rip(tracks: Vec<fycore.Track>) -> Result<Vec<fycore.Track>, str> {
+    if tracks.is_empty() || tracks.len() > 99 { return .Err("Select all the tracks of one CD first") }
+    let places: Vec<Option<fycore.Track>> = [.None for _ in tracks]
+    let disc = ""
+    let first = tracks[0].clone()
+    for t in tracks {
+        if fycore.playlist.is_remote(t.path) && !fycore.disc.is_disc(t.path) { return .Err("Tracks from the internet can't be compared") }
+        if (t.sample_rate > 0 && t.sample_rate != 44100) || (t.channels > 0 && t.channels != 2) || fycore.history.is_lossy(t) { return .Err("Only lossless files with a CD's 44100 Hz and 16 bits can be compared") }
+        let own = fycore.text.trimmed(t.disc_number)
+        if disc.is_empty() { disc = own.clone() }
+        if !own.is_empty() && own != disc { return .Err("Select the tracks of just one disc") }
+        if t.album != first.album || t.album_artist() != first.album_artist() { return .Err("Select the tracks of just one album") }
+        if !t.track_total.is_empty() && fycore.leading_number(t.track_total) != tracks.len() { return .Err("All ${t.track_total} tracks of the disc have to be selected") }
+        let n = fycore.leading_number(t.track_number)
+        if n < 1 || n > tracks.len() || !(places[n - 1] is .None) { return .Err("The tracks have to be numbered from 1 to ${tracks.len()}") }
+        places[n - 1] = .Some(t.clone())
+    }
+    let out: Vec<fycore.Track> = []
+    for p in places { if p is .Some(t) { out.push(t.clone()) } }
+    if fycore.disc.is_disc(out[0].path) && out[0].cue_start != 0 { return .Err("CDs with something before the first track can't be compared") }
+    .Ok(out)
+}
+
+/// Compares each of `requests` until that closes. Setting `stop` ends the one that's being done.
+pub fn run_rips(requests: std.sync.Channel<RipAsk>, stop: Atomic<bool>, busy: Atomic<u64>, found: std.sync.Channel<RipFound>) needs { http.Client, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    while (try requests.recv()).ok() is .Some(ask) {
+        // Closing comes before this is set, so that isn't missed.
+        stop.store(false, .Relaxed)
+        if requests.is_closed() { return }
+        let _ = found.send(compare_rip(ask.tracks, ask.drive, stop, busy, found))
+    }
+}
+
+priv fn compare_rip(tracks: Vec<fycore.Track>, drive: fycore.disc.DriveStyle, stop: Atomic<bool>, busy: Atomic<u64>, found: std.sync.Channel<RipFound>) -> RipFound needs { http.Client, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    let sums: Vec<fycore.rip.TrackSum> = []
+    for i in 0..tracks.len() {
+        let t = tracks[i].clone()
+        let _ = found.send(.Progress { done: i, name: t.display_title() })
+        let .Some(r) = move fyaudio.RipReader.open(t.path, fyaudio.Part { drive, ..fyaudio.part_of(t) }) else { return .Failed { why: "${t.display_title()} isn't sound as CDs have it" } }
+        let one = fycore.rip.TrackSum.new(i, tracks.len())
+        while !stop.load(.Relaxed) {
+            let some = r.read()
+            if some.is_empty() { break }
+            for x in some { one.add(x) }
+        }
+        let whole = r.is_whole()
+        r.close()
+        if stop.load(.Relaxed) { return .Failed { why: "Stopped" } }
+        if !whole { return .Failed { why: "${t.display_title()} is damaged" } }
+        sums.push(one)
+    }
+    let frames = [s.frames for s in sums]
+    let id = match fycore.rip.disc_of(frames) {
+        .Ok(id) => id
+        .Err(why) => return .Failed { why: "This can't be compared, since $why" }
+    }
+    let _ = busy.fetch_add(1, .AcqRel)
+    let answer = fyonline.ask_accuraterip(id)
+    let _ = busy.fetch_sub(1, .AcqRel)
+    let data = match answer {
+        .Found { data } => data
+        .Unknown => return .Failed { why: "AccurateRip doesn't have this CD" }
+        .Failed => return .Failed { why: "AccurateRip can't be reached" }
+    }
+    let Some(pressings) = fycore.rip.read_answer(data, id) else { return .Failed { why: "AccurateRip's answer makes no sense" } }
+    let offset = fycore.rip.best_offset(sums, pressings) ?? 0
+    let all = [s.sums for s in sums]
+    // Another pressing of the CD starts somewhere else, so everything counts from there.
+    if offset != 0 {
+        let again = fycore.rip.OffsetSum.new(frames, offset)
+        for i in 0..tracks.len() {
+            let _ = found.send(.Progress { done: tracks.len() + i, name: tracks[i].display_title() })
+            let .Some(r) = move fyaudio.RipReader.open(tracks[i].path, fyaudio.Part { drive, ..fyaudio.part_of(tracks[i]) }) else { return .Failed { why: "${tracks[i].display_title()} can't be read again" } }
+            while !stop.load(.Relaxed) {
+                let some = r.read()
+                if some.is_empty() { break }
+                for x in some { again.add(x) }
+            }
+            r.close()
+            if stop.load(.Relaxed) { return .Failed { why: "Stopped" } }
+        }
+        all = again.sums.clone()
+    }
+    .Done { id, offset, tracks: [RipTrack { track: tracks[i].clone(), sums: all[i], confirmed: all[i].confirmed(pressings, i), theirs: sums_of_others(pressings, i) } for i in 0..tracks.len()] }
+}
+
+/// Takes in what the comparing thread says.
+pub fn Player.ripped(mut p: Player, events: Vec<RipFound>) {
+    for e in events {
+        match e {
+            .Progress { done, name } => {
+                p.check_page.rip.done = done
+                p.check_page.rip.name = name.clone()
+            }
+            .Failed { why } => {
+                p.check_page.rip = RipPage { why: why.clone() }
+                p.check_page.stopping = false
+                p.message = why.clone()
+            }
+            .Done { id, offset, tracks } => {
+                let good: u64 = 0
+                for t in tracks { if t.confirmed > 0 { good += 1 } }
+                p.message = if good == tracks.len() { p.look.say("Others got exactly the same from this CD") } else { p.look.fill("%1 of %2 tracks are the same as others'", ["${good}", "${tracks.len()}"]) }
+                p.check_page.rip = RipPage { id, offset, tracks: tracks.clone() }
+                p.check_page.stopping = false
+            }
+        }
+    }
+}
+
+priv fn sum_text(n: u64) -> str { crc_text(n.to_u32()) }
+
+/// What others got for a track, each once.
+priv fn sums_of_others(pressings: Vec<Vec<fycore.rip.Known>>, at: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for one in pressings { if at < one.len() { if !out.contains(one[at].sum) { out.push(one[at].sum) } } }
+    out
+}
+
+/// Which of a track's sums others have, and which kind that is.
+priv fn matched_sums(t: RipTrack) -> str {
+    let old = t.theirs.contains(t.sums.old)
+    let new = t.theirs.contains(t.sums.new)
+    if old && new && t.sums.old == t.sums.new { return "${sum_text(t.sums.old)} (AR v1/v2)" }
+    let out: Vec<str> = []
+    if old { out.push("${sum_text(t.sums.old)} (AR v1)") }
+    if new && t.sums.old != t.sums.new { out.push("${sum_text(t.sums.new)} (AR v2)") }
+    std.text.join(out, ", ")
+}
+
+/// The report, written as the C++ version does it.
+priv fn rip_report(r: RipPage, when: str) -> str {
+    let lines: Vec<str> = ["fooyin AccurateRip verification log", "Generated: $when", ""]
+    let first = r.tracks[0].track.clone()
+    let artist = if first.album_artist().is_empty() { first.artist() } else { first.album_artist() }
+    let about = [x.clone() for x in [artist, first.album.clone()] if !x.is_empty()]
+    if !about.is_empty() { lines.push(std.text.join(about, " / ")) }
+    lines.push("AccurateRip disc ID: ${r.id.name()}")
+    lines.push("Tracks: ${r.tracks.len()}")
+    lines.push("")
+    let good: u64 = 0
+    for i in 0..r.tracks.len() {
+        let t = r.tracks[i].clone()
+        lines.push("Track ${if t.track.track_number.is_empty() { "${i + 1}" } else { t.track.track_number.clone() }}")
+        lines.push("     Filename: ${fycore.archive.readable(t.track.path)}")
+        lines.push("     Status: ${if t.confirmed > 0 { "Accurately ripped" } else { "No match" }}")
+        lines.push("     AR v1 CRC: ${sum_text(t.sums.old)}")
+        lines.push("     AR v2 CRC: ${sum_text(t.sums.new)}")
+        if t.confirmed > 0 {
+            good += 1
+            lines.push("     Confidence: ${t.confirmed}")
+            lines.push("     Pressing offset: ${if r.offset > 0 { "+" } else { "" }}${r.offset} samples")
+            if !t.theirs.is_empty() { lines.push("     Matched database CRC: ${matched_sums(t)}") }
+        } else if !t.theirs.is_empty() { lines.push("     Database CRCs: ${std.text.join([sum_text(n) for n in t.theirs], ", ")}") }
+        lines.push("")
+    }
+    lines.push("Summary")
+    lines.push("     Accurately ripped: $good")
+    lines.push("     No match: ${r.tracks.len() - good}")
+    // One that's damaged or isn't sound as CDs have it stops all of it here.
+    lines.push("     Incomplete: 0")
+    lines.push("     Unsupported: 0")
+    lines.push("")
+    std.text.join(lines, "\n")
+}
+
+/// What came of it, above the results of checking files.
+priv fn draw_rip(p: Player, mut v: ui.View<Msg>, room: f32) {
+    let r = p.check_page.rip.clone()
+    let t = p.look.colours.clone()
+    let muted = v.style(ui.Style { color: .Some(t.muted), clip_children: true })
+    let plain = v.style(ui.Style { color: .Some(t.text), clip_children: true })
+    let bad = v.style(ui.Style { color: .Some(t.accent), clip_children: true })
+    if r.total > 0 {
+        v.row("rip-progress", ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+            v.text_box("text", if p.check_page.stopping { p.look.say("Stopping…") } else { "${if r.done >= r.total { p.look.say("Going through it again for another pressing") } else { p.look.fill("Track %1 of %2", ["${r.done + 1}", "${r.total}"]) }}   ${p.time_told("rip", share_of(r.done, r.total))}   ${r.name}" }, .Fixed { pt: room - 80.0 }, .Fixed { pt: 20.0 }, plain)
+            v.space()
+            button(mut v, p.look, "rip-stop", p.look.say("Stop"), ui.kit.ButtonStyle { size: .Sm }, .Check(.Stop))
+        }
+        return
+    }
+    if !r.why.is_empty() { v.text_box("rip-why", r.why, .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted) }
+    if r.tracks.is_empty() { return }
+    v.text_box("rip-about", p.look.fill("Compared with AccurateRip%1", ["${if r.offset != 0 { p.look.fill(", with a pressing that starts %1%2 samples away", ["${if r.offset > 0 { "+" } else { "" }}", "${r.offset}"]) } else { "" }}"]), .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted)
+    for i in 0..r.tracks.len() {
+        let one = r.tracks[i].clone()
+        v.row("ripped-$i", ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 22.0 }, gap: 10.0, align: .Center }) { mut v =>
+            v.text_box("name", one.track.display_title(), .Fixed { pt: room * 0.4 }, .Fixed { pt: 18.0 }, plain)
+            v.text_box("state", if one.confirmed == 1 { p.look.say("1 other got the same") } else if one.confirmed > 0 { p.look.fill("%1 others got the same", ["${one.confirmed}"]) } else { p.look.say("Nobody got the same") }, .Fixed { pt: 200.0 }, .Fixed { pt: 18.0 }, if one.confirmed > 0 { muted } else { bad })
+            v.text_box("sums", "${sum_text(one.sums.old)}  ${sum_text(one.sums.new)}", .Fixed { pt: room * 0.6 - 220.0 }, .Fixed { pt: 18.0 }, muted)
+        }
+    }
+}

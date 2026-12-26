@@ -1,0 +1,153 @@
+/// Icons for what music is played with, drawn as shapes in the colours of the theme.
+namespace fooyin
+
+@derive(Copy, Eq)
+pub enum Icon { Previous, Play, Pause, Stop, Next, Repeat, Shuffle }
+
+/// What's on those buttons.
+pub const FACES: [str; 3] = ["Icons", "Words", "Both"]
+
+pub fn Icon.name(i: Icon) -> str { match i { .Previous => "media-skip-backward", .Play => "media-playback-start", .Pause => "media-playback-pause", .Stop => "media-playback-stop", .Next => "media-skip-forward", .Repeat => "media-playlist-repeat", .Shuffle => "media-playlist-shuffle" } }
+
+/// How large the buttons are that have only an icon.
+pub const TOOL_WIDTH: f32 = 32.5
+pub const ORDER_WIDTH: f32 = 28.0
+pub const TOOL_HEIGHT: f32 = 27.0
+
+priv const ICON: f32 = 14.0
+
+priv fn spot(x: f32, y: f32) -> ui.canvas.Pt { ui.canvas.Pt.new(x * ICON, y * ICON) }
+
+priv fn block(mut c: ui.canvas.Ctx, x: f32, y: f32, w: f32, h: f32, ink: ui.Color) {
+    c.tri_solid(spot(x, y), spot(x + w, y), spot(x, y + h), ink, 0)
+    c.tri_solid(spot(x + w, y), spot(x + w, y + h), spot(x, y + h), ink, 0)
+}
+
+priv fn arrow(mut c: ui.canvas.Ctx, x: f32, y: f32, to: f32, size: f32, ink: ui.Color) { c.tri_solid(spot(x, y - size), spot(x, y + size), spot(to, y), ink, 0) }
+
+priv fn paint_icon(mut c: ui.canvas.Ctx, icon: Icon, ink: ui.Color) {
+    let line = ui.canvas.StrokeStyle { width: 1.6, ink }
+    match icon {
+        .Play => arrow(mut c, 0.15, 0.5, 0.95, 0.45, ink)
+        .Pause => {
+            block(mut c, 0.14, 0.08, 0.26, 0.84, ink)
+            block(mut c, 0.6, 0.08, 0.26, 0.84, ink)
+        }
+        .Stop => block(mut c, 0.12, 0.12, 0.76, 0.76, ink)
+        .Next => {
+            arrow(mut c, 0.05, 0.5, 0.75, 0.42, ink)
+            block(mut c, 0.76, 0.08, 0.16, 0.84, ink)
+        }
+        .Previous => {
+            arrow(mut c, 0.95, 0.5, 0.25, 0.42, ink)
+            block(mut c, 0.08, 0.08, 0.16, 0.84, ink)
+        }
+        .Repeat => {
+            c.line(spot(0.08, 0.5), spot(0.08, 0.26), line)
+            c.line(spot(0.03, 0.26), spot(0.72, 0.26), line)
+            arrow(mut c, 0.68, 0.26, 1.0, 0.2, ink)
+            c.line(spot(0.92, 0.5), spot(0.92, 0.74), line)
+            c.line(spot(0.97, 0.74), spot(0.28, 0.74), line)
+            arrow(mut c, 0.32, 0.74, 0.0, 0.2, ink)
+        }
+        .Shuffle => {
+            c.line(spot(0.0, 0.26), spot(0.22, 0.26), line)
+            c.line(spot(0.2, 0.26), spot(0.56, 0.74), line)
+            c.line(spot(0.54, 0.74), spot(0.74, 0.74), line)
+            arrow(mut c, 0.7, 0.74, 1.0, 0.2, ink)
+            c.line(spot(0.0, 0.74), spot(0.22, 0.74), line)
+            c.line(spot(0.2, 0.74), spot(0.56, 0.26), line)
+            c.line(spot(0.54, 0.26), spot(0.74, 0.26), line)
+            arrow(mut c, 0.7, 0.26, 1.0, 0.2, ink)
+        }
+    }
+}
+
+/// One of those buttons. `label` is all that it does, and `brief` what still has to be there next to an icon. Whoever can't
+/// see it hears the label either way.
+priv fn face_button(p: Player, mut v: ui.View<Msg>, key: str, icon: Icon, label: str, brief: str, each: f32, spec: ui.kit.ButtonStyle, move msg: Msg) {
+    if p.wanted_look.face == 0 {
+        tool(p, mut v, key, icon.name(), label, each, TOOL_HEIGHT, spec.disabled, move msg)
+        return
+    }
+    if p.wanted_look.face == 1 {
+        button(mut v, p.look, key, label, spec, move msg)
+        return
+    }
+    let t = p.look.colours
+    let main = spec.kind is .Primary
+    let ink = if main { p.look.on_accent } else { t.text }
+    let shown = if p.wanted_look.face == 2 { label.clone() } else { brief.clone() }
+    let m = spec.size.metrics()
+    let font = ui.Font.aligned(m.font_pt, ui.FACE_MEDIUM, .Left)
+    let side: f32 = 8.0
+    let wide = side * 2.0 + ICON + if shown.is_empty() { 0.0 } else { 6.0 + std.f32.ceil(v.measure_text(shown, font)) + 1.0 }
+    let around = v.style(ui.Style { bg: .Some(if main { t.accent } else { t.surface }), border_w: if main { 0.0 } else { 1.0 }, border: .Some(if main { ui.Color.clear() } else { t.subtle.with_alpha(0.35) }), radius: spec.radius })
+    let words = v.style(ui.Style { font, color: .Some(ink) })
+    let id = v.scope_id().child(key).child("press")
+    let press = v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), hover_bg: .Some(ink.with_alpha(0.09)), pressed_bg: .Some(ink.with_alpha(0.18)), radius: spec.radius, pad: ui.Insets.zero(), focus_for: id })
+    v.stack(key, ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: m.h }, style: around }) { mut v =>
+        v.row("face", ui.Box { w: .Fill, h: .Fill, gap: 6.0, align: .Center, style: v.style(ui.Style { pad: ui.Insets.xy(side, 0.0) }) }) { mut v =>
+            v.canvas_static("icon", ui.Size { w: ICON, h: ICON }) { mut c => paint_icon(mut c, icon, ink) }
+            if !shown.is_empty() { v.text("words", shown, words) }
+        }
+        v.button_box("press", label, .Fill, .Fill, press, move msg)
+    }
+}
+
+/// Previous, play or pause, stop and next.
+pub fn draw_playing_buttons(p: Player, mut v: ui.View<Msg>, wide: f32) {
+    let count: f32 = 0.0
+    for key in ["ShowStop", "ShowPrevious", "ShowPause", "ShowPlay", "ShowPlayPause", "ShowNext", "ShowRandomTrack"] { if p.flag("PlayerControls/$key") { count += 1.0 } }
+    // They share the room there is, if that's wanted.
+    let each = if wide > 0.0 && p.num("Interface/ToolButtonStyle") & 2 != 0 { std.num.max(wide / std.num.max(count, 1.0), 20.0) } else { TOOL_WIDTH }
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let plays = p.state == fyaudio.PLAYING
+    let main = ui.kit.ButtonStyle { kind: .Primary, size: .Sm }
+    if p.options.changed.is_empty() && p.free.layout is .None {
+        draw_usual_buttons(p, mut v)
+        return
+    }
+    if p.flag("PlayerControls/ShowStop") { face_button(p, mut v, "stop", .Stop, p.look.say("Stop"), "", each, small, .Stop) }
+    if p.flag("PlayerControls/ShowPrevious") { face_button(p, mut v, "previous", .Previous, p.look.say("Previous"), "", each, small, .Previous) }
+    if p.flag("PlayerControls/ShowPause") { face_button(p, mut v, "pause", .Pause, p.look.say("Pause"), "", each, ui.kit.ButtonStyle { size: .Sm, disabled: !plays }, .TogglePlay) }
+    if p.flag("PlayerControls/ShowPlay") { face_button(p, mut v, "only-play", .Play, p.look.say("Play"), "", each, ui.kit.ButtonStyle { size: .Sm, disabled: plays }, .TogglePlay) }
+    if p.flag("PlayerControls/ShowPlayPause") { face_button(p, mut v, "play", if plays { .Pause } else { .Play }, if plays { p.look.say("Pause") } else { p.look.say("Play") }, "", each, main, .TogglePlay) }
+    if p.flag("PlayerControls/ShowNext") { face_button(p, mut v, "next", .Next, p.look.say("Next"), "", each, small, .Next) }
+    if p.flag("PlayerControls/ShowRandomTrack") { tool(p, mut v, "any", "media-playlist-random-play", p.look.say("Random Track"), each, TOOL_HEIGHT, false, if message_of("any-track") is .Some(m) { m.clone() } else { .Next }) }
+}
+
+priv fn draw_usual_buttons(p: Player, mut v: ui.View<Msg>) {
+    let each = TOOL_WIDTH
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let plays = p.state == fyaudio.PLAYING
+    face_button(p, mut v, "previous", .Previous, p.look.say("Previous"), "", each, small, .Previous)
+    face_button(p, mut v, "play", if plays { .Pause } else { .Play }, if plays { p.look.say("Pause") } else { p.look.say("Play") }, "", each, ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .TogglePlay)
+    face_button(p, mut v, "stop", .Stop, p.look.say("Stop"), "", each, small, .Stop)
+    face_button(p, mut v, "next", .Next, p.look.say("Next"), "", each, small, .Next)
+}
+
+/// How it goes on after a track. With icons, those say how unless it's off.
+pub fn draw_order_buttons(p: Player, mut v: ui.View<Msg>, wide: f32) {
+    let each = if wide > 0.0 && p.num("Interface/ToolButtonStyle") & 2 != 0 { std.num.max(wide / 2.0, 20.0) } else { ORDER_WIDTH }
+    let repeat = p.look.say(repeat_name(p.mode))
+    let shuffle = p.look.say(shuffle_name(p.mode))
+    let repeats = repeat_name(p.mode) != "off"
+    let shuffles = shuffle_name(p.mode) != "off"
+    let icons = p.wanted_look.face == 1
+    if p.wanted_look.face == 0 {
+        // On ones are in the accent colour, as the C++ version's.
+        for one in [("repeat", if p.mode.repeat_track { "media-playlist-repeat-song" } else { "media-playlist-repeat" }, p.look.fill("Repeat: %1", [repeat.clone()]), repeats), ("shuffle", "media-playlist-shuffle", p.look.fill("Shuffle: %1", [shuffle.clone()]), shuffles)] {
+            let style = v.style(ui.Style { bg: .Some(if one.3 { p.look.colours.accent.with_alpha(0.3) } else { ui.Color.clear() }), radius: 5.0 })
+            v.row("${one.0}-around", ui.Box { w: .Fixed { pt: each }, h: .Fixed { pt: TOOL_HEIGHT }, style }) { mut v =>
+                tool(p, mut v, one.0, one.1, one.2, each, TOOL_HEIGHT, false, if one.0 == "repeat" { .CycleRepeat } else { .CycleShuffle })
+            }
+            opens_menu(mut v, if one.0 == "repeat" { .Repeats } else { .Shuffles })
+        }
+        return
+    }
+    face_button(p, mut v, "repeat", .Repeat, p.look.fill("Repeat: %1", [repeat.clone()]), if repeats { repeat } else { "" }, each, ui.kit.ButtonStyle { kind: if icons && repeats { .Primary } else { .Secondary }, size: .Sm }, .CycleRepeat)
+    opens_menu(mut v, .Repeats)
+    face_button(p, mut v, "shuffle", .Shuffle, p.look.fill("Shuffle: %1", [shuffle.clone()]), if shuffles { shuffle } else { "" }, each, ui.kit.ButtonStyle { kind: if icons && shuffles { .Primary } else { .Secondary }, size: .Sm }, .CycleShuffle)
+    opens_menu(mut v, .Shuffles)
+}

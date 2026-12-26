@@ -1,0 +1,473 @@
+/// Presets for how lists of tracks look: their headers, smaller headers, tracks, and columns if those belong to it.
+namespace fooyin
+
+@derive(Eq, std.Json)
+pub struct ViewPreset {
+    pub name: str
+    pub style: ListStyle = ListStyle {}
+    /// Whether using it changes the columns too, and to which. With one column, it's the track's script that's shown.
+    pub has_columns: bool = false
+    pub single: bool = false
+    pub columns: str = ""
+}
+
+priv const TRACK_LIST: str = "Track list"
+/// This player's own headers, with a cover beside them.
+priv const COMPACT_COVERS: str = "Compact headers with artwork"
+priv const VIEWS: str = "PlaylistWidget/Presets"
+priv const VIEW_NOW: str = "PlaylistWidget/CurrentPreset"
+/// What's between the parts of how a playlist looks, before its columns.
+priv const LOOK_MARK: str = "\u{1}"
+
+/// What a track says in a single column, as in the C++ version.
+priv const TRACK_TEXT: str = "$$padright(,$$mul($$sub(%depth%,1),5))[%playingicon%  ][\\[%queueindexes%\\]  ][$$num(%track%,2).  ]%title%[<alpha=180>  ▪  %trackartist%</alpha>]<right>$$ifgreater(%playcount%,0,%playcount% |)      %duration%"
+
+fn view_options() -> Vec<(str, str, str, str, str, str)> { [(VIEWS, "", "text", "", "Presets", ""), (VIEW_NOW, "", "text", "", "Presets", "")] }
+
+/// The presets there always are.
+priv fn usual_views() -> Vec<ViewPreset> {
+    let out: Vec<ViewPreset> = [ViewPreset { name: TRACK_LIST, style: ListStyle { track: TRACK_TEXT } }]
+    for s in list_styles() { out.push(ViewPreset { name: s.0.clone(), style: ListStyle { track: TRACK_TEXT, ..s.1.clone() } }) }
+    out.push(ViewPreset { name: COMPACT_COVERS, style: ListStyle { track: TRACK_TEXT } })
+    out
+}
+priv fn is_usual_view(name: str) -> bool { for v in usual_views() { if v.name == name { return true } }; false }
+
+/// Whether a playlist has a look of its own is in what's kept of its columns: the preset, whether there's a single column, and the columns.
+fn own_look(kept: str) -> (str, bool, str) {
+    if !kept.starts_with(LOOK_MARK) { return ("", false, kept.clone()) }
+    let parts = kept.split(LOOK_MARK)
+    if parts.len() < 4 { ("", false, "") } else { (parts[1].clone(), parts[2] == "1", parts[3].clone()) }
+}
+fn look_line(name: str, single: bool, columns: str) -> str { "$LOOK_MARK$name$LOOK_MARK${if single { "1" } else { "0" }}$LOOK_MARK$columns" }
+
+/// Every preset, those that are always there first. The user's changes to those come instead of them.
+pub fn Player.all_views(p: Player) -> Vec<ViewPreset> {
+    let out: Vec<ViewPreset> = []
+    for v in usual_views() { out.push(p.own_view(v.name) ?? v.clone()) }
+    for v in p.views { if !is_usual_view(v.name) { out.push(v.clone()) } }
+    out
+}
+fn Player.own_view(p: Player, name: str) -> Option<ViewPreset> { for v in p.views { if v.name == name { return .Some(v.clone()) } }; .None }
+fn Player.view_named(p: Player, name: str) -> Option<ViewPreset> { for v in p.all_views() { if v.name == name { return .Some(v.clone()) } }; .None }
+
+/// Whether the playlist that's shown has a look of its own.
+fn Player.has_own_look(p: Player) -> bool { if tab_list(p) is .Some(at) { !p.lists[at].columns.is_empty() } else { false } }
+
+/// The preset of what's shown and whether there's a single column.
+fn Player.view_now(p: Player) -> (str, bool) {
+    if tab_list(p) is .Some(at) { if !p.lists[at].columns.is_empty() {
+        let own = own_look(p.lists[at].columns)
+        if !own.0.is_empty() { return (own.0, own.1) }
+    } }
+    let kept = p.opt(VIEW_NOW).split("\t")
+    if kept[0].is_empty() { return (TRACK_LIST.clone(), false) }
+    (kept[0].clone(), kept.len() > 1 && kept[1] == "1")
+}
+
+/// Has the look from last time, which is only that of a preset since there have been any.
+fn Player.start_view(mut p: Player) {
+    if p.opt(VIEW_NOW).is_empty() && p.show_albums {
+        let name = p.view_seen_as()
+        if name.is_empty() {
+            name = p.look.say("My headers")
+            p.put_view(ViewPreset { name: name.clone(), style: ListStyle { track: TRACK_TEXT, ..(if p.list_style is .Some(s) { s.clone() } else { ListStyle {} }) } })
+        }
+        p.set_view(name, false)
+    }
+    p.view_seen = ""
+    provide { std.sys.Clock.Fixed } { let _ = p.settle_view() }
+}
+
+/// What a look from before there were presets is.
+fn Player.view_seen_as(p: Player) -> str {
+    if !p.show_albums { return TRACK_LIST.clone() }
+    let s = p.list_style ?? return COMPACT_COVERS.clone()
+    for v in p.all_views() { if v.name != COMPACT_COVERS && v.style.head == s.head && v.style.subs == s.subs && v.style.cover == s.cover { return v.name.clone() } }
+    ""
+}
+
+/// Has the list look as its preset says. Gives whether that's another way than before.
+fn Player.settle_view(mut p: Player) -> bool needs { std.sys.Clock } {
+    let (name, single) = p.view_now()
+    let key = "$name\t$single\t${p.options.turn}"
+    if name.is_empty() || p.view_seen == key { return false }
+    p.view_seen = key
+    let v = p.view_named(name) ?? return false
+    let style: Option<ListStyle> = if name == COMPACT_COVERS && v.style.head.text.is_empty() { .None } else { .Some(v.style.clone()) }
+    let headed = style is .None || !v.style.head.text.is_empty() || !v.style.subs.is_empty()
+    if !headed { style = .None }
+    p.track_high = v.style.track_high
+    let column: Vec<Column> = if single { [Column { name: "", width: 1.0, script: fycore.script.parse(if v.style.track.is_empty() { TRACK_TEXT } else { v.style.track }, .IgnoreLayout), side: .Left }] } else { [] }
+    let same = p.list_style == style && p.show_albums == headed && p.single_column.len() == column.len() && (column.is_empty() || p.single_column[0].script.input == column[0].script.input)
+    p.single_column = column
+    if same { return false }
+    p.list_style = style
+    p.show_albums = headed
+    p.prepare_style()
+    true
+}
+
+fn Player.look_again(mut p: Player) needs { std.sys.Clock } {
+    let _ = p.settle_view()
+    refresh(mut p)
+}
+
+fn Player.keep_views(mut p: Player) {
+    p.set_option(VIEWS, if p.views.is_empty() { "" } else { std.json.encode(p.views) })
+    p.settle_options()
+}
+
+/// Reads the user's presets, if they aren't those that are known.
+fn Player.read_views(mut p: Player) {
+    let text = p.opt(VIEWS)
+    if text == p.views_text { return }
+    p.views_text = text.clone()
+    p.views = if text.is_empty() { [] } else { (try std.json.decode<Vec<ViewPreset>>(text)).ok() ?? [] }
+}
+
+/// Adds a preset, or changes the one of that name.
+fn Player.put_view(mut p: Player, v: ViewPreset) {
+    let known = false
+    for x in mut p.views { if x.name == v.name { x = v.clone(); known = true } }
+    if !known { p.views.push(v.clone()) }
+    p.keep_views()
+}
+
+/// Uses a preset for the playlist that's shown if it has a look of its own, or else for all others.
+fn Player.use_view(mut p: Player, name: str, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let v = p.view_named(name) ?? return
+    if p.has_own_look() {
+        let at = tab_list(p) ?? return
+        let old = own_look(p.lists[at].columns)
+        p.lists[at].columns = look_line(name, if v.has_columns { v.single } else { old.1 }, if v.has_columns && !v.columns.is_empty() { v.columns } else { old.2 })
+        p.unsaved = true
+        p.column_sets = Map.new()
+    } else {
+        p.set_view(name, if v.has_columns { v.single } else { p.view_now().1 })
+        if v.has_columns && !v.columns.is_empty() && use_columns(mut p, v.columns) { jobs.push(.Set { name: "Columns", value: v.columns.clone() }) }
+    }
+    p.view_seen = ""
+    read_own_columns(mut p)
+    p.look_again()
+}
+fn Player.set_view(mut p: Player, name: str, single: bool) {
+    p.set_option(VIEW_NOW, "$name\t${if single { "1" } else { "0" }}")
+    p.settle_options()
+}
+
+/// The columns as they are now, the way a preset keeps them.
+fn Player.columns_now(p: Player) -> str { let own = p.own_columns(); if own.is_empty() { p.columns_text.clone() } else { own } }
+
+/// Whether the columns are others than those of the preset that's used.
+fn Player.view_changed(p: Player) -> bool {
+    let (name, single) = p.view_now()
+    let v = p.view_named(name) ?? return false
+    v.has_columns && (v.single != single || v.columns != p.columns_now())
+}
+
+/// How many playlists use a preset.
+fn Player.uses_of(p: Player, name: str) -> u64 {
+    let n: u64 = 0
+    let usual = p.opt(VIEW_NOW).split("\t")[0].clone()
+    for l in p.lists { if l.id != LIBRARY {
+        let own = if l.columns.is_empty() { "" } else { own_look(l.columns).0 }
+        if (if own.is_empty() { usual } else { own }) == name { n += 1 }
+    } }
+    n
+}
+
+pub enum PresetViewMsg {
+    Use(str)
+    /// Another one on the page, and which of its tabs is open.
+    Show(str)
+    Tab(u64)
+    /// Asks for a name: for a new one, for how it is now, for this one, or for a copy.
+    New
+    SaveAs
+    Rename
+    Clone
+    Delete
+    /// Keeps the columns that are there now in the preset that's used, or goes back to those it has.
+    Update
+    Revert
+    Single
+    /// Has every playlist without a look of its own look like this one, or takes this one's away.
+    ForAll
+    Forget
+    /// Whether the one on the page has columns, a single one, and which.
+    HasColumns
+    HasSingle
+    Capture
+    Column(u64)
+}
+
+pub fn Player.view_page_name(p: Player) -> str { if p.view_named(p.view_at) is .None { let now = p.view_now().0; if now.is_empty() { TRACK_LIST.clone() } else { now } } else { p.view_at.clone() } }
+
+fn Player.edit_view(mut p: Player, mut v: ViewPreset) needs { std.sys.Clock } {
+    p.put_view(v)
+    p.view_seen = ""
+    p.look_again()
+}
+
+pub fn Player.update_views(mut p: Player, msg: PresetViewMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let shown = p.view_page_name()
+    match msg {
+        .Use(name) => p.use_view(name, mut jobs)
+        .Show(name) => { p.view_at = name.clone() }
+        .Tab(n) => { p.view_tab = n }
+        .New | .SaveAs | .Rename | .Clone => {
+            if (msg is .Rename) && is_usual_view(shown) {
+                p.message = p.look.say("The presets that are always there keep their names")
+                return
+            }
+            p.ask = .Some(Ask { what: match msg { .New => .ViewNew, .Rename => .ViewRename, .Clone => .ViewClone, _ => .ViewSave }, text: match msg { .New => p.look.say("New preset"), .Rename => shown, .Clone => p.look.fill("Copy of %1", [p.look.say(shown)]), _ => "" } })
+            p.focus_ask = true
+        }
+        .Delete => {
+            p.views.retain({ v => v.name != shown })
+            p.keep_views()
+            // Without the user's changes, those that are always there are as they were.
+            if !is_usual_view(shown) {
+                if p.opt(VIEW_NOW).split("\t")[0] == shown { p.set_view(TRACK_LIST, false) }
+                for l in mut p.lists { let own = own_look(l.columns); if own.0 == shown { l.columns = look_line(TRACK_LIST, own.1, own.2) } }
+                p.view_at = ""
+            }
+            p.view_seen = ""
+            p.look_again()
+        }
+        .Update => {
+            let (name, single) = p.view_now()
+            let v = p.view_named(name) ?? return
+            let old = v.columns.clone()
+            v.columns = p.columns_now()
+            v.single = single
+            v.has_columns = true
+            for l in mut p.lists { let own = own_look(l.columns); if own.0 == name && own.2 == old { l.columns = look_line(name, single, v.columns); p.unsaved = true } }
+            p.edit_view(mut v)
+        }
+        .Revert => p.use_view(p.view_now().0, mut jobs)
+        .Single => {
+            let (name, single) = p.view_now()
+            let name = if name.is_empty() { TRACK_LIST.clone() } else { name }
+            if p.has_own_look() {
+                let at = tab_list(p) ?? return
+                p.lists[at].columns = look_line(name, !single, own_look(p.lists[at].columns).2)
+                p.unsaved = true
+            } else { p.set_view(name, !single) }
+            p.view_seen = ""
+            p.look_again()
+        }
+        .ForAll => {
+            let (name, single) = p.view_now()
+            let columns = p.columns_now()
+            p.set_view(name, single)
+            if use_columns(mut p, columns) { jobs.push(.Set { name: "Columns", value: columns }) }
+            p.message = p.look.say("Playlists without their own layout look like this now")
+        }
+        .Forget => {
+            let at = tab_list(p) ?? return
+            p.lists[at].columns = ""
+            p.sorted_by = .None
+            p.unsaved = true
+            p.view_seen = ""
+            p.look_again()
+        }
+        .HasColumns | .HasSingle | .Capture | .Column(_) => {
+            let v = p.view_named(shown) ?? return
+            match msg {
+                .HasColumns => {
+                    v.has_columns = !v.has_columns
+                    if v.has_columns && v.columns.is_empty() { v.columns = p.columns_now() }
+                }
+                .HasSingle => { v.single = !v.single }
+                .Capture => { v.columns = p.columns_now(); v.single = p.view_now().1; v.has_columns = true }
+                .Column(n) => { v.columns = toggled_column(v.columns, n) }
+                _ => {}
+            }
+            p.edit_view(mut v)
+        }
+    }
+    let _ = out
+}
+
+/// Columns with one of the ready ones put in or taken out. The last one stays.
+priv fn toggled_column(text: str, n: u64) -> str {
+    let drafts = column_drafts(text)
+    if n >= READY_COLUMNS.len() { return text.clone() }
+    let c = READY_COLUMNS[n]
+    let rest = [d.clone() for d in drafts if d.script != c.1]
+    if rest.len() == drafts.len() { drafts.push(ColumnDraft { name: c.0.clone(), script: c.1.clone(), width: c.2 }) } else if !rest.is_empty() { drafts = rest }
+    columns_text(drafts)
+}
+
+/// Gives a name that was asked for.
+fn Player.name_view(mut p: Player, what: AskFor, text: str, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let name = fycore.text.trimmed(text.replace("\t", " ").replace(LOOK_MARK, ""))
+    if name.is_empty() { return }
+    let shown = p.view_page_name()
+    if !(p.view_named(name) is .None) && !(what == .ViewRename && name == shown) {
+        p.message = p.look.say("There's a preset with that name already")
+        return
+    }
+    match what {
+        .ViewNew => p.put_view(ViewPreset { name: name.clone() })
+        .ViewClone => p.put_view(ViewPreset { name: name.clone(), ..(p.view_named(shown) ?? return) })
+        .ViewSave => {
+            let (now, single) = p.view_now()
+            let base = p.view_named(now) ?? ViewPreset { name: "", style: if p.list_style is .Some(x) { x.clone() } else { ListStyle {} } }
+            p.put_view(ViewPreset { name: name.clone(), style: base.style.clone(), has_columns: true, single, columns: p.columns_now() })
+            p.use_view(name, mut jobs)
+        }
+        _ => {
+            let v = p.own_view(shown) ?? return
+            p.views.retain({ x => x.name != shown })
+            p.put_view(ViewPreset { name: name.clone(), ..v })
+            let now = p.opt(VIEW_NOW).split("\t")
+            if now[0] == shown { p.set_view(name, now.len() > 1 && now[1] == "1") }
+            for l in mut p.lists { let own = own_look(l.columns); if own.0 == shown { l.columns = look_line(name, own.1, own.2); p.unsaved = true } }
+        }
+    }
+    p.view_at = name
+}
+
+/// The menu with the presets.
+fn preset_items(p: Player) -> Vec<MenuItem> {
+    let (now, _) = p.view_now()
+    let changed = p.view_changed()
+    let out: Vec<MenuItem> = []
+    for v in p.all_views() {
+        let said = p.look.say(v.name)
+        out.push(entry(if v.name == now && changed { p.look.fill("%1 (modified)", [said]) } else { said }, .Views(.Use(v.name.clone()))).rounded(v.name == now))
+    }
+    for m in [
+        line(), worded(p, "Save as new preset…", .Views(.SaveAs))
+        entry(p.look.counted("Update ‘%1’ (%Ln playlist(s))", p.uses_of(now), [p.look.say(now)]), .Views(.Update)).off_if(!changed)
+        worded(p, "Revert to saved preset", .Views(.Revert)).off_if(!changed), worded(p, "Use current layout as default", .Views(.ForAll))
+    ] { out.push(m.clone()) }
+    if p.has_own_look() { out.push(worded(p, "Use default playlist layout", .Views(.Forget))) }
+    out.push(line())
+    out.push(worded(p, "Manage presets…", .Prefs(.Go("Playlist/Presets"))))
+    out
+}
+
+/// What the box with the presets on the page offers.
+fn view_choices(p: Player) -> Vec<MenuItem> {
+    let now = p.view_page_name()
+    [entry(p.look.say(v.name), .Views(.Show(v.name.clone()))).rounded(v.name == now) for v in p.all_views()]
+}
+fn view_column_items(p: Player) -> Vec<MenuItem> {
+    let v = p.view_named(p.view_page_name()) ?? return []
+    let has = [d.script.clone() for d in column_drafts(v.columns)]
+    [entry(p.look.say(READY_COLUMNS[i].0), .Views(.Column(i))).boxed(has.contains(READY_COLUMNS[i].1)) for i in 0..READY_COLUMNS.len()]
+}
+
+/// The page with the presets, as the C++ version has it.
+fn draw_views_page(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, field: ui.FieldSpec) {
+    let l = p.look
+    let name = p.view_page_name()
+    let one = p.view_named(name) ?? return
+    let s = one.style
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let plain = v.style(ui.Style { color: .Some(l.colours.text), clip_children: true })
+    let muted = v.style(ui.Style { color: .Some(l.colours.muted) })
+    let line = ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 6.0, align: .Center }
+    let each = (width - 24.0) / 5.0
+    v.col("views", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, gap: 6.0 }) { mut v =>
+        choice_button(p, mut v, "preset", l.say(name), .Views, width, BUTTON_HEIGHT)
+        v.row("buttons", line) { mut v =>
+            let own = !is_usual_view(name)
+            wide_button(mut v, l, "new", l.say("New"), each, BUTTON_HEIGHT, small, .Views(.New))
+            wide_button(mut v, l, "rename", l.say("Rename"), each, BUTTON_HEIGHT, ui.kit.ButtonStyle { size: .Sm, disabled: !own }, .Views(.Rename))
+            wide_button(mut v, l, "clone", l.say("Clone"), each, BUTTON_HEIGHT, small, .Views(.Clone))
+            wide_button(mut v, l, "update", l.say("Use"), each, BUTTON_HEIGHT, ui.kit.ButtonStyle { size: .Sm, disabled: name == p.view_now().0 }, .Views(.Use(name.clone())))
+            wide_button(mut v, l, "delete", l.say(if own { "Delete" } else { "Reset" }), each, BUTTON_HEIGHT, ui.kit.ButtonStyle { size: .Sm, disabled: !own && p.own_view(name) is .None }, .Views(.Delete))
+        }
+        v.row("tabs", ui.Box { w: .Fill, h: .Fixed { pt: TAB_HEIGHT }, align: .End }) { mut v =>
+            let tabs = ["Header", "Subheaders", "Tracks", "Columns"]
+            for i in 0..tabs.len() { tab_button(mut v, l, "tab-$i", l.say(tabs[i]), i == p.view_tab, .Ghost, .Views(.Tab(i))) }
+        }
+        v.scroll("tab", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("body", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Hug, gap: 8.0 }) { mut v => match p.view_tab {
+            0 => {
+                v.col("art", group_frame(p, mut v, width - 14.0, 134.0)) { mut v =>
+                    group_title(p, mut v, "Artwork")
+                    tick_box(p, mut v, "cover", l.say("Show cover"), s.cover, .Heads(.Cover))
+                    v.row("across", line) { mut v =>
+                        v.text_box("label", "${l.say("Left/Right")}:", .Fixed { pt: 90.0 }, .Hug, plain)
+                        step_box(p, mut v, "number", "${s.pad_x} px", .Heads(.Pad { x: s.pad_x - std.num.min(s.pad_x, 1), y: s.pad_y }), .Heads(.Pad { x: s.pad_x + 1, y: s.pad_y }), 150.0)
+                    }
+                    v.row("down", line) { mut v =>
+                        v.text_box("label", "${l.say("Top/Bottom")}:", .Fixed { pt: 90.0 }, .Hug, plain)
+                        step_box(p, mut v, "number", "${s.pad_y} px", .Heads(.Pad { x: s.pad_x, y: s.pad_y - std.num.min(s.pad_y, 1) }), .Heads(.Pad { x: s.pad_x, y: s.pad_y + 1 }), 150.0)
+                    }
+                }
+                height_line(p, mut v, s.head.height, 50, 50, 300, 0)
+                script_line(p, mut v, "group", "Grouping script", s.head.group, l.say("Leave empty to group by the display script"), field, 0)
+                script_line(p, mut v, "text", "Display script", s.head.text, "", field, 1)
+                v.text_box("help", l.say("Use <right> for right-aligned text and <hr/> to draw a separator."), .Fill, .Hug, muted)
+            }
+            1 => {
+                tick_box(p, mut v, "inset", l.say("Align subheaders to edge of image columns"), s.inset, .Heads(.Inset))
+                tick_box(p, mut v, "below", l.say("Display covers below every subheader"), s.covers_below, .Heads(.CoversBelow))
+                for i in 0..s.subs.len() { v.col("sub-$i", group_frame(p, mut v, width - 14.0, 188.0)) { mut v =>
+                    v.row("top", line) { mut v =>
+                        height_line(p, mut v, s.subs[i].height, 20, 20, 150, i + 2)
+                        v.space()
+                        button(mut v, l, "drop", l.say("Remove"), small, .Heads(.DropSub(i)))
+                    }
+                    script_line(p, mut v, "group", "Grouping script", s.subs[i].group, l.say("Leave empty to group by the display script"), field, 10 + i * 2)
+                    script_line(p, mut v, "text", "Display script", s.subs[i].text, "", field, 11 + i * 2)
+                } }
+                if s.subs.len() < MOST_SUBS { button(mut v, l, "add", l.say("Add a smaller header"), small, .Heads(.AddSub)) }
+            }
+            2 => {
+                height_line(p, mut v, s.track_high, 22, 20, 150, 1)
+                script_line(p, mut v, "text", "Display script", s.track, "", field, 2)
+                v.text_box("when", l.say("The display script only applies in single-column mode."), .Fill, .Hug, muted)
+                v.text_box("help", l.say("Use <right> for right-aligned text."), .Fill, .Hug, muted)
+            }
+            _ => {
+                tick_box(p, mut v, "has", l.say("Include column layout"), one.has_columns, .Views(.HasColumns))
+                v.text_box("help", l.say("When disabled, applying this preset keeps the existing column layout."), .Fill, .Hug, muted)
+                if one.has_columns {
+                    tick_box(p, mut v, "single", l.say("Single-column mode"), one.single, .Views(.HasSingle))
+                    v.text_box("names", std.text.join([l.say(d.name) for d in column_drafts(one.columns)], " · "), .Fill, .Hug, plain)
+                    choice_button(p, mut v, "columns", l.say("Columns"), .ViewColumns, 200.0, BUTTON_HEIGHT)
+                }
+                v.row("capture", line) { mut v =>
+                    button(mut v, l, "current", l.say("Use current playlist layout"), small, .Views(.Capture))
+                    v.text("uses", l.counted("Used by %Ln playlist(s)", p.uses_of(name)), muted)
+                }
+            }
+        } } }
+    }
+}
+
+/// Whether something has a height of its own, and which. `which` is 0 for the header, 1 for tracks and 2 on for the smaller ones.
+priv fn height_line(p: Player, mut v: ui.View<Msg>, now: u64, first: u64, least: u64, most: u64, which: u64) {
+    v.row("height", ui.Box { w: .Fixed { pt: 340.0 }, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
+        tick_box(p, mut v, "own", "${p.look.say("Override height")}:", now > 0, .Heads(.High { which, high: if now > 0 { 0 } else { first } }))
+        if now > 0 { step_box(p, mut v, "number", "$now", .Heads(.High { which, high: std.num.max(now - 1, least) }), .Heads(.High { which, high: std.num.min(now + 1, most) }), 150.0) }
+    }
+}
+
+/// A script under its name. `which` is 0 and 1 for the header, 2 for tracks, and two for each smaller one from 10 on.
+priv fn script_line(p: Player, mut v: ui.View<Msg>, key: str, title: str, text: str, hint: str, field: ui.FieldSpec, which: u64) {
+    v.text_box("$key-title", "${p.look.say(title)}:", .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(p.look.colours.text) }))
+    v.field(key, hint, text, field) { move x => Msg.Heads(.Script { which, text: x }) }
+}
+
+/// The preset that a layout's list has, which has a number there.
+fn view_of(l: fycore.layout.Layout) -> Option<(str, bool)> {
+    let usual = usual_views()
+    for n in l.nodes {
+        if n.widget != "Playlist" { continue }
+        for c in n.config { if c.0 == "Preset" {
+            let at = fycore.leading_number(c.1)
+            let single = false
+            for x in n.config { if x.0 == "SingleMode" { single = x.1 == "true" } }
+            if at < 4 { return .Some((usual[at].name.clone(), single)) }
+        } }
+    }
+    .None
+}

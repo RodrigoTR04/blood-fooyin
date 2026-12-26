@@ -1,0 +1,23 @@
+namespace fycore.playlist
+
+test "searches are taken apart into groups of rules and put together again" {
+    let query = "(genre IS \"Jazz\") AND ((rating >= \"4\") OR (lastplayed NOT DURING LAST 2 WEEKS) OR (artist IN (\"A \\\"B\\\"\", \"C\"))) AND (loved IS \"1\") LIMIT 20"
+    let .Some(all) = read_tree(query) else { assert false; return }
+    assert [n.depth for n in all] == [0u64, 1, 1, 2, 2, 2, 1] && all[2].group && all[2].how == 1 && all[5].value == "A \"B\"; C" && all[4].value == "2 weeks"
+    assert tree_query(all, without_limit(query).1) == std.Result<str, u64>.Ok(query)
+    // Those that were put together one after the other.
+    let old = with_rule(with_rule("artist IS \"A\"", "album HAS \"b\"", false), "title PRESENT", true)
+    let .Some(two) = read_tree(old) else { assert false; return }
+    assert two[0].how == 1 && two[1].group && two[1].how == 0 && two.len() == 5
+    assert read_tree("") == .Some([RuleNode { group: true }]) && read_tree("ALL LIMIT 5") == .Some([RuleNode { group: true }])
+    assert read_tree("artist IS A AND album IS B OR title IS C") is .None && read_tree("jazz") is .None
+    assert tree_query([RuleNode { group: true }, RuleNode { depth: 1, field: 9, comparison: 0, value: "tomorrow" }], "") == std.Result<str, u64>.Err(1)
+    // Tags of any name, dates between others, and what isn't.
+    for own in ["($$meta(\"MOOD\") HAS \"a\") AND (\"MOOD\" PRESENT)", "(addedtime BETWEEN \"2024-01-01\" AND \"2024-02-01\") OR (createdtime NOT BEFORE \"2024-01-01\")", "(artist NOT HAS WORD \"x\") AND ($$meta(\"BPM\") >= \"120\")"] {
+        let some = read_tree(own) ?? []
+        assert some.len() == 3 && tree_query(some, "") == std.Result<str, u64>.Ok(own.clone())
+        provide { std.sys.Clock.Fixed } { assert Auto { query: own.clone() }.problem() == "" }
+    }
+    let odd = "(artist IS \"A\") XOR (title IS \"B\")"
+    assert tree_query(read_tree(odd) ?? [], "") == std.Result<str, u64>.Ok(odd)
+}

@@ -1,0 +1,212 @@
+/// A search as rules in groups, which can be in other groups, for changing it without writing it.
+namespace fycore.playlist
+
+/// A group or a rule. They're in the order they're shown, and what's in a group comes after it and is one deeper.
+@derive(Eq)
+pub struct RuleNode {
+    pub depth: u64 = 0
+    pub group: bool = false
+    /// Whether all of a group have to fit, any, or an odd number.
+    pub how: u64 = 0
+    /// What a rule is about, how it's compared, and with what.
+    pub field: u64 = 0
+    pub comparison: u64 = 0
+    pub value: str = ""
+    /// The name of the tag, for a rule about any tag.
+    pub tag: str = ""
+}
+
+/// What a rule is about.
+pub fn RuleNode.about(n: RuleNode) -> RuleField {
+    let field = rule_fields()[n.field].clone()
+    if field.kind != .Tag { return field }
+    let c = comparisons(.Tag)
+    tag_field(fycore.text.trimmed(n.tag), c[std.num.min(n.comparison, c.len() - 1)].value == .None)
+}
+
+priv const JOINED_BY: [str; 3] = ["AND", "OR", "XOR"]
+
+/// A search without how many there are at most, and that.
+pub fn without_limit(query: str) -> (str, str) {
+    let left = fycore.text.trimmed(query)
+    if (try left.rfind("LIMIT ")).ok() is .Some(at) {
+        let number = fycore.text.trimmed(left[at + 6..])
+        let ok = !number.is_empty() && (at == 0 || left.byte(at - 1) == ' ')
+        for i in 0..number.len() { if !std.text.is_ascii_digit(number.byte(i)) { ok = false } }
+        if ok { return (fycore.text.trimmed(left[0..at]), "LIMIT $number") }
+    }
+    (left, "")
+}
+
+/// The same without brackets around all of it.
+priv fn unwrapped(text: str) -> str {
+    let s = fycore.text.trimmed(text)
+    while s.starts_with("(") && closing(s, 0) == .Some(s.len() - 1) { s = fycore.text.trimmed(s[1..s.len() - 1]) }
+    s
+}
+
+/// The parts between the words that join them, if it's the same word each time.
+priv fn parts_joined(text: str) -> Option<(u64, Vec<str>)> {
+    let out: Vec<str> = []
+    let how: Option<u64> = .None
+    let depth: u64 = 0
+    let quoted = false
+    let from: u64 = 0
+    let i: u64 = 0
+    while i < text.len() {
+        let c = text.byte(i)
+        if c == '\\' && quoted { i += 2; continue }
+        if c == '"' { quoted = !quoted } else if !quoted && c == '(' { depth += 1 } else if !quoted && c == ')' { if depth > 0 { depth -= 1 } } else if !quoted && depth == 0 && c == ' ' {
+            for w in 0..3 {
+                let word = " ${JOINED_BY[w]} "
+                if !text[i..].starts_with(word) { continue }
+                // The word between two dates isn't one that joins rules.
+                if w == 0 && text[from..i].contains(" BETWEEN ") && !text[from..i].contains(" AND ") {
+                    i += word.len() - 1
+                    break
+                }
+                if how != .None && how != .Some(w) { return .None }
+                how = .Some(w)
+                out.push(fycore.text.trimmed(text[from..i]))
+                from = i + word.len()
+                i = from - 1
+                break
+            }
+        }
+        i += 1
+    }
+    out.push(fycore.text.trimmed(text[std.num.min(from, text.len())..]))
+    .Some((how ?? 0, out))
+}
+
+/// What a value was before it was written in quotes.
+priv fn unquoted(text: str) -> Option<str> {
+    let s = fycore.text.trimmed(text)
+    if !s.starts_with("\"") { return if s.is_empty() || s.contains(" ") || s.contains("(") { .None } else { .Some(s) } }
+    if s.len() < 2 || !s.ends_with("\"") { return .None }
+    let inner = s[1..s.len() - 1].clone()
+    if inner.replace("\\\\", "").replace("\\\"", "").contains("\"") { return .None }
+    .Some(inner.replace("\\\"", "\"").replace("\\\\", "\\"))
+}
+
+/// A rule from how it's written, if it's one that can be chosen.
+priv fn read_rule(text: str) -> Option<RuleNode> {
+    let s = unwrapped(text)
+    let fields = rule_fields()
+    let tag = ""
+    if s.starts_with("$$meta(\"") {
+        if closing(s, 5) is .Some(end) { tag = unquoted(s[6..end]) ?? "" }
+        if !tag.is_empty() { fields = [tag_field(tag, false)] }
+    } else if s.starts_with("\"") {
+        for word in [" PRESENT", " MISSING"] { if s.ends_with(word) { tag = unquoted(s[0..s.len() - word.len()]) ?? "" } }
+        if !tag.is_empty() { fields = [tag_field(tag, true)] }
+    }
+    let first = if tag.is_empty() { 0u64 } else { rule_fields().len() - 1 }
+    for f in 0..fields.len() {
+        if fields[f].name.is_empty() { continue }
+        if !s.starts_with("${fields[f].name} ") { continue }
+        let rest = fycore.text.trimmed(s[fields[f].name.len()..])
+        let all = comparisons(fields[f].kind)
+        // The longest first, since others can be the start of it.
+        let order: Vec<u64> = [i for i in 0..all.len()]
+        order.sort_by { a, b => all[b].text.len().cmp(all[a].text.len()) }
+        for i in order {
+            let c = all[i]
+            let of_day = fields[f].kind == .YesNo
+            if c.value == .None && !of_day {
+                if rest == c.text { return .Some(RuleNode { field: first + f, tag: tag.clone(), comparison: i }) }
+                continue
+            }
+            if !rest.starts_with("${c.text} ") { continue }
+            let value = fycore.text.trimmed(rest[c.text.len()..])
+            if of_day { if value == "\"1\"" || value == "1" { return .Some(RuleNode { field: first + f, tag: tag.clone(), comparison: i }) }; continue }
+            match c.value {
+                .None => {}
+                .Days => {
+                    let two = value.split(" AND ")
+                    if two.len() != 2 { continue }
+                    if unquoted(two[0]) is .Some(a) { if unquoted(two[1]) is .Some(b) { return .Some(RuleNode { field: first + f, comparison: i, value: "$a – $b", tag: tag.clone() }) } }
+                }
+                .Span => {
+                    if !value.starts_with("LAST ") { continue }
+                    let said = std.text.lower(value[5..].clone())
+                    if read_span(said) is .Some(_) { return .Some(RuleNode { field: first + f, tag: tag.clone(), comparison: i, value: said }) }
+                }
+                .Day | .One => {
+                    if value.starts_with("LAST ") { continue }
+                    if unquoted(value) is .Some(x) { return .Some(RuleNode { field: first + f, tag: tag.clone(), comparison: i, value: x }) }
+                }
+                .Several => {
+                    if !value.starts_with("(") || closing(value, 0) != .Some(value.len() - 1) { continue }
+                    let some: Vec<str> = []
+                    let good = true
+                    for part in value[1..value.len() - 1].clone().split(",") { if unquoted(part) is .Some(x) { some.push(x) } else { good = false } }
+                    if good { return .Some(RuleNode { field: first + f, tag: tag.clone(), comparison: i, value: std.text.join(some, "; ") }) }
+                }
+            }
+        }
+    }
+    .None
+}
+
+priv fn read_part(text: str, depth: u64, mut out: Vec<RuleNode>) -> bool {
+    if depth > 8 { return false }
+    let s = unwrapped(text)
+    let .Some((how, parts)) = parts_joined(s) else { return false }
+    if parts.len() == 1 {
+        let .Some(r) = read_rule(s) else { return false }
+        out.push(RuleNode { depth, ..r })
+        return true
+    }
+    out.push(RuleNode { depth, group: true, how })
+    for x in parts { if !read_part(x, depth + 1, mut out) { return false } }
+    true
+}
+
+/// Takes a search apart into rules. It's `.None` for one that has something no rule can say.
+pub fn read_tree(query: str) -> Option<Vec<RuleNode>> {
+    let text = without_limit(query).0
+    let out: Vec<RuleNode> = []
+    if text.is_empty() || std.text.ascii_upper_str(text.clone()) == "ALL" { return .Some([RuleNode { group: true }]) }
+    if !read_part(text, 0, mut out) { return .None }
+    // A rule by itself is in a group too.
+    if !out[0].group { return .Some([RuleNode { group: true }, RuleNode { depth: 1, ..out[0].clone() }]) }
+    .Some(out)
+}
+
+/// Where what's in a group ends.
+pub fn tree_end(all: Vec<RuleNode>, at: u64) -> u64 {
+    let i = at + 1
+    while i < all.len() && all[i].depth > all[at].depth { i += 1 }
+    i
+}
+
+/// The search for a group, or which rule still needs something else.
+priv fn group_query(all: Vec<RuleNode>, at: u64) -> std.Result<str, u64> {
+    let parts: Vec<str> = []
+    let end = tree_end(all, at)
+    for i in at + 1..end {
+        if all[i].depth != all[at].depth + 1 { continue }
+        if all[i].group {
+            match group_query(all, i) {
+                .Ok(text) => if !text.is_empty() { parts.push("($text)") }
+                .Err(n) => return .Err(n)
+            }
+            continue
+        }
+        let field = all[i].about()
+        if field.kind == .Tag && fycore.text.trimmed(all[i].tag).is_empty() { return .Err(i) }
+        let c = comparisons(field.kind)[all[i].comparison].clone()
+        if rule_text(field, c, all[i].value) is .Some(text) { parts.push("($text)") } else { return .Err(i) }
+    }
+    .Ok(std.text.join(parts, " ${JOINED_BY[std.num.min(all[at].how, 2)]} "))
+}
+
+/// The search that the rules are, with that limit after it.
+pub fn tree_query(all: Vec<RuleNode>, limit: str) -> std.Result<str, u64> {
+    if all.is_empty() { return .Ok(limit.clone()) }
+    match group_query(all, 0) {
+        .Ok(text) => .Ok(if text.is_empty() { fycore.text.trimmed("ALL $limit") } else { fycore.text.trimmed("$text $limit") })
+        .Err(n) => .Err(n)
+    }
+}

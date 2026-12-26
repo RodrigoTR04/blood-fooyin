@@ -1,0 +1,104 @@
+/// What notifications and Discord show.
+namespace fooyin
+
+pub struct TellSettings {
+    pub note: fydesktop.NoteStyle = fydesktop.NoteStyle {}
+    /// Scripts for Discord.
+    pub title: str = "%title%"
+    pub artist: str = "%artist%"
+    pub album: str = "%album%"
+    /// Whether Discord shows if it's playing or paused, and nothing at all while it's paused.
+    pub icon: bool = true
+    pub hide_paused: bool = false
+    /// Whether Discord shows the album's cover from the Cover Art Archive.
+    pub pictures: bool = false
+}
+
+pub enum TellMsg {
+    NoteTitle(str)
+    NoteBody(str)
+    NoteArt
+    NoteButtons
+    NoteAgain
+    /// Which of `STAYS`.
+    NoteStays(u64)
+    Title(str)
+    Artist(str)
+    Album(str)
+    Icon
+    HidePaused
+    Pictures
+}
+
+priv const STAYS: [(str, i64); 5] = [("As usual", -1), ("3 seconds", 3000), ("10 seconds", 10_000), ("30 seconds", 30_000), ("Until it's closed", 0)]
+
+/// The settings on one line, and back.
+pub fn TellSettings.text(s: TellSettings) -> str {
+    let n = s.note
+    let no = "-${if n.art { "" } else { "a" }}${if n.buttons { "" } else { "b" }}${if n.again { "" } else { "g" }}${if s.icon { "" } else { "i" }}${if s.hide_paused { "h" } else { "" }}${if s.pictures { "c" } else { "" }}${n.which}"
+    std.text.join([no, "${n.stays + 1}", n.title.replace("\t", " "), n.body.replace("\t", " "), s.title.replace("\t", " "), s.artist.replace("\t", " "), s.album.replace("\t", " ")], "\t")
+}
+
+/// Which buttons a notification has, or those that were there before that could be chosen.
+priv fn read_which(text: str) -> u64 {
+    for n in 0u64..8 { if text.ends_with("$n") { return n } }
+    6
+}
+
+pub fn read_telling(text: str) -> TellSettings {
+    let a = text.split("\t")
+    if a.len() != 7 { return TellSettings {} }
+    let note = fydesktop.NoteStyle { title: a[2].clone(), body: a[3].clone(), art: !a[0].contains("a"), buttons: !a[0].contains("b"), which: read_which(a[0]), again: !a[0].contains("g"), stays: std.num.min(fycore.leading_number(a[1]), 600_000).to_i64() - 1 }
+    TellSettings { note, title: a[4].clone(), artist: a[5].clone(), album: a[6].clone(), icon: !a[0].contains("i"), hide_paused: a[0].contains("h"), pictures: a[0].contains("c") }
+}
+
+pub fn Player.update_telling(mut p: Player, msg: TellMsg) {
+    match msg {
+        .NoteTitle(text) => { p.telling.note.title = text.clone() }
+        .NoteBody(text) => { p.telling.note.body = text.clone() }
+        .NoteArt => { p.telling.note.art = !p.telling.note.art }
+        .NoteButtons => { p.telling.note.buttons = !p.telling.note.buttons }
+        .NoteAgain => { p.telling.note.again = !p.telling.note.again }
+        .NoteStays(i) => { p.telling.note.stays = STAYS[i].1 }
+        .Title(text) => { p.telling.title = text.clone() }
+        .Artist(text) => { p.telling.artist = text.clone() }
+        .Album(text) => { p.telling.album = text.clone() }
+        .Icon => { p.telling.icon = !p.telling.icon }
+        .Pictures => { p.telling.pictures = !p.telling.pictures }
+        .HidePaused => { p.telling.hide_paused = !p.telling.hide_paused }
+    }
+}
+
+priv fn tell_switch(p: Player, mut v: ui.View<Msg>, key: str, label: str, on: bool, msg: TellMsg) {
+    button(mut v, p.look, key, "${label}: ${if on { p.look.say("yes") } else { p.look.say("no") }}", ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, .Tell(msg.clone()))
+}
+
+/// The rest of the settings for notifications or Discord, below their switch.
+pub fn draw_telling(p: Player, mut v: ui.View<Msg>, discord: bool, width: f32, field: ui.FieldSpec) {
+    let s = p.telling
+    let line = ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }
+    if discord {
+        v.row("discord-fields", line) { mut v =>
+            v.field("discord-title", p.look.say("Title"), s.title, field) { move text => Msg.Tell(.Title(text)) }
+            v.field("discord-artist", p.look.say("Artist"), s.artist, field) { move text => Msg.Tell(.Artist(text)) }
+            v.field("discord-album", p.look.say("Album"), s.album, field) { move text => Msg.Tell(.Album(text)) }
+        }
+        v.row("discord-options", line) { mut v =>
+            tell_switch(p, mut v, "discord-icon", p.look.say("Playing or paused"), s.icon, .Icon)
+            tell_switch(p, mut v, "discord-hide", p.look.say("Nothing while paused"), s.hide_paused, .HidePaused)
+            tell_switch(p, mut v, "discord-pictures", p.look.say("Covers"), s.pictures, .Pictures)
+            if s.pictures { v.text("discord-pictures-hint", p.look.say("From the Cover Art Archive, for albums with MusicBrainz numbers."), v.style(ui.Style { color: .Some(p.look.colours.muted) })) }
+        }
+        return
+    }
+    v.row("note-fields", line) { mut v =>
+        v.field("note-title", p.look.say("Title"), s.note.title, field) { move text => Msg.Tell(.NoteTitle(text)) }
+        v.field("note-body", p.look.say("Text below it"), s.note.body, field) { move text => Msg.Tell(.NoteBody(text)) }
+    }
+    v.row("note-options", line) { mut v =>
+        tell_switch(p, mut v, "note-art", p.look.say("Cover"), s.note.art, .NoteArt)
+        tell_switch(p, mut v, "note-buttons", p.look.say("Buttons"), s.note.buttons, .NoteButtons)
+        tell_switch(p, mut v, "note-again", p.look.say("When repeating"), s.note.again, .NoteAgain)
+        for i in 0..STAYS.len() { button(mut v, p.look, "note-stays-$i", p.look.say(STAYS[i].0), ui.kit.ButtonStyle { kind: if STAYS[i].1 == s.note.stays { .Secondary } else { .Ghost }, size: .Sm }, .Tell(.NoteStays(i))) }
+    }
+}

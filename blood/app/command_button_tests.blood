@@ -1,0 +1,28 @@
+namespace fooyin
+
+test "a command button does what it's for, with a track of its own" {
+    provide { std.sys.Clock.Fixed } {
+        let p = with_songs()
+        let .Ok(l) = fycore.layout.read_layout("{\"Name\":\"B\",\"Widgets\":[{\"SplitterHorizontal\":{\"Widgets\":[{\"CommandButton\":{\"CommandId\":\"Tracks.AddToQueue\",\"Target\":1}},{\"ScriptDisplay\":{\"Script\":\"<a=https://example.org>%title%</a>\",\"TrackPreference\":4}},{\"Playlist\":{}}]}}]}") else { assert false; return }
+        p.use_layout(.Some(l))
+        let _ = p.fit_free(1000.0, 700.0)
+        let .Some(b) = p.shown_part("CommandButton") else { assert false; return }
+        // Without anything playing there's nothing it could be about.
+        let _ = doing(mut p, .Command(.Press(b.0)))
+        assert p.queue.items.is_empty()
+        let .Some(t) = p.shown_part("ScriptDisplay") else { assert false; return }
+        p.tell_free()
+        assert p.free.texts.lookup(t.0) is .None
+        let _ = doing(mut p, .PlayAt(0))
+        let _ = doing(mut p, .Command(.Press(b.0)))
+        assert p.queue.items.len() == 1 && p.queue.items[0].track.title == "One"
+        p.tell_free()
+        assert without_marks(p.free.texts.lookup(t.0) ?? "") == "One"
+        let _ = doing(mut p, .CopyWritten(t.0))
+        assert p.arrange.to_clipboard == "One"
+        // Another command and icon are chosen from lists.
+        let _ = doing(mut p, .Command(.Choose { icons: true, at: .Some(b.0), key: "CommandButton/IconName" }))
+        let _ = doing(mut p, .Command(.Take("love")))
+        assert p.command_picker is .None && p.opt_of(b.0, "CommandButton/IconName") == "love"
+    }
+}

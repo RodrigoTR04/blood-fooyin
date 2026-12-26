@@ -1,0 +1,142 @@
+/// The page with everything the player has said since it started, for finding out what went wrong.
+namespace fooyin
+
+pub enum MessagesMsg {
+    Open
+    Close
+    Find(str)
+    Path(str)
+    /// Writes them to the file at the path.
+    Save
+    Clear
+    /// Puts them on the clipboard, breaks long ones into lines or not, and shows only those from a level on.
+    Copy
+    Wrap
+    Level(u64)
+}
+
+/// How bad a message is, by what it says.
+priv const LEVELS: [str; 3] = ["Info", "Warning", "Critical"]
+priv const BAD_WORDS: [str; 8] = ["can't be", "Can't", "couldn't", "damaged", "Failed", "failed", "isn't", "refuses"]
+fn message_level(text: str) -> u64 {
+    if text.contains("damaged") || text.contains("refuses") { return 2 }
+    for w in BAD_WORDS { if text.contains(w) { return 1 } }
+    0
+}
+
+fn message_options() -> Vec<(str, str, str, str, str, str)> { [("Log/WordWrap", "", "flag", "true", "Word wrap", ""), ("Log/Level", "", "number 0 2 1", "0", "Log level", "")] }
+
+pub struct Messages {
+    pub open: bool = false
+    /// When each was said, and what.
+    pub all: Vec<(str, str)> = []
+    /// The one at the bottom of the window, which is only noted once.
+    priv last: str = ""
+    pub find: str = ""
+    pub path: str = ""
+}
+
+/// Someone who leaves the player on for weeks doesn't want all of them.
+priv const MOST_MESSAGES: u64 = 2000
+
+/// Notes what the player says, if it's something else than before.
+fn Player.note_message(mut p: Player) needs { std.sys.Clock } {
+    if p.message == p.messages.last { return }
+    p.messages.last = p.message.clone()
+    p.message_fresh = true
+    p.message_since = fycore.date.now_ms()
+    if p.message.is_empty() { return }
+    p.messages.all.push((fylibrary.moment(fycore.date.now_ms()).text, p.message.clone()))
+    if p.messages.all.len() > MOST_MESSAGES { let _ = (try p.messages.all.remove(0)).ok() }
+}
+
+/// What's good to know about the player along with them.
+priv fn facts_text(p: Player) -> str {
+    let tracks = p.lists[0].entries.len()
+    let device = if p.sound.device.is_empty() { "the usual device" } else { p.sound.device.clone() }
+    let sound = if p.out_rate == 0 { "nothing is open" } else { "${p.out_rate} Hz, ${p.out_channels} channels" }
+    "fooyin in Blood. ${tracks_text(tracks)} in ${p.folders.len()} ${if p.folders.len() == 1 { "folder" } else { "folders" }}, ${p.lists.len() - 1} ${if p.lists.len() == 2 { "playlist" } else { "playlists" }}. Sound goes to $device: $sound."
+}
+
+/// All of them as text, one on each line.
+pub fn Player.messages_text(p: Player) -> str {
+    let out = "${facts_text(p)}\n"
+    for m in p.messages.all { out.push("${m.0}  ${m.1}\n") }
+    out
+}
+
+pub fn Player.update_messages(mut p: Player, msg: MessagesMsg) {
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.messages.open = true
+            p.messages.find = ""
+        }
+        .Close => { p.messages.open = false }
+        .Find(text) => { p.messages.find = text.clone() }
+        .Path(text) => { p.messages.path = text.clone() }
+        .Save => {
+            let path = fycore.text.trimmed(p.messages.path)
+            if !path.starts_with("/") && !path.starts_with("~/") {
+                p.message = p.look.say("Write the whole path, starting with / or ~/")
+                return
+            }
+            p.texts.to_write = .Some(Writing { path: path.clone(), text: p.messages_text(), append: false, most: 0 })
+            p.message = p.look.fill("Saved the messages in %1", ["${path}"])
+        }
+        .Clear => { p.messages.all = [] }
+        .Copy => {
+            p.arrange.to_clipboard = p.messages_text()
+            p.message = p.look.say("Copied the messages")
+        }
+        .Wrap => { p.set_option("Log/WordWrap", if p.flag("Log/WordWrap") { "false" } else { "true" }); p.settle_options() }
+        .Level(n) => { p.set_option("Log/Level", "$n"); p.settle_options() }
+    }
+}
+
+pub fn draw_messages(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let m = p.messages
+    let c = p.look.colours.clone()
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let strong = v.style(ui.Style { color: .Some(c.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let plain = v.style(ui.Style { color: .Some(c.text) })
+    let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    v.row("messages-head", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("title", p.look.say("Messages"), strong)
+        v.field("find", p.look.say("Find"), m.find, field) { move text => Msg.Messages(.Find(text)) }
+        v.field("path", p.look.say("Path of a file to save them in"), m.path, field) { move text => Msg.Messages(.Path(text)) }
+        choose_button(p, mut v, .Messages)
+        button(mut v, p.look, "copy", p.look.say("Copy log"), ui.kit.ButtonStyle { size: .Sm, disabled: m.all.is_empty() }, .Messages(.Copy))
+        button(mut v, p.look, "save", p.look.say("Save"), ui.kit.ButtonStyle { size: .Sm, disabled: fycore.text.trimmed(m.path).is_empty() }, .Messages(.Save))
+        button(mut v, p.look, "clear", p.look.say("Clear"), ui.kit.ButtonStyle { size: .Sm, disabled: m.all.is_empty() }, .Messages(.Clear))
+        button(mut v, p.look, "close", p.look.say("Close"), small, .Messages(.Close))
+    }
+    v.text_box("facts", facts_text(p), .Fixed { pt: width }, .Hug, muted)
+    let least = p.num("Log/Level").to_u64()
+    let wraps = p.flag("Log/WordWrap")
+    v.row("messages-how", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
+        for i in 0..LEVELS.len() { button(mut v, p.look, "level-$i", p.look.say(LEVELS[i]), ui.kit.ButtonStyle { kind: if i == least { .Primary } else { .Secondary }, size: .Sm }, .Messages(.Level(i))) }
+        tick_box(p, mut v, "wrap", p.look.say("Word wrap"), wraps, .Messages(.Wrap))
+    }
+    let bad = v.style(ui.Style { color: .Some(c.accent) })
+    let wanted = fycore.text.upper(fycore.text.trimmed(m.find))
+    v.scroll("messages", ui.Box { w: .Fill, h: .Fill, gap: 2.0 }) { mut v =>
+        if m.all.is_empty() { v.text("none", p.look.say("The player hasn't said anything yet."), muted) }
+        let shown: u64 = 0
+        // The last one is what someone looking for a fault has just seen.
+        for n in 0..m.all.len() {
+            let one = m.all[m.all.len() - 1 - n]
+            if !wanted.is_empty() && !fycore.text.upper(one.1).contains(wanted) { continue }
+            let level = message_level(one.1)
+            if level < least { continue }
+            shown += 1
+            if shown > 300 { break }
+            v.row("message-$n", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Hug, gap: 8.0 }) { mut v =>
+                v.text_box("at", one.0, .Fixed { pt: 150.0 }, .Hug, muted)
+                v.text_box("text", one.1, .Fixed { pt: std.num.max(width - 172.0, 80.0) }, if wraps { .Hug } else { .Fixed { pt: 20.0 } }, if level > 0 { bad } else { plain })
+            }
+        }
+    }
+}
+
+priv fn tracks_text(n: u64) -> str { if n == 1 { "1 track" } else { "${grouped(n)} tracks" } }

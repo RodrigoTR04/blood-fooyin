@@ -1,0 +1,93 @@
+/// DTS sound in FLAC files. It's stored there as if it were samples, which would only be noise. In WAV files, FFmpeg finds
+/// it by itself.
+namespace fyaudio
+
+/// What each piece of DTS starts with: with 16 or 14 bits used of each sample, and either byte first.
+priv const DTS_STARTS: [[u8; 4]; 4] = [[0x7f, 0xfe, 0x80, 0x01], [0xfe, 0x7f, 0x01, 0x80], [0x1f, 0xff, 0xe8, 0x00], [0xff, 0x1f, 0x00, 0xe8]]
+/// How much of a file is looked at, in frames. The largest piece has 4096.
+priv const LOOKED_AT: u64 = 16384
+
+priv fn starts_dts(bytes: Vec<u8>, at: u64, kind: u64) -> bool {
+    if at + 4 > bytes.len() { return false }
+    for i in 0..4 { if bytes[at + i] != DTS_STARTS[kind][i] { return false } }
+    true
+}
+
+/// Whether samples are DTS: if a piece starts somewhere, and two more after it at the same distance.
+fn is_dts(bytes: Vec<u8>) -> bool {
+    for kind in 0..DTS_STARTS.len() {
+        let first: Option<u64> = .None
+        for at in 0..bytes.len() / 2 {
+            if !starts_dts(bytes, at * 2, kind) { continue }
+            let .Some(f) = first else {
+                first = .Some(at * 2)
+                continue
+            }
+            if starts_dts(bytes, at * 2 * 2 - f, kind) { return true }
+        }
+    }
+    false
+}
+
+priv fn to_bytes(samples: Vec<f32>, count: u64) -> Vec<u8> {
+    let out: Vec<u8> = Vec.with_capacity(count * 2)
+    for i in 0..count {
+        let n = std.num.clamp(std.f32.round(samples[i] * 32768.0).to_i64(), -32768, 32767)
+        let u = (n + 65536).to_u64() & 0xffff
+        out.push((u & 0xff).to_u8())
+        out.push((u >> 8).to_u8())
+    }
+    out
+}
+
+/// Adds a number of `count` bytes, the lowest first.
+priv fn put_low(mut out: Vec<u8>, n: u64, count: u64) { for i in 0..count { out.push((n >> (i * 8) & 0xff).to_u8()) } }
+
+/// The start of a WAV file. How long it is isn't known yet, so it says it goes on.
+priv fn wav_start(rate: u64) -> Vec<u8> {
+    let out: Vec<u8> = std.bytes.of_str("RIFF")
+    put_low(mut out, 0xffff_ffff, 4)
+    for b in std.bytes.of_str("WAVEfmt ") { out.push(b) }
+    put_low(mut out, 16, 4)
+    put_low(mut out, 1, 2)
+    put_low(mut out, 2, 2)
+    put_low(mut out, rate, 4)
+    put_low(mut out, rate * 4, 4)
+    put_low(mut out, 4, 2)
+    put_low(mut out, 16, 2)
+    for b in std.bytes.of_str("data") { out.push(b) }
+    put_low(mut out, 0xffff_ffff, 4)
+    out
+}
+
+/// The DTS that's in a file as if it were its samples, as a WAV file. It's `.None` if there's none.
+fn unwrap_dts(path: str) -> Option<TakenOut> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let .Some(d) = move open_plain(path) else { return .None }
+    let samples: Vec<f32> = [0.0f32 for _ in 0..LOOKED_AT * 2]
+    let bytes: Vec<u8> = []
+    if d.channels == 2 && d.bits == 16 {
+        while bytes.len() < LOOKED_AT * 4 {
+            let n = d.read(mut samples.items.slice_mut(0, samples.len()))
+            if n == 0 { break }
+            for b in to_bytes(samples, n * 2) { bytes.push(b) }
+        }
+    }
+    if !is_dts(bytes) {
+        d.close()
+        return .None
+    }
+    let .Some(t) = move TakenOut.start("dts.wav") else {
+        d.close()
+        return .None
+    }
+    let ok = t.add(wav_start(d.rate), 44) && t.add(bytes, bytes.len())
+    while ok {
+        let n = d.read(mut samples.items.slice_mut(0, samples.len()))
+        if n == 0 { break }
+        ok = t.add(to_bytes(samples, n * 2), n * 4)
+    }
+    d.close()
+    if ok { return .Some(move t) }
+    t.remove()
+    .None
+}

@@ -1,0 +1,423 @@
+/// The page with what can be done to the list that's shown, and taking changes back.
+namespace fooyin
+
+pub enum ListEdit {
+    Open
+    Close
+    Undo
+    Redo
+    Mix
+    Reverse
+    /// The script for ordering it, as it's typed and to use it.
+    Script(str)
+    Sort
+    /// By one of those in the menu, from 1 on: the ready ones, and then the user's.
+    Nth(u64)
+    /// Orders it by one of `READY_ORDERS`.
+    By(u64)
+    Clear
+    /// Leaves only what's selected, or nothing twice.
+    Crop
+    DropRepeats
+    /// Takes out what has no file any more, here or in every playlist.
+    DropUnavailable
+    DropAllUnavailable
+    Copy
+    Cut
+    Paste
+    /// Puts what's selected in a new playlist, or right after what's playing.
+    ToNew
+    PlayNext
+    Jump(fycore.playlist.Jump)
+    ShowPlaying
+    /// Opens the folder of a selected track in the file manager.
+    ShowFolder
+    /// Puts where the selected files are on the clipboard, or their folders.
+    CopyPaths
+    CopyFolders
+    ReadAgain
+    /// What's new in the library, and what was played, in the last two weeks.
+    AddedLately
+    PlayedLately
+}
+
+/// A playlist as it was before a change.
+priv struct Before {
+    list: u64
+    entries: Vec<fycore.playlist.Entry>
+    current: Option<u64>
+}
+
+pub struct ArrangePage {
+    pub open: bool = false
+    pub script: str = ""
+    priv undo: Vec<Before> = []
+    priv redo: Vec<Before> = []
+    /// What was copied last.
+    pub copied: Vec<fycore.Track> = []
+    /// What to put on the desktop's clipboard.
+    pub to_clipboard: str = ""
+}
+
+priv const ADDED_LATELY: str = "addedtime DURING LAST 2 WEEKS SORT DESCENDING BY %addedtime%"
+priv const PLAYED_LATELY: str = "lastplayed DURING LAST 2 WEEKS SORT DESCENDING BY %lastplayed%"
+
+/// How many changes can be taken back, and how many tracks are kept for that at most.
+priv const MOST_CHANGES: u64 = 50
+priv const MOST_KEPT: u64 = 200_000
+
+/// Remembers a playlist before it's changed.
+fn Player.remember_list(mut p: Player, at: u64) {
+    if p.lists[at].id == LIBRARY { return }
+    p.arrange.redo = []
+    p.arrange.undo.push(Before { list: p.lists[at].id, entries: p.lists[at].entries.clone(), current: p.lists[at].current })
+    let kept: u64 = 0
+    for b in p.arrange.undo { kept += b.entries.len() }
+    let drop: u64 = 0
+    while p.arrange.undo.len() - drop > MOST_CHANGES || (kept > MOST_KEPT && p.arrange.undo.len() - drop > 1) {
+        kept -= p.arrange.undo[drop].entries.len()
+        drop += 1
+    }
+    if drop > 0 { p.arrange.undo = [b.clone() for b in p.arrange.undo[drop..]] }
+}
+
+/// Goes one change back, or forward again. It shows the playlist it's about.
+priv fn Player.step_back(mut p: Player, forward: bool, mut out: Vec<fyaudio.Command>) {
+    while true {
+        let one = if forward { (try p.arrange.redo.pop()).ok() } else { (try p.arrange.undo.pop()).ok() }
+        let Some(b) = one else { return }
+        // It may be gone, or kept as it is now.
+        let .Some(at) = p.list_at(b.list) else { continue }
+        if p.is_fixed(b.list) { continue }
+        let now = Before { list: b.list, entries: p.lists[at].entries.clone(), current: p.lists[at].current }
+        if forward { p.arrange.undo.push(now) } else { p.arrange.redo.push(now) }
+        let playing = p.active == b.list && !(p.playing is .None)
+        p.lists[at].restore(b.entries, if playing { p.lists[at].current } else { b.current })
+        if p.tab != (Tab.List { id: b.list }) { open_tab(mut p, .List { id: b.list }) }
+        p.sorted_by = .None
+        edited(mut p, mut out)
+        return
+    }
+}
+
+pub fn Player.update_arrange(mut p: Player, msg: ListEdit, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.arrange.open = true
+            return
+        }
+        .Close => { p.arrange.open = false; return }
+        .Undo => { p.step_back(false, mut out); return }
+        .Redo => { p.step_back(true, mut out); return }
+        .Script(text) => { p.arrange.script = text.clone(); return }
+        .Copy => {
+            p.arrange.copied = selected_tracks(p)
+            p.message = if p.arrange.copied.len() == 1 { p.look.say("Copied 1 track") } else { p.look.fill("Copied %1 tracks", ["${p.arrange.copied.len()}"]) }
+            return
+        }
+        .ToNew => {
+            let tracks = selected_tracks(p)
+            if tracks.is_empty() { return }
+            let id = p.list_for(tracks)
+            open_tab(mut p, .List { id })
+            edited(mut p, mut out)
+            return
+        }
+        .PlayNext => {
+            let tracks = selected_tracks(p)
+            if tracks.is_empty() { return }
+            let _ = p.queue.put_next(tracks)
+            p.upcoming = .None
+            edited(mut p, mut out)
+            return
+        }
+        .Jump(j) => { p.jump_list(j, mut out); return }
+        .ShowPlaying => { p.show_playing(); return }
+        .ShowFolder => {
+            for path in chosen_files(p) { if (try std.path.parent(path)).ok() is .Some(folder) {
+                p.quick.to_run.push(folder)
+                return
+            } }
+            return
+        }
+        .CopyPaths => {
+            let paths = chosen_files(p)
+            p.arrange.to_clipboard = std.text.join(paths, "\n")
+            if paths.len() == 1 { p.message = p.look.say("Copied its path") } else if paths.len() > 1 { p.message = p.look.fill("Copied %1 paths", ["${paths.len()}"]) }
+            return
+        }
+        .CopyFolders => {
+            let folders: Vec<str> = []
+            for path in chosen_files(p) { let folder = (try std.path.parent(path)).ok() ?? ""; if !folder.is_empty() && !folders.contains(folder) { folders.push(folder) } }
+            p.arrange.to_clipboard = std.text.join(folders, "\n")
+            if folders.len() == 1 { p.message = p.look.say("Copied its path") } else if folders.len() > 1 { p.message = p.look.fill("Copied %1 paths", ["${folders.len()}"]) }
+            return
+        }
+        .ReadAgain => {
+            let tracks = selected_tracks(p)
+            if !tracks.is_empty() { jobs.push(.ReadAgain { tracks }) }
+            return
+        }
+        .DropUnavailable => {
+            let .Some(at) = tab_list(p) else { return }
+            if p.is_fixed(p.lists[at].id) {
+                p.message = p.look.say("This list can't be changed by hand")
+                return
+            }
+            jobs.push(.DropUnavailable { keys: [e.track.key() for e in p.lists[at].entries], list: p.lists[at].id, everywhere: false })
+            return
+        }
+        .DropAllUnavailable => {
+            let keys: Vec<str> = []
+            for list in p.lists { if list.id != LIBRARY { for e in list.entries { keys.push(e.track.key()) } } }
+            for q in p.queue.items { keys.push(q.track.key()) }
+            jobs.push(.DropUnavailable { keys, list: 0, everywhere: true })
+            return
+        }
+        .Nth(n) => {
+            if n == 0 { return }
+            if n <= READY_ORDERS.len() { p.update_arrange(.By(n - 1), mut out, mut jobs); return }
+            let left = n - READY_ORDERS.len()
+            for i in 0..p.presets.len() { if p.presets[i].kind == "sort" {
+                left -= 1
+                if left == 0 { p.update_presets(.Use(i), mut out, mut jobs); return }
+            } }
+        }
+        .By(n) => {
+            if n >= READY_ORDERS.len() { return }
+            p.arrange.script = READY_ORDERS[n].1.clone()
+            p.update_arrange(.Sort, mut out, mut jobs)
+            return
+        }
+        .AddedLately => { p.look_for(ADDED_LATELY); return }
+        .PlayedLately => { p.look_for(PLAYED_LATELY); return }
+        _ => {}
+    }
+    if p.tab is .Queue {
+        p.arrange_queue(msg, mut out)
+        return
+    }
+    let there = tab_list(p)
+    let .Some(at) = there else { return }
+    if !p.can_edit() {
+        p.message = p.look.say("This list can't be changed by hand")
+        return
+    }
+    let ids = p.selected.clone()
+    let before = p.lists[at].entries.len()
+    p.remember_list(at)
+    match msg {
+        .Mix => {
+            let random = p.random
+            p.lists[at].mix(ids, mut random)
+            p.random = random
+        }
+        .Reverse => p.lists[at].reverse(ids)
+        .Sort => {
+            let script = fycore.script.parse(p.arrange.script, .IgnoreLayout)
+            if script.errors.is_empty() && !fycore.text.trimmed(p.arrange.script).is_empty() { p.lists[at].sort_some(ids, script, p.context()) } else { p.message = "Type a script to order it by, such as %date%" }
+        }
+        .Clear => p.lists[at].remove([e.id for e in p.lists[at].entries])
+        .Crop => if ids.len() > 0 { p.lists[at].remove([e.id for e in p.lists[at].entries if !ids.contains(e.id)]) }
+        .DropRepeats => {
+            p.lists[at].remove(p.lists[at].repeats())
+            let gone = before - p.lists[at].entries.len()
+            p.message = if gone == 0 { p.look.say("Nothing is in it twice") } else if gone == 1 { p.look.say("Took 1 track out") } else { p.look.fill("Took %1 tracks out", ["${gone}"]) }
+        }
+        .Cut => {
+            p.arrange.copied = selected_tracks(p)
+            p.lists[at].remove([id for id in ids.items_view()])
+        }
+        .Paste => p.lists[at].append(p.arrange.copied)
+        _ => {}
+    }
+    p.sorted_by = .None
+    edited(mut p, mut out)
+}
+
+/// Whether what's shown can be put in another order: a playlist, or the queue.
+pub fn Player.can_order(p: Player) -> bool { p.can_edit() && (!(tab_list(p) is .None) || p.tab is .Queue) }
+
+/// Does to the queue what can be done to a playlist.
+fn Player.arrange_queue(mut p: Player, msg: ListEdit, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+    let ids = p.selected.clone()
+    let list = fycore.playlist.Playlist.new(0, "")
+    list.entries = [e.clone() for e in p.queue.items]
+    match msg {
+        .Mix => {
+            let random = p.random
+            list.mix(ids, mut random)
+            p.random = random
+        }
+        .Reverse => list.reverse(ids)
+        .Sort => {
+            let script = fycore.script.parse(p.arrange.script, .IgnoreLayout)
+            if script.errors.is_empty() && !fycore.text.trimmed(p.arrange.script).is_empty() { list.sort_some(ids, script, p.context()) }
+        }
+        .Paste => {
+            p.queue.add(p.arrange.copied)
+            edited(mut p, mut out)
+            return
+        }
+        .Clear | .Crop | .DropRepeats | .Cut => {
+            if msg is .Cut { p.arrange.copied = selected_tracks(p) }
+            let gone = match msg {
+                .Clear => [e.id for e in list.entries]
+                .Crop => [e.id for e in list.entries if ids.len() > 0 && !ids.contains(e.id)]
+                .Cut => [id for id in ids.items_view()]
+                _ => list.repeats()
+            }
+            p.queue.remove(gone)
+            edited(mut p, mut out)
+            return
+        }
+        _ => return
+    }
+    p.queue.items = [e.clone() for e in list.entries]
+    // This has it forget the order that it was going through.
+    p.queue.put_by(Set.new(), .None)
+    edited(mut p, mut out)
+}
+
+/// Whether a track is drawn as one whose file isn't there.
+fn Player.looks_gone(p: Player, t: fycore.Track) -> bool { p.broken.len() > 0 && p.broken.contains(t.key()) && (p.flag("Library/MarkUnavailable") || p.flag("Library/MarkUnavailableOnStartup")) }
+
+/// Takes tracks without files out of a playlist, or out of all that can be changed and the queue.
+pub fn Player.drop_unavailable(mut p: Player, keys: Vec<str>, list: u64, everywhere: bool, kept: u64) {
+    let gone: Set<str> = Set.new()
+    for key in keys {
+        let _ = gone.insert(key.clone())
+        let _ = p.broken.insert(key.clone())
+    }
+    let count: u64 = 0
+    for at in 0..p.lists.len() {
+        let id = p.lists[at].id
+        if id == LIBRARY || p.is_fixed(id) || (!everywhere && id != list) { continue }
+        let ids = [e.id for e in p.lists[at].entries if gone.contains(e.track.key())]
+        if ids.is_empty() { continue }
+        count += ids.len()
+        p.remember_list(at)
+        p.lists[at].remove(ids)
+        p.unsaved = true
+    }
+    if everywhere {
+        let ids = [q.id for q in p.queue.items if gone.contains(q.track.key())]
+        if !ids.is_empty() {
+            count += ids.len()
+            p.queue.remove(ids)
+            p.unsaved = true
+        }
+    }
+    p.message = if count == 0 { p.look.say("Nothing had to go") } else if count == 1 { p.look.say("Took 1 track out") } else { p.look.fill("Took %1 tracks out", ["${count}"]) }
+    if kept > 0 { p.message = "${p.message}. ${p.look.fill("%1 were kept, as their drive may only be unplugged", ["$kept"])}" }
+}
+
+/// Plays the start of another album, or another track, in what's playing or else what's shown.
+priv fn Player.jump_list(mut p: Player, j: fycore.playlist.Jump, mut out: Vec<fyaudio.Command>) {
+    let random = p.random
+    if p.queue.keeps && !p.queue.items.is_empty() {
+        let to = p.queue.jump(j, p.mode, mut random)
+        p.random = random
+        if to is .Some(item) { start(mut p, .Queued { item }, mut out) }
+        return
+    }
+    let list = if p.playing is .None { if p.tab is .List { id } { id } else { p.active } } else { p.active }
+    let .Some(at) = p.list_at(list) else { return }
+    let to = p.lists[at].jump(j, p.mode, mut random)
+    p.random = random
+    if to is .Some(entry) { start(mut p, .Entry { list, entry }, mut out) }
+}
+
+/// Shows the list that what's playing is in, and selects it there.
+priv fn Player.show_playing(mut p: Player) {
+    let .Some(play) = p.playing else { return }
+    let tab: Tab = match play.place { .Entry { list, .. } => .List { id: list }, .Queued { .. } => .Queue, .Station { .. } => .Radio }
+    close_pages(mut p)
+    if p.tab != tab { open_tab(mut p, tab) }
+    match play.place { .Entry { entry, .. } => show_row(mut p, entry), .Queued { item } => show_row(mut p, item), .Station { entry } => show_row(mut p, entry) }
+}
+
+/// Shows what a search finds in the library.
+fn Player.look_for(mut p: Player, search: str) needs { std.sys.Clock } {
+    close_pages(mut p)
+    if p.free.apart {
+        p.bars.open = .Library
+        p.focus_found = true
+        p.bars.text = search.clone()
+        p.fill_found()
+        return
+    }
+    open_tab(mut p, .List { id: LIBRARY })
+    p.search = search.clone()
+    p.query = fycore.script.Query.parse_with(search, p.search_rules)
+    refresh(mut p)
+}
+
+priv struct ArrangeButton {
+    key: str
+    label: str
+    msg: ListEdit
+    /// Whether it needs a playlist that can be changed, and something selected.
+    list: bool = false
+    some: bool = false
+}
+
+pub fn draw_arrange(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let can = p.can_order()
+    let some = p.selected.len() > 0
+    let several = p.selected.len() > 1
+    let rows: Vec<(str, Vec<ArrangeButton>)> = [
+        ("Changes", [ArrangeButton { key: "undo", label: "Undo", msg: .Undo }, ArrangeButton { key: "redo", label: "Redo", msg: .Redo }])
+        ("Order", [ArrangeButton { key: "mix", label: "Mix", msg: .Mix, list: true }, ArrangeButton { key: "reverse", label: "Reverse", msg: .Reverse, list: true }])
+        ("Take out", [
+            ArrangeButton { key: "repeats", label: "What's in it twice", msg: .DropRepeats, list: true }
+            ArrangeButton { key: "unavailable", label: "What has no file", msg: .DropUnavailable, list: true }
+            ArrangeButton { key: "crop", label: "Everything but the selected", msg: .Crop, list: true, some: true }
+            ArrangeButton { key: "clear", label: "Everything", msg: .Clear, list: true }
+        ])
+        ("Selected tracks", [
+            ArrangeButton { key: "copy", label: "Copy", msg: .Copy, some: true }, ArrangeButton { key: "cut", label: "Cut", msg: .Cut, list: true, some: true }
+            ArrangeButton { key: "paste", label: "Paste at the end", msg: .Paste, list: true }
+            ArrangeButton { key: "to-new", label: "Put in a new playlist", msg: .ToNew, some: true }, ArrangeButton { key: "play-next", label: "Play next", msg: .PlayNext, some: true }
+        ])
+        ("Go to", [
+            ArrangeButton { key: "showing", label: "What's playing", msg: .ShowPlaying }
+            ArrangeButton { key: "album-before", label: "The album before", msg: .Jump(.PreviousAlbum) }, ArrangeButton { key: "album-after", label: "The next album", msg: .Jump(.NextAlbum) }
+            ArrangeButton { key: "any-album", label: "Any album", msg: .Jump(.AnyAlbum) }, ArrangeButton { key: "any-track", label: "Any track", msg: .Jump(.AnyTrack) }
+        ])
+        ("Their files", [
+            ArrangeButton { key: "show-folder", label: "Show in its folder", msg: .ShowFolder, some: true }
+            ArrangeButton { key: "copy-paths", label: "Copy paths", msg: .CopyPaths, some: true }, ArrangeButton { key: "copy-folders", label: "Copy paths of folders", msg: .CopyFolders, some: true }
+            ArrangeButton { key: "read-again", label: "Read tags again", msg: .ReadAgain, some: true }
+        ])
+        ("The library", [
+            ArrangeButton { key: "added", label: "Added lately", msg: .AddedLately }, ArrangeButton { key: "played", label: "Played lately", msg: .PlayedLately }
+        ])
+    ]
+    v.row("arrange-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("title", p.look.say("This list"), strong)
+        v.text_box("about", if !can { p.look.say("It can't be changed by hand") } else if several { p.look.fill("Its order changes for the %1 selected tracks only", ["${p.selected.len()}"]) } else { "" }, .Fixed { pt: std.num.max(width - 160.0, 80.0) }, .Fixed { pt: 20.0 }, muted)
+        v.space()
+        button(mut v, p.look, "close", p.look.say("Close"), small, .Arrange(.Close))
+    }
+    draw_presets(p, mut v, .Sort, width, field)
+    v.scroll("arrange", ui.Box { w: .Fill, h: .Fill, gap: 8.0 }) { mut v =>
+        for i in 0..rows.len() {
+            v.row("row-$i", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+                v.text_box("name", rows[i].0, .Fixed { pt: 130.0 }, .Fixed { pt: 20.0 }, muted)
+                for b in rows[i].1 {
+                    let empty = (b.key == "undo" && p.arrange.undo.is_empty()) || (b.key == "redo" && p.arrange.redo.is_empty()) || (b.key == "paste" && p.arrange.copied.is_empty()) || (b.key == "showing" && p.playing is .None)
+                    button(mut v, p.look, b.key, p.look.say(b.label), ui.kit.ButtonStyle { size: .Sm, disabled: empty || (b.list && !can) || (b.some && !some) }, .Arrange(b.msg.clone()))
+                }
+                if i == 1 {
+                    v.field("script", "Or by a script, such as %date% %track%", p.arrange.script, field) { move text => Msg.Arrange(.Script(text)) }
+                    button(mut v, p.look, "sort", p.look.say("Sort"), ui.kit.ButtonStyle { size: .Sm, disabled: !can }, .Arrange(.Sort))
+                }
+            }
+        }
+    }
+}

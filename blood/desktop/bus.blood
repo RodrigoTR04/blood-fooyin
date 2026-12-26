@@ -1,0 +1,271 @@
+/// The thread that talks to the desktop.
+namespace fydesktop
+
+pub shareable extern service Dbus {
+    fn connect(kind: i32, error: u64) -> u64 = "dbus_bus_get_private";
+    fn stay_after_loss(connection: u64, exit: u32) = "dbus_connection_set_exit_on_disconnect";
+    fn request_name(connection: u64, name: std.ffi.CStr, flags: u32, error: u64) -> i32 = "dbus_bus_request_name";
+    fn release_name(connection: u64, name: std.ffi.CStr, error: u64) -> i32 = "dbus_bus_release_name";
+    fn exchange(connection: u64, wait_ms: i32) -> u32 = "dbus_connection_read_write";
+    fn next(connection: u64) -> u64 = "dbus_connection_pop_message";
+    fn send(connection: u64, message: u64, serial: u64) -> u32 = "dbus_connection_send";
+    fn flush(connection: u64) = "dbus_connection_flush";
+    fn close(connection: u64) = "dbus_connection_close";
+    fn release(connection: u64) = "dbus_connection_unref";
+    fn drop_message(message: u64) = "dbus_message_unref";
+    fn to_bytes(message: u64, mut data: u64, mut size: i32) -> u32 = "dbus_message_marshal";
+    fn from_bytes(@ptr data: [u8], size: i32, error: u64) -> u64 = "dbus_message_demarshal";
+    fn free(data: u64) = "dbus_free";
+    /// The number of this program, for telling several apart.
+    fn own_number() -> i32 = "getpid";
+}
+
+priv const SESSION: i32 = 0
+priv const DO_NOT_QUEUE: u32 = 4
+priv const IS_OWNER: i32 = 1
+/// How long it can take for a change in the player to be told, in milliseconds.
+priv const WAIT: i32 = 150
+
+/// What any thread can read about the player at any time.
+pub struct Shared {
+    pub position_ms: Atomic<u64>
+    /// Goes up each time the position jumps.
+    pub jumps: Atomic<u64>
+}
+
+pub fn Shared.new() -> Shared { Shared { position_ms: Atomic.new(0), jumps: Atomic.new(0) } }
+
+struct Link {
+    connection: u64
+    /// Numbers messages. libdbus counts its own few from 1, so these start far above.
+    serial: u32 = 1000
+}
+
+/// Sends a message, and gives the number it went with.
+fn Link.send(mut l: Link, h: Header, body: Writer) -> u32 needs { Dbus } {
+    l.serial += 1
+    let bytes = message(Header { serial: l.serial, ..h.clone() }, body)
+    let m = Dbus.from_bytes(bytes.view_of(), bytes.len().to_i32(), 0)
+    if m == 0 { return 0 }
+    let _ = Dbus.send(l.connection, m, 0)
+    Dbus.drop_message(m)
+    l.serial
+}
+
+/// Answers a call.
+fn Link.reply(mut l: Link, h: Header, reply: Answer) needs { Dbus } {
+    match reply {
+        .Ok { signature, body } => { let _ = l.send(Header { kind: REPLY, serial: 0, flags: 1, reply_to: h.serial, destination: h.sender.clone(), signature: signature.clone() }, body) }
+        .Wrong { name, text } => {
+            let body = Writer {}
+            body.text(text)
+            let _ = l.send(Header { kind: ERROR, serial: 0, flags: 1, reply_to: h.serial, destination: h.sender.clone(), error: name.clone(), signature: "s" }, body)
+        }
+    }
+}
+
+/// The bytes of a message that came in.
+priv fn bytes_of(m: u64) -> Vec<u8> needs { Dbus, std.Unsafe } {
+    let data: u64 = 0
+    let size: i32 = 0
+    if Dbus.to_bytes(m, mut data, mut size) == 0 || data == 0 { return [] }
+    let p = std.ffi.Ptr.from_raw<u8>(data)
+    let out: Vec<u8> = [p.read_at(i) for i in 0..size.to_u64()]
+    Dbus.free(data)
+    out
+}
+
+/// Has the desktop find the player, or not any more. It goes by its name.
+priv fn show_controls(connection: u64, on: bool) needs { Dbus } {
+    let own = "org.mpris.MediaPlayer2.fooyin.instance${Dbus.own_number()}"
+    if !on {
+        let _ = Dbus.release_name(connection, c"org.mpris.MediaPlayer2.fooyin", 0)
+        provide { std.mem.Arena } { try { let _ = Dbus.release_name(connection, std.ffi.CStr.from_str(own)?, 0) } catch { std.Malformed { .. } => {} } }
+        return
+    }
+    // Another player with this name, such as the C++ version, keeps it, and then this one is told apart by a number.
+    if Dbus.request_name(connection, c"org.mpris.MediaPlayer2.fooyin", DO_NOT_QUEUE, 0) == IS_OWNER { return }
+    provide { std.mem.Arena } { try { let _ = Dbus.request_name(connection, std.ffi.CStr.from_str(own)?, DO_NOT_QUEUE, 0) } catch { std.Malformed { .. } => {} } }
+}
+
+priv fn connect() -> Option<Link> needs { Dbus } {
+    let connection = Dbus.connect(SESSION, 0)
+    if connection == 0 { return .None }
+    Dbus.stay_after_loss(connection, 0)
+    show_controls(connection, true)
+    .Some(Link { connection })
+}
+
+/// What the names of this player's own pictures start with, so that closing another one leaves them.
+priv fn own_mark() -> str needs { Dbus } { "cover-${Dbus.own_number()}-" }
+
+/// Finds the picture of a track for the desktop, which wants the address of a file. One that's inside the music is
+/// written to `cache` first.
+priv fn find_art(t: fycore.Track, cache: str, places: fylibrary.ArtPlaces) -> str needs { Dbus, std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    // A station's own is somewhere on the internet already.
+    if fycore.playlist.is_remote(t.path) {
+        let all = t.extra_tag("COVERART")
+        return if all.is_empty() || !(all[0].starts_with("http://") || all[0].starts_with("https://")) { "" } else { all[0].clone() }
+    }
+    let data: Vec<u8> = if places.inside_first { fyaudio.picture_of(t.path, .Front) } else { [] }
+    if data.is_empty() {
+        let nearby = fylibrary.picture_nearby(t, .Front, places)
+        if !nearby.path.is_empty() { return file_address(nearby.path) }
+        data = fyaudio.picture_of(t.path, .Front)
+    }
+    let ending = fyaudio.image_ending(data)
+    if ending.is_empty() { return "" }
+    // The name says what's in it, since the desktop remembers pictures by their address.
+    let path = "$cache/${own_mark()}${fycore.md5.hex_of(data)}$ending"
+    if !((try std.sys.Fs.exists(path)).ok() ?? false) {
+        clear_art(cache)
+        let ready = (try std.sys.Fs.make_dir_all(cache)).is_ok() && (try std.sys.Fs.write(path, data)).is_ok()
+        if !ready { return "" }
+    }
+    file_address(path)
+}
+
+/// Removes the pictures that `find_art` wrote.
+priv fn clear_art(cache: str) needs { Dbus, std.sys.Fs } {
+    if (try std.sys.Fs.list(cache)).ok() is .Some(entries) {
+        for e in entries { if e.name.starts_with(own_mark()) { let _ = (try std.sys.Fs.remove("$cache/${e.name}")).is_ok() } }
+    }
+}
+
+/// Tells the desktop about each of `states` until that closes, and passes on what it wants to `asks`. Without a desktop
+/// to talk to, it does nothing.
+pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Channel<Ask>, cache: str) needs { Dbus, std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    let Some(l) = connect() else { return }
+    let now = State {}
+    let art = ""
+    let jumps = shared.jumps.load(.Acquire)
+    let awake = Awake {}
+    let screen = Awake { only_screen: true }
+    let notes = Notes {}
+    let global = Global {}
+    let chooser = Chooser {}
+    let listening = false
+    while !states.is_closed() {
+        let alive = Dbus.exchange(l.connection, WAIT) != 0
+        let news: Vec<State> = []
+        if states.drain(mut news) > 0 {
+            let next = news[news.len() - 1].clone()
+            let other = next.play != now.play || !same_file(next, now)
+            let next_art = if !other { art.clone() } else if next.track is .Some(t) { find_art(t, cache, next.places) } else { "" }
+            if next.notify && (next.note.again || !same_song(next, now)) && (next.play != now.play || !same_song(next, now)) { notes.waiting = note_for(next, next_art) }
+            if next.notify && !listening {
+                // Signals only come to those who ask for them.
+                listening = true
+                for from in [NOTES, PORTAL_NOTES] {
+                    let rule = Writer {}
+                    rule.text("type='signal',interface='$from'")
+                    let e = call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "AddMatch", "s", rule)
+                    let _ = l.send(Header { flags: 1, ..e.header }, e.body)
+                }
+            }
+            awake.wanted = next.stay_awake && (next.always_awake || next.status == "Playing")
+            awake.screen = next.screen_on
+            if global.want(next.anywhere, next.choose_keys != now.choose_keys) is .Some(e) { let _ = l.send(Header { flags: 1, ..e.header }, e.body) }
+            for e in chooser.want(next.choosing) {
+                let serial = l.send(e.header, e.body)
+                if e.header.interface == FILE_CHOOSER { chooser.asked = serial }
+            }
+            if next.controls != now.controls { show_controls(l.connection, next.controls) }
+            let changed = changes(now, art, next, next_art)
+            let turned = now.full_screen != next.full_screen
+            now = next
+            art = next_art
+            if turned {
+                let body = Writer {}
+                body.text(ROOT)
+                body.value(.Dict([("Fullscreen", .Bool(now.full_screen))]))
+                body.value(.Texts([]))
+                let _ = l.send(Header { kind: SIGNAL, serial: 0, path: OBJECT, interface: PROPERTIES, member: "PropertiesChanged", signature: "sa{sv}as" }, body)
+            }
+            if !changed.is_empty() {
+                let body = Writer {}
+                body.text(PLAYER)
+                body.value(.Dict(changed))
+                body.value(.Texts([]))
+                let _ = l.send(Header { kind: SIGNAL, serial: 0, path: OBJECT, interface: PROPERTIES, member: "PropertiesChanged", signature: "sa{sv}as" }, body)
+            }
+        }
+        if awake.step() is .Some(e) { awake.asked = l.send(e.header, e.body) }
+        screen.wanted = awake.wanted && awake.screen && awake.held && awake.at == 1
+        if screen.step() is .Some(e) { screen.asked = l.send(e.header, e.body) }
+        if notes.step(fycore.date.now_ms()) is .Some(e) {
+            let serial = l.send(e.header, e.body)
+            if e.header.member == "Notify" || e.header.member == "AddNotification" { notes.asked_show = serial } else if e.header.member == "GetCapabilities" { notes.asked_what = serial }
+        }
+        let errands = global.step()
+        for i in 0..errands.len() {
+            let serial = l.send(errands[i].header, errands[i].body)
+            if errands[i].header.member == "CreateSession" { global.asked = serial }
+        }
+        if global.repeat(fycore.date.now_ms()) is .Some(a) { let _ = asks.send(a) }
+        let latest = shared.jumps.load(.Acquire)
+        if latest != jumps {
+            jumps = latest
+            let body = Writer {}
+            body.value(.Long(shared.position_ms.load(.Acquire).to_i64() * 1000))
+            let _ = l.send(Header { kind: SIGNAL, serial: 0, path: OBJECT, interface: PLAYER, member: "Seeked", signature: "x" }, body)
+        }
+        while true {
+            let m = Dbus.next(l.connection)
+            if m == 0 { break }
+            let r = Reader.new(bytes_of(m))
+            Dbus.drop_message(m)
+            let Some(h) = read_header(mut r) else { continue }
+            if h.kind == REPLY || h.kind == ERROR {
+                if h.reply_to == awake.asked { awake.answered(h, mut r) } else if screen.asked != 0 && h.reply_to == screen.asked { screen.answered(h, mut r) } else if global.asked != 0 && h.reply_to == global.asked {
+                    if global.answered(h, mut r) is .Some(a) { let _ = asks.send(a) }
+                } else if chooser.asked != 0 && h.reply_to == chooser.asked { if chooser.answered(h) is .Some(a) { let _ = asks.send(a) } } else { notes.answered(h, mut r) }
+                continue
+            }
+            if h.kind == SIGNAL {
+                if h.interface == REQUEST { if chooser.heard(h, mut r) is .Some(a) {
+                    let _ = asks.send(a)
+                    continue
+                } }
+                if h.interface == NOTES || h.interface == PORTAL_NOTES { if notes.heard(h, mut r) is .Some(a) { let _ = asks.send(a) } } else {
+                    let wanted: Vec<Ask> = []
+                    if global.heard(h, mut r, fycore.date.now_ms(), mut wanted) is .Some(e) { global.asked = l.send(e.header, e.body) }
+                    for a in move wanted { let _ = asks.send(a) }
+                }
+            }
+            if h.kind != CALL { continue }
+            let wanted: Vec<Ask> = []
+            let reply = answer(h, mut r, now, art, shared.position_ms.load(.Acquire), mut wanted)
+            for a in move wanted { let _ = asks.send(a) }
+            if h.is_silent() { continue }
+            l.reply(h, reply)
+        }
+        if !alive { break }
+    }
+    // The computer may sleep again, although the desktop would find out by itself that the player is gone.
+    awake.wanted = false
+    screen.wanted = false
+    if notes.portal && notes.id != 0 {
+        let e = notes.take_away()
+        let _ = l.send(e.header, e.body)
+    }
+    if screen.step() is .Some(e) { let _ = l.send(e.header, e.body) }
+    if awake.step() is .Some(e) { let _ = l.send(e.header, e.body) }
+    Dbus.flush(l.connection)
+    Dbus.close(l.connection)
+    Dbus.release(l.connection)
+    clear_art(cache)
+}
+
+/// Whether they're the same song, which on the radio can change while the address stays.
+priv fn same_song(a: State, b: State) -> bool {
+    let .Some(one) = a.track else { return true }
+    let .Some(two) = b.track else { return true }
+    one.path != two.path || !fycore.playlist.is_remote(one.path) || one.title == two.title
+}
+
+priv fn same_file(a: State, b: State) -> bool {
+    let one = if a.track is .Some(t) { "${t.key()} ${t.title} ${t.modified.ms}" } else { "" }
+    let two = if b.track is .Some(t) { "${t.key()} ${t.title} ${t.modified.ms}" } else { "" }
+    one == two
+}

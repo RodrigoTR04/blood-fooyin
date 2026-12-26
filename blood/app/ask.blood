@@ -1,0 +1,496 @@
+/// Small questions over the window, such as for a playlist's new name.
+namespace fooyin
+
+@derive(Copy, Eq)
+pub enum AskFor {
+    /// Whether to go on past a track that can't be played.
+    Unavailable
+    /// Whether all that was heard is forgotten.
+    ForgetHeard
+    Rename(u64)
+    Group(u64)
+    /// A copy of a playlist, and what that's called.
+    Double(u64)
+    Export(u64)
+    Delete(u64)
+    /// Something on the internet to open.
+    Address
+    About
+    /// Whether to put what's playing in the trash.
+    Trash
+    /// Whether archives go once they've been extracted.
+    Bin
+    /// Whether everything else in the tags goes as well.
+    Wipe
+    /// Whether another action loses its keys.
+    TakeKeys
+    LayoutRename
+    LayoutCopy
+    LayoutDelete
+    /// Whether folders stay out of the library.
+    LeaveOut
+    /// The name of a new preset, and whether one that's there is replaced.
+    PresetName { kind: PresetKind }
+    Overwrite { kind: PresetKind }
+    /// Whether the files that were chosen are deleted, and whether for good if they couldn't go in the trash.
+    Discard
+    Forever
+    /// Whether to save tags that were changed.
+    Edits
+    /// Another name for a group of playlists, or whether to delete all of them.
+    NameGroup
+    DeleteGroup
+    /// What a new group is called, and whether all chosen playlists should go.
+    NewGroup
+    DeleteChosen
+    /// What a radio station is called, and where it is.
+    StationName
+    /// The name of a preset for lists: a new one, one for how it is now, another name, or a copy.
+    ViewNew
+    ViewSave
+    ViewRename
+    ViewClone
+    /// Another name for a kept search, and whether stations from a file come instead of those that are there.
+    SearchName
+    StationsInto
+    /// Which kind of files all playlists are saved as.
+    SaveFormat
+    /// Whether converted files replace those that were there already, and what a way to make them is called.
+    Existing
+    EncoderName
+    StationAddress
+    /// Whether to take every picture out of the selected files.
+    AllCovers
+    /// Whether every setting is to be as it comes, or as in a file.
+    UsualSettings
+    UseSettings
+    /// Another name for the theme that's used.
+    ThemeName
+    /// Whether tags are written in the files, from the editor that's a part of the window.
+    SureOfTags
+    /// What a new layout is called.
+    LayoutName
+    /// How to arrange the window.
+    EditHint
+    /// Whether to start the program that a link is for.
+    Start
+}
+
+pub enum AskMsg {
+    /// The answer besides yes and never mind.
+    No
+    Open(AskFor)
+    Type(str)
+    Done
+    /// One of the kinds of playlist files.
+    Pick(str)
+    Close
+    /// Whether it's not to be asked again.
+    Never
+}
+
+pub struct Ask {
+    pub what: AskFor
+    pub text: str = ""
+    pub never: bool = false
+}
+
+/// The setting that says whether that's asked at all, for those that have one.
+priv fn AskFor.asks_by(a: AskFor) -> str {
+    if a == .Trash || a == .Discard || a == .Forever { return "FileOps/ConfirmDelete" }
+    if a == .Bin { return "FileOps/ConfirmDeleteSourceArchives" }
+    if a == .Wipe { "MetadataLookup/ConfirmWipeWritableTags" } else { "" }
+}
+
+/// Whether there's something to type.
+priv fn AskFor.has_text(a: AskFor) -> bool { !(a is .Delete(_)) && a != .ForgetHeard && a != .About && a != .Start && a != .UseSettings && a != .SureOfTags && a != .Bin && !(a is .Overwrite { .. }) && a != .Wipe && a != .TakeKeys && a != .LayoutDelete && a != .LeaveOut && a != .Discard && a != .Forever && a != .Trash && a != .Edits && a != .DeleteGroup && a != .DeleteChosen && a != .AllCovers && a != .UsualSettings && a != .EditHint && a != .StationsInto && a != .SaveFormat && a != .Existing && a != .Unavailable }
+
+pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    match msg {
+        .Open(what) => {
+            if what == .AllCovers && p.pictured_tracks().is_empty() { return }
+            if (what is .PresetName { .. }) || (what is .Overwrite { .. }) {
+                p.ask = .Some(Ask { what, text: if what == (AskFor.PresetName { kind: .Breakdown }) { "" } else if what is .PresetName { .. } { p.preset_name.clone() } else { "" } })
+                p.focus_ask = what is .PresetName { .. }
+                return
+            }
+            if what == .EditHint {
+                p.ask = .Some(Ask { what })
+                return
+            }
+            if what == .LayoutRename || what == .LayoutCopy || what == .LayoutDelete {
+                let name = p.shown_layout()
+                p.ask = .Some(Ask { what, text: if what == .LayoutRename { name } else if what == .LayoutCopy { p.free_layout_name(p.look.fill("%1 Copy", [name])) } else { "" } })
+                p.focus_ask = what != .LayoutDelete
+                return
+            }
+            if what == .ThemeName {
+                p.ask = .Some(Ask { what, text: p.wanted_look.name.clone() })
+                p.focus_ask = true
+                return
+            }
+            if what == .LayoutName {
+                p.ask = .Some(Ask { what, text: p.look.fill("Layout %1", ["${p.all_layouts().len() + 1}"]) })
+                p.focus_ask = true
+                return
+            }
+            if what == .NewGroup || what == .DeleteChosen {
+                if what == .DeleteChosen && p.switcher.chosen.len() == 0 { return }
+                p.ask = .Some(Ask { what, text: if what == .NewGroup { p.look.say("New group") } else { "" } })
+                p.focus_ask = what == .NewGroup
+                return
+            }
+            if what == .EncoderName {
+                p.ask = .Some(Ask { what, text: fycore.convert.format_of(p.convert.choice.format).name.clone() })
+                p.focus_ask = true
+                return
+            }
+            if what == .SaveFormat || what == .Address || what == .About || what == .AllCovers || what == .UsualSettings {
+                p.ask = .Some(Ask { what })
+                p.focus_ask = what == .Address
+                return
+            }
+            let id = match what { .Rename(id) | .Group(id) | .Double(id) | .Export(id) | .Delete(id) => id, _ => 0 }
+            let .Some(at) = p.list_at(id) else { return }
+            let name = p.lists[at].name.clone()
+            // One with nothing in it can simply go.
+            if (what is .Delete(_)) && (!p.list_page.ask_first || p.lists[at].entries.is_empty()) {
+                p.ask = .Some(Ask { what })
+                p.update_ask(.Done, mut out, mut jobs)
+                return
+            }
+            p.ask = .Some(Ask { what, text: match what { .Rename(_) => name, .Group(_) => p.lists[at].group.clone(), .Double(_) => p.look.fill("%1 (copy)", ["$name"]), .Export(_) => "~/${name.replace("/", "-")}.m3u8", _ => "" } })
+            p.focus_ask = true
+        }
+        .Type(text) => { if move std.mem.take(mut p.ask) is .Some(a) {
+            a.text = text.clone()
+            p.ask = .Some(a)
+        } }
+        .Close => {
+            p.ask = .None
+            p.keys.clash = .None
+            if move std.mem.take(mut p.seeker) is .Some(e) {
+                e.lookup.agreed = false
+                p.seeker = .Some(move e)
+            }
+        }
+        .No => {
+            let hint = if p.ask is .Some(a) { a.what == .EditHint } else { false }
+            let instead = if p.ask is .Some(a) { a.what == .StationsInto } else { false }
+            p.ask = .None
+            if instead { p.update(.Radio(.TakeIn { instead }), mut out, mut jobs); return }
+            if hint {
+                p.set_option("Layout/HideEditHint", "true")
+                return
+            }
+            p.go_on_after(false, mut out, mut jobs)
+        }
+        .Pick(ending) => {
+            if ending == "profile" { let name = p.convert_page.profile.clone(); p.keep_profile(name); return }
+            p.ask = .None
+            p.save_ending = ending.clone()
+            p.choose(.SaveAll)
+        }
+        .Never => { if p.ask is .Some(a) { p.ask = .Some(Ask { never: !a.never, ..a.clone() }) } }
+        .Done => {
+            if p.ask is .Some(a) { if a.never && !a.what.asks_by().is_empty() { p.set_option(a.what.asks_by(), "false") } }
+            let .Some(a) = move std.mem.take(mut p.ask) else { return }
+            let text = fycore.text.trimmed(a.text)
+            if text.is_empty() && (a.what is .Rename(_) || a.what is .Double(_) || a.what is .Export(_)) { return }
+            if a.what == .Unavailable {
+                if a.never { p.habits.stops_at_bad = false }
+                let _ = go_next(mut p, mut out)
+                return
+            }
+            if a.what == .Start { p.quick.to_run.push(p.asked_program.clone()); return }
+            if a.what == .About || a.what == .EditHint { return }
+            if a.what is .PresetName { kind } {
+                if kind == .Breakdown && (text.is_empty() || p.breakdown_there(text)) {
+                    p.records.error = if text.is_empty() { p.look.say("Enter a breakdown name.") } else { p.look.fill("A breakdown named ‘%1’ already exists.", [text]) }
+                    return
+                }
+                if text.is_empty() { return }
+                p.preset_name = text.clone()
+                let there = false
+                for x in p.presets { if x.kind == kind_name(kind) && x.name == text { there = true } }
+                if there { p.ask = .Some(Ask { what: .Overwrite { kind } }) } else { p.update_presets(.Save(kind), mut out, mut jobs) }
+                return
+            }
+            if a.what is .Overwrite { kind } {
+                p.update_presets(.Save(kind), mut out, mut jobs)
+                return
+            }
+            if a.what == .Discard || a.what == .Forever {
+                p.update_organise(if a.what == .Discard { .ThrowNow } else { .ThrowForever }, mut jobs)
+                return
+            }
+            if a.what == .LeaveOut {
+                p.update(.Folders(.LeaveOutNow), mut out, mut jobs)
+                return
+            }
+            if a.what == .LayoutRename { p.rename_layout(text); return }
+            if a.what == .LayoutCopy { p.copy_layout(text); return }
+            if a.what == .LayoutDelete { p.drop_layout(); return }
+            if a.what == .TakeKeys {
+                if move std.mem.take(mut p.keys.clash) is .Some(c) {
+                    p.keys.agreed = c.text()
+                    p.update(.Keys(.Pressed(c)), mut out, mut jobs)
+                }
+                return
+            }
+            if a.what == .Wipe {
+                p.update_lookup(.Update)
+                return
+            }
+            if a.what == .Bin {
+                p.start_organising(mut jobs)
+                return
+            }
+            if a.what == .StationName || a.what == .StationAddress {
+                if text.is_empty() { return }
+                let wrong = p.change_station(text, a.what == .StationName)
+                if !wrong.is_empty() { p.message = wrong }
+                return
+            }
+            if a.what == .ViewNew || a.what == .ViewSave || a.what == .ViewRename || a.what == .ViewClone { p.name_view(a.what, text, mut jobs); return }
+            if a.what == .Existing { p.update(.Convert(.Overwrite), mut out, mut jobs); return }
+            if a.what == .EncoderName { p.keep_profile(text); return }
+            if a.what == .SaveFormat { p.update_ask(.Pick("m3u8"), mut out, mut jobs); return }
+            if a.what == .SearchName { p.name_search(text); return }
+            if a.what == .StationsInto { p.update(.Radio(.TakeIn { instead: false }), mut out, mut jobs); return }
+            if a.what == .LayoutName {
+                if text.is_empty() { return }
+                let l = fycore.layout.Layout { name: text.clone(), nodes: [fycore.layout.Node {}] }
+                p.free.kept = [k.clone() for k in p.free.kept if k.name != text]
+                p.free.kept.push(l.clone())
+                p.use_layout(.Some(move l))
+                p.update_free(.Edit, mut out)
+                return
+            }
+            if a.what == .UsualSettings {
+                let usual = read_session("")
+                usual.width = 0.0
+                p.use_settings(usual.text(), mut out)
+                return
+            }
+            if a.what == .AllCovers {
+                p.remove_all_covers()
+                return
+            }
+            if a.what == .NewGroup {
+                let name = tidy_group(text)
+                if !name.is_empty() && !p.switcher.empty.contains(name) { p.switcher.empty.push(name) }
+                return
+            }
+            if a.what == .DeleteChosen {
+                for id in [x for x in p.switcher.chosen.items_view()] {
+                    if p.list_at(id) is .None { continue }
+                    open_tab(mut p, .List { id })
+                    p.list_page.deleting = id
+                    p.update(.DeletePlaylist, mut out, mut jobs)
+                }
+                p.switcher.chosen = Set.new()
+                return
+            }
+            if a.what == .NameGroup || a.what == .DeleteGroup {
+                let from = p.switcher.asked.clone()
+                if a.what == .DeleteGroup {
+                    p.delete_group(from, mut out, mut jobs)
+                    return
+                }
+                if text.is_empty() { return }
+                let around = if (try from.rfind("/")).ok() is .Some(slash) { from[..slash + 1].clone() } else { "" }
+                p.move_group(from, tidy_group("$around$text"))
+                return
+            }
+            if a.what == .ThemeName { p.rename_theme(text); return }
+            if a.what == .UseSettings {
+                p.settings_wish = .Some(.Open { path: a.text.clone(), sure: true })
+                return
+            }
+            if a.what == .SureOfTags {
+                if a.never { p.set_option("TagEditor/DontAskAgain", "true") }
+                p.save_edits()
+                return
+            }
+            if a.what == .Edits {
+                p.go_on_after(true, mut out, mut jobs)
+                return
+            }
+            if a.what == .Trash {
+                let .Some(play) = p.playing else { return }
+                let path = play.track.path.clone()
+                p.update(.Next, mut out, mut jobs)
+                if p.playing is .Some(now) { if now.track.path == path { p.update(.Stop, mut out, mut jobs) } }
+                jobs.push(.ThrowAway { paths: [path], data: p.organise.data.clone(), forever: p.flag("FileOps/ImmediateDelete"), tidy: p.organise.tidy })
+                return
+            }
+            if a.what == .Address {
+                if text.is_empty() { return }
+                if !fycore.playlist.is_remote(text) {
+                    p.message = p.look.fill("%1 isn't an address, such as https://example.org/music.mp3", ["$text"])
+                    return
+                }
+                jobs.push(.Open { path: text })
+                return
+            }
+            match a.what {
+                .ForgetHeard => p.update_records(.ForgetAll, mut jobs)
+                .Unavailable | .Address | .About | .Trash | .Edits | .NameGroup | .DeleteGroup | .NewGroup | .DeleteChosen | .StationName | .StationAddress | .AllCovers | .UsualSettings | .UseSettings | .ThemeName | .SureOfTags | .SearchName | .StationsInto | .SaveFormat | .Existing | .EncoderName | .ViewNew | .ViewSave | .ViewRename | .ViewClone | .LayoutName | .EditHint | .Start | .Bin | .Wipe | .TakeKeys | .LayoutRename | .LayoutCopy | .LayoutDelete | .LeaveOut | .Discard | .Forever | .PresetName { .. } | .Overwrite { .. } => {}
+                .Rename(id) => { if p.list_at(id) is .Some(at) { p.lists[at].name = p.free_name(text, id) } }
+                .Group(id) => { if p.list_at(id) is .Some(at) { p.lists[at].group = tidy_group(text) } }
+                .Double(id) => {
+                    let .Some(at) = p.list_at(id) else { return }
+                    let new = add_list(mut p, text, [e.track.clone() for e in p.lists[at].entries])
+                    open_tab(mut p, .List { id: new })
+                }
+                .Export(id) => {
+                    let .Some(at) = p.list_at(id) else { return }
+                    jobs.push(.Export { path: text, tracks: [e.track.clone() for e in p.lists[at].entries] })
+                }
+                .Delete(id) => {
+                    if p.list_at(id) is .None { return }
+                    if p.tab != (Tab.List { id }) { open_tab(mut p, .List { id }) }
+                    p.list_page.deleting = id
+                    p.update(.DeletePlaylist, mut out, mut jobs)
+                }
+            }
+            p.unsaved = true
+            refresh(mut p)
+        }
+    }
+}
+
+fn question(what: AskFor) -> Ask { Ask { what } }
+
+pub fn draw_ask(p: Player, mut v: ui.View<Msg>) {
+    let .Some(a) = p.ask else { return }
+    if a.what == .About {
+        draw_about(p, mut v)
+        return
+    }
+    let c = p.look.colours.clone()
+    let id = match a.what { .Rename(id) | .Group(id) | .Double(id) | .Export(id) | .Delete(id) => id, _ => 0 }
+    let name = if p.list_at(id) is .Some(at) { p.lists[at].name.clone() } else { "" }
+    let title = match a.what {
+        .Rename(_) => p.look.fill("A new name for %1", [name])
+        .Group(_) => p.look.fill("The group %1 is in. Groups can be in others, as in Mine/Old", [name])
+        .Double(_) => p.look.fill("What the copy of %1 is called", [name])
+        .Export(_) => p.look.fill("Where to save %1, as .m3u8 or .pls", [name])
+        .Delete(_) => p.look.fill("Delete %1?", [name])
+        .Trash => if p.playing is .Some(play) { p.look.fill(if p.flag("FileOps/ImmediateDelete") { "Really delete %1 for good?" } else { "Put %1 in the trash?" }, ["${fycore.archive.last_name(play.track.path)}"]) } else { "" }
+        .ForgetHeard => p.look.say("Permanently delete all recorded listening history and listening-time statistics? Library play counts and ratings will be kept.")
+        .UsualSettings => p.look.say("Have all settings be as they come? Shortcuts, presets, layouts and themes of your own go too. Your library, playlists, ratings and history stay.")
+        .ViewNew | .ViewClone => p.look.say("Add Preset")
+        .ViewSave => p.look.say("Save Playlist Preset")
+        .ViewRename => p.look.say("Rename Preset")
+        .SearchName => p.look.say("Rename Saved Search")
+        .Existing => p.look.fill("%1 of the files exist already. Overwrite them?", ["${p.convert_page.existed.len()}"])
+        .EncoderName => "${p.look.say("Encoder Profile")}: ${p.look.say("Name")}"
+        .SaveFormat => p.look.say("Playlist format:")
+        .StationsInto => p.look.say("Append imported stations to My Stations, or replace the current list?")
+        .StationName => p.look.say("What the station is called")
+        .StationAddress => p.look.say("Where the station is")
+        .AllCovers => if p.pictured_tracks().len() == 1 { p.look.say("Take the front, back and artist pictures out of 1 file?") } else { p.look.fill("Take the front, back and artist pictures out of %1 files?", ["${p.pictured_tracks().len()}"]) }
+        .NameGroup => p.look.fill("A new name for %1", [group_name(p.switcher.asked)])
+        .DeleteGroup => p.look.fill("Delete %1 and all playlists in it?", [group_name(p.switcher.asked)])
+        .NewGroup => p.look.say("Create a new empty group")
+        .LayoutName => p.look.say("New layout")
+        .EditHint => std.text.join([
+            p.look.say("Add and arrange widgets to customise your layout."), p.look.say("• Find widgets in the palette on the right."), p.look.say("• Drag widgets from the palette to add them, or drag existing ones to move them.")
+            p.look.say("• Right-click any widget to split, replace, or remove it using the context menu.")
+        ], "\n\n")
+        .DeleteChosen => p.look.counted("Remove %Ln playlist(s)?", p.switcher.chosen.len())
+        .Start => p.look.fill("Start %1?", [p.asked_program.clone()])
+        .PresetName { .. } => "${p.look.say("Preset name")}:"
+        .Overwrite { .. } => p.look.fill("A preset named ‘%1’ already exists. Overwrite it?", [p.preset_name.clone()])
+        .Discard => {
+            let one = p.organise.throwing.len() == 1
+            let what = if one { fycore.archive.last_name(p.organise.throwing[0]) } else { "${p.organise.throwing.len()}" }
+            p.look.fill(if p.organise.forever { if one { "Are you sure you want to permanently delete ‘%1’?" } else { "Are you sure you want to permanently delete %1 tracks?" } } else if one { "Are you sure you want to delete ‘%1’?" } else { "Are you sure you want to delete %1 tracks?" }, [what])
+        }
+        .Forever => "${if p.organise.failed.len() == 1 { p.look.fill("Could not move ‘%1’ to the trash. Delete it permanently?", [p.organise.failed[0].from.clone()]) } else { p.look.counted("Could not move %Ln file(s) to the trash. Delete them permanently?", p.organise.failed.len()) }}\n\n${p.look.say("Permanent deletion cannot be undone.")}"
+        .LeaveOut => "${p.look.say("All files in the listed folders and their subfolders will be excluded from the library.")}\n\n${std.text.join(chosen_folders(p), "\n")}"
+        .LayoutRename => p.look.say("Rename Layout")
+        .LayoutCopy => p.look.say("Duplicate Layout")
+        .LayoutDelete => p.look.fill("Delete layout ‘%1’?", [p.shown_layout()])
+        .TakeKeys => p.clash_text()
+        .Wipe => p.look.say("Clear existing tags?\n\nExisting metadata and custom tags will be removed before applying the selected release. Ratings, playback statistics and artwork will be kept.")
+        .Unavailable => "${p.look.say("Track Not Found")}\n\n${a.text}"
+        .Bin => p.look.say("Put the archives in the trash once everything in them has been extracted?")
+        .Edits => p.look.say("There are unsaved tag changes. Save before switching tracks?")
+        .ThemeName => p.look.say("Preset name")
+        .UseSettings => "${p.look.fill("Replace your settings with the ones in %1?", [a.text.clone()])}\n\n${p.look.say("Settings that aren't in the file keep their current value.")}"
+        .SureOfTags => "${p.look.say("Are you sure?")}\n\n${p.look.say("Metadata in the associated files will be overwritten.")}"
+        .Address => p.look.say("The address of a file, playlist or station")
+        .About => "fooyin $VERSION. ${p.look.say("A music player that's free software, under the GNU General Public License, version 3 or later.")}"
+    }
+    let button_text = match a.what { .Unavailable => "Continue", .ForgetHeard => "Yes", .Rename(_) => "Rename", .Group(_) => "Put it there", .Double(_) => "Copy", .Export(_) => "Save", .Delete(_) => "Delete", .UseSettings => "Import", .ThemeName => "Rename", .SureOfTags => "Yes", .Address => "Open", .About => "Close", .Start => "Start", .Bin => "Extract", .TakeKeys => "Overwrite Shortcut", .LayoutRename => "Rename", .LayoutCopy => "Duplicate", .LayoutDelete => "Delete", .LeaveOut => "Exclude", .PresetName { .. } => "Save", .Overwrite { .. } => "Overwrite", .Discard => "Delete", .Forever => "Delete Permanently", .Wipe => "Clear tags", .Trash => "Trash", .Edits => "Save", .NameGroup => "Rename", .DeleteGroup => "Delete", .NewGroup => "Create", .DeleteChosen => "Delete", .StationName => "Rename", .SearchName => "Rename", .ViewNew | .ViewSave | .ViewClone => "Save", .ViewRename => "Rename", .StationsInto => "Append", .SaveFormat => "M3U8", .Existing => "Overwrite", .EncoderName => "Save", .StationAddress => "Save", .AllCovers => "Take them out", .UsualSettings => "Reset", .LayoutName => "OK", .EditHint => "OK" }
+    let cover = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
+    let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(c.surface), border_w: 1.0, border: .Some(c.subtle.with_alpha(0.4)), radius: 8.0, pad: ui.Insets.all(16.0), shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4 })
+    let strong = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let field = field_spec(mut v, p.look)
+    v.stack("ask", ui.Box { w: .Fill, h: .Fill, style: cover }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .Ask(.Close))
+        v.key(.Enter, ui.Mods {}, .Ask(.Done))
+        v.rect("rest", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(ui.Color.clear()) }) })
+        v.on_input { move e => match e.kind { .Down { .. } => ui.Reply.Send(Msg.Ask(.Close)), .Wheel { .. } => .Take, _ => .Pass } }
+        v.col("place", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.col("panel", ui.Box { w: .Fixed { pt: 440.0 }, h: .Hug, gap: 12.0, style: panel }) { mut v =>
+                v.text_box("title", title, .Fill, .Hug, strong)
+                if a.what.has_text() { v.field("text", title, a.text, field) { move text => Msg.Ask(.Type(text)) } }
+                if !a.what.asks_by().is_empty() || a.what == .SureOfTags { tick_box(p, mut v, "never", p.look.say("Do not ask again"), a.never, .Ask(.Never)) }
+                if a.what == .Unavailable { tick_box(p, mut v, "always", p.look.say("Always continue playing if a track is unavailable"), a.never, .Ask(.Never)) }
+                v.row("buttons", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+                    v.space()
+                    if a.what != .About && a.what != .EditHint { button(mut v, p.look, "cancel", p.look.say(if a.what == .Unavailable { "Stop" } else { "Cancel" }), ui.kit.ButtonStyle { size: .Sm }, .Ask(.Close)) }
+                    if a.what == .EditHint { button(mut v, p.look, "no", p.look.say("Don't show this again"), ui.kit.ButtonStyle { size: .Sm }, .Ask(.No)) }
+                    if a.what == .SaveFormat { for x in [("m3u", "M3U"), ("pls", "PLS")] { button(mut v, p.look, x.0, x.1, ui.kit.ButtonStyle { size: .Sm }, .Ask(.Pick(x.0.clone()))) } }
+                    if a.what == .StationsInto { button(mut v, p.look, "no", p.look.say("Replace"), ui.kit.ButtonStyle { kind: .Danger, size: .Sm }, .Ask(.No)) }
+                    if a.what == .Edits { button(mut v, p.look, "no", p.look.say("Don't save"), ui.kit.ButtonStyle { size: .Sm }, .Ask(.No)) }
+                    button(mut v, p.look, "done", p.look.say(button_text), ui.kit.ButtonStyle { kind: if a.what is .Delete(_) || a.what == .Trash || a.what == .Discard || a.what == .Forever || a.what == .DeleteGroup || a.what == .DeleteChosen || a.what == .AllCovers || a.what == .UsualSettings { .Danger } else { .Primary }, size: .Sm }, .Ask(.Done))
+                }
+            }
+            v.on_input { move e => match e.kind { .Down { .. } => .Take, _ => .Pass } }
+        }
+    }
+}
+
+/// What the program is, as the C++ version says it.
+priv fn draw_about(p: Player, mut v: ui.View<Msg>) {
+    let l = p.look
+    let c = l.colours.clone()
+    let cover = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
+    let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(l.window), border_w: 1.0, border: .Some(l.line), radius: 6.0, pad: ui.Insets.all(16.0), shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4 })
+    let plain = v.style(ui.Style { color: .Some(c.text) })
+    let link = v.style(ui.Style { color: .Some(c.accent) })
+    v.stack("ask", ui.Box { w: .Fill, h: .Fill, style: cover }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .Ask(.Close))
+        v.key(.Enter, ui.Mods {}, .Ask(.Close))
+        v.rect("rest", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(ui.Color.clear()) }) })
+        v.on_input { move e => match e.kind { .Down { .. } => ui.Reply.Send(Msg.Ask(.Close)), .Wheel { .. } => .Take, _ => .Pass } }
+        v.col("place", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.col("panel", ui.Box { w: .Fixed { pt: 780.0 }, h: .Hug, gap: 6.0, style: panel }) { mut v =>
+                v.text_box("title", l.say("About fooyin"), .Fill, .Fixed { pt: 22.0 }, v.style(ui.Style { color: .Some(c.text), text_align: .Some(.Center) }))
+                v.row("body", ui.Box { w: .Fill, h: .Hug, gap: 14.0, align: .Center }) { mut v =>
+                sign(p, mut v, "icon", "app:icon", 256.0, false)
+                v.col("words", ui.Box { w: .Fill, h: .Hug, gap: 6.0 }) { mut v =>
+                v.text("name", "fooyin", v.style(ui.Style { color: .Some(c.text), font: ui.Font.sized(18.0, ui.FACE_BOLD) }))
+                v.text("version", "Version: $VERSION", plain)
+                v.text("based", "Written in Blood", plain)
+                v.spacer("gap", .Fixed { pt: 1.0 }, .Fixed { pt: 8.0 })
+                v.text_box("copyright", "Copyright © 2022–2026, Luke Taylor. All rights reserved.", .Fill, .Hug, plain)
+                v.text_box("licence", "fooyin is free software released under GPL. The source code is available on GitHub.", .Fill, .Hug, plain)
+                v.text_box("source", "https://github.com/fooyin/fooyin", .Fill, .Hug, link)
+                v.on_click(.Link("https://github.com/fooyin/fooyin"))
+                v.text_box("copy", "You should have received a copy of the GNU General Public License along with this program. If not, see", .Fill, .Hug, plain)
+                v.text_box("licences", "http://www.gnu.org/licenses", .Fill, .Hug, link)
+                v.on_click(.Link("http://www.gnu.org/licenses"))
+                }
+                }
+                v.row("buttons", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, justify: .End }) { mut v => button(mut v, l, "close", l.say("Close"), ui.kit.ButtonStyle { size: .Sm }, .Ask(.Close)) }
+            }
+            v.on_input { move e => match e.kind { .Down { .. } => .Take, _ => .Pass } }
+        }
+    }
+}

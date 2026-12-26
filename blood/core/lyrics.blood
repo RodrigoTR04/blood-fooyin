@@ -1,0 +1,354 @@
+/// Reads lyrics, either plain or with times as in LRC files.
+namespace fycore.lyrics
+
+@derive(Copy, Eq)
+pub enum Kind {
+    Plain
+    /// Each line has a time.
+    Lines
+    /// Each word has one too.
+    Words
+}
+
+/// A word with the space after it, and when it's sung.
+@derive(Eq)
+pub struct Word {
+    pub text: str = ""
+    pub at_ms: u64 = 0
+    pub length_ms: u64 = 0
+}
+
+@derive(Eq)
+pub struct Line {
+    pub at_ms: u64 = 0
+    pub length_ms: u64 = 0
+    pub words: Vec<Word> = []
+}
+
+pub struct Lyrics {
+    pub kind: Kind = .Plain
+    pub title: str = ""
+    pub artist: str = ""
+    pub album: str = ""
+    pub author: str = ""
+    pub length: str = ""
+    /// Who wrote the times down, and with what.
+    pub by: str = ""
+    pub tool: str = ""
+    pub version: str = ""
+    /// How much earlier everything is shown than the times say, in milliseconds.
+    pub offset_ms: i64 = 0
+    pub lines: Vec<Line> = []
+}
+
+pub fn Line.text(l: Line) -> str {
+    let out = ""
+    for w in l.words { out.push(w.text) }
+    out
+}
+
+/// Whether a word is being sung `at_ms` into the track.
+pub fn Word.is_current(w: Word, at_ms: u64) -> bool { at_ms >= w.at_ms && at_ms < w.at_ms + w.length_ms }
+
+pub fn Lyrics.is_synced(l: Lyrics) -> bool { l.kind != .Plain }
+
+/// The lines being sung `at_ms` into the track, from the first up to but not including the second. There are several if
+/// they have the same time, as translations do, and none before the first line.
+pub fn Lyrics.lines_at(l: Lyrics, at_ms: u64) -> (u64, u64) {
+    if !l.is_synced() { return (0, 0) }
+    let end: u64 = 0
+    while end < l.lines.len() && l.lines[end].at_ms <= at_ms { end += 1 }
+    if end == 0 { return (0, 0) }
+    let first = end - 1
+    while first > 0 && l.lines[first - 1].at_ms == l.lines[end - 1].at_ms { first -= 1 }
+    (first, end)
+}
+
+/// What's being sung `at_ms` into the track. Of several lines at once it's the first.
+pub fn Lyrics.line_at(l: Lyrics, at_ms: u64) -> str {
+    let now = l.lines_at(at_ms)
+    if now.0 == now.1 { "" } else { fycore.text.trimmed(l.lines[now.0].text()) }
+}
+
+/// Whether two are the same to look at.
+pub fn Lyrics.same(a: Lyrics, b: Lyrics) -> bool { a.kind == b.kind && a.offset_ms == b.offset_ms && a.lines == b.lines }
+
+/// A piece of a line.
+priv enum Piece {
+    Time { ms: u64 }
+    WordTime { ms: u64 }
+    Text { text: str }
+}
+
+/// Goes through a line. `start` is where the piece being read begins.
+priv struct Reader {
+    chars: Vec<u32>
+    start: u64 = 0
+    at: u64 = 0
+}
+
+/// The next character, or 0 at the end.
+priv fn Reader.peek(r: Reader) -> u32 { if r.at < r.chars.len() { r.chars[r.at] } else { 0 } }
+
+priv fn Reader.next(mut r: Reader) -> u32 {
+    let c = r.peek()
+    if r.at < r.chars.len() { r.at += 1 }
+    c
+}
+
+priv fn Reader.taken(r: Reader) -> str {
+    let out = ""
+    for i in r.start..r.at { out.push_char(std.text.Char(r.chars[i])) }
+    out
+}
+
+/// Reads `ti:Title]`, after its `[`. Gives whether it was a tag that's known.
+priv fn read_tag(mut l: Lyrics, mut r: Reader) -> bool {
+    let depth: u64 = 0
+    while r.at < r.chars.len() {
+        let c = r.peek()
+        if c == '[' {
+            depth += 1
+        } else if c == ']' {
+            if depth == 0 { break }
+            depth -= 1
+        }
+        let _ = r.next()
+    }
+    let tag = r.taken()
+    if r.next() != ']' { return false }
+    let .Some(colon) = (try tag.find(":")).ok() else { return false }
+    let value = tag[colon + 1..].clone()
+    match tag[0..colon].clone() {
+        "ti" => { l.title = value }
+        "ar" => { l.artist = value }
+        "al" => { l.album = value }
+        "au" => { l.author = value }
+        "length" => { l.length = value }
+        "by" => { l.by = value }
+        "re" | "tool" => { l.tool = value }
+        "ve" => { l.version = value }
+        "offset" => { l.offset_ms = fycore.number.to_long(if value.len() > 1 && value.starts_with("+") { value[1..].clone() } else { value }) ?? 0 }
+        _ => return false
+    }
+    true
+}
+
+/// A number that's part of a time, or 0 if it isn't one.
+priv fn time_part(s: str) -> u64 {
+    let n = fycore.number.to_long(s) ?? 0
+    if n < 0 || n > std.u32.MAX.to_i64() { 0 } else { n.to_u64() }
+}
+
+/// Reads `mm:ss.xx]` or `mm:ss.xx>`, after its bracket. There's nothing if it isn't a time after all.
+priv fn read_time(l: Lyrics, mut r: Reader) -> Option<Piece> {
+    while r.at < r.chars.len() && r.peek() != ']' && r.peek() != '>' { let _ = r.next() }
+    let text = r.taken()
+    let is_word = r.next() == '>'
+    if fycore.text.is_space(r.peek()) { let _ = r.next() }
+    let parts: Vec<str> = [p.clone() for p in text.split(":") if !p.is_empty()]
+    if parts.len() < 2 { return .None }
+    let seconds: Vec<str> = [p.clone() for p in parts[1].split(".") if !p.is_empty()]
+    if seconds.len() < 2 { return .None }
+    let fraction = time_part(seconds[1])
+    // Hundredths, unless there are three digits.
+    if fycore.text.utf16_len(seconds[1]) < 3 { fraction *= 10 }
+    let ms = (time_part(parts[0]) * 60 + time_part(seconds[0])) * 1000 + fraction
+    let moved = std.num.max(ms.to_i64() - l.offset_ms, 0).to_u64()
+    .Some(if is_word { Piece.WordTime { ms: moved } } else { Piece.Time { ms: moved } })
+}
+
+/// Reads up to the next bracket.
+priv fn read_text(mut r: Reader) -> Option<Piece> {
+    while r.at < r.chars.len() {
+        match r.peek() {
+            '[' | ']' | '<' | '>' | 0 => break
+            _ => { let _ = r.next() }
+        }
+    }
+    .Some(.Text { text: r.taken() })
+}
+
+/// The next piece of the line, if it's one that counts.
+priv fn read_piece(mut l: Lyrics, mut r: Reader) -> Option<Piece> {
+    r.start = r.at
+    let c = r.next()
+    if c == 0 { return .None }
+    if c != '[' && c != '<' { return read_text(mut r) }
+    r.start = r.at
+    let c2 = r.peek()
+    if c2 >= '0' && c2 <= '9' { return read_time(l, mut r) }
+    if read_tag(mut l, mut r) { return .None }
+    // The bracket is part of the lyrics.
+    r.start -= 1
+    read_text(mut r)
+}
+
+/// Ends the word that's being read at `end_ms`.
+priv fn end_word(mut line: Line, mut word: Word, end_ms: u64) {
+    if end_ms > word.at_ms { word.length_ms = end_ms - word.at_ms }
+    line.words.push(word.clone())
+    word = Word {}
+}
+
+priv fn earliest(times: Vec<u64>) -> u64 {
+    let out = times[0]
+    for t in times { out = std.num.min(out, t) }
+    out
+}
+
+priv fn read_line(mut l: Lyrics, text: str) {
+    let r = Reader { chars: [fycore.text.scalar(c) for c in text.chars()] }
+    let pieces: Vec<Piece> = []
+    if text.is_empty() { pieces.push(.Text { text: "" }) }
+    while r.at < r.chars.len() { if read_piece(mut l, mut r) is .Some(p) { pieces.push(p) } }
+    if pieces.is_empty() { return }
+
+    let times: Vec<u64> = []
+    let line = Line {}
+    let word = Word {}
+    for piece in pieces {
+        match piece {
+            .Text { text: more } => word.text.push(more)
+            .WordTime { ms } => {
+                // [00:00.00] <00:00.04> When <00:00.16> the <00:00.82> truth
+                l.kind = .Words
+                if !word.text.is_empty() {
+                    if !times.is_empty() {
+                        line.at_ms = earliest(times)
+                        times = []
+                    }
+                    end_word(mut line, mut word, ms)
+                }
+                word.at_ms = ms
+            }
+            .Time { ms } => {
+                if word.text.is_empty() {
+                    // [00:21.10][00:45.10]Repeating lyrics
+                    if l.kind == .Plain { l.kind = .Lines }
+                    if !times.contains(ms) { times.push(ms) }
+                } else {
+                    // [01:47.18]One[01:48.09][01:48.09]word[01:48.44]
+                    l.kind = .Words
+                    if !times.is_empty() {
+                        word.at_ms = earliest(times)
+                        times = []
+                    }
+                    if line.words.is_empty() { line.at_ms = word.at_ms }
+                    end_word(mut line, mut word, ms)
+                }
+            }
+        }
+    }
+
+    // Lines are always kept as words, which is what they're wrapped by.
+    let at = word.at_ms
+    let rest = word.text.clone()
+    if rest.is_empty() && line.words.len() == 1 {
+        at = line.words[0].at_ms
+        rest = line.words[0].text.clone()
+        line.words = []
+    }
+    for part in rest.split(" ") { line.words.push(Word { text: "$part ", at_ms: at }) }
+    if times.is_empty() { times.push(line.at_ms) }
+    times.sort()
+    for t in times {
+        line.at_ms = t
+        l.lines.push(line.clone())
+    }
+}
+
+/// Puts everything in order of time, and works out how long each line and word lasts.
+priv fn finish(mut l: Lyrics) {
+    std.sort.sort_by_key(mut l.lines) { line => line.at_ms }
+    for i in 1..std.num.max(l.lines.len(), 1) { l.lines[i - 1].length_ms = l.lines[i].at_ms - l.lines[i - 1].at_ms }
+    for line in mut l.lines {
+        std.sort.sort_by_key(mut line.words) { w => w.at_ms }
+        if l.kind != .Words { continue }
+        let count = line.words.len()
+        for i in 0..count {
+            if line.words[i].length_ms > 0 { continue }
+            let end = if i + 1 < count { line.words[i + 1].at_ms } else if line.length_ms > 0 { line.at_ms + line.length_ms } else { 0 }
+            if end > line.words[i].at_ms { line.words[i].length_ms = end - line.words[i].at_ms }
+        }
+    }
+}
+
+/// Lyrics as an LRC file has them: with lines that come again written once if they're to `collapse`, and with what's known about
+/// the song if that's to be there.
+pub fn Lyrics.written(l: Lyrics, collapse: bool, about: bool) -> str {
+    let out: str = ""
+    if l.kind == .Plain {
+        for line in l.lines { out.push("${fycore.text.trimmed(line.text())}\n") }
+        return out
+    }
+    let head = ""
+    if about { for x in [("ti", l.title.clone()), ("ar", l.artist.clone()), ("al", l.album.clone()), ("au", l.author.clone()), ("length", l.length.clone()), ("by", l.by.clone()), ("tool", l.tool.clone()), ("ve", l.version.clone())] { if !x.1.is_empty() { head.push("[${x.0}:${x.1}]\n") } } }
+    if l.offset_ms > 0 { head.push("[offset:${l.offset_ms}]\n") }
+    if !head.is_empty() { out.push("$head\n") }
+    let done: Set<str> = Set.new()
+    for line in l.lines {
+        let text = fycore.text.trimmed(line.text())
+        if l.kind == .Words {
+            out.push("[${fycore.words.clock(line.at_ms)}]")
+            for w in line.words { out.push(" <${fycore.words.clock(w.at_ms)}> ${w.text}") }
+            out.push("\n")
+            continue
+        }
+        if collapse {
+            if !done.insert(text.clone()) { continue }
+            for other in l.lines { if fycore.text.trimmed(other.text()) == text { out.push("[${fycore.words.clock(other.at_ms)}]") } }
+        } else { out.push("[${fycore.words.clock(line.at_ms)}]") }
+        out.push("$text\n")
+    }
+    out
+}
+
+/// Reads lyrics in most forms there are. Anything that isn't a time or a tag is taken as part of the lyrics.
+pub fn parse(text: str) -> Lyrics {
+    let l = Lyrics {}
+    let lines = text.split("\n")
+    for i in 0..lines.len() {
+        // What's after the last line break isn't a line if there's nothing there.
+        if i + 1 == lines.len() && lines[i].is_empty() { break }
+        read_line(mut l, fycore.text.trimmed(lines[i].replace("\r", "")).replace("&apos;", "'"))
+    }
+    finish(mut l)
+    l
+}
+
+/// How alike two names are, from 0 to 100, whatever their capitals. It's 100 less the part of the longer one that would
+/// have to change.
+pub fn similarity(a: str, b: str) -> u64 {
+    let x = utf16(fycore.text.lower(a))
+    let y = utf16(fycore.text.lower(b))
+    let longest = std.num.max(x.len(), y.len())
+    if longest == 0 { return 100 }
+    // How many changes turn the first i units of x into the first j of y, for each j.
+    let row: Vec<u64> = [j for j in 0..y.len() + 1]
+    for i in 0..x.len() {
+        let corner = row[0]
+        row[0] = i + 1
+        for j in 0..y.len() {
+            let above = row[j + 1]
+            let swapped = corner + (if x[i] == y[j] { 0 } else { 1 })
+            row[j + 1] = std.num.min(std.num.min(above, row[j]) + 1, swapped)
+            corner = above
+        }
+    }
+    ((1.0 - row[y.len()].to_f64() / longest.to_f64()) * 100.0).to_u64()
+}
+
+priv fn utf16(s: str) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for c in s.chars() {
+        let n = fycore.text.scalar(c)
+        if n < 0x10000 {
+            out.push(n)
+        } else {
+            out.push(0xd800 + (n - 0x10000) / 0x400)
+            out.push(0xdc00 + (n - 0x10000) % 0x400)
+        }
+    }
+    out
+}

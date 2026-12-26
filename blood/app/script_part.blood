@@ -1,0 +1,52 @@
+/// A part of the layout with a text the user wrote a script for.
+namespace fooyin
+
+fn script_part_rows() -> Vec<(str, str, str, str, str, str)> {
+    [
+        ("ScriptDisplay/Tab1", "", "tab", "", "Format", ""), ("ScriptDisplay/Script", "Script", "script", "", "Script", ""), ("ScriptDisplay/TrackPreference", "TrackPreference", "pick Playing track|Selected track|Playing (or selected when stopped)|Playing (no track at startup)|Playing (no track when stopped)", "0", "Preferred track", "")
+        ("ScriptDisplay/Tab2", "", "tab", "", "Appearance", ""), ("ScriptDisplay/Title1", "", "title", "", "Alignment", ""), ("ScriptDisplay/HorizontalAlignment", "HorizontalAlignment", "word 1:Left|4:Centre|2:Right", "1", "Horizontal", ""), ("ScriptDisplay/VerticalAlignment", "VerticalAlignment", "word 32:Top|128:Centre|64:Bottom", "128", "Vertical", "")
+        ("ScriptDisplay/ShowScrollbar", "ShowScrollbar", "flag", "true", "Show scrollbar", ""), ("ScriptDisplay/Title2", "", "title", "", "Font", ""), ("ScriptDisplay/Font", "Font", "font", "", "Default", ""), ("ScriptDisplay/Title3", "", "title", "", "Colours", "")
+        ("ScriptDisplay/ForegroundColour", "ForegroundColour", "colour", "", "Text", ""), ("ScriptDisplay/BackgroundColour", "BackgroundColour", "brush", "", "Background", ""), ("ScriptDisplay/LinkColour", "LinkColour", "colour", "", "Links", "")
+    ]
+}
+
+/// The track a script is about.
+fn Player.script_track(p: Player, at: u64) -> Option<fycore.Track> {
+    let own = ""
+    if p.free.layout is .Some(l) { if node_value(l.nodes[at], "TrackPreference") is .None { own = node_value(l.nodes[at], "ShowStoppedTrack") ?? "" } }
+    // An older setting was for what's said while nothing plays.
+    p.track_for(if own == "false" { 4 } else { p.num_of(at, "ScriptDisplay/TrackPreference") })
+}
+
+fn draw_free_text(p: Player, mut v: ui.View<Msg>, at: u64, width: f32, height: f32) {
+    let side: ui.TextAlign = match p.num_of(at, "ScriptDisplay/HorizontalAlignment") & 7 { 2 => .Right, 4 => .Center, _ => .Left }
+    let justify: ui.Justify = match p.num_of(at, "ScriptDisplay/VerticalAlignment") & 224 { 32 => .Start, 64 => .End, _ => .Center }
+    let own = p.part_font("$at")
+    let color = as_colour(p.opt_of(at, "ScriptDisplay/ForegroundColour")) ?? p.look.colours.text
+    let ground = as_colour(p.opt_of(at, "ScriptDisplay/BackgroundColour"))
+    let link = fycore.formatting.read_colour(p.opt_of(at, "ScriptDisplay/LinkColour")) ?? (p.look.role("Link") ?? 0, 255)
+    let lines = marked_lines(p.free.texts.lookup(at) ?? "", (POINTS.to_f32() * own.times() + 0.5).to_i64())
+    // Links have a colour of their own, unless the script says another.
+    for i in 0..lines.len() { for k in 0..lines[i].len() { if !lines[i][k].format.link.is_empty() && lines[i][k].format.colour is .None { lines[i][k].format.colour = .Some(link) } } }
+    let all: f32 = 0.0
+    for x in lines { all += line_height_of(x) }
+    let whole = ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, justify, style: v.style(ui.Style { clip_children: true, bg: ground }) }
+    if all > height && p.flag_of(at, "ScriptDisplay/ShowScrollbar") {
+        v.scroll("part", whole) { mut v => for i in 0..lines.len() { draw_marks(mut v, "line-$i", lines[i], width - 10.0, line_height_of(lines[i]), side, color, own.face, p.free.families) } }
+    } else {
+        v.col("part", whole) { mut v =>
+            let left = height
+            for i in 0..lines.len() {
+                let high = line_height_of(lines[i])
+                // What there's no room for isn't drawn, but there's always a first line.
+                if i > 0 && left < high { break }
+                left -= high
+                draw_marks(mut v, "line-$i", lines[i], width, high, side, color, own.face, p.free.families)
+            }
+        }
+    }
+    opens_menu(mut v, .Written { at })
+}
+
+/// The menu of such a part.
+fn written_items(p: Player, at: u64) -> Vec<MenuItem> { [worded(p, "Copy", .CopyWritten(at)).off_if((p.free.texts.lookup(at) ?? "").is_empty()), line(), configure_at(p, "ScriptDisplay", .Some(at))] }

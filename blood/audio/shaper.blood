@@ -1,0 +1,45 @@
+/// The equaliser and effects for files that are made, instead of for what's heard.
+namespace fyaudio
+
+/// What to do to the sound. Only the effects that make sense in a file count: silence, channels, speed, pitch and the
+/// sample rate.
+pub struct Sound {
+    pub effects: Effects = Effects {}
+    pub curve: Curve = Curve {}
+}
+
+/// Whether it does anything at all.
+pub fn Sound.is_used(s: Sound) -> bool {
+    let e = s.effects
+    !s.curve.is_flat() || e.speed != 1.0 || e.pitch != 0.0 || e.fixed_rate > 0 || e.mono || e.swapped || e.skip_silence
+}
+
+/// They're in the same order as when playing.
+struct Shaper {
+    sound: Sound
+    rate: u64
+    out_rate: u64
+    chain: Chain
+}
+
+fn Shaper.new(s: Sound, rate: u64, channels: u64) -> Shaper {
+    let e = s.effects.clone()
+    Shaper { sound: Sound { effects: e.clone(), curve: s.curve.clone() }, rate, out_rate: e.rate_for(rate), chain: Chain.new(channels, s.curve) }
+}
+
+/// Puts `count` of `samples` through it, and what's ready in `out`.
+fn Shaper.process(mut s: Shaper, samples: Vec<f64>, count: u64, mut out: Vec<f64>) needs { Ffmpeg } {
+    let some: Vec<f32> = [samples[i].to_f32() for i in 0..count]
+    let made: Vec<f32> = []
+    s.chain.process(s.sound.effects, s.rate, move some, mut made)
+    for x in made { out.push(x.to_f64()) }
+}
+
+/// The rest of a track. After that it's ready for another one.
+fn Shaper.finish(mut s: Shaper, mut out: Vec<f64>) needs { Ffmpeg } {
+    let made: Vec<f32> = []
+    s.chain.finish(s.sound.effects, mut made)
+    for x in made { out.push(x.to_f64()) }
+}
+
+fn Shaper.close(mut s: Shaper) needs { Ffmpeg } { s.chain.close() }

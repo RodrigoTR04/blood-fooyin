@@ -1,0 +1,25 @@
+namespace fooyin
+
+test "playlists are kept as files once they've stopped changing" {
+    let p = with_songs()
+    p.unsaved = true
+    let _ = p.take_unsaved()
+    assert p.take_mirror(100, true) is .None
+    let _ = doing(mut p, .Mirror(.Folder("lists")))
+    let _ = doing(mut p, .Mirror(.Start))
+    assert p.mirroring.mirror.folder.is_empty() && p.message.starts_with("Write the whole path")
+    let _ = doing(mut p, .Mirror(.Folder("~/lists/ ")))
+    let _ = doing(mut p, .Mirror(.Start))
+    assert p.mirroring.mirror.folder == "~/lists" && p.take_mirror(100, false) is .None && p.take_mirror(102, false) is .None
+    // Another change starts the wait again.
+    p.unsaved = true
+    let _ = p.take_unsaved()
+    assert p.take_mirror(103, false) is .None && p.take_mirror(105, false) is .None
+    let job = p.take_mirror(106, false)
+    assert (if job is .Some(.Mirror { mirror }) { mirror.folder == "~/lists" } else { false }) && p.take_mirror(200, true) is .None
+    let next = with_songs()
+    next.restore(read_session(p.session(900.0, 600.0).text()))
+    assert next.mirroring.mirror.folder == "~/lists"
+    let _ = doing(mut next, .Mirror(.Stop))
+    assert next.mirroring.typed == "~/lists" && next.take_mirror(1, true) is .None
+}

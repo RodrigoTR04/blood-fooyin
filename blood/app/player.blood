@@ -1,0 +1,2731 @@
+/// The player's state, and what each thing the user or another thread does changes in it.
+namespace fooyin
+
+pub const ROW_HEIGHT: f32 = 24.0
+/// The library is the first playlist. It always exists and orders itself.
+pub const LIBRARY: u64 = 0
+
+/// What the window's list shows.
+@derive(Copy, Eq)
+pub enum Tab {
+    List { id: u64 }
+    Queue
+    Radio
+    Lyrics
+    Statistics
+}
+
+pub enum Msg {
+    /// Sent several times a second to follow the other threads.
+    Tick
+    Edge(EdgeMsg)
+    Pictures(PicturesMsg)
+    Viewer(ViewerMsg)
+    FilterColumns(FilterColumnsMsg)
+    /// A part that's there more than once is used from now on.
+    TakeTurn { part: str, at: u64 }
+    StopWriting
+    Scenes(SceneMsg)
+    Cds(CdMsg)
+    Heads(HeadMsg)
+    /// Selects some tracks that follow each other.
+    SelectRun { at: u64, count: u64, toggle: bool }
+    SettingsFile(SettingsFileMsg)
+    /// Which of the languages, or English past them.
+    Language(u64)
+    TogglePlay
+    Stop
+    Next
+    Previous
+    Seek(f32)
+    Volume(f32)
+    CycleRepeat
+    CycleShuffle
+    Order(OrderMsg)
+    /// Shows or hides the menu bar.
+    MenuBar
+    Alt(AltMsg)
+    /// Starts or ends a section to repeat here, or stops repeating it.
+    RepeatSection
+    Section(SectionMsg)
+    /// Sets one of its ends at a place on the seek bar, from 0 to 1.
+    SectionAt { end: bool, part: f32 }
+    /// Without ReplayGain, by track, by album, or by how it plays.
+    GainMode(u64)
+    /// Goes back to the start of what's playing.
+    Restart
+    ClearQueue
+    /// Asks something about the playlist that's shown, whichever that is.
+    ForList(AskFor)
+    /// Does something with what's playing, whatever's selected.
+    Playing(PlayingMsg)
+    /// Turns one of the habits that have a key on or off.
+    HabitKey(u64)
+    Search(str)
+    Show(Tab)
+    /// A click on the header of the album that starts at a row.
+    SelectAlbum { at: u64, toggle: bool }
+    /// A click on the row `at`. `toggle` and `extend` say whether Ctrl and Shift were held.
+    Select { at: u64, toggle: bool, extend: bool }
+    /// The same with where the pointer is, from where it can be dragged.
+    Press { at: u64, toggle: bool, extend: bool, x: f32, y: f32, column: Option<u64> = .None, within: f32 = 0.0, left: f32 = 0.0 }
+    ScrollTo { what: Scrolls, part: f32 }
+    /// A playlist's tab was pressed twice.
+    PressList { id: u64, organiser: bool }
+    /// Takes everything out of the playlist that's shown.
+    ClearShown
+    /// A playlist's tab was dragged past the one next to it.
+    SlideTab { id: u64, left: bool, from: f32 }
+    PlayAt(u64)
+    /// A row was pressed twice, or else with the middle button.
+    PressRow { at: u64, twice: bool }
+    PlaySelected
+    MoveCursor(i64)
+    /// Selects every row that's shown.
+    SelectAll
+    Scroll(f32)
+    NewPlaylist
+    /// Adds the selected tracks to a playlist.
+    AddTo(u64)
+    Enqueue
+    RemoveSelected
+    ShiftSelected { down: bool }
+    /// Orders the current tab by a column, or the other way round if it already is.
+    SortBy(u64)
+    /// Orders the library by the script that's typed in.
+    SortLibrary
+    SetColumns
+    ToggleTools
+    Entry(str)
+    OpenEntry
+    ExportEntry
+    RenamePlaylist
+    /// Keeps the current playlist's tracks as they are, or lets them be changed again.
+    LockPlaylist
+    DeletePlaylist
+    /// A click on a star, from 1 to 5. Clicking it again takes half of it away, and then the whole rating.
+    Star(u64)
+    /// So many half stars.
+    RateAs(u64)
+    /// Rates in half stars, from 0 to 10.
+    Rate(u64)
+    ToggleLove
+    /// Those of the selected tracks, a row or an entry of any list, by where the stars are pressed.
+    Stars(StarMsg)
+    LoveRow(u64)
+    /// The heart of an entry of any list.
+    MarkEntry { list: u64, entry: u64 }
+    /// Shows the statistics of the last few days, or of all time if it's 0.
+    ShowDays(u64)
+    /// Shows those of a whole year.
+    ShowYear(i64)
+    /// Something about the devices in the history.
+    Devices(DevicesMsg)
+    /// Opens the tags of the selected tracks for changing.
+    EditTags
+    EditField { at: u64, text: str }
+    UndoField(u64)
+    /// Takes one of the names that are offered below a field.
+    TakeName(u64)
+    /// The tools of the tag editor.
+    EditorPattern(str)
+    FillTags
+    NumberTracks
+    Capitalise(u64)
+    NewFieldName(str)
+    AddField
+    SaveTags
+    CancelEditing
+    EditMore(EditMore)
+    /// Whether ratings are written to files too.
+    ToggleRatingsInFiles
+    ReadRatings(fycore.RatingRead)
+    /// Goes a step on or back while a seek bar has the keyboard.
+    StepFocused(i64)
+    RatingTag(str)
+    /// Whether the library notices changes in its folders by itself.
+    ToggleWatching
+    /// Something on the page for ReplayGain.
+    Gain(GainMsg)
+    /// Something on the page for the library's folders.
+    Folders(FolderMsg)
+    Songs(SongMsg)
+    Visual(VisualMsg)
+    /// A place in the track that a seek bar is held at.
+    Aim(AimMsg)
+    Station(StationMsg)
+    /// The gain in the headers of Opus files.
+    Opus(OpusMsg)
+    /// The pages of a year.
+    Review(ReviewMsg)
+    /// Presets for how lists look.
+    Views(PresetViewMsg)
+    Strips(StripMsg)
+    /// Copies what a part with a script says.
+    CopyWritten(u64)
+    Command(CommandMsg)
+    /// Plays or pauses, if it isn't so already.
+    OnlyPlay(bool)
+    /// projectM over the whole screen.
+    FullScenes
+    Mirror(MirrorMsg)
+    Lists(ListMsg)
+    LeftOut(LeftOutMsg)
+    FontPage(FontMsg)
+    VolumePopup(PopupMsg)
+    Service(ServiceMsg)
+    Texts(TextsMsg)
+    Quick(QuickMsg)
+    Details(DetailsMsg)
+    Records(RecordsMsg)
+    /// Something about the list that's shown.
+    Arrange(ListEdit)
+    Send(SendMsg)
+    Menu(MenuMsg)
+    Bars(BarMsg)
+    Chart(ChartMsg)
+    Property(PropertyMsg)
+    Fill(FillMsg)
+    MenuOrder(MenuOrderMsg)
+    Drag(DragMsg)
+    Ask(AskMsg)
+    /// Shows what a search finds in the library.
+    LookFor(str)
+    /// Shows the folder with the player's own files.
+    OpenData
+    /// How many days the statistics are for, as it's typed.
+    TypeDays(str)
+    Tip(TipMsg)
+    MenuPage(MenuPageMsg)
+    /// Changing a tag in the list.
+    Cell(CellMsg)
+    /// A link in something that a script wrote.
+    Link(str)
+    /// Something in the settings.
+    Prefs(PrefsMsg)
+    /// Closes the page that's over the window.
+    CloseDialog
+    /// The status bar was pressed twice, or with the middle button.
+    PressStatus { twice: bool }
+    /// A folder, in the desktop's own program for that.
+    OpenFolder(str)
+    /// One of the pages of the documentation.
+    OpenHelp(str)
+    /// Making a theme.
+    Paint(PaintMsg)
+    /// How controls look, and choosing a colour.
+    Skin(SkinMsg)
+    Pick(PickMsg)
+    /// Opens the desktop's window for choosing files.
+    Choose(ChooseFor)
+    Places(PlacesMsg)
+    /// One of the smaller settings.
+    Option(OptMsg)
+    Switcher(SwitcherMsg)
+    Scripts(ScriptsMsg)
+    Columns(ColumnsMsg)
+    /// Which tracks share their statistics.
+    Sharing(SharingMsg)
+    /// Something about the searches that are kept.
+    Searches(SearchesMsg)
+    /// Something on the page with messages.
+    Messages(MessagesMsg)
+    /// Arranging the window.
+    Free(FreeMsg)
+    /// Something on the tab for radio.
+    Radio(RadioMsg)
+    /// Something on the page for converting tracks.
+    Convert(ConvertMsg)
+    /// Something about the user's own presets.
+    Presets(PresetMsg)
+    /// Something in the editor for lyrics.
+    Words(WordsMsg)
+    /// Something on the page for finding pictures.
+    Covers(CoversMsg)
+    /// Something about filling in tags from an album.
+    Lookup(LookupMsg)
+    /// Something on the page for checking files.
+    Check(CheckMsg)
+    /// Something on the page for scrobbling.
+    Scrobble(ScrobbleMsg)
+    /// What notifications and Discord show.
+    Tell(TellMsg)
+    WaveStyle(WaveMsg)
+    /// Something on the page for renaming and moving files.
+    Organise(OrganiseMsg)
+    /// Something in the filter columns.
+    Filter(FilterMsg)
+    /// How the window looks.
+    Look(LookMsg)
+    /// Something on the page for the equaliser.
+    Equaliser(EqualiserMsg)
+    Effects(EffectMsg)
+    /// A shortcut, or something on their page.
+    Keys(KeysMsg)
+    /// Something on the page for settings.
+    Setting(SettingMsg)
+    /// Something in the panel for browsing the library.
+    Browse(BrowseMsg)
+    /// Something on the page for autoplaylists.
+    Auto(AutoMsg)
+    /// Something on the page for lyrics.
+    Lyrics(LyricsMsg)
+    /// Shows or hides the artwork panel.
+    ToggleArtwork
+    ShowCover(fyaudio.Cover)
+    /// Shows or hides what can be done with the pictures in files.
+    ToggleCoverTools
+    /// Puts the picture whose path is typed in the selected files, or the one next to each if there's none.
+    EmbedCover
+    /// Takes the picture out of the selected files, after asking first.
+    RemoveCover
+    /// Writes the picture inside the selected files next to them.
+    ExtractCover
+    CoverPath(str)
+    /// Shows the artwork in place of the list, or the list again.
+    Enlarge
+    /// The picture in a part, or in the player's own panel, was pressed twice or with the middle button.
+    PressArt { at: Option<u64>, twice: bool }
+    /// Shows it as it fits with 0, in its own size with 100, and otherwise larger or smaller.
+    Zoom(i64)
+    /// The window's own button for closing it.
+    CloseWindow
+    /// Escape.
+    Back
+}
+
+/// What's known about the engine at one moment.
+@derive(Copy)
+pub struct Heard {
+    /// When this was, in milliseconds since the epoch.
+    pub at: i64
+    pub state: u32
+    pub serial: u64
+    pub position_ms: u64
+    pub duration_ms: u64 = 0
+    pub ended: u64
+    pub failed: u64
+    /// How many times there was no device to play on.
+    pub lost: u64 = 0
+    /// How the device is open.
+    pub out_rate: u64 = 0
+    pub out_channels: u64 = 0
+    pub kbps: u64 = 0
+}
+
+/// Where a track that's playing came from.
+@derive(Copy, Eq)
+pub enum Place {
+    Entry { list: u64, entry: u64 }
+    Queued { item: u64 }
+    /// One of the stations on the tab for radio.
+    Station { entry: u64 }
+}
+
+/// One time a track is played. The engine reports back with its `serial`.
+pub struct Play {
+    pub serial: u64
+    pub track: fycore.Track
+    pub place: Place
+    /// What the engine was told to multiply it by.
+    pub gain: f32 = 1.0
+    /// The name of the station, once its track says what's playing.
+    pub station: str = ""
+}
+
+priv fn no_slide() -> (u64, f32) { (0, 0.0) }
+priv fn no_fonts() -> (str, str) { ("", "") }
+
+pub struct Player {
+    pub lists: Vec<fycore.playlist.Playlist> = []
+    pub queue: fycore.playlist.Queue = fycore.playlist.Queue.new()
+    pub tab: Tab = .List { id: LIBRARY }
+    pub search: str = ""
+    pub finding: Finding = Finding {}
+    priv query: fycore.script.Query = fycore.script.Query.all()
+    pub columns: Vec<Column>
+    /// Those of playlists with their own, by how they're written.
+    priv column_sets: Map<str, Vec<Column>> = Map.new()
+    /// The columns as they were typed, to change them again.
+    pub columns_text: str = DEFAULT_COLUMNS
+    pub sort_text: str = DEFAULT_SORT
+    priv sort: fycore.script.Script
+    /// The column the current tab was last ordered by, and whether that was backwards.
+    pub sorted_by: Option<u64> = .None
+    pub descending: bool = false
+    /// The time now, for scripts.
+    pub now: str = ""
+    pub timing: Timing = Timing {}
+    pub font_page: FontPage = FontPage {}
+    pub volume_popup: VolumePopup = VolumePopup {}
+    /// Rows of the current tab that match the search, as indexes into its tracks.
+    pub shown: Vec<u64> = []
+    /// Ids of the selected rows.
+    pub selected: Set<u64> = Set.new()
+    /// The id of the row the keyboard moves from.
+    priv cursor: Option<u64> = .None
+    pub view: ui.VList
+    /// How high its tracks were when it was made.
+    priv rows_high: f32 = ROW_HEIGHT
+    pub mode: fycore.playlist.Mode = fycore.playlist.Mode {}
+    pub playing: Option<Play> = .None
+    /// What the engine has been told to play next.
+    priv upcoming: Option<Play> = .None
+    /// The playlist playback continues in.
+    priv active: u64 = LIBRARY
+    pub state: u32 = fyaudio.STOPPED
+    pub position_ms: u64 = 0
+    /// The playing file's exact length once the engine has opened it, since tags only give whole seconds.
+    priv length_ms: u64 = 0
+    /// Where the user has dragged the seek bar, until the engine is told.
+    priv seeking: Option<u64> = .None
+    pub volume: f32 = 1.0
+    /// Tells when enough of the playing track has been heard to count.
+    priv tracker: fycore.history.Tracker = fycore.history.Tracker.idle()
+    /// When the engine was last heard from.
+    priv last_heard: i64 = 0
+    /// How many days the statistics cover, or 0 for all time.
+    pub days: u64 = 0
+    /// The year that's shown instead, or 0, that of the first listen, and what the one before was like.
+    pub year: i64 = 0
+    pub review: ReviewPage = ReviewPage {}
+    /// The first and last day that are shown instead of a number of days, if they aren't both 0, and what's typed for those.
+    /// Where a picture of the charts goes next.
+    pub charts_file: str = ""
+    pub opus: OpusPage = OpusPage {}
+    /// A file of the converter's presets, and whether it's to be written.
+    pub converter_file: (str, bool) = no_converter_file()
+    pub range: (i64, i64) = no_range()
+    pub typed_range: (str, str) = no_typed_range()
+    pub first_year: i64 = 0
+    pub year_before: Option<fycore.history.Report> = .None
+    pub devices_page: DevicesPage = DevicesPage {}
+    pub report: Option<fycore.history.Report> = .None
+    /// Whether the statistics have to be worked out again.
+    priv outdated: bool = true
+    /// Whether the row for files and playlists is open, and what's typed in it.
+    pub tools: bool = false
+    pub entry: str = ""
+    /// Whether the artwork panel is open, and which of a track's pictures it shows.
+    pub artwork: bool = true
+    pub cover: fyaudio.Cover = .Front
+    pub enlarged: bool = false
+    /// Whether the buttons for changing pictures are shown, what's typed there, and the files that
+    /// removing was pressed once for.
+    pub cover_tools: bool = false
+    pub cover_path: str = ""
+    priv removing: Vec<str> = []
+    /// The picture that's shown. The last one stays until the next has loaded.
+    pub art: Option<Artwork> = .None
+    /// Which picture was last asked for.
+    pub art_key: str = ""
+    pub places: fylibrary.ArtPlaces = fylibrary.ArtPlaces {}
+    /// Goes up when picture files change, since the same track may have another picture then.
+    pub art_version: u64 = 0
+    /// The tags that are being changed.
+    pub editor: Option<Editor> = .None
+    /// Changes to files that are held back while those are playing.
+    priv waiting: Vec<fylibrary.TagEdit> = []
+    /// Whether ratings are written to files too. As in the C++ version, they aren't unless the user wants it.
+    pub ratings_in_files: bool = false
+    pub plays_in_files: bool = false
+    /// The fonts that the window has now, and whether those that were asked for aren't there.
+    pub fonts: (str, str) = no_fonts()
+    pub no_font: bool = false
+    pub no_lyrics_font: bool = false
+    /// Where the pictures for Discord are, by the first place that was tried. An empty one isn't known or isn't there.
+    pub discord_pictures: Map<str, str> = Map.new()
+    /// What the services knew of tracks, for the library.
+    pub learned: Vec<fylibrary.Job> = []
+    pub tag_style: fyaudio.TagStyle = fyaudio.TagStyle {}
+    pub true_peak: bool = false
+    pub scanner: fyaudio.Scanner = .Library
+    pub album_script: str = ALBUM_SCRIPT
+    pub watching: bool = true
+    /// Whether changes inside of files count too.
+    pub watches_files: bool = true
+    /// Whether the user asked for the scan that goes on.
+    pub looks: bool = false
+    /// The library's folders, what's left out of them, and the page for both.
+    pub folders: Vec<fylibrary.Folder> = []
+    pub left_out: Vec<str> = []
+    pub left_types: str = ""
+    pub cue_rules: fycore.cue.Rules = fycore.cue.Rules {}
+    pub rating_read: fycore.RatingRead = fycore.RatingRead {}
+    /// The tag for that while it's typed.
+    pub rating_tag: str = ""
+    pub folders_open: bool = false
+    /// How ReplayGain is used, and the page for it.
+    pub gain: fycore.GainSettings = fycore.GainSettings {}
+    pub gain_open: bool = false
+    pub songs: fycore.songs.SongStyle = fycore.songs.SongStyle {}
+    pub songs_open: bool = false
+    /// The path that's typed for theme files, and what's to be done with one.
+    pub theme_path: str = ""
+    pub settings_path: str = ""
+    pub settings_wish: Option<SettingsWish> = .None
+    /// Whether the player starts in the tray, without its window.
+    pub starts_hidden: bool = false
+    pub theme_wish: Option<ThemeWish> = .None
+    /// The play of a song that goes on and on, or 0.
+    pub endless: u64 = 0
+    pub gain_page: GainPage = GainPage {}
+    /// Tracks to measure, for whoever has the threads for that.
+    pub to_measure: Option<fylibrary.GainRequest> = .None
+    pub page: FolderPage = FolderPage {}
+    pub convert: ConvertSettings = ConvertSettings {}
+    pub convert_page: ConvertPage = ConvertPage {}
+    pub check_page: CheckPage = CheckPage {}
+    pub covers: CoversPage = CoversPage {}
+    /// What to ask about albums, and how often that's been done.
+    pub to_look_up: Vec<fyonline.LookupRequest> = []
+    /// The window for looking up tags, with its own tracks and what they'd get.
+    pub seeker: Option<Editor> = .None
+    pub lookup_turn: u64 = 0
+    pub wave: WavePage = WavePage {}
+    pub visual: Visual = Visual {}
+    pub free: FreePage
+    pub sharing: SharingPage = SharingPage {}
+    pub section: Section = Section {}
+    pub words: WordsPage = WordsPage {}
+    pub presets: Vec<Preset> = []
+    pub kept: KeptSearches = KeptSearches {}
+    pub messages: Messages = Messages {}
+    pub disc: Disc = Disc {}
+    pub flow: Flow = Flow {}
+    /// The scale that the window has, in percent.
+    pub scale_set: u64 = 100
+    pub scale_known: bool = false
+    pub preset_name: str = ""
+    /// Whether albums have headers, where they are among the rows, and their covers.
+    pub show_albums: bool = false
+    pub albums: Vec<AlbumRun> = []
+    pub thumbs: Map<str, Thumb> = Map.new()
+    /// Whether the panel for browsing and the filters have them too.
+    pub list_pictures: bool = false
+    priv thumb_turn: u64 = 0
+    /// How long the rows that are shown take together.
+    pub shown_ms: u64 = 0
+    /// How long the selected ones are, and what that was worked out for.
+    pub chosen_ms: u64 = 0
+    priv chosen_for: str = ""
+    pub keys: KeysPage = KeysPage {}
+    pub sound: SoundSettings = SoundSettings {}
+    pub devices: Vec<Device> = []
+    /// Whether it's being chosen which of `devices` are listed.
+    pub choosing_devices: bool = false
+    /// Whether to look for `devices` again.
+    pub wants_devices: bool = true
+    /// What the names of files end in when all playlists are saved.
+    pub save_ending: str = "m3u8"
+    /// The proxy that the surroundings name, and whether another one may have to be used from now on.
+    pub proxy_around: Option<fyonline.Proxy> = .None
+    pub wants_proxy: bool = true
+    /// What stations go through while that's one over SOCKS5.
+    pub relay: str = ""
+    /// When they were last looked for.
+    pub devices_at: i64 = 0
+    pub reading: fyaudio.ReadStyle = fyaudio.ReadStyle {}
+    /// How many thousand bits a second of what's playing takes now, or 0.
+    pub kbps: u64 = 0
+    /// How long the tracks before this one in its playlist are, and for which play that was worked out.
+    priv elapsed_before: Option<u64> = .None
+    priv elapsed_for: u64 = 0
+    /// Whether a seek bar has the keyboard.
+    pub seek_focus: bool = false
+    pub organise: OrganisePage = OrganisePage {}
+    pub scrobble: ScrobblePage = ScrobblePage {}
+    pub telling: TellSettings = TellSettings {}
+    pub filters: FiltersPage = FiltersPage {}
+    pub wanted_look: LookSettings = LookSettings {}
+    pub look: Look
+    pub radio: RadioPage = RadioPage {}
+    pub settings_open: bool = false
+    pub prefs: PrefsPage = PrefsPage {}
+    pub playback_open: bool = false
+    pub equaliser: EqualiserSettings = EqualiserSettings {}
+    pub equaliser_open: bool = false
+    /// Whether playback stops at the end of each track, `Previous` can start a track again, and the player goes on where it
+    /// was the next time it opens.
+    pub stop_after: bool = false
+    /// The one track that playback stops after.
+    pub stop_at: Option<Place> = .None
+    /// Whether playback stopped because there was nothing after it.
+    priv ran_out: bool = false
+    /// The menu and the question that are open over the window, and whether the question should get the keyboard.
+    pub menu: Option<Menu> = .None
+    pub bars: Bars = Bars {}
+    pub charts: ChartPage = ChartPage {}
+    /// Whether the tag editor that's open is the one in the layout, and which tracks it's for.
+    pub editor_here: bool = false
+    editor_for: str = ""
+    /// Where the keyboard goes next.
+    pub focus_list: bool = false
+    pub focus_found: bool = false
+    pub focus_below: bool = false
+    pub focus_tag: bool = false
+    /// Whether only Alt is held, and whether that's what showed the menu bar.
+    pub alt_down: bool = false
+    pub alt_menu: bool = false
+    /// How strong the effects were that are off now.
+    pub effects_before: Map<str, f64> = Map.new()
+    /// The stars the pointer is on, and what they'd give.
+    pub star_over: Option<(StarsOf, u64)> = .None
+    pub typed_days: str = ""
+    pub tip: Tip = Tip {}
+    /// The entries of menus that aren't wanted.
+    pub menu_hides: Set<str> = Set.new()
+    pub menu_page_open: bool = false
+    pub options: OptionTable = new_options()
+    pub part_page: PartPage = PartPage {}
+    pub aim: Option<f32> = .None
+    pub command_picker: Option<CommandPicker> = .None
+    pub asked_program: str = ""
+    pub station: StationPage = StationPage {}
+    /// The playlist of the user's own that was shown last.
+    pub last_own: u64 = LIBRARY
+    /// The tab that was moved last by dragging, and where the pointer was.
+    priv slid: (u64, f32) = no_slide()
+    /// What played last.
+    pub last_track: Option<fycore.Track> = .None
+    /// Which kind of picture parts were changed to, how large the picture is on its own, and how large it is as it fits.
+    pub cover_kinds: Map<str, i64> = Map.new()
+    pub zoom: u64 = 0
+    pub fitted: f32 = 1.0
+    pub art_scale: f32 = 1.0
+    pub cell: Option<CellEdit> = .None
+    pub focus_cell: bool = false
+    /// A file with bands to read, or to write if it's true.
+    pub bands_wish: Option<(str, bool)> = .None
+    /// The only types of files that go in the library, as they were last said, and whether its folders are looked through at
+    /// the start.
+    pub only_types: str = ""
+    pub looks_at_start: bool = true
+    pub paint: PaintPage = PaintPage {}
+    pub skin_page: SkinPage = SkinPage {}
+    pub picker: Option<Picker> = .None
+    pub drag: Drag = Drag {}
+    pub edges: Edges = Edges {}
+    pub pictures: PicturesPage = PicturesPage {}
+    /// The folder for what can be made again.
+    pub cache: str = ""
+    pub filter_columns: FilterColumnsPage = FilterColumnsPage {}
+    pub again: Again = Again {}
+    /// Which effect the page for the sound shows, or 0 for the first ones.
+    pub sound_copy: u64 = 0
+    pub writing: TagsWritten = TagsWritten {}
+    /// Where each list was when another one was opened.
+    pub spots: Map<str, Spot> = Map.new()
+    pub menu_bar: bool = true
+    /// The C++ version's icons, as the window has them.
+    pub signs: Signs = Signs {}
+    /// The file of the window's font, for text at its sides, and how large pictures of that are.
+    pub font_file: Option<FontFile> = .None
+    pub turned_sizes: Map<str, (f32, f32)> = Map.new()
+    pub ask: Option<Ask> = .None
+    /// What waits for the question about changed tags, and the fields that were copied in the editor.
+    pub after_edits: AfterEdits = .Close
+    pub copied_fields: Vec<(str, str)> = []
+    /// What the desktop was asked to have the user choose last, and what that's for.
+    pub choosing: fydesktop.Choosing = fydesktop.Choosing {}
+    pub choosing_for: ChooseFor = .Open
+    pub focus_ask: bool = false
+    pub rewind: bool = false
+    /// Where the player keeps its own things.
+    pub folder: str = ""
+    /// The file that the library was told is playing.
+    told_playing: str = ""
+    pub resume: bool = false
+    /// Whether it waits for being told to play then.
+    pub resume_paused: bool = false
+    pub habits: Habits = Habits {}
+    /// The play that has started to overlap the one that's shown, and for how long.
+    priv overlap: (u64, u64) = no_overlap()
+    /// The keys of tracks that couldn't be played, until they can.
+    pub broken: Set<str> = Set.new()
+    /// How the device is open, for scripts.
+    priv out_rate: u64 = 0
+    priv out_channels: u64 = 0
+    /// Scripts for what an album is and its order, as typed and as used, and what they came to.
+    pub album_scripts: (str, str) = no_scripts()
+    pub albums_used: (str, str) = no_scripts()
+    pub grouping: Option<fycore.playlist.Grouping> = .None
+    /// Whether compilations are by "Various Artists".
+    pub various: bool = false
+    pub list_page: ListSettings = ListSettings {}
+    pub texts: TextsPage = TextsPage {}
+    pub quick: Quick = Quick {}
+    pub details: DetailsPage = DetailsPage {}
+    pub records: RecordsPage = RecordsPage {}
+    pub arrange: ArrangePage = ArrangePage {}
+    pub places_page: PlacesPage = PlacesPage {}
+    pub switcher: Switcher = Switcher {}
+    pub scripts: ScriptsPage = ScriptsPage {}
+    pub columns_page: ColumnsPage = ColumnsPage {}
+    /// Goes up each time plays or ratings change.
+    pub stats_turn: u64 = 0
+    pub mirroring: Mirroring = Mirroring {}
+    /// What was selected to come next.
+    pub wished: Option<Place> = .None
+    /// Whether the computer stays awake while music plays, and whether the desktop shows each track that starts.
+    pub stay_awake: bool = true
+    /// Whether the window fills the screen, as far as the player had it do that.
+    pub full_screen: bool = false
+    pub scenes: Scenes = Scenes {}
+    /// The headers in lists if they aren't the usual ones, their scripts, and the smaller ones above each row.
+    pub list_style: Option<ListStyle> = .None
+    /// The user's presets for lists and how they were written, the one on the page and its tab, and which was settled last.
+    pub views: Vec<ViewPreset> = []
+    pub views_text: str = ""
+    pub view_at: str = ""
+    pub view_tab: u64 = 0
+    pub view_seen: str = ""
+    /// The preset that a layout brings along, and whether there's a single column.
+    pub wanted_view: Option<(str, bool)> = .None
+    /// The only column, if there's one, and how high tracks are, or 0 for the usual.
+    pub single_column: Vec<Column> = []
+    /// How wide the list is, and was when the rows were measured, and the rows with space below them so that a picture fits beside its tracks.
+    pub list_wide: f32 = 0.0
+    pub measured_wide: f32 = 0.0
+    pub run_ends: Map<u64, f32> = Map.new()
+    pub track_high: u64 = 0
+    pub ready_style: ReadyStyle = ReadyStyle {}
+    pub sub_heads: Vec<Vec<SubRun>> = []
+    /// How plain words are searched for, and the fields that are typed for that.
+    pub search_rules: fycore.script.SearchRules = fycore.script.usual_rules()
+    pub cds: CdPage = CdPage {}
+    /// The language's code, or empty for English, the ones there are, and whether to read it.
+    pub language: str = ""
+    pub languages: Vec<Language> = []
+    pub wants_language: bool = false
+    /// The desktop's, for when none is chosen.
+    pub system_language: str = ""
+    /// Whether days and times are written as in the United States.
+    pub american: bool = false
+    pub always_awake: bool = false
+    pub screen_on: bool = false
+    pub notify: bool = false
+    /// Whether there's an icon in the tray, whether a tray has it, whether the window is hidden, and what it was told last.
+    pub tray: bool = false
+    pub closes_to_tray: bool = true
+    pub desktop_controls: bool = true
+    pub tray_there: bool = false
+    pub hidden: bool = false
+    pub told_tray: str = ""
+    /// Whether what's playing is shown on Discord, and what it was told last.
+    pub discord: bool = false
+    pub told_discord: str = ""
+    /// What to go on with once the playlists are loaded.
+    pub wanted_play: Option<Resumption> = .None
+    pub browse: BrowsePage
+    pub auto_page: AutoPage = AutoPage {}
+    /// Whether autoplaylists may have other tracks by now, and when they were last filled.
+    priv stale: bool = false
+    priv refilled: i64 = 0
+    /// Decides what's random in autoplaylists.
+    priv auto_seed: u64
+    /// The lyrics of what's playing.
+    pub lyrics: LyricsPage
+    /// Whether a picture has been asked for and isn't here yet.
+    pub loading_art: bool = false
+    /// What the desktop was last told, in short, and how often the position has jumped.
+    priv told: str = "-"
+    pub jumps: u64 = 0
+    /// Whether the desktop asked to quit.
+    pub quitting: bool = false
+    /// The session as it was before the sound was faded out for closing the player, and when that's done.
+    pub farewell: str = ""
+    pub farewell_at: i64 = 0
+    pub scanning: bool = true
+    /// How many files the library has looked through and how many there are, or 0 if it isn't doing that.
+    pub looked: u64 = 0
+    pub to_look: u64 = 0
+    pub message: str = ""
+    /// Whether it's new enough to be shown, and since when it's been there.
+    pub message_fresh: bool = false
+    pub message_since: i64 = 0
+    /// What's chosen in the library's tree or filters, while that's what was used last.
+    pub picked: Vec<fycore.Track> = []
+    pub aside: Aside = Aside {}
+    /// Whether playlists or the queue have changed since they were last saved.
+    priv unsaved: bool = false
+    priv random: fycore.playlist.Random
+    priv last_list: u64 = LIBRARY
+    /// Which playlist to open once they're loaded.
+    pub wanted_list: Option<u64> = .None
+    priv last_serial: u64 = 0
+    priv last_ended: u64 = 0
+    /// Whether the playlists from last time are there, and what's to be done once they are.
+    has_lists: bool = false
+    /// What's being heard, for keeping how long that was, and when the last one started.
+    listening: Listening = Listening {}
+    last_start: i64 = 0
+    waiting_orders: Vec<str> = []
+    priv last_failed: u64 = 0
+    priv last_lost: u64 = 0
+    /// Whether that's what the message is about.
+    priv no_device: bool = false
+    /// How many tracks in a row couldn't be played.
+    priv failures: u64 = 0
+}
+
+priv fn rows_view(count: u64, height: f32) -> ui.VList {
+    let units = ui.engine.height_units(ROW_HEIGHT)
+    let heights: Vec<i64> = [units for _ in 0..count]
+    let heads: Vec<bool> = [false for _ in 0..count]
+    ui.VList.from(count, 0, heights, heads, height, ROW_HEIGHT * 4.0)
+}
+
+/// `seed` decides how this run shuffles.
+pub fn Player.new(seed: u64) -> Player needs { std.sys.Clock } {
+    let library = fycore.playlist.Playlist.new(LIBRARY, "Library")
+    Player {
+        lists: [library]
+        look: first_look()
+        view: rows_view(0, 0.0)
+        free: FreePage { queue: rows_view(0, 0.0), viewer: rows_view(0, 0.0) }
+        browse: BrowsePage { view: rows_view(0, 0.0) }
+        lyrics: LyricsPage { view: rows_view(0, 0.0) }
+        random: fycore.playlist.Random { state: seed }
+        auto_seed: seed
+        columns: parse_columns(DEFAULT_COLUMNS).unwrap_or([])
+        radio: RadioPage {}
+        sort: fycore.script.parse(DEFAULT_SORT, .IgnoreLayout)
+    }
+}
+
+/// What scripts can use that's the same for every row.
+pub fn Player.context(p: Player) -> fycore.script.Context {
+    let name = if tab_list(p) is .Some(at) { p.lists[at].name.clone() } else if p.tab is .Statistics { "Statistics" } else if p.tab is .Lyrics { "Lyrics" } else if p.tab is .Radio { "Radio" } else { "Queue" }
+    fycore.script.Context { now: p.now.clone(), various: p.various, stars: p.texts.texts.stars.clone(), playlist: name, elapsed_ms: p.elapsed_ms(), seed: p.random.state, libraries: [f.path.clone() for f in p.folders], library_names: [f.name.clone() for f in p.folders] }
+}
+
+/// How far the playlist that plays is by its tracks, in milliseconds, with what's been heard of this one.
+priv fn Player.elapsed_ms(p: Player) -> Option<u64> { if p.playing is .None { .None } else if p.elapsed_before is .Some(ms) { .Some(ms + p.position_ms) } else { .None } }
+
+/// Adds up what comes before the track that plays, once it's another one.
+fn Player.count_elapsed(mut p: Player) {
+    let .Some(play) = p.playing else {
+        p.elapsed_before = .None
+        p.elapsed_for = 0
+        return
+    }
+    if p.elapsed_for == play.serial { return }
+    p.elapsed_for = play.serial
+    p.elapsed_before = .None
+    if play.place is .Entry { list, entry } { if p.list_at(list) is .Some(at) {
+        let sum: u64 = 0
+        for e in p.lists[at].entries {
+            if e.id == entry {
+                p.elapsed_before = .Some(sum)
+                return
+            }
+            sum += e.track.duration_ms
+        }
+    } }
+}
+
+/// What scripts can use for the row shown at `at`.
+pub fn Player.row_context(p: Player, at: u64) -> fycore.script.Context {
+    let cx = p.context()
+    let row = p.shown[at]
+    let t = p.row_track(row)
+    cx.row = .Some(fycore.script.RowInfo {
+        index: row
+        count: row_count(p)
+        queued: if (p.tab is .Queue) || p.queue.keeps { [] } else { p.queue.places(t.key()) }
+        queue_total: p.queue.items.len()
+    })
+    if p.is_playing(p.row_id(row)) { cx.playback = p.playback() }
+    cx
+}
+
+/// How often to follow the other threads, in milliseconds. It's less while nothing moves, to save power.
+pub fn Player.pace(p: Player) -> i64 {
+    if p.visual_moves() && !p.hidden { return p.visual_pace() }
+    if p.bars_wait() { return 30 }
+    let usual = p.usual_pace()
+    if p.disc_moves() { std.num.min(usual, DISC_PACE) } else { usual }
+}
+
+priv fn Player.usual_pace(p: Player) -> i64 {
+    if p.sees_lyrics() && p.state == fyaudio.PLAYING { return p.lyrics.pace() }
+    if p.state == fyaudio.PLAYING || p.lyrics.loading || p.lyrics.searching || p.auto_page.is_waiting() || p.scanning || p.loading_art || p.gain_page.total > 0 || p.convert_page.total > 0 || p.check_page.total > 0 || p.check_page.rip.total > 0 || p.covers.busy || !(p.seeking is .None) { 100 } else { 400 }
+}
+
+/// Fits the list to `height` points, keeping its place.
+pub fn Player.resize_list(mut p: Player, height: f32) {
+    let high = p.track_height()
+    let same = p.list_wide == p.measured_wide || !p.has_column_pictures()
+    if p.view.view == ui.engine.height_units(height) && p.rows_high == high && same { return }
+    p.rows_high = high
+    p.measure_runs()
+    fit_list(mut p, height)
+}
+
+priv fn fit_list(mut p: Player, height: f32) {
+    let offset = p.view.offset()
+    p.view = list_view(p, height)
+    let _ = p.view.scroll_to(offset)
+}
+
+/// Where the playlist `id` is in `lists`.
+pub fn Player.list_at(p: Player, id: u64) -> Option<u64> {
+    for i in 0..p.lists.len() { if p.lists[i].id == id { return .Some(i) } }
+    .None
+}
+
+/// The playlist the current tab shows, if it isn't the queue.
+priv fn tab_list(p: Player) -> Option<u64> {
+    if p.tab is .List { id } { return p.list_at(id) }
+    // Those are windows of their own over a layout, where the playlist stays as it is.
+    if p.over_layout() { p.list_at(p.last_own) } else { .None }
+}
+priv fn Player.over_layout(p: Player) -> bool { p.free.apart && (p.tab is .Statistics || p.tab is .Lyrics) }
+
+/// The tracks and ids in the current tab.
+priv fn row_count(p: Player) -> u64 {
+    if (p.tab is .Statistics || p.tab is .Lyrics) && !p.over_layout() { return 0 }
+    if p.tab is .Radio { return p.radio.list.entries.len() }
+    if tab_list(p) is .Some(at) { p.lists[at].entries.len() } else { p.queue.items.len() }
+}
+
+/// The columns of the current tab.
+pub fn Player.shown_columns(p: Player) -> Vec<Column> {
+    if p.tab is .Radio { return p.radio.columns.clone() }
+    if !p.single_column.is_empty() && (p.tab is .List { .. }) { return p.single_column.clone() }
+    let own = p.own_columns()
+    if own.is_empty() {
+        if !p.free.columns.is_empty() { return p.column_sets.lookup(p.free.columns) ?? p.columns.clone() }
+        return p.columns.clone()
+    }
+    p.column_sets.lookup(own) ?? p.columns.clone()
+}
+
+/// The columns that the playlist in the current tab has for itself, as they're written, or nothing.
+pub fn Player.own_columns(p: Player) -> str { if tab_list(p) is .Some(at) { own_look(p.lists[at].columns).2 } else { "" } }
+
+/// Gets the columns of the current tab ready.
+priv fn read_own_columns(mut p: Player) needs { std.sys.Clock } {
+    p.read_columns(p.free.columns.clone())
+    p.read_columns(p.own_columns())
+}
+
+/// Has the list look as its preset says, if that's changed.
+priv fn keep_look(mut p: Player) needs { std.sys.Clock } {
+    if std.mem.take(mut p.wanted_view) is .Some(w) {
+        p.set_view(w.0, w.1)
+        p.view_seen = ""
+    }
+    if p.settle_view() { refresh(mut p) }
+}
+
+/// Gets columns ready to be used by how they're written.
+fn Player.read_columns(mut p: Player, own: str) needs { std.sys.Clock } {
+    if own.is_empty() || !(p.column_sets.lookup(own) is .None) { return }
+    if move parse_columns(own) is .Ok(some) { p.column_sets.insert(own.clone(), some) }
+}
+
+pub fn Player.row_id(p: Player, row: u64) -> u64 {
+    if p.tab is .Radio { return p.radio.list.entries[row].id }
+    if tab_list(p) is .Some(at) { p.lists[at].entries[row].id } else { p.queue.items[row].id }
+}
+
+pub fn Player.row_track(p: Player, row: u64) -> fycore.Track {
+    if p.tab is .Radio { return p.radio.list.entries[row].track.clone() }
+    if tab_list(p) is .Some(at) { p.lists[at].entries[row].track.clone() } else { p.queue.items[row].track.clone() }
+}
+
+/// How long the track of a row is, without copying all of it.
+priv fn Player.row_length(p: Player, row: u64) -> u64 {
+    if p.tab is .Radio { return p.radio.list.entries[row].track.duration_ms }
+    if tab_list(p) is .Some(at) { p.lists[at].entries[row].track.duration_ms } else { p.queue.items[row].track.duration_ms }
+}
+
+/// Finds the rows to show after the tab, its tracks or the search change.
+priv fn refresh(mut p: Player) {
+    let cx = p.context()
+    let all = p.search.is_empty() || p.finding.on
+    let part = (p.tab == Tab.List { id: LIBRARY }) && !p.kept.on.is_empty()
+    let browsing = (p.tab == Tab.List { id: LIBRARY }) && p.browse.open && !(p.browse.chosen is .None)
+    let shown: Vec<u64> = [row for row in 0..row_count(p) if (!browsing || p.browse.has(p.row_track(row))) && (!part || p.kept.query.matches(p.row_track(row), cx)) && (all || p.query.matches(p.row_track(row), cx))]
+    if (p.tab == Tab.List { id: LIBRARY }) { shown = p.narrow(shown) }
+    // The filters keep up with the library even where it isn't a list.
+    if p.free.apart && p.filters.open && (p.tab != Tab.List { id: LIBRARY }) { let _ = p.library_rows() }
+    if part && p.kept.query.arranges() { shown = [shown[i] for i in p.kept.query.arrange([p.row_track(row) for row in shown], cx)] }
+    if !all && p.query.arranges() {
+        shown = [shown[i] for i in p.query.arrange([p.row_track(row) for row in shown], cx)]
+    }
+    let kept: Set<u64> = Set.new()
+    for row in shown {
+        let id = p.row_id(row)
+        if p.selected.contains(id) { let _ = kept.insert(id) }
+    }
+    p.shown = shown
+    p.selected = kept
+    p.fill_list_filters()
+    p.find_rows()
+    p.sub_heads = []
+    p.albums = find_albums(p)
+    if !p.albums.is_empty() && !(p.list_style is .None) { if tab_list(p) is .Some(list) { find_heads(mut p, list) } }
+    p.shown_ms = 0
+    for row in p.shown { p.shown_ms += p.row_length(row) }
+    p.measure_runs()
+    let height = ui.engine.points(p.view.view)
+    fit_list(mut p, height)
+}
+
+priv fn open_tab(mut p: Player, tab: Tab) {
+    p.leave_spot()
+    p.tab = tab
+    p.unpick()
+    if tab is .List { id } { if id != LIBRARY { p.last_own = id } }
+    p.selected = Set.new()
+    p.cursor = .None
+    p.list_page.deleting = 0
+    p.sorted_by = .None
+    refresh(mut p)
+    let _ = p.view.scroll_to(0)
+    p.find_spot()
+}
+
+/// Works out how long the selected tracks are, if others are selected now.
+priv fn Player.measure_selected(mut p: Player) {
+    let key = "${p.selected.len()} ${p.cursor ?? 0} ${p.shown.len()} ${p.shown_ms}"
+    if key == p.chosen_for { return }
+    p.chosen_for = key
+    p.chosen_ms = 0
+    if p.selected.len() > 1 { for row in p.shown { if p.selected.contains(p.row_id(row)) { p.chosen_ms += p.row_length(row) } } }
+}
+
+/// The place of the row shown at `at`.
+priv fn place_at(p: Player, at: u64) -> Option<Place> {
+    if at >= p.shown.len() { return .None }
+    let id = p.row_id(p.shown[at])
+    match p.tab {
+        .List { id: list } => .Some(.Entry { list, entry: id })
+        .Queue => .Some(.Queued { item: id })
+        .Radio => .Some(.Station { entry: id })
+        .Lyrics | .Statistics => .None
+    }
+}
+
+priv fn track_at(p: Player, place: Place) -> Option<fycore.Track> {
+    match place {
+        .Entry { list, entry } => {
+            let at = p.list_at(list)?
+            let row = p.lists[at].index_of(entry)?
+            .Some(p.lists[at].entries[row].track.clone())
+        }
+        .Station { entry } => {
+            let row = p.radio.list.index_of(entry)?
+            .Some(p.radio.list.entries[row].track.clone())
+        }
+        .Queued { item } => {
+            for q in p.queue.items { if q.id == item { return .Some(q.track.clone()) } }
+            .None
+        }
+    }
+}
+
+pub fn Player.dragged_tracks(p: Player) -> Vec<fycore.Track> { if p.drag.brought.is_empty() { selected_tracks(p) } else { p.drag.brought.clone() } }
+
+priv fn selected_tracks(p: Player) -> Vec<fycore.Track> {
+    if !p.picked.is_empty() { return p.picked.clone() }
+    [p.row_track(row) for row in p.shown if p.selected.contains(p.row_id(row))]
+}
+
+/// Whether something was selected to come next that's still there.
+priv fn Player.has_wish(p: Player) -> bool {
+    if p.queue.keeps { return false }
+    if p.wished is .Some(place) { !(track_at(p, place) is .None) } else { false }
+}
+
+/// Has the first selected track come next, if that's how the user wants it.
+priv fn wish(mut p: Player, at: u64, mut out: Vec<fyaudio.Command>) {
+    if !p.habits.follows_cursor || p.queue.keeps || p.playing is .None { return }
+    let place = place_at(p, at)
+    if !(place is .Some(.Entry { .. })) { return }
+    let same = if p.playing is .Some(play) { place == .Some(play.place) } else { false }
+    p.wished = if same { .None } else { place }
+    prepare_next(mut p, mut out)
+}
+
+/// Selects the row with the id `id`, and scrolls there.
+priv fn show_row(mut p: Player, id: u64) {
+    for at in 0..p.shown.len() {
+        if p.row_id(p.shown[at]) != id { continue }
+        select(mut p, at, false, false)
+        reveal(mut p, at)
+        return
+    }
+}
+
+/// What plays next: the queue first, then the playlist.
+priv fn decide(mut p: Player, forward: bool) -> Option<Place> {
+    if forward && p.has_wish() { return p.wished }
+    if p.queue.keeps && !p.queue.items.is_empty() {
+        let random = p.random
+        let item = p.queue.next(forward, p.mode, mut random)
+        p.random = random
+        return .Some(.Queued { item: item? })
+    }
+    if forward && !p.queue.items.is_empty() { return .Some(.Queued { item: p.queue.items[0].id }) }
+    if forward && p.habits.ends_with_queue && !p.queue.keeps { if p.playing is .Some(play) { if play.place is .Queued { .. } { return .None } } }
+    if p.plays_aside() { return p.next_aside(forward) }
+    let at = p.list_at(p.active)?
+    let random = p.random
+    let entry = p.lists[at].next(forward, p.mode, mut random)
+    p.random = random
+    .Some(.Entry { list: p.active, entry: entry? })
+}
+
+/// How much of its file a track is.
+priv fn part_of(t: fycore.Track) -> fyaudio.Part { fyaudio.part_of(t) }
+
+priv fn new_play(mut p: Player, place: Place) -> Option<Play> {
+    let track = track_at(p, place)?
+    p.last_serial += 1
+    .Some(Play { serial: p.last_serial, gain: p.gain_of(track), track, place })
+}
+
+/// Whether the engine's next track is still a fair choice, so random picks don't change on every edit.
+priv fn still_fits(p: Player) -> bool {
+    if p.has_wish() { return false }
+    if !p.mode.random && !(p.mode.repeat_album && p.mode.shuffle_tracks) { return false }
+    let .Some(next) = p.upcoming else { return false }
+    match next.place {
+        .Entry { list, .. } => list == p.active && p.queue.items.is_empty() && !(track_at(p, next.place) is .None)
+        .Queued { .. } => p.queue.keeps && !(track_at(p, next.place) is .None)
+        .Station { .. } => false
+    }
+}
+
+/// Tells the engine what follows the current track, so it can start it without a gap.
+priv fn prepare_next(mut p: Player, mut out: Vec<fyaudio.Command>) {
+    choose_next(mut p, mut out)
+    play_on(mut p, mut out)
+}
+
+priv fn choose_next(mut p: Player, mut out: Vec<fyaudio.Command>) {
+    let place: Option<Place> = if p.playing is .None || stops_here(p) || !p.habits.gapless { .None } else if still_fits(p) { return } else { decide(mut p, true) }
+    // Connecting to a station takes a while, and most never end, so it isn't done ahead.
+    if place is .Some(to) { if track_at(p, to) is .Some(t) { if is_remote(t) { place = .None } } }
+    let before: Option<Place> = if p.upcoming is .Some(next) { .Some(next.place) } else { .None }
+    if place is .Some(to) {
+        if before == .Some(to) { return }
+        p.upcoming = new_play(mut p, to)
+        if p.upcoming is .Some(next) { out.push(.Queue { path: next.track.path.clone(), part: part_of(next.track), serial: next.serial, gain: next.gain, blend: if p.playing is .Some(play) { p.may_blend(play.track, next.track) } else { true } }) }
+    } else if !(before is .None) {
+        p.upcoming = .None
+        out.push(.ClearQueue)
+    }
+}
+
+/// Makes `play` the current track, whether the engine was told to start it or got there by itself.
+priv fn begin(mut p: Player, move play: Play) {
+    p.wished = .None
+    match play.place {
+        .Entry { list, entry } => {
+            p.active = list
+            if p.list_at(list) is .Some(at) { p.lists[at].current = .Some(entry) }
+            p.keep_aside(list, entry)
+            if p.habits.cursor_follows && p.tab == (Tab.List { id: list }) { show_row(mut p, entry) }
+        }
+        .Queued { item } => {
+            if p.queue.keeps {
+                p.queue.current = .Some(item)
+                // Shuffled ones that are before it may not have played.
+                if !p.mode.shuffle_tracks && !p.mode.shuffle_albums && !p.mode.random { let _ = p.queue.prune(p.habits.played) }
+                // Its playlist knows too, for when that's what plays again.
+                if p.list_at(p.active) is .Some(at) { for e in p.lists[at].entries { if e.track.key() == play.track.key() { p.lists[at].current = .Some(e.id); break } } }
+            } else {
+                p.queue.remove([item])
+                if p.habits.from_queue { p.go_on_from(play.track.key()) }
+            }
+            p.unsaved = true
+            if p.tab is .Queue {
+                refresh(mut p)
+                if p.habits.cursor_follows && p.queue.keeps { show_row(mut p, item) }
+            }
+        }
+        .Station { .. } => {}
+    }
+    if is_remote(play.track) {
+        let id = play.track.extra_tag(fyonline.STATION_ID)
+        if !id.is_empty() && p.radio.counts { p.radio.to_ask.push(RadioRequest { turn: 0, query: .None, listening: id[0].clone() }) }
+    }
+    p.tracker = fycore.history.Tracker.start(play.track.duration_ms, p.habits.enough())
+    p.last_track = .Some(play.track.clone())
+    p.playing = .Some(move play)
+    p.ran_out = false
+    p.state = fyaudio.PLAYING
+    p.position_ms = 0
+    p.length_ms = 0
+    p.seeking = .None
+}
+
+/// Has the playlist go on from a track that came from the queue, if it's in there, or else in another one.
+priv fn Player.go_on_from(mut p: Player, key: str) {
+    let order: Vec<u64> = [p.list_at(p.active) ?? 0]
+    for i in 1..p.lists.len() { if i != order[0] { order.push(i) } }
+    for at in order {
+        for e in p.lists[at].entries {
+            if e.track.key() != key { continue }
+            p.lists[at].current = .Some(e.id)
+            p.active = p.lists[at].id
+            return
+        }
+    }
+}
+
+/// Where a track is once its playlist has been put in the queue, if that's what plays.
+priv fn through_queue(mut p: Player, place: Place) -> Place {
+    if !p.queue.keeps { return place }
+    let .Entry { list, entry } = place else { return place }
+    let .Some(at) = p.list_at(list) else { return place }
+    let .Some(in_list) = p.lists[at].index_of(entry) else { return place }
+    let in_aside: Option<u64> = if list == LIBRARY { p.aside.list.index_of(entry) } else { .None }
+    let row = in_aside ?? in_list
+    let entries = if in_aside is .None { p.lists[at].entries } else { p.aside.list.entries }
+    let some: Vec<u64> = match p.habits.takes {
+        .List => [i for i in 0..entries.len()]
+        // What's selected counts if it's what was pressed.
+        .Selected | .Next => if !(in_aside is .None) { if p.aside.whole { [i for i in 0..entries.len()] } else { [row] } } else if (p.tab == Tab.List { id: list }) && p.selected.contains(entry) { [i for i in 0..entries.len() if p.selected.contains(entries[i].id)] } else { [row] }
+        .Album => fycore.playlist.album_with(entries, row, p.grouping)
+    }
+    let first: u64 = 0
+    for i in 0..some.len() { if some[i] == row { first = i } }
+    let tracks = [entries[i].track.clone() for i in some]
+    p.active = list
+    p.unsaved = true
+    let item = if p.habits.takes == .Next { p.queue.put_next(tracks) + first } else { p.queue.fill(tracks, first) }
+    if p.tab is .Queue {
+        p.selected = Set.new()
+        refresh(mut p)
+    }
+    .Queued { item }
+}
+
+/// Has the queue be what plays, or only what comes in between.
+pub fn Player.use_queue(mut p: Player, on: bool, mut out: Vec<fyaudio.Command>) {
+    p.queue.set_keeps(on)
+    if on {
+        let place: Option<Place> = if p.playing is .Some(play) { .Some(play.place) } else { .None }
+        if place is .Some(old) {
+            let new = through_queue(mut p, old)
+            if new is .Queued { item } {
+                p.queue.current = .Some(item)
+                if move std.mem.take(mut p.playing) is .Some(play) {
+                    play.place = new
+                    p.playing = .Some(move play)
+                }
+            }
+        }
+    }
+    p.unsaved = true
+    p.upcoming = .None
+    p.stale = true
+    refresh(mut p)
+    if !(p.playing is .None) {
+        out.push(.ClearQueue)
+        prepare_next(mut p, mut out)
+    }
+}
+
+priv fn start(mut p: Player, chosen: Place, mut out: Vec<fyaudio.Command>) {
+    let place = through_queue(mut p, chosen)
+    if move new_play(mut p, place) is .Some(play) {
+        let blend = !play.track.stats.alone && (if p.playing is .Some(before) { !before.track.stats.alone } else { true })
+        out.push(.Load { path: play.track.path.clone(), part: part_of(play.track), serial: play.serial, gain: play.gain, blend })
+        p.upcoming = .None
+        begin(mut p, move play)
+        prepare_next(mut p, mut out)
+    }
+}
+
+priv fn stopped(mut p: Player) {
+    p.ran_out = false
+    p.wished = .None
+    p.playing = .None
+    p.upcoming = .None
+    p.tracker = fycore.history.Tracker.idle()
+    p.state = fyaudio.STOPPED
+    p.position_ms = 0
+    p.length_ms = 0
+    p.seeking = .None
+}
+
+pub fn Player.duration_ms(p: Player) -> u64 {
+    if p.length_ms > 0 { return p.length_ms }
+    if p.playing is .Some(play) { play.track.duration_ms } else { 0 }
+}
+
+priv fn go_next(mut p: Player, mut out: Vec<fyaudio.Command>) -> bool {
+    // Goes where the engine was already going, so a random pick isn't made twice.
+    let ready: Option<Place> = if p.upcoming is .Some(next) { .Some(next.place) } else { .None }
+    let place = if ready is .None { decide(mut p, true) } else { ready }
+    if place is .Some(to) {
+        start(mut p, to, mut out)
+        return true
+    }
+    false
+}
+
+/// Goes to the next track or the one before because the user wants to, which repeating a track doesn't stop.
+priv fn skip(mut p: Player, forward: bool, mut out: Vec<fyaudio.Command>) {
+    let .Some(play) = p.playing else {
+        // From where it stopped, or round again if it had come to the end.
+        let to = if p.ran_out && forward { Option<Place>.None } else { decide(mut p, forward) }
+        if to is .None {
+            if p.list_at(p.active) is .Some(at) { p.lists[at].current = .None }
+            to = if forward { decide(mut p, true) } else { p.last_place() }
+        }
+        if to is .Some(place) { start(mut p, place, mut out) }
+        return
+    }
+    let current = play.place
+    if p.habits.stop_once { p.stop_after = false }
+    let again = p.mode.repeat_track
+    if again {
+        p.mode.repeat_track = false
+        p.upcoming = .None
+    }
+    if forward {
+        let _ = go_next(mut p, mut out)
+    } else if decide(mut p, false) is .Some(place) {
+        start(mut p, place, mut out)
+    } else if (current is .Entry { .. }) || (p.queue.keeps && (current is .Queued { .. })) {
+        start(mut p, current, mut out)
+    }
+    if again {
+        p.mode.repeat_track = true
+        prepare_next(mut p, mut out)
+    }
+}
+
+/// Deals with a track that couldn't be opened, by going on to the one after it.
+priv fn failed(mut p: Player, serial: u64, mut out: Vec<fyaudio.Command>) {
+    let is_current = if p.playing is .Some(play) { play.serial == serial } else { false }
+    let is_next = if p.upcoming is .Some(next) { next.serial == serial } else { false }
+    if !is_current && !is_next { return }
+    p.failures += 1
+    if p.playing is .Some(play) { if play.serial == serial { let _ = p.broken.insert(play.track.key()) } }
+    if p.upcoming is .Some(next) { if next.serial == serial { let _ = p.broken.insert(next.track.key()) } }
+    let count = if p.list_at(p.active) is .Some(at) { p.lists[at].entries.len() } else { 0 }
+    let give_up = p.mode.repeat_track || p.failures > count
+    if is_current {
+        if p.playing is .Some(play) { p.message = p.look.fill("Can't play %1", ["${play.track.path}"]) }
+        p.upcoming = .None
+        if give_up || p.habits.stops_at_bad || !go_next(mut p, mut out) {
+            let path = if p.playing is .Some(play) { play.track.path.clone() } else { "" }
+            stopped(mut p)
+            out.push(.Stop)
+            if p.habits.stops_at_bad && !give_up && p.ask is .None { p.ask = .Some(Ask { what: .Unavailable, text: path }) }
+        }
+        return
+    }
+    if move std.mem.take(mut p.upcoming) is .Some(next) {
+        p.message = p.look.fill("Can't play %1", ["${next.track.path}"])
+        // Passes over it, as if it had played.
+        match next.place {
+            .Entry { list, entry } => { if p.list_at(list) is .Some(at) { p.lists[at].current = .Some(entry) } }
+            .Queued { item } => {
+                if p.queue.keeps { p.queue.current = .Some(item) } else { p.queue.remove([item]) }
+                refresh(mut p)
+            }
+            .Station { .. } => {}
+        }
+    }
+    if !give_up && !p.habits.stops_at_bad { prepare_next(mut p, mut out) }
+}
+
+/// Gives every copy of some tracks new statistics. `changed` has them by the tracks' `identity`.
+priv fn show_stats(mut p: Player, changed: Map<str, fycore.Stats>) {
+    p.stats_turn += 1
+    for list in mut p.lists {
+        for e in mut list.entries { if changed.lookup(e.track.stats_identity()) is .Some(s) { e.track.stats = s } }
+    }
+    for t in mut p.picked { if changed.lookup(t.stats_identity()) is .Some(s) { t.stats = s } }
+    for q in mut p.queue.items { if changed.lookup(q.track.stats_identity()) is .Some(s) { q.track.stats = s } }
+    if move std.mem.take(mut p.playing) is .Some(play) {
+        if changed.lookup(play.track.stats_identity()) is .Some(s) { play.track.stats = s }
+        p.playing = .Some(move play)
+    }
+    if move std.mem.take(mut p.upcoming) is .Some(next) {
+        if changed.lookup(next.track.stats_identity()) is .Some(s) { next.track.stats = s }
+        p.upcoming = .Some(move next)
+    }
+    p.stale = true
+    refresh(mut p)
+}
+
+/// Follows how much of the playing track has been heard, and records it as played once that's enough.
+priv fn follow_play(mut p: Player, h: Heard, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let elapsed = std.num.clamp(h.at - p.last_heard, 0, 3_600_000).to_u64()
+    if h.duration_ms > 0 { p.tracker.set_duration(h.duration_ms) }
+    // The engine can still tell the old position for a moment after a jump, so what's skipped shows up late.
+    if h.position_ms > p.tracker.position_ms + elapsed + 1000 { p.tracker.seek(h.position_ms) }
+    p.tell_playing(h.at)
+    p.follow_station(h.at)
+    p.note_station_song(h.at, mut jobs)
+    let enough = p.tracker.heard(h.position_ms)
+    p.follow_listening(h.at, mut jobs)
+    if !enough { return }
+    // There's no telling what was heard on the radio.
+    if p.playing is .Some(play) { if is_remote(play.track) { return } }
+    let .Some(play) = p.playing else { return }
+    let t = play.track.clone()
+    let listen = fycore.history.Listen {
+        counted_after: p.tracker.listened_ms.to_i64()
+        counted_at: h.position_ms.to_i64()
+        ..fycore.history.Listen.of(t, h.at)
+    }
+    jobs.push(.Played { listen, counts_as: t.counts_as.clone(), before: t.stats.play_count, uncounted: !p.habits.history })
+    p.tell_heard()
+    let now = fylibrary.moment(h.at)
+    let s = t.stats.clone()
+    s.play_count += 1
+    if s.first_played.ms == 0 { s.first_played = now.clone() }
+    s.last_played = now
+    if p.plays_in_files && !t.is_part() && fyaudio.can_write(t.path) {
+        let track = t.clone()
+        track.stats = s.clone()
+        p.hold_edits([fylibrary.TagEdit { track, names: [fyaudio.PLAYS] }])
+    }
+    let changed: Map<str, fycore.Stats> = Map.new()
+    changed.insert(t.stats_identity(), s)
+    show_stats(mut p, changed)
+    p.outdated = true
+}
+
+/// Whether the user was just asked if the pictures of the chosen files should really go.
+pub fn Player.is_removing(p: Player) -> bool { !p.removing.is_empty() && p.removing == [t.key() for t in p.rated_tracks()] }
+
+pub fn Player.first_selected(p: Player) -> Option<fycore.Track> {
+    if !p.picked.is_empty() { return .Some(p.picked[0].clone()) }
+    if p.selected.len() == 0 { return .None }
+    for row in p.shown { if p.selected.contains(p.row_id(row)) { return .Some(p.row_track(row)) } }
+    .None
+}
+
+/// The first of `rated_tracks`, which is the one whose rating is shown.
+pub fn Player.first_rated(p: Player) -> Option<fycore.Track> {
+    let t = p.first_selected()
+    if t is .None { if p.playing is .Some(play) { return .Some(play.track.clone()) } }
+    t
+}
+
+/// The tracks that rating applies to: the selected ones, or else the one that's playing.
+pub fn Player.rated_tracks(p: Player) -> Vec<fycore.Track> {
+    let chosen = selected_tracks(p)
+    if chosen.is_empty() { if p.playing is .Some(play) { chosen.push(play.track.clone()) } }
+    chosen
+}
+
+/// What a click on the star `n` makes of a rating, in half stars.
+priv fn next_stars(now: u64, n: u64) -> u64 { if now == n * 2 { n * 2 - 1 } else if now == n * 2 - 1 { 0 } else { n * 2 } }
+
+/// Changes the rating, in half stars, or whether the tracks are loved.
+priv fn mark(mut p: Player, half_stars: Option<u64>, loved: Option<bool>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } { mark_some(mut p, p.rated_tracks(), half_stars, loved, mut jobs) }
+
+priv fn mark_some(mut p: Player, tracks: Vec<fycore.Track>, half_stars: Option<u64>, loved: Option<bool>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let changed: Map<str, fycore.Stats> = Map.new()
+    let hashes: Vec<str> = []
+    let edits: Vec<fylibrary.TagEdit> = []
+    for t in tracks {
+        let name = t.stats_identity()
+        if p.ratings_in_files && !t.is_part() && fyaudio.can_write(t.path) {
+            if half_stars is .Some(n) {
+                let track = t.clone()
+                track.stats.rating = n.to_f64() / 10.0
+                edits.push(fylibrary.TagEdit { track, names: ["RATING"] })
+            }
+        }
+        if changed.contains(name) { continue }
+        let s = t.stats.clone()
+        if half_stars is .Some(n) { s.rating = n.to_f64() / 10.0 }
+        if loved is .Some(l) { s.loved = l }
+        changed.insert(name, s)
+        hashes.push(t.stats_hash())
+    }
+    if hashes.is_empty() { return }
+    if half_stars is .Some(n) { jobs.push(.Rate { hashes: hashes.clone(), rating: n.to_f64() / 10.0 }) }
+    if loved is .Some(l) {
+        jobs.push(.Love { hashes, loved: l })
+        p.tell_loved(tracks, l)
+    }
+    p.hold_edits(edits)
+    show_stats(mut p, changed)
+}
+
+/// Catches up with the engine.
+pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    if h.failed != p.last_failed {
+        p.last_failed = h.failed
+        failed(mut p, h.failed, mut out)
+    }
+    if h.lost != p.last_lost {
+        p.last_lost = h.lost
+        p.no_device = true
+        p.message = p.look.say("There's no sound device now. The music waits for one")
+    } else if p.no_device && h.state == fyaudio.PLAYING {
+        p.no_device = false
+        p.message = ""
+    }
+    let moved_on = if p.upcoming is .Some(next) { h.serial == next.serial } else { false }
+    if moved_on && stays(mut p, h) {
+        p.last_heard = h.at
+        return
+    }
+    if moved_on {
+        if move std.mem.take(mut p.upcoming) is .Some(next) { begin(mut p, move next) }
+        prepare_next(mut p, mut out)
+    }
+    let serial = if p.playing is .Some(play) { play.serial } else { 0 }
+    if h.ended != p.last_ended {
+        p.last_ended = h.ended
+        if h.ended == serial {
+            // What comes next wasn't ready if it's on the internet.
+            if stops_here(p) || !go_next(mut p, mut out) {
+                let ran_out = !stops_here(p)
+                has_stopped(mut p)
+                stopped(mut p)
+                p.ran_out = ran_out
+            }
+            return
+        }
+    }
+    if serial != 0 && h.serial == serial && !(p.playing is .None) {
+        p.state = h.state
+        p.length_ms = h.duration_ms
+        p.out_rate = h.out_rate
+        p.kbps = h.kbps
+        p.out_channels = h.out_channels
+        p.position_ms = place_in_song(p, h.position_ms)
+        if h.position_ms > 0 {
+            p.failures = 0
+            if p.broken.len() > 0 { if p.playing is .Some(play) { let _ = p.broken.remove(play.track.key()) } }
+        }
+        follow_play(mut p, h, mut jobs)
+    } else { p.end_listening(mut jobs) }
+    p.last_heard = h.at
+    if p.seeking is .Some(ms) {
+        p.seeking = .None
+        p.position_ms = ms
+        p.tracker.seek(ms)
+        p.jumps += 1
+        out.push(.Seek { ms })
+    }
+}
+
+/// Does so again after something that scripts depend on has changed.
+pub fn Player.reorder(mut p: Player) {
+    order_library(mut p)
+    refresh(mut p)
+}
+
+/// Puts the library in the order the user chose.
+priv fn order_library(mut p: Player) {
+    let cx = p.context()
+    p.lists[0].sort(p.sort, false, cx)
+    p.stale = true
+    p.trees_stale()
+    p.filters.stale = true
+    if (p.tab == Tab.List { id: LIBRARY }) { p.sorted_by = .None }
+}
+
+/// Uses `text` to order the library, unless there's something wrong with it.
+priv fn use_sort(mut p: Player, text: str) -> bool needs { std.sys.Clock } {
+    let script = fycore.script.parse(text, .IgnoreLayout)
+    if !script.is_valid() {
+        p.message = if script.errors.is_empty() { p.look.say("Type a script to sort by") } else { script.errors[0].message.clone() }
+        return false
+    }
+    p.sort = script
+    p.sort_text = text.clone()
+    order_library(mut p)
+    true
+}
+
+priv fn use_columns(mut p: Player, text: str) -> bool needs { std.sys.Clock } {
+    match move parse_columns(text) {
+        .Ok(columns) => {
+            p.columns = columns
+            p.columns_text = text.clone()
+            p.sorted_by = .None
+            true
+        }
+        .Err(problem) => {
+            p.message = problem
+            false
+        }
+    }
+}
+
+priv fn sort_by(mut p: Player, column: u64) {
+    let columns = p.shown_columns()
+    if column >= columns.len() { return }
+    if p.has_playlist() && !p.can_move() {
+        p.message = p.look.say("This playlist is kept in the order that's set for it")
+        return
+    }
+    let same = p.sorted_by == .Some(column)
+    p.descending = same && !p.descending
+    p.sorted_by = .Some(column)
+    let cx = p.context()
+    if tab_list(p) is .Some(at) {
+        p.remember_list(at)
+        p.lists[at].sort(sorting_script(columns[column].script), p.descending, cx)
+        if p.lists[at].id != LIBRARY { p.unsaved = true }
+    } else if p.tab is .Radio {
+        p.radio.list.sort(columns[column].script, p.descending, cx)
+    }
+}
+
+priv fn add_list(mut p: Player, name: str, tracks: Vec<fycore.Track>) -> u64 {
+    p.last_list += 1
+    let list = fycore.playlist.Playlist.new(p.last_list, name)
+    list.append(tracks)
+    list.group_by(p.grouping)
+    p.lists.push(move list)
+    p.last_list
+}
+
+/// Brings the copies of some tracks up to date in the playlists, the queue and what's playing.
+priv fn replace_tracks(mut p: Player, tracks: Map<str, fycore.Track>) {
+    if tracks.len() == 0 { return }
+    for list in mut p.lists { if list.id != LIBRARY { list.update(tracks) } }
+    for q in mut p.queue.items { if tracks.lookup(q.track.key()) is .Some(t) { q.track = t } }
+    if move std.mem.take(mut p.playing) is .Some(play) {
+        if tracks.lookup(play.track.key()) is .Some(t) { play.track = t }
+        p.playing = .Some(move play)
+    }
+    if move std.mem.take(mut p.upcoming) is .Some(next) {
+        if tracks.lookup(next.track.key()) is .Some(t) { next.track = t }
+        p.upcoming = .Some(move next)
+    }
+}
+
+/// Takes in what the library thread found.
+pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+    if events.is_empty() { return }
+    // Tracks are added together, since each time puts the whole library in order again.
+    let tracks: Map<str, fycore.Track> = Map.new()
+    let elsewhere: Map<str, fycore.Track> = Map.new()
+    let places: Map<str, fycore.Track> = Map.new()
+    for event in events {
+        if event is .Tracks { tracks: some } { for t in some {
+            if p.broken.len() > 0 { let _ = p.broken.remove(t.key()) }
+            tracks.insert(t.key(), t.clone())
+        } }
+        if event is .Moved { moves } {
+            for m in moves { places.insert(m.from.clone(), m.track.clone()) }
+        }
+        if event is .Changed { tracks: some } { for t in some { elsewhere.insert(t.key(), t.clone()) } }
+    }
+    if places.len() > 0 {
+        // The tracks keep their places everywhere, and playlists have to remember the new paths.
+        p.lists[0].update(places)
+        order_library(mut p)
+        replace_tracks(mut p, places)
+        p.unsaved = true
+    }
+    replace_tracks(mut p, elsewhere)
+    replace_tracks(mut p, tracks)
+    if tracks.len() > 0 {
+        let all = merged(p.lists[0], tracks)
+        p.lists[0].replace(all)
+        order_library(mut p)
+    }
+    for event in move events {
+        match move event {
+            .Tracks { .. } | .Changed { .. } | .Moved { .. } => {}
+            .Pictures => { p.art_version += 1 }
+            .Planned { steps } => p.planned(steps)
+            .Organised { result } => p.organised(result)
+            .Writing { done, total } => { p.writing = TagsWritten { done, total, stopping: p.writing.stopping && total > 0 } }
+            .PicturesIn { kinds, key } => { if key == p.pictures.key {
+                p.pictures.kinds = kinds.clone()
+                p.pictures.loading = false
+                p.pictures.images = []
+            } }
+            .PictureToCopy { data, png } => { if data.is_empty() { p.message = p.look.say("No artwork present") } else { p.pictures.to_copy = .Some((data.clone(), png.clone())) } }
+            .KeptPictures { bytes } => { p.pictures.kept = .Some(bytes) }
+            .Arranging { left } => { p.organise.to_do = left }
+            .Stations { stations } => p.stations_loaded(stations)
+            .Folders { folders, left_out, types, only, at_start } => {
+                if p.page.only == p.only_types { p.page.only = only.clone() }
+                p.only_types = only.clone()
+                p.looks_at_start = at_start
+                p.folders = folders.clone()
+                p.left_out = left_out.clone()
+                // What's being typed isn't replaced.
+                if p.page.types == p.left_types { p.page.types = types.clone() }
+                p.left_types = types.clone()
+            }
+            .Settings { columns, sort, artwork, ratings, watching, gain, lyrics, cue_rules, songs, rating_read, lists, sharing } => {
+                p.sharing.rules = sharing.clone()
+                p.list_page.rules = lists.clone()
+                p.rating_read = rating_read.clone()
+                p.rating_tag = rating_read.tag.clone()
+                p.cue_rules = cue_rules.clone()
+                if songs != p.songs {
+                    p.songs = songs
+                    out.push(.SetSongs { style: songs })
+                }
+                p.gain = fycore.read_gain_settings(gain)
+                p.lyrics.auto = lyrics == "online"
+                p.watching = !watching.starts_with("off")
+                p.watches_files = !watching.ends_with("folders")
+                p.ratings_in_files = ratings == "on"
+                p.artwork = artwork != "hidden"
+                if !columns.is_empty() { let _ = use_columns(mut p, columns) }
+                if !sort.is_empty() { let _ = use_sort(mut p, sort) }
+            }
+            .Removed { paths } => {
+                let ids: Vec<u64> = []
+                for e in p.lists[0].entries { if paths.contains(e.track.key()) { ids.push(e.id) } }
+                p.lists[0].remove(ids)
+                p.stale = true
+                p.filters.stale = true
+                p.trees_stale()
+            }
+            .Regrouped { outcome, rules, done } => p.regrouped(outcome, rules, done)
+            .Checked { gone, there } => {
+                for key in gone { let _ = p.broken.insert(key.clone()) }
+                for key in there { let _ = p.broken.remove(key) }
+            }
+            .Unavailable { keys, list, everywhere, kept } => p.drop_unavailable(keys, list, everywhere, kept)
+            .Playlists { playlists, queue } => {
+                for saved in playlists {
+                    let id = add_list(mut p, saved.name, saved.tracks)
+                    if p.list_at(id) is .Some(at) { p.lists[at].auto = saved.auto.clone(); p.lists[at].locked = saved.locked; p.lists[at].group = saved.group.clone(); p.lists[at].columns = saved.columns.clone() }
+                }
+                p.stale = true
+                if !p.habits.empty_queue { p.queue.add(queue) }
+                if std.mem.take(mut p.wanted_list) is .Some(n) { if n < p.lists.len() { open_tab(mut p, .List { id: p.lists[n].id }) } }
+                if move std.mem.take(mut p.wanted_play) is .Some(r) { p.go_on(r, mut out) }
+                p.has_lists = true
+            }
+            .Gathered { tracks, into } => p.gathered(tracks, into, mut out)
+            .Opened { name, tracks: opened, plays, at: first, outside, more } => {
+                // A list of stations goes with the user's while those are shown.
+                if p.radio.imports {
+                    p.radio.imports = false
+                    let all = [t.clone() for t in opened if is_remote(t)]
+                    if all.is_empty() { p.message = p.look.say("No stations found in file.") } else {
+                        p.radio.coming = all
+                        p.ask = .Some(Ask { what: .StationsInto })
+                    }
+                    continue
+                }
+                if p.tab is .Radio { if p.radio.take_in(opened) is .Some(message) {
+                    p.message = message
+                    let _ = p.update_radio(.ShowSaved, mut out)
+                    continue
+                } }
+                p.unsaved = true
+                let into: u64 = 0
+                if outside && p.list_page.rules.opens != .Shown {
+                    into = p.open_outside(opened, more)
+                    open_tab(mut p, .List { id: into })
+                } else if name.is_empty() {
+                    // A single file goes in the playlist that's open, or in a new one from the library.
+                    let open = if p.tab is .List { id } { if p.is_fixed(id) { LIBRARY } else { id } } else { LIBRARY }
+                    let id = if open == LIBRARY { add_list(mut p, new_name(p), []) } else { open }
+                    if p.list_at(id) is .Some(at) {
+                        let new = p.new_ones(at, opened)
+                        p.remember_list(at)
+                        p.lists[at].append(new)
+                    }
+                    open_tab(mut p, .List { id })
+                    into = id
+                } else {
+                    let id = add_list(mut p, name, opened)
+                    open_tab(mut p, .List { id })
+                    into = id
+                }
+                if plays && first < opened.len() {
+                    // The last one, since it's added at the end, unless it was there already.
+                    let entry: Option<u64> = .None
+                    if p.list_at(into) is .Some(at) {
+                        let entries = p.lists[at].entries
+                        for i in 0..entries.len() { if entries[i].track.key() == opened[first].key() && (outside || name.is_empty() || i == first) { entry = .Some(entries[i].id) } }
+                    }
+                    if entry is .Some(e) { start(mut p, .Entry { list: into, entry: e }, mut out) }
+                }
+            }
+            .Report { days, report, year, first_year, before } => {
+                if first_year > 0 { p.first_year = first_year }
+                if days == p.days && year == p.year {
+                    p.report = .Some(report.clone())
+                    p.year_before = before.clone()
+                    p.note_session()
+                }
+            }
+            .Listens { listens, total, find, stations } => {
+                if find == p.records.find && stations == p.records.stations && !p.records.every {
+                    p.records.found = listens.clone()
+                    p.records.times = [fylibrary.moment(l.at).text.clone() for l in listens]
+                    p.records.total = total
+                    p.records.waiting = false
+                }
+            }
+            .HeardOverview { of, sums } => {
+                if of == p.records.scope {
+                    p.records.since = if sums.since == 0 { "" } else { p.said_moment(fylibrary.moment(sums.since).text) }
+                    p.records.lasts = [p.said_moment(fylibrary.moment(x.last).text) for x in sums.top]
+                    p.records.sums = sums.clone()
+                }
+            }
+            .Sittings { sittings, total, heard, find, of } => {
+                if find == p.records.find && of == (if p.records.window == 2 { Option<fylibrary.HeardOf>.Some(p.records.of) } else { .None }) && p.records.every {
+                    p.records.sittings = sittings.clone()
+                    p.records.times = [fylibrary.moment(s.at).text.clone() for s in sittings]
+                    p.records.heard = heard
+                    p.records.total = total
+                    p.records.waiting = false
+                }
+            }
+            .Devices { devices } => { p.devices_page.all = devices.clone() }
+            .Imported { message } => {
+                p.message = message.clone()
+                p.outdated = true
+            }
+            .Jpeg { key, data } => { if data.is_empty() { p.discord_pictures.insert(key.clone(), NO_PICTURE.clone()) } else { p.scrobble.to_do.push(.Upload { key: key.clone(), data: data.clone(), hours: std.num.clamp(p.num("Discord/ArtworkRetentionHours"), 1, 72).to_u64() }) } }
+            .Extracted { message } => {
+                p.message = message.clone()
+                // There may be a file for the picture now.
+                p.art_version += 1
+            }
+            .SavedLyrics { message } => {
+                p.message = message.clone()
+                p.lyrics.version += 1
+            }
+            .Note { message } => { p.message = message.clone() }
+            .Looking { done, total } => {
+                p.looked = done
+                p.to_look = total
+                if total == 0 { p.outdated = true }
+                // What was said when it began is over.
+                if total > 0 && p.message.ends_with("…") { p.message = "" }
+            }
+            .Finished { folders, sums } => {
+                p.scanning = false
+                if p.message.ends_with("…") { p.message = "" }
+                if folders > 0 && (sums.added + sums.updated + sums.removed > 0 || p.looks) {
+                    let told = p.look.fill("Library scan finished: %1, %2, %3", [p.look.counted("%Ln track(s) added", sums.added), p.look.counted("%Ln track(s) updated", sums.updated), p.look.counted("%Ln track(s) removed", sums.removed)])
+                    if p.message.is_empty() { p.message = told }
+                }
+                p.looks = false
+            }
+            .Failed { message } => {
+                p.message = message.clone()
+                p.scanning = false
+            }
+        }
+    }
+    refresh(mut p)
+    prepare_next(mut p, mut out)
+}
+
+/// `Playlist 1`, or the first number that isn't taken.
+/// `name`, or with a number behind it if another playlist has that already.
+fn Player.free_name(p: Player, name: str, own: u64) -> str {
+    let taken = [l.name.clone() for l in p.lists if l.id != own]
+    if !taken.contains(name) { return name.clone() }
+    let n: u64 = 1
+    while taken.contains("$name ($n)") { n += 1 }
+    "$name ($n)"
+}
+
+/// Puts tracks in a playlist that's called after what they have in common, in place of what's in it if it's there already.
+fn Player.list_for(mut p: Player, tracks: Vec<fycore.Track>) -> u64 {
+    let name = common_name(tracks)
+    if name.is_empty() { add_list(mut p, new_name(p), tracks) } else { p.fill_named(name, tracks, false) }
+}
+
+priv fn new_name(p: Player) -> str {
+    let n: u64 = 1
+    while true {
+        let taken = false
+        for list in p.lists { if list.name == "Playlist $n" { taken = true } }
+        if !taken { break }
+        n += 1
+    }
+    "Playlist $n"
+}
+
+/// The playlists and queue to save, if they've changed since the last call.
+pub fn Player.take_unsaved(mut p: Player) -> Option<fylibrary.Job> {
+    if !p.unsaved { return .None }
+    p.unsaved = false
+    p.mirroring.changed()
+    let playlists: Vec<fylibrary.StoredPlaylist> = []
+    for list in p.lists {
+        if list.id == LIBRARY { continue }
+        playlists.push(fylibrary.StoredPlaylist { name: list.name.clone(), auto: list.auto.clone(), locked: list.locked, group: list.group.clone(), columns: list.columns.clone(), paths: [e.track.key() for e in list.entries] })
+    }
+    // What's known about addresses can't be read from them again.
+    let remote: Map<str, fycore.Track> = Map.new()
+    for list in p.lists { for e in list.entries { if is_remote(e.track) { remote.insert(e.track.path.clone(), e.track.clone()) } } }
+    for q in p.queue.items { if is_remote(q.track) { remote.insert(q.track.path.clone(), q.track.clone()) } }
+    // The library knows its own tracks, which are those with a time they were added.
+    let others: Map<str, fycore.Track> = Map.new()
+    for list in p.lists { if list.id != LIBRARY { for e in list.entries { if e.track.added.ms <= 0 && !is_remote(e.track) { others.insert(e.track.key(), e.track.clone()) } } } }
+    for q in p.queue.items { if q.track.added.ms <= 0 && !is_remote(q.track) { others.insert(q.track.key(), q.track.clone()) } }
+    .Some(.SavePlaylists { others: [t.clone() for t in others.values_view()], remote: [t.clone() for t in remote.values_view()], playlists, queue: [q.track.key() for q in p.queue.items] })
+}
+
+/// Scrolls just far enough to show the row at `at`.
+priv fn reveal(mut p: Player, at: u64) {
+    let top = p.view.rows.top(at)
+    let bottom = top + p.view.rows.height(at)
+    if top < p.view.offset() {
+        let _ = p.view.scroll_to(top)
+    } else if bottom > p.view.offset() + p.view.view {
+        let _ = p.view.scroll_to(bottom - p.view.view)
+    }
+}
+
+/// Where the cursor is among the shown rows.
+priv fn cursor_at(p: Player) -> Option<u64> {
+    let id = p.cursor?
+    for at in 0..p.shown.len() { if p.row_id(p.shown[at]) == id { return .Some(at) } }
+    .None
+}
+
+priv fn select(mut p: Player, at: u64, toggle: bool, extend: bool) {
+    p.unpick()
+    p.removing = []
+    if at >= p.shown.len() { return }
+    let id = p.row_id(p.shown[at])
+    if extend {
+        // From the last row clicked to this one, leaving the cursor there for the next Shift-click.
+        let from = cursor_at(p) ?? at
+        p.selected = Set.new()
+        for i in std.num.min(from, at)..=std.num.max(from, at) { let _ = p.selected.insert(p.row_id(p.shown[i])) }
+        return
+    }
+    if toggle {
+        if !p.selected.remove(id) { let _ = p.selected.insert(id) }
+    } else {
+        p.selected = Set.new()
+        let _ = p.selected.insert(id)
+    }
+    p.cursor = .Some(id)
+}
+
+/// Whether the current tab's tracks can be taken out and moved. The library orders itself.
+pub fn Player.can_edit(p: Player) -> bool {
+    if p.tab is .List { id } { if p.is_fixed(id) { return false } }
+    p.tab != Tab.List { id: LIBRARY } && !(p.tab is .Statistics) && !(p.tab is .Lyrics) && !(p.tab is .Radio)
+}
+
+/// What's shown on the button for repeating.
+pub fn repeat_name(m: fycore.playlist.Mode) -> str {
+    if m.repeat_track { "track" } else if m.repeat_album { "album" } else if m.repeat_playlist { "all" } else { "off" }
+}
+
+pub fn shuffle_name(m: fycore.playlist.Mode) -> str {
+    if m.shuffle_tracks { "tracks" } else if m.shuffle_albums { "albums" } else if m.random { "random" } else { "off" }
+}
+
+priv fn cycle_repeat(m: fycore.playlist.Mode) -> fycore.playlist.Mode {
+    let off = fycore.playlist.Mode { repeat_playlist: false, repeat_album: false, repeat_track: false, ..m }
+    match repeat_name(m) {
+        "off" => fycore.playlist.Mode { repeat_playlist: true, ..off }
+        "all" => fycore.playlist.Mode { repeat_album: true, ..off }
+        "album" => fycore.playlist.Mode { repeat_track: true, ..off }
+        _ => off
+    }
+}
+
+priv fn cycle_shuffle(m: fycore.playlist.Mode) -> fycore.playlist.Mode {
+    let off = fycore.playlist.Mode { shuffle_tracks: false, shuffle_albums: false, random: false, ..m }
+    match shuffle_name(m) {
+        "off" => fycore.playlist.Mode { shuffle_tracks: true, ..off }
+        "tracks" => fycore.playlist.Mode { shuffle_albums: true, ..off }
+        "albums" => fycore.playlist.Mode { random: true, ..off }
+        _ => off
+    }
+}
+
+/// After the current tab's playlist or the queue is changed by the user.
+priv fn edited(mut p: Player, mut out: Vec<fyaudio.Command>) {
+    p.unsaved = true
+    refresh(mut p)
+    prepare_next(mut p, mut out)
+}
+
+priv fn toggle_play(mut p: Player, mut out: Vec<fyaudio.Command>) {
+    if p.state == fyaudio.PLAYING {
+        p.state = fyaudio.PAUSED
+        out.push(.Pause)
+        return
+    }
+    if p.state == fyaudio.PAUSED {
+        p.state = fyaudio.PLAYING
+        out.push(.Resume)
+        return
+    }
+    if play_selected(mut p, mut out) { return }
+    if p.tab is .List { id } { p.active = id }
+    if p.ran_out || !go_next(mut p, mut out) { skip(mut p, true, mut out) }
+}
+
+/// The last track of the list that plays.
+priv fn Player.last_place(p: Player) -> Option<Place> {
+    let at = p.list_at(p.active)?
+    let n = p.lists[at].entries.len()
+    if n == 0 { .None } else { .Some(.Entry { list: p.active, entry: p.lists[at].entries[n - 1].id }) }
+}
+
+/// Plays the first selected row, if there is one.
+/// The tracks of the library that its tree and filters leave.
+fn Player.library_rows(mut p: Player) -> Vec<u64> {
+    let cx = p.context()
+    let browsing = p.browse.open && !(p.browse.chosen is .None)
+    let all = p.kept.on.is_empty()
+    let rows: Vec<u64> = [i for i in 0..p.lists[0].entries.len() if (!browsing || p.browse.has(p.lists[0].entries[i].track)) && (all || p.kept.query.matches(p.lists[0].entries[i].track, cx))]
+    p.narrow(rows)
+}
+
+fn Player.unpick(mut p: Player) {
+    p.picked = []
+    p.browse.focused = false
+}
+
+/// Makes sure that there's a playlist to show, as the library isn't one.
+fn Player.keep_apart(mut p: Player) {
+    if !p.free.apart || !p.has_lists { return }
+    if p.lists.len() < 2 {
+        let _ = add_list(mut p, "Default", [])
+        p.unsaved = true
+    }
+    // A layout for the radio has no other list.
+    if p.has_part("RadioBrowser") && !p.has_part("Playlist") {
+        if !(p.tab is .Radio) && p.is_free() { open_tab(mut p, .Radio) }
+        p.free.was_radio = true
+        return
+    }
+    if (p.tab is .Radio) && p.free.was_radio { open_tab(mut p, .List { id: LIBRARY }) }
+    p.free.was_radio = false
+    if p.tab == (Tab.List { id: LIBRARY }) { open_tab(mut p, .List { id: if p.list_at(p.last_own) is .None || p.last_own == LIBRARY { p.lists[1].id } else { p.last_own } }) }
+}
+
+priv fn play_selected(mut p: Player, mut out: Vec<fyaudio.Command>) -> bool {
+    if !p.picked.is_empty() {
+        if p.play_picked(mut out) { return true }
+        let tracks = p.picked.clone()
+        p.place_tracks(tracks, 4, true, common_name(tracks), "", mut out)
+        return true
+    }
+    for at in 0..p.shown.len() {
+        if !p.selected.contains(p.row_id(p.shown[at])) { continue }
+        if place_at(p, at) is .Some(place) {
+            p.aside = Aside {}
+            start(mut p, place, mut out)
+            return true
+        }
+    }
+    false
+}
+
+/// Handles what the user did. Commands for the engine go in `out` and work for the library in `jobs`.
+pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    // Also what was said since the last time, such as by the library.
+    p.note_message()
+    defer p.note_message()
+    // Alt only counts by itself.
+    if p.alt_down && !(msg is .Tick) && !(msg is .Alt(_)) { p.alt_down = false }
+    match msg {
+        .Tick => {
+            p.show_example()
+            p.plan_ahead(fycore.date.now_ms(), mut jobs)
+            p.tick_bars(mut out)
+            if !p.filters.state.is_empty() && p.has_lists && !p.lists[0].entries.is_empty() {
+                p.use_filters_state()
+                refresh(mut p)
+            }
+            p.keep_apart()
+            if p.message_fresh && fycore.date.now_ms() - p.message_since > 5000 { p.message_fresh = false }
+            p.count_elapsed()
+            p.start_guide(mut out)
+            p.try_station()
+            p.tell_texts()
+            p.tell_free()
+            if p.drag.edits_at is .Some(e) { if fycore.date.now_ms() >= e.1 {
+                p.drag.edits_at = .None
+                p.update_cell(.Start(.Some(e.0)))
+            } }
+            let file = if p.playing is .Some(x) { if x.track.path.starts_with("/") { x.track.path.clone() } else { "" } } else { "" }
+            if file != p.told_playing {
+                p.told_playing = file.clone()
+                jobs.push(.NowPlaying { path: file })
+            }
+            let reading = fyaudio.ReadStyle { splits: p.flag("Tagging/SplitId3v23SemicolonSeparatedTags"), cyrillic: p.opt("Encoding/PreferredFallbackEncoding") == "windows-1251", by: p.loaders_now(true), chapters: p.opt("Engine/ReaderProbeAllExtensions") }
+            if reading != p.reading {
+                p.reading = reading.clone()
+                jobs.push(.ReadThatWay { how: reading })
+            }
+            let by = p.loaders_now(false)
+            if by != p.songs.by {
+                p.songs.by = by
+                out.push(.SetSongs { style: p.songs })
+                jobs.push(.UseSongs { style: p.songs })
+            }
+            let rules = fyaudio.StreamRules { buffer_ms: p.num("Engine/RemoteBufferLengthMs").to_u64(), start_ms: p.num("Engine/RemotePrebufferMs").to_u64(), open_ms: p.num("Engine/RemoteOpenTimeoutMs").to_u64(), hold_kb: p.num("Engine/RemoteReadAheadKb").to_u64(), count_ms: p.num("Engine/VBRUpdateInterval").to_u64(), proxy: if p.proxy_now() is .Some(x) { if x.socks { p.relay.clone() } else { x.address() } } else { "" } }
+            p.wants_proxy = true
+            let plain = fycore.text.lower(p.opt("Engine/OutputResamplerPreference")).starts_with("resampler (ffmpeg)")
+            if p.sound.effects.stream != rules || p.sound.effects.plain_match != plain || p.sound.effects.alsa_buffer_ms != p.num("ALSA/BufferLength").to_u64() || p.sound.effects.alsa_period_ms != p.num("ALSA/PeriodLength").to_u64() || p.sound.effects.fits_device != p.flag("Engine/OutputAutoResample") {
+                p.sound.effects.stream = rules
+                p.sound.effects.plain_match = plain
+                p.sound.effects.alsa_buffer_ms = p.num("ALSA/BufferLength").to_u64()
+                p.sound.effects.alsa_period_ms = p.num("ALSA/PeriodLength").to_u64()
+                p.sound.effects.fits_device = p.flag("Engine/OutputAutoResample")
+                out.push(.SetEffects { effects: p.sound.effects.clone() })
+            }
+            let refresh_ms = p.num("Engine/OutputDeviceRefreshMs")
+            if refresh_ms > 0 && fycore.date.now_ms() - p.devices_at >= refresh_ms {
+                p.devices_at = fycore.date.now_ms()
+                p.wants_devices = true
+            }
+            read_own_columns(mut p)
+            keep_look(mut p)
+            p.measure_selected()
+            p.want_cover()
+            for job in move std.mem.take(mut p.covers.to_save) { jobs.push(move job) }
+            p.ripen_tip(fycore.date.now_ms())
+            p.end_volume_popup(fycore.date.now_ms())
+            p.settle_search()
+            p.show_details()
+            p.fill_tag_part()
+            if p.free.switched > 0 { p.free.now_ms = fycore.date.now_ms() }
+            p.tick_lyrics()
+            p.try_script()
+            p.update_gains(mut out)
+            p.follow_autos(fycore.date.now_ms(), mut out)
+            if p.sees_lyrics() { p.lyrics.long_ms = p.duration_ms(); let _ = p.lyrics.follow(p.position_ms, fycore.date.now_ms()); for t in mut p.again.words { let _ = t.1.follow(p.position_ms, fycore.date.now_ms()) } }
+            if p.outdated && (p.tab is .Statistics) {
+                p.outdated = false
+                jobs.push(.Report { days: p.days, year: p.year, first: p.range.0, last: p.range.1 })
+            }
+            if move p.take_edits(false) is .Some(job) { jobs.push(move job) }
+        }
+        .Star(n) => {
+            let .Some(t) = p.first_rated() else { return }
+            let now = t.stats.half_stars()
+            mark(mut p, .Some(next_stars(now, n)), .None, mut jobs)
+        }
+        .RateAs(n) => mark(mut p, .Some(std.num.min(n, 10)), .None, mut jobs)
+        .Stars(m) => p.update_stars(m, mut jobs)
+        .MarkEntry { list, entry } => { if track_at(p, .Entry { list, entry }) is .Some(t) { mark_some(mut p, [t.clone()], .None, .Some(!t.stats.loved), mut jobs) } }
+        .LoveRow(at) => {
+            if at >= p.shown.len() { return }
+            let t = p.row_track(p.shown[at])
+            let several = p.selected.len() > 1 && p.selected.contains(p.row_id(p.shown[at]))
+            mark_some(mut p, if several { p.rated_tracks() } else { [t.clone()] }, .None, .Some(!t.stats.loved), mut jobs)
+        }
+        .Rate(half_stars) => mark(mut p, .Some(std.num.min(half_stars, 10)), .None, mut jobs)
+        .ToggleLove => {
+            if p.first_rated() is .Some(t) { mark(mut p, .None, .Some(!t.stats.loved), mut jobs) }
+        }
+        .EditTags => {
+            p.start_editing()
+            p.open_scope()
+            p.details.tab = 0
+        }
+        .EditorPattern(text) => {
+            if move std.mem.take(mut p.editor) is .Some(e) {
+                e.pattern = text.clone()
+                p.editor = .Some(move e)
+            }
+        }
+        .FillTags => {
+            if move std.mem.take(mut p.editor) is .Some(e) {
+                p.message = e.fill()
+                p.editor = .Some(move e)
+            }
+        }
+        .NumberTracks => {
+            if move std.mem.take(mut p.editor) is .Some(e) {
+                e.number()
+                p.editor = .Some(move e)
+            }
+        }
+        .Capitalise(at) => {
+            if move std.mem.take(mut p.editor) is .Some(e) {
+                if at < e.fields.len() { e.capitalise(at) }
+                p.editor = .Some(move e)
+            }
+        }
+        .EditField { at, text } => {
+            if move std.mem.take(mut p.editor) is .Some(e) {
+                e.fields[at].text = text.clone()
+                e.fields[at].touched = true
+                e.fields[at].own = []
+                p.editor = .Some(move e)
+            }
+            p.offer_names(at)
+        }
+        .TakeName(n) => { if move std.mem.take(mut p.editor) is .Some(e) {
+            e.take_name(n)
+            p.editor = .Some(move e)
+        } }
+        .UndoField(at) => {
+            if move std.mem.take(mut p.editor) is .Some(e) {
+                if !e.fields[at].was.is_empty() {
+                    let was = e.fields[at].was.clone()
+                    let _ = e.rename(at, was)
+                }
+                e.fields[at].text = e.fields[at].start.clone()
+                e.fields[at].touched = false
+                e.fields[at].own = []
+                p.editor = .Some(move e)
+            }
+        }
+        .NewFieldName(text) => {
+            if move std.mem.take(mut p.editor) is .Some(e) {
+                e.new_name = text.clone()
+                e.offered = Offered { at: e.fields.len(), names: tag_names(p.lists[0].entries, text) }
+                p.editor = .Some(move e)
+            }
+        }
+        .AddField => {
+            if move std.mem.take(mut p.editor) is .Some(e) {
+                p.message = e.add_field()
+                p.editor = .Some(move e)
+            }
+        }
+        .SaveTags => { if p.editor_here && !(p.editor is .None) && !p.flag("TagEditor/DontAskAgain") { p.ask = .Some(question(.SureOfTags)) } else { p.save_edits() } }
+        .CancelEditing => { p.editor = .None }
+        .EditMore(m) => p.update_edit_more(m)
+        .ToggleRatingsInFiles => {
+            p.ratings_in_files = !p.ratings_in_files
+            p.message = if p.ratings_in_files { p.look.say("Ratings you give from now on are saved in the files too") } else { p.look.say("Ratings stay in the player") }
+            jobs.push(.Set { name: "RatingsInFiles", value: if p.ratings_in_files { "on" } else { "off" } })
+        }
+        .ToggleWatching => {
+            p.watching = !p.watching
+            p.message = if p.watching { p.look.say("Changes in your folders show up by themselves") } else { p.look.say("Changes in your folders show up after a restart") }
+            jobs.push(.Watch { on: p.watching, files: p.watches_files })
+        }
+        .Auto(m) => p.update_auto(m, mut out)
+        .Convert(m) => p.update_convert(m)
+        .Look(m) => p.update_look(m)
+        .Language(n) => p.choose_language(n)
+        .Scrobble(m) => p.update_scrobble(m)
+        .Tell(m) => p.update_telling(m)
+        .WaveStyle(m) => p.update_wave(m)
+        .Organise(m) => p.update_organise(m, mut jobs)
+        .Filter(m) => if m is .Press { filter, row, twice } { p.press_value(filter, row, twice, mut out, mut jobs) } else if m is .Track { filter, entry, does, toggle } { p.press_opened(filter, entry, does, toggle, mut out, mut jobs) } else { p.update_filters(m, mut out) }
+        .Radio(m) => p.update_radio(m, mut out)
+        .Equaliser(m) => p.update_equaliser(m, mut out)
+        .Effects(m) => p.update_effects(m, mut out)
+        .Setting(m) => p.update_settings(m, mut out)
+        .Mirror(m) => p.update_mirror(m)
+        .Lists(m) => p.update_lists(m, mut jobs)
+        .LeftOut(m) => p.update_left_out(m, mut jobs)
+        .FontPage(m) => p.update_font_page(m, mut out, mut jobs)
+        .VolumePopup(m) => p.update_volume_popup(m)
+        .Service(m) => p.update_service(m)
+        .Texts(m) => p.update_texts(m)
+        .Columns(m) => p.update_columns(m, mut jobs)
+        .Scripts(m) => p.update_scripts(m)
+        .Free(m) => {
+            let about: Option<(u64, f32, f32)> = if m is .Ask { at, x, y } { .Some((at, x, y)) } else { .None }
+            p.update_free(m, mut out)
+            if about is .Some(a) { p.update_menu(.Open { about: .Part { at: a.0 }, x: a.1, y: a.2 }, mut out, mut jobs) }
+        }
+        .Prefs(m) => p.update_prefs(m, mut out, mut jobs)
+        .CloseDialog => {
+            if p.opus.open { p.opus.open = false; return }
+            if p.edits_script() { p.update_scripts(.Close); return }
+            if !p.page.out_of.is_empty() { p.page.out_of = ""; return }
+            if p.radio.guide.editing {
+                p.radio.guide.editing = false
+                return
+            }
+            if !(p.free.port is .None) {
+                p.free.port = .None
+                return
+            }
+            if p.looks_up() {
+                p.update_lookup(.Close)
+                return
+            }
+            p.close_scope()
+            p.prefs.changed = Map.new()
+            close_pages(mut p)
+            if !p.editor_here { p.editor = .None }
+            p.lyrics.find.open = false
+            p.words.open = false
+            if p.free.apart && (p.tab is .Statistics || p.tab is .Lyrics) { open_tab(mut p, .List { id: LIBRARY }); p.keep_apart() }
+        }
+        .Searches(m) => p.update_searches(m)
+        .Messages(m) => p.update_messages(m)
+        .Sharing(m) => p.update_sharing(m, mut jobs)
+        .Switcher(m) => if m is .Play(id) { p.play_list(id, mut out) } else { p.update_switcher(m) }
+        .Places(m) => if m is .Press { at, twice } { p.press_place(at, twice, mut out, mut jobs) } else { p.update_places(m, mut jobs) }
+        .Option(m) => p.update_options(m)
+        .Arrange(m) => p.update_arrange(m, mut out, mut jobs)
+        .Records(m) => {
+            let apart = m is .Window(_) || m is .Charts || m is .Export || m is .Year || m is .Devices
+            if apart && !(p.tab is .Statistics) { p.update(.Show(.Statistics), mut out, mut jobs) }
+            if m is .Export { p.choose(.Save) }
+            if m is .Charts { p.update(.ShowDays(p.days), mut out, mut jobs) }
+            if m is .Year { p.update(.ShowYear(if p.now.len() >= 4 { fycore.leading_number(p.now[0..4].clone()).to_i64() } else { p.first_year }), mut out, mut jobs) }
+            if m is .Devices && !p.devices_page.open { p.update(.Devices(.Toggle), mut out, mut jobs) }
+            p.update_records(m, mut jobs)
+        }
+        .Details(m) => p.update_details(m, mut out, mut jobs)
+        .Quick(m) => p.update_quick(m, mut jobs)
+        .Scenes(m) => p.update_scenes(m)
+        .Cds(m) => p.update_cds(m, mut out, mut jobs)
+        .Heads(m) => p.update_heads(m, mut jobs)
+        .SelectRun { at, count, toggle } => p.select_run(at, count, toggle)
+        .SettingsFile(m) => p.update_settings_file(m)
+        .Visual(m) => p.update_visual(m)
+        .StepFocused(by) => seek_by(mut p, p.habits.near_ms() * by)
+        .Aim(m) => { if p.update_aim(m) is .Some(then) { p.update(then, mut out, mut jobs) } }
+        .Station(m) => p.update_station(m)
+        .Review(m) => p.update_review(m)
+        .Opus(m) => p.update_opus(m, mut jobs)
+        .Views(m) => p.update_views(m, mut out, mut jobs)
+        .Strips(m) => p.update_strips(m)
+        .CopyWritten(at) => { p.arrange.to_clipboard = without_marks(p.free.texts.lookup(at) ?? "") }
+        .Command(m) => p.update_command(m, mut out, mut jobs)
+        .OnlyPlay(on) => { if on != (p.state == fyaudio.PLAYING) { p.update(.TogglePlay, mut out, mut jobs) } }
+        .FullScenes => {
+            p.scenes.whole = !p.scenes.whole
+            if p.full_screen != p.scenes.whole { p.keys.wants_full_screen = true }
+        }
+        .RatingTag(text) => { p.rating_tag = text.clone() }
+        .ReadRatings(how) => {
+            if how.text() == p.rating_read.text() { return }
+            p.rating_read = how.clone()
+            p.rating_tag = how.tag.clone()
+            jobs.push(.ReadRatings { how: how.clone() })
+        }
+        .Songs(m) => p.update_songs(m, mut out, mut jobs)
+        .Edge(m) => p.update_edges(m)
+        .Pictures(m) => p.update_pictures(m, mut out, mut jobs)
+        .Viewer(m) => p.update_viewer(m, mut out)
+        .FilterColumns(m) => p.update_filter_columns(m, mut out)
+        .TakeTurn { part, at } => p.take_turn(part, at)
+        .StopWriting => {
+            p.writing.stopping = true
+            jobs.push(.StopLooking)
+        }
+        .Browse(m) => if m is .Press { row, twice } { p.press_branch(row, twice, mut out, mut jobs) } else { p.update_browser(m, mut out) }
+        .Folders(m) => {
+            p.organise.open = false
+            p.scrobble.open = false
+            p.keys.open = false
+            p.check_page.open = false
+            p.covers.open = false
+            p.convert_page.open = false
+            p.equaliser_open = false
+            p.settings_open = false
+            p.playback_open = false
+            p.list_page.page_open = false
+            p.texts.open = false
+            p.quick.open = false
+            p.details.open = false
+            p.arrange.open = false
+            p.places_page.open = false
+            p.switcher.open = false
+            p.free.open = false
+            p.sharing.open = false
+            p.messages.open = false
+            p.scripts.open = false
+            p.columns_page.open = false
+            p.filter_columns.open = false
+            p.gain_open = false
+            p.songs_open = false
+            p.scenes.open = false
+            p.cds.open = false
+            p.auto_page.open = false
+            p.update_folders(m, mut jobs)
+        }
+        .Gain(m) => {
+            p.organise.open = false
+            p.scrobble.open = false
+            p.keys.open = false
+            p.check_page.open = false
+            p.covers.open = false
+            p.convert_page.open = false
+            p.equaliser_open = false
+            p.settings_open = false
+            p.playback_open = false
+            p.list_page.page_open = false
+            p.texts.open = false
+            p.quick.open = false
+            p.details.open = false
+            p.arrange.open = false
+            p.places_page.open = false
+            p.switcher.open = false
+            p.free.open = false
+            p.sharing.open = false
+            p.messages.open = false
+            p.scripts.open = false
+            p.columns_page.open = false
+            p.filter_columns.open = false
+            p.auto_page.open = false
+            if move p.update_gain(m, mut jobs) is .Some(r) { p.to_measure = .Some(move r) }
+        }
+        .Lyrics(m) => p.update_lyrics(m, mut jobs)
+        .ToggleArtwork => {
+            p.artwork = !p.artwork
+            p.enlarged = false
+            jobs.push(.Set { name: "Artwork", value: if p.artwork { "shown" } else { "hidden" } })
+        }
+        .ShowCover(cover) => {
+            p.cover = cover
+            p.removing = []
+        }
+        .ToggleCoverTools => {
+            p.cover_tools = !p.cover_tools
+            p.removing = []
+        }
+        .CoverPath(text) => { p.cover_path = text.clone() }
+        .EmbedCover => {
+            let path = fycore.text.trimmed(p.cover_path)
+            p.change_covers(if path.is_empty() { .Nearby { places: p.places.clone() } } else { .File { path } })
+            p.cover_path = ""
+        }
+        .RemoveCover => {
+            // Asking again is only good for the same files, and the playing track can have changed meanwhile.
+            if p.is_removing() {
+                p.change_covers(.Nothing)
+                p.removing = []
+            } else {
+                p.removing = [t.key() for t in p.pictured_tracks()]
+            }
+        }
+        .ExtractCover => {
+            let tracks = p.pictured_tracks()
+            if !tracks.is_empty() { jobs.push(.ExtractCovers { tracks, cover: p.cover }) }
+        }
+        .Enlarge => {
+            p.enlarged = !p.enlarged
+            p.zoom = 0
+        }
+        .PressArt { at, twice } => p.press_art(at, twice, mut out, mut jobs)
+        .Zoom(by) => p.zoom_by(by)
+        .Send(m) => p.update_send(m, mut out, mut jobs)
+        .Menu(m) => p.update_menu(m, mut out, mut jobs)
+        .MenuOrder(m) => p.update_menu_order(m)
+        .Fill(m) => p.update_fill(m)
+        .Property(m) => p.update_properties(m, mut out, mut jobs)
+        .Chart(m) => p.update_charts(m)
+        .Bars(m) => p.update_bars(m, mut out, mut jobs)
+        .Drag(m) => p.update_drag(m, mut out, mut jobs)
+        .Choose(what) => p.choose(what)
+        .LookFor(search) => p.look_for(search)
+        .OpenData => { if !p.folder.is_empty() { p.quick.to_run.push(p.folder.clone()) } }
+        .TypeDays(text) => {
+            p.typed_days = text.clone()
+            let n = fycore.leading_number(fycore.text.trimmed(text))
+            if n > 0 && n <= 36_500 { p.update(.ShowDays(n), mut out, mut jobs) }
+        }
+        .Tip(m) => p.update_tip(m)
+        .MenuPage(m) => p.update_menu_page(m)
+        .Cell(m) => p.update_cell(m)
+        .Link(link) => p.follow_link(link, mut out, mut jobs)
+        .Paint(m) => p.update_paint(m)
+        .Skin(m) => p.update_skin(m)
+        .Pick(m) => p.update_picker(m, mut out, mut jobs)
+        .Ask(m) => p.update_ask(m, mut out, mut jobs)
+        .Back => { if !(p.cell is .None) { p.cell = .None } else if p.drag.on { p.drag = Drag {} } else if !p.asks_first(.Close) { close_pages(mut p) } }
+        // The music goes on if there's a way to get the window back.
+        .CloseWindow => { if p.tray && p.tray_there && p.closes_to_tray { p.hidden = true } else { p.quitting = true } }
+        .Devices(m) => p.update_devices(m, mut jobs)
+        .ShowYear(year) => {
+            p.records.library = false
+            p.records.listens = false
+            p.year = year
+            p.review.at = 0
+            p.devices_page.open = false
+            p.report = .None
+            p.outdated = true
+        }
+        .ShowDays(days) => {
+            p.records.library = false
+            p.records.listens = false
+            p.days = days
+            p.year = 0
+            p.range = no_range()
+            p.devices_page.open = false
+            p.report = .None
+            p.outdated = true
+        }
+        .TogglePlay => toggle_play(mut p, mut out)
+        .Stop => {
+            stopped(mut p)
+            out.push(.Stop)
+        }
+        .Next => skip(mut p, true, mut out)
+        .Previous => {
+            if p.rewind && !(p.playing is .None) && p.position_ms > REWIND_AFTER {
+                p.seeking = .Some(0)
+                p.position_ms = 0
+            } else {
+                skip(mut p, false, mut out)
+            }
+        }
+        .Seek(ratio) => {
+            if p.duration_ms() == 0 { return }
+            let ms = (std.num.clamp(ratio, 0.0, 1.0).to_f64() * p.duration_ms().to_f64()).to_u64()
+            p.seeking = .Some(ms)
+            p.position_ms = ms
+        }
+        .Volume(level) => { p.place_volume(level) }
+        .CycleRepeat => {
+            p.mode = cycle_repeat(p.mode)
+            prepare_next(mut p, mut out)
+        }
+        .Order(m) => {
+            p.order_by(m)
+            prepare_next(mut p, mut out)
+        }
+        .PressStatus { twice } => match p.num(if twice { "StatusWidget/DoubleClickBehaviour" } else { "StatusWidget/MiddleClickBehaviour" }) {
+            1 => p.update(.Arrange(.ShowPlaying), mut out, mut jobs)
+            2 => p.update(.Playing(.Details), mut out, mut jobs)
+            3 => p.update(.Playing(.Folder), mut out, mut jobs)
+            _ => {}
+        }
+        .OpenFolder(path) => p.quick.to_run.push(path.clone())
+        .OpenHelp(which) => p.quick.to_run.push(match which.clone() { "scripting" => "https://docs.fooyin.org/en/latest/scripting/basics.html", "searching" => "https://docs.fooyin.org/en/latest/library/searching-library.html", "faq" => "https://www.fooyin.org/faq", _ => "https://docs.fooyin.org/en/latest/quick-start/quick-start.html" })
+        .MenuBar => {
+            p.menu_bar = !p.menu_bar
+            p.alt_menu = false
+        }
+        .Alt(m) => {
+            if m == .Up && p.alt_down {
+                p.menu_bar = !p.menu_bar
+                p.alt_menu = p.menu_bar
+            }
+            p.alt_down = m == .Down
+        }
+        .RepeatSection => p.next_section(mut out)
+        .Section(m) => p.update_section(m, mut out)
+        .SectionAt { end, part } => p.section_at(end, part, mut out)
+        .GainMode(n) => {
+            if p.gain.apply != (n > 0) { p.update(.Gain(.ToggleApply), mut out, mut jobs) }
+            if n > 0 { p.update(.Gain(.Use(match n { 1 => .Track, 2 => .Album, _ => .PlayOrder })), mut out, mut jobs) }
+        }
+        .Restart => { if !(p.playing is .None) { p.update(.Seek(0.0), mut out, mut jobs) } }
+        .ClearQueue => {
+            p.queue.remove([e.id for e in p.queue.items])
+            p.upcoming = .None
+            edited(mut p, mut out)
+        }
+        .ForList(what) => {
+            let .Some(at) = tab_list(p) else { return }
+            if !p.has_playlist() { return }
+            let id = p.lists[at].id
+            p.update(.Ask(.Open(match what { .Delete(_) => .Delete(id), .Group(_) => .Group(id), .Double(_) => .Double(id), _ => .Rename(id) })), mut out, mut jobs)
+        }
+        .Playing(m) => p.update_playing(m, mut out, mut jobs)
+        .HabitKey(n) => {
+            let h = p.habits
+            p.habits = match n { 0 => Habits { cursor_follows: !h.cursor_follows, ..h }, 1 => Habits { follows_cursor: !h.follows_cursor, ..h }, _ => Habits { stop_once: !h.stop_once, ..h } }
+        }
+        .CycleShuffle => {
+            p.mode = cycle_shuffle(p.mode)
+            prepare_next(mut p, mut out)
+        }
+        .Search(text) => {
+            p.search = text.clone()
+            p.query = fycore.script.Query.parse_with(text, p.search_rules)
+            refresh(mut p)
+            p.find_first()
+        }
+        .Show(tab) => {
+            if p.asks_first(.Show(tab)) { return }
+            // The last few days are others by now if it's been a while.
+            if tab is .Statistics { p.outdated = true }
+            close_pages(mut p)
+            p.wanted_list = .None
+            open_tab(mut p, tab)
+        }
+        .ScrollTo { what, part } => p.scroll_part_of(what, part)
+        .PressList { id, organiser } => p.press_list(id, if organiser { "PlaylistOrganiser/DoubleClickAction" } else { "PlaylistTabs/DoubleClickAction" }, mut out, mut jobs)
+        .SlideTab { id, left, from } => p.slide_tab(id, left, from)
+        .ClearShown => p.update(.Arrange(.Clear), mut out, mut jobs)
+        .Press { at, toggle, extend, x, y, column, within, left } => {
+            p.cell = .None
+            let was = at < p.shown.len() && p.selected.contains(p.row_id(p.shown[at]))
+            // Pressing the only one that's selected again is for changing it, if that's wanted.
+            p.seek_focus = false
+            // The second of two presses isn't for that.
+            let waited = !(std.mem.take(mut p.drag.edits_at) is .None)
+            p.drag.edits = if !waited && p.habits.edits_cells && !toggle && !extend && p.selected.len() == 1 && at < p.shown.len() && p.selected.contains(p.row_id(p.shown[at])) { column } else { .None }
+            let waits = p.take_row(at) && !toggle && !extend
+            if !waits { p.update(.Select { at, toggle, extend }, mut out, mut jobs) }
+            p.update_drag(if p.flag("Interface/DragOnlyAfterSelect") && !was && !toggle && !extend { .Sweep { row: .Some(at), within, x, y, left } } else { .Take { x, y } }, mut out, mut jobs)
+        }
+        .Select { at, toggle, extend } => {
+            select(mut p, at, toggle, extend)
+            if !toggle && !extend { wish(mut p, at, mut out) }
+        }
+        .SelectAlbum { at, toggle } => p.select_album(at, toggle)
+        .PressRow { at, twice } => p.press_row(at, twice, mut out, mut jobs)
+        .PlayAt(at) => {
+            select(mut p, at, false, false)
+            p.aside = Aside {}
+            if place_at(p, at) is .Some(place) { start(mut p, place, mut out) }
+        }
+        .PlaySelected => { let _ = play_selected(mut p, mut out) }
+        .SelectAll => {
+            p.selected = Set.new()
+            for row in p.shown { let _ = p.selected.insert(p.row_id(row)) }
+        }
+        .MoveCursor(by) => {
+            let last = p.shown.len().to_i64() - 1
+            if last >= 0 {
+                let from = if cursor_at(p) is .Some(at) { at.to_i64() + by } else { 0 }
+                let to = std.num.clamp(from, 0, last).to_u64()
+                select(mut p, to, false, false)
+                reveal(mut p, to)
+                wish(mut p, to, mut out)
+            }
+        }
+        .Scroll(dy) => { let _ = p.view.scroll_by(dy) }
+        .NewPlaylist => {
+            let id = add_list(mut p, new_name(p), [])
+            p.unsaved = true
+            open_tab(mut p, .List { id })
+        }
+        .AddTo(id) => {
+            let tracks = p.sent_tracks()
+            if p.list_at(id) is .Some(at) && !p.is_fixed(id) {
+                p.remember_list(at)
+                p.lists[at].append(tracks)
+                p.message = p.look.fill("Added %1 to %2", ["${tracks.len()}", "${p.lists[at].name}"])
+                p.switcher.open = false
+                edited(mut p, mut out)
+            }
+        }
+        .Enqueue => {
+            p.queue.add(selected_tracks(p))
+            edited(mut p, mut out)
+        }
+        .RemoveSelected => {
+            let ids: Vec<u64> = [id for id in p.selected.items_view()]
+            if tab_list(p) is .Some(at) {
+                if p.can_edit() {
+                    p.remember_list(at)
+                    p.lists[at].remove(ids)
+                }
+            } else if p.tab is .Queue {
+                p.queue.remove(ids)
+            }
+            edited(mut p, mut out)
+        }
+        .ShiftSelected { down } => {
+            let ids: Vec<u64> = [id for id in p.selected.items_view()]
+            if tab_list(p) is .Some(at) {
+                if p.can_move() {
+                    p.remember_list(at)
+                    p.lists[at].shift(ids, down)
+                }
+            } else if p.tab is .Queue {
+                p.queue.shift(ids, down)
+            }
+            edited(mut p, mut out)
+        }
+        .SortBy(column) => {
+            sort_by(mut p, column)
+            refresh(mut p)
+            prepare_next(mut p, mut out)
+        }
+        .SortLibrary => {
+            // With nothing typed in, the current script is offered for changing.
+            if fycore.text.trimmed(p.entry).is_empty() {
+                p.entry = p.sort_text.clone()
+            } else if use_sort(mut p, p.entry.clone()) {
+                p.entry = ""
+                p.message = p.look.say("Sorted the library")
+                jobs.push(.Set { name: "Sort", value: p.sort_text.clone() })
+                refresh(mut p)
+                prepare_next(mut p, mut out)
+            }
+        }
+        .SetColumns => {
+            if fycore.text.trimmed(p.entry).is_empty() {
+                p.open_columns()
+            } else {
+                let text = p.entry.clone()
+                if !p.take_columns(text, mut jobs) { return }
+                p.entry = ""
+                p.message = p.look.say("Changed the columns")
+            }
+        }
+        .Presets(m) => p.update_presets(m, mut out, mut jobs)
+        .Words(m) => p.update_words(m, mut jobs)
+        .Covers(m) => p.update_covers(m, mut jobs)
+        .Lookup(m) => p.update_lookup(m)
+        .Check(m) => p.update_check(m, mut jobs)
+        .Keys(m) => p.update_keys(m, mut out, mut jobs)
+        .ToggleTools => { p.tools = !p.tools }
+        .Entry(text) => { p.entry = text.clone() }
+        .OpenEntry => {
+            let path = fycore.text.trimmed(p.entry)
+            if path.is_empty() { p.choose(.Open) } else {
+                p.entry = ""
+                p.message = p.look.fill("Opening %1…", ["${path}"])
+                jobs.push(.Open { path })
+            }
+        }
+        .ExportEntry => {
+            let path = fycore.text.trimmed(p.entry)
+            if path.is_empty() && !(p.tab is .Lyrics) { p.choose(.Save) }
+            if !path.is_empty() && (p.tab is .Statistics) {
+                p.entry = ""
+                jobs.push(.ExportHistory { path })
+            } else if !path.is_empty() && !(p.tab is .Lyrics) && !(p.tab is .Radio && p.radio.list.entries.is_empty()) {
+                let tracks = [p.row_track(row) for row in 0..row_count(p)]
+                p.entry = ""
+                jobs.push(.Export { path, tracks })
+            }
+        }
+        .RenamePlaylist => {
+            let name = fycore.text.trimmed(p.entry)
+            if tab_list(p) is .Some(at) {
+                if p.has_playlist() && !name.is_empty() {
+                    p.lists[at].name = p.free_name(name, p.lists[at].id)
+                    p.entry = ""
+                    p.unsaved = true
+                }
+            }
+        }
+        .LockPlaylist => {
+            if tab_list(p) is .Some(at) {
+                if p.has_playlist() && p.lists[at].auto is .None {
+                    p.lists[at].locked = !p.lists[at].locked
+                    p.unsaved = true
+                }
+            }
+        }
+        .DeletePlaylist => {
+            if tab_list(p) is .Some(at) {
+                if p.has_playlist() && p.may_delete(at) {
+                    let was_playing = p.lists[at].id == p.active && !(p.playing is .None)
+                    if move (try p.lists.remove(at)).ok() is .Some(old) { p.keep_gone(move old) }
+                    if p.list_at(p.active) is .None { p.active = LIBRARY }
+                    p.unsaved = true
+                    open_tab(mut p, .List { id: LIBRARY })
+                    if was_playing && p.habits.stop_if_deleted {
+                        stopped(mut p)
+                        out.push(.Stop)
+                    }
+                    prepare_next(mut p, mut out)
+                }
+            }
+        }
+    }
+}

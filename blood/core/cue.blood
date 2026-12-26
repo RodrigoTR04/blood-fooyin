@@ -1,0 +1,405 @@
+/// Reads and changes CUE sheets, which say where the tracks in a file start.
+namespace fycore.cue
+
+/// What `Track.cue` is for a track whose sheet is in the tags of its file.
+pub const EMBEDDED: str = "Embedded"
+/// How many sectors of a CD there are in a second.
+pub const SECTORS: u64 = 75
+
+pub struct SheetTrack {
+    pub number: str
+    /// As it's written in the sheet.
+    pub file: str
+    /// `AUDIO`, or something else on discs that also have data.
+    pub kind: str
+    /// Where it starts in its file, in sectors, if the sheet says so properly.
+    pub start: Option<u64> = .None
+    pub fields: Vec<fycore.Tag> = []
+    /// Which line of the sheet it's on.
+    line: u64
+}
+
+/// A line of a sheet, with the field it gives and the track that's for, if it does.
+priv struct SheetLine {
+    text: str
+    field: str = ""
+    track: Option<u64> = .None
+}
+
+pub struct Sheet {
+    priv lines: Vec<SheetLine> = []
+    /// What goes for every track.
+    pub fields: Vec<fycore.Tag> = []
+    pub tracks: Vec<SheetTrack> = []
+}
+
+/// What goes first, or where changes go, when both a file and a sheet could say it. For `Fitting` that's the file if it's
+/// a track's own, and the sheet if the file has several.
+@derive(Copy, Eq)
+pub enum Side { Fitting, File, Sheet }
+
+/// How sheets are used.
+@derive(Eq)
+pub struct Rules {
+    pub first: Side = .Fitting
+    pub save: Side = .Fitting
+    /// Fields that belong to the album even when they're changed for one track.
+    pub album: Vec<str> = ["ALBUM", "ALBUMARTIST", "DISCNUMBER", "DISCTOTAL", "REPLAYGAIN_ALBUM_GAIN", "REPLAYGAIN_ALBUM_PEAK"]
+    /// Those that stay with the album as long as the track has none of its own. The first list goes before this one.
+    pub shared: Vec<str> = ["DATE", "GENRE", "COMPOSER", "PERFORMER", "COMMENT"]
+}
+
+/// Whether a field is always about one track.
+pub fn is_fixed_field(name: str) -> bool {
+    match name {
+        "TRACK" | "TRACKNUMBER" | "INDEX" | "INDEX00" | "INDEX01" | "FILE" | "PREGAP" | "POSTGAP" | "FLAGS" | "TITLE" | "ARTIST" | "ISRC" | "REPLAYGAIN_TRACK_GAIN" | "REPLAYGAIN_TRACK_PEAK" => true
+        _ => false
+    }
+}
+
+pub fn Rules.is_album(r: Rules, name: str) -> bool { !is_fixed_field(name) && r.album.contains(name) }
+pub fn Rules.is_shared(r: Rules, name: str) -> bool { !is_fixed_field(name) && r.shared.contains(name) }
+
+/// Reads names of fields with a `;` between them.
+pub fn read_fields(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for part in text.split(";") {
+        let name = fycore.text.upper(fycore.text.trimmed(part))
+        if !name.is_empty() && !out.contains(name) { out.push(name) }
+    }
+    out
+}
+
+/// Why some fields can't be in either list, or nothing.
+pub fn problem_with(fields: Vec<str>) -> str {
+    for f in fields {
+        if is_fixed_field(f) { return "$f is always about one track" }
+        if !is_name(f) { return "$f can't be the name of a field, which only has letters, digits and _" }
+    }
+    ""
+}
+
+priv fn side_name(s: Side) -> str { if s == .File { "file" } else if s == .Sheet { "sheet" } else { "fitting" } }
+priv fn read_side(s: str) -> Side { if s == "file" { .File } else if s == "sheet" { .Sheet } else { .Fitting } }
+
+/// The rules on one line, and back.
+pub fn Rules.text(r: Rules) -> str { "${side_name(r.first)}|${side_name(r.save)}|${std.text.join(r.album, ";")}|${std.text.join(r.shared, ";")}" }
+
+pub fn read_rules(text: str) -> Rules {
+    let parts = text.split("|")
+    if parts.len() != 4 { return Rules {} }
+    Rules { first: read_side(parts[0]), save: read_side(parts[1]), album: read_fields(parts[2]), shared: read_fields(parts[3]) }
+}
+
+priv fn starts_with_space(line: str) -> bool {
+    for c in line.chars() { return fycore.text.is_space(fycore.text.scalar(c)) }
+    false
+}
+
+priv fn text_of(chars: Vec<u32>, from: u64, to: u64) -> str {
+    let out = ""
+    for i in from..to { out.push_char(std.text.Char(chars[i])) }
+    out
+}
+
+/// Splits a line into words, of which those in quotes can have spaces. There are none if a quote stays open.
+priv fn words_in(line: str) -> Vec<str> {
+    let c = [fycore.text.scalar(x) for x in line.chars()]
+    let out: Vec<str> = []
+    let at: u64 = 0
+    while true {
+        while at < c.len() && fycore.text.is_space(c[at]) { at += 1 }
+        if at >= c.len() { break }
+        // What a remark says goes on to the end of the line.
+        if out.len() == 2 && c[at] != '"' && fycore.text.upper(out[0]) == "REM" {
+            out.push(fycore.text.trimmed(text_of(c, at, c.len())))
+            break
+        }
+        let from = at
+        if c[at] == '"' {
+            at += 1
+            while at < c.len() && c[at] != '"' { at += 1 }
+            if at >= c.len() { return [] }
+            out.push(text_of(c, from + 1, at))
+            at += 1
+        } else {
+            while at < c.len() && !fycore.text.is_space(c[at]) { at += 1 }
+            out.push(text_of(c, from, at))
+        }
+    }
+    out
+}
+
+/// The tag that a command gives, or nothing if it doesn't give any.
+priv fn field_for(command: str, name: str, album: bool) -> str {
+    match command {
+        "TITLE" => if album { "ALBUM" } else { "TITLE" }
+        "PERFORMER" => if album { "ALBUMARTIST" } else { "ARTIST" }
+        "SONGWRITER" | "COMPOSER" => "COMPOSER"
+        "REM" => name.clone()
+        "ISRC" => "ISRC"
+        _ => ""
+    }
+}
+
+priv fn command_for(field: str, album: bool) -> str {
+    match field {
+        "ALBUM" => if album { "TITLE" } else { "REM ALBUM" }
+        "ALBUMARTIST" => if album { "PERFORMER" } else { "REM ALBUMARTIST" }
+        "TITLE" | "ISRC" => field.clone()
+        "ARTIST" => "PERFORMER"
+        "COMPOSER" => "SONGWRITER"
+        _ => "REM $field"
+    }
+}
+
+/// `mm:ss:ff` in sectors.
+priv fn read_start(text: str) -> Option<u64> {
+    let parts = text.split(":")
+    if parts.len() != 3 || parts[0].is_empty() || parts[0].len() > 3 || parts[1].len() != 2 || parts[2].len() != 2 { return .None }
+    for p in parts { for i in 0..p.len() { if !std.text.is_ascii_digit(p.byte(i)) { return .None } } }
+    let seconds = fycore.leading_number(parts[1])
+    let frames = fycore.leading_number(parts[2])
+    if seconds >= 60 || frames >= SECTORS { return .None }
+    .Some((fycore.leading_number(parts[0]) * 60 + seconds) * SECTORS + frames)
+}
+
+priv fn add_value(mut fields: Vec<fycore.Tag>, name: str, value: str) {
+    for f in mut fields {
+        if f.name == name {
+            f.values.push(value.clone())
+            return
+        }
+    }
+    fields.push(fycore.Tag { name: name.clone(), values: [value.clone()] })
+}
+
+/// The lines of `text`, each with its line break.
+priv fn lines_of(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let parts = text.split("\n")
+    for i in 0..parts.len() {
+        if i + 1 < parts.len() { out.push("${parts[i]}\n") } else if !parts[i].is_empty() { out.push(parts[i].clone()) }
+    }
+    out
+}
+
+pub fn parse(text: str) -> Sheet {
+    let s = Sheet {}
+    let file = ""
+    let current: Option<u64> = .None
+    let indents = false
+    for line in lines_of(text) {
+        let out = SheetLine { text: line.clone() }
+        let words = words_in(line)
+        if words.len() < 2 {
+            s.lines.push(out)
+            continue
+        }
+        let command = fycore.text.upper(words[0])
+        let indented = starts_with_space(line)
+        if indented && (!(current is .None) || command == "TRACK") { indents = true }
+        if command == "FILE" {
+            file = words[1].clone()
+        } else if command == "TRACK" && words.len() >= 3 {
+            current = .Some(s.tracks.len())
+            s.tracks.push(SheetTrack { number: words[1].clone(), file: file.clone(), kind: words[2].clone(), line: s.lines.len() })
+        } else if command == "INDEX" && words.len() >= 3 && words[1] == "01" && !(current is .None) {
+            if current is .Some(at) {
+                if read_start(words[2]) is .Some(start) {
+                    s.tracks[at].start = .Some(start)
+                    // The gap before a track can be at the end of the file before.
+                    s.tracks[at].file = file.clone()
+                }
+            }
+        } else {
+            // Some programs write what's about the album after the last track.
+            let album = if current is .Some(at) { indents && !indented && !(s.tracks[at].start is .None) } else { true }
+            let field = field_for(command, fycore.text.upper(words[1]), album)
+            let first: u64 = if command == "REM" { 2 } else { 1 }
+            if !field.is_empty() && words.len() > first {
+                let value = std.text.join([words[i].clone() for i in first..words.len()], " ")
+                out.field = field.clone()
+                if album {
+                    add_value(mut s.fields, field, value)
+                } else if current is .Some(at) {
+                    out.track = .Some(at)
+                    add_value(mut s.tracks[at].fields, field, value)
+                }
+            }
+        }
+        s.lines.push(out)
+    }
+    s
+}
+
+priv fn has_field(fields: Vec<fycore.Tag>, name: str) -> bool {
+    for f in fields { if f.name == name { return true } }
+    false
+}
+
+priv fn quoted(value: str) -> str { "\"${value.replace("\"", "'").replace("\r", " ").replace("\n", " ").replace("\u{0}", "")}\"" }
+
+priv fn written_fields(fields: Vec<fycore.Tag>, album: bool, newline: str) -> str {
+    let out = ""
+    let indent = if album { "" } else { "    " }
+    for f in fields {
+        let command = command_for(f.name, album)
+        if f.values.is_empty() { out.push("$indent$command \"\"$newline") }
+        for value in f.values { out.push("$indent$command ${quoted(value)}$newline") }
+    }
+    out
+}
+
+/// Whether `name` can be the name of a remark.
+priv fn is_name(name: str) -> bool {
+    for x in name.chars() {
+        let c = fycore.text.scalar(x)
+        let fits = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' || (c >= 128 && !fycore.text.is_space(c))
+        if !fits { return false }
+    }
+    !name.is_empty()
+}
+
+/// The text of a sheet after changing some fields of the track at `at`. Everything else stays as it's written. It's
+/// `.None` if they can't be changed there, as the number can't.
+pub fn Sheet.edited(s: Sheet, at: u64, changes: Vec<fycore.Tag>, rules: Rules) -> Option<str> {
+    if at >= s.tracks.len() || s.tracks[at].start is .None { return .None }
+    let sorted: Vec<fycore.Tag> = [c.clone() for c in changes]
+    sorted.sort_by { a, b => a.name.cmp(b.name) }
+    let newline = "\n"
+    for line in s.lines { if line.text.ends_with("\r\n") { newline = "\r\n" } }
+    let for_album: Vec<fycore.Tag> = []
+    let for_track: Vec<fycore.Tag> = []
+    for c in sorted {
+        if !is_name(c.name) || c.name == "TRACKNUMBER" || c.name == "TRACK" { return .None }
+        let shared = rules.is_shared(c.name) && has_field(s.fields, c.name) && !has_field(s.tracks[at].fields, c.name)
+        if rules.is_album(c.name) || shared { for_album.push(c.clone()) } else { for_track.push(c.clone()) }
+    }
+    let out = written_fields(for_album, true, newline)
+    for i in 0..s.lines.len() {
+        let line = s.lines[i].clone()
+        // An album field that changes takes the place of what single tracks say about it.
+        if has_field(for_album, line.field) && (line.track is .None || rules.is_album(line.field)) { continue }
+        if line.track == .Some(at) && has_field(for_track, line.field) { continue }
+        out.push(line.text)
+        if i == s.tracks[at].line && !for_track.is_empty() {
+            if !out.ends_with("\n") { out.push(newline) }
+            out.push(written_fields(for_track, false, newline))
+        }
+    }
+    .Some(out)
+}
+
+/// Whether a tag is about the sheet in a file and not about the music.
+pub fn is_internal(name: str) -> bool { name == "CUESHEET" || name.starts_with("CUE_TRACK") }
+
+priv fn is_empty_tag(t: fycore.Track, name: str) -> bool {
+    let values = t.tag(name)
+    values.is_empty() || values[0].is_empty()
+}
+
+/// Whether an empty value of the tag is the same as none.
+priv fn has_own_field(name: str) -> bool {
+    match name {
+        "ARTIST" | "ALBUMARTIST" | "GENRE" | "COMPOSER" | "PERFORMER" => true
+        _ => false
+    }
+}
+
+/// Gives a track the fields of a sheet, or only those that it has none of its own for.
+priv fn give(mut t: fycore.Track, fields: Vec<fycore.Tag>, only_missing: bool) {
+    let sorted: Vec<fycore.Tag> = [f.clone() for f in fields]
+    sorted.sort_by { a, b => a.name.cmp(b.name) }
+    let before = t.clone()
+    for f in sorted {
+        if only_missing && !is_empty_tag(before, f.name) { continue }
+        let value = if f.values.is_empty() { "" } else { f.values[0].clone() }
+        match f.name {
+            "TRACKNUMBER" | "TRACK" => t.set_number(value)
+            "DISCNUMBER" | "DISC" => t.set_disc(value)
+            "REPLAYGAIN_TRACK_GAIN" | "REPLAYGAIN_TRACK_PEAK" | "REPLAYGAIN_ALBUM_GAIN" | "REPLAYGAIN_ALBUM_PEAK" => {
+                let number = value.split(" ")[0].clone()
+                if value.is_empty() {
+                    t.set_tag(f.name, [])
+                } else if !(fycore.number.to_double(number) is .None) {
+                    t.set_tag(f.name, [if f.name.ends_with("GAIN") { "$number dB" } else { number }])
+                }
+            }
+            _ => {
+                if is_internal(f.name) || f.name.starts_with("REPLAYGAIN_") || f.name == "YEAR" || f.name == "RATING" { continue }
+                t.set_tag(f.name, if f.values.len() == 1 && value.is_empty() && has_own_field(f.name) { [] } else { f.values.clone() })
+            }
+        }
+    }
+}
+
+/// `CUE_TRACK03_TITLE` as 3 and `TITLE`.
+priv fn read_override(name: str) -> Option<(u64, str)> {
+    if !name.starts_with("CUE_TRACK") { return .None }
+    let rest = name[9..].clone()
+    let digits: u64 = 0
+    while digits < rest.len() && std.text.is_ascii_digit(rest.byte(digits)) { digits += 1 }
+    if digits == 0 || digits + 1 >= rest.len() || rest.byte(digits) != '_' { return .None }
+    .Some((fycore.leading_number(rest), rest[digits + 1..].clone()))
+}
+
+/// The tags in a file that say something about the track `number` alone.
+pub fn overrides_of(t: fycore.Track, number: u64) -> Vec<fycore.Tag> {
+    let out: Vec<fycore.Tag> = []
+    for tag in t.extra {
+        if read_override(tag.name) is .Some(o) {
+            if o.0 == number && !tag.values.is_empty() && o.1 != "TRACK" && o.1 != "TRACKNUMBER" { out.push(fycore.Tag { name: o.1.clone(), values: tag.values.clone() }) }
+        }
+    }
+    out
+}
+
+/// The tracks of a sheet. `cue` is the path of the sheet, or `EMBEDDED`. `paths` has the file of each of its tracks and
+/// `files` has the ones that could be read, as whole tracks. `modified` is when the sheet changed. `first`
+/// is what goes first where both say something.
+pub fn Sheet.split(s: Sheet, cue: str, paths: Vec<str>, files: Map<str, fycore.Track>, modified: fycore.Moment, first: Side) -> Vec<fycore.Track> {
+    let embedded = cue == EMBEDDED
+    let album: Vec<fycore.Tag> = []
+    let has_artists = false
+    for t in s.tracks { if has_field(t.fields, "ARTIST") { has_artists = true } }
+    // The only artist there is goes for the tracks.
+    for f in s.fields {
+        if f.name == "ARTIST" && !has_artists && has_field(s.fields, "ALBUMARTIST") { continue }
+        album.push(fycore.Tag { name: if f.name == "ALBUMARTIST" && !has_artists { "ARTIST" } else { f.name.clone() }, values: f.values.clone() })
+    }
+    let out: Vec<fycore.Track> = []
+    for i in 0..s.tracks.len() {
+        let entry = s.tracks[i].clone()
+        let Some(start) = entry.start else { continue }
+        if (!embedded && entry.file.is_empty()) || fycore.text.upper(entry.kind) != "AUDIO" { continue }
+        let Some(t) = files.lookup(paths[i]) else { continue }
+        let uses: u64 = 0
+        for p in paths { if p == paths[i] { uses += 1 } }
+        let own = !embedded && start == 0 && uses == 1
+        let special = overrides_of(t, fycore.leading_number(entry.number))
+        if embedded { t.extra.retain({ e => !is_internal(e.name) }) }
+        let fields = [f.clone() for f in album if !has_field(entry.fields, f.name)]
+        for f in entry.fields { fields.push(f.clone()) }
+        let unnumbered = t.track_number.is_empty()
+        // What goes second only fills in what's missing.
+        let only_missing = first == .File || (first == .Fitting && own)
+        give(mut t, fields, only_missing)
+        if embedded { give(mut t, special, false) }
+        if !own || unnumbered || !only_missing { t.track_number = entry.number.clone() }
+        t.cue = cue.clone()
+        t.cue_number = entry.number.clone()
+        t.cue_start = start
+        t.cue_own_file = own
+        if modified.ms > t.modified.ms { t.modified = modified.clone() }
+        let offset = start * 1000 / SECTORS
+        if t.duration_ms > offset { t.duration_ms -= offset }
+        out.push(t)
+    }
+    for i in 1..std.num.max(out.len(), 1) {
+        if out[i - 1].path != out[i].path || out[i - 1].cue_start >= out[i].cue_start { continue }
+        out[i - 1].cue_end = out[i].cue_start
+        out[i - 1].duration_ms = out[i].cue_start * 1000 / SECTORS - out[i - 1].cue_start * 1000 / SECTORS
+    }
+    out
+}

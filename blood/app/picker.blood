@@ -1,0 +1,279 @@
+/// The window for choosing a colour, over whatever it's for.
+namespace fooyin
+
+/// What the colour is for.
+pub enum PickFor {
+    Setting { at: Option<u64>, key: str }
+    Control(str)
+    Role(u64)
+    /// A setting that isn't applied yet.
+    Pref(str)
+}
+
+pub enum PickMsg {
+    Open { what: PickFor, now: str }
+    Close
+    /// Its hue, how strong, how bright and how solid it is, all from 0 to 1.
+    Hue(f32)
+    Strength(f32)
+    Light(f32)
+    Solid(f32)
+    /// How much red, green or blue, from 0 to 1.
+    Part { which: u64, much: f32 }
+    Hex(str)
+    /// One of the names a theme has for colours, or a colour that was kept.
+    Named(str)
+    Kept(u32)
+    Original
+    /// Keeps the colour that's shown, or forgets all that were.
+    Keep
+    Forget
+    /// Has it change into another colour, to the right or downwards, or not. Then which of the two is mixed.
+    Changes(u64)
+    End(bool)
+}
+
+pub struct Picker {
+    pub what: PickFor
+    /// What it was when this opened, and what it is.
+    pub original: str = ""
+    pub ends: Vec<str> = ["", ""]
+    /// 0 for one colour, 1 if it changes to the right and 2 if it does downwards.
+    pub changes: u64 = 0
+    pub second: bool = false
+    pub hue: f32 = 0.0
+    pub strength: f32 = 0.0
+    pub light: f32 = 0.0
+    pub solid: f32 = 1.0
+}
+
+fn Picker.text(k: Picker) -> str { match k.changes { 0 => k.ends[0].clone(), 1 => "${k.ends[0]} > ${k.ends[1]}", _ => "${k.ends[0]} v ${k.ends[1]}" } }
+
+priv fn same_purpose(w: PickFor) -> PickFor { match w { .Setting { at, key } => PickFor.Setting { at, key: key.clone() }, .Control(key) => PickFor.Control(key.clone()), .Role(n) => PickFor.Role(n), .Pref(key) => PickFor.Pref(key.clone()) } }
+
+priv fn Picker.end(k: Picker) -> u64 { if k.second && k.changes > 0 { 1 } else { 0 } }
+
+/// `#aarrggbb`, or shorter if it's solid.
+priv fn solid_text(c: u32, solid: f32) -> str {
+    let a = std.num.clamp(solid * 255.0 + 0.5, 0.0, 255.0).to_u32()
+    if a == 255 { hex_of(c) } else { "#${std.text.fmt_hex_u64(a.to_u64(), 2)}${std.text.fmt_hex_u64(c.to_u64(), 6)}" }
+}
+
+/// Shows on the sliders what an end is.
+priv fn Player.read_pick(mut p: Player) {
+    let .Some(k) = move std.mem.take(mut p.picker) else { return }
+    let text = k.ends[k.end()].clone()
+    let c: Option<(u32, f32)> = if p.look.role(text) is .Some(r) { .Some((r, 1.0)) } else if fycore.formatting.read_colour(fycore.text.trimmed(text)) is .Some(x) { .Some((x.0, x.1.to_f32() / 255.0)) } else { Option<(u32, f32)>.None }
+    if c is .Some(x) {
+        let m = unmix_colour(x.0)
+        k.hue = m.0
+        k.strength = m.1
+        k.light = m.2
+        k.solid = x.1
+    }
+    p.picker = .Some(move k)
+}
+
+/// Uses what's mixed.
+priv fn Player.use_pick(mut p: Player, mixed: bool, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let .Some(k) = move std.mem.take(mut p.picker) else { return }
+    if mixed { k.ends[k.end()] = solid_text(mix_colour(k.hue, k.strength, k.light), k.solid) }
+    let text = k.text()
+    let msg = match k.what {
+        .Setting { at, key } => Msg.Option(.Set { at, key: key.clone(), value: text })
+        .Control(key) => Msg.Skin(.Set { key: key.clone(), value: text })
+        .Role(_) => Msg.Paint(.Hex(text))
+        .Pref(key) => Msg.Prefs(.Put { key: key.clone(), value: text })
+    }
+    p.picker = .Some(move k)
+    p.update(msg, mut out, mut jobs)
+}
+
+pub fn Player.update_picker(mut p: Player, msg: PickMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    if msg is .Open { what, now } {
+        let k = Picker { what: same_purpose(what), original: now.clone() }
+        k.ends = [now.clone(), now.clone()]
+        for mark in [(">", 1u64), ("v", 2u64)] {
+            let sides = now.split(" ${mark.0} ")
+            if sides.len() == 2 {
+                k.ends = [sides[0].clone(), sides[1].clone()]
+                k.changes = mark.1
+            }
+        }
+        p.picker = .Some(move k)
+        p.read_pick()
+        return
+    }
+    if msg is .Close {
+        p.picker = .None
+        return
+    }
+    if msg is .Forget {
+        p.paint.custom = []
+        return
+    }
+    let .Some(k) = move std.mem.take(mut p.picker) else { return }
+    let mixed = true
+    let again = false
+    match msg {
+        .Hue(x) => { k.hue = x }
+        .Strength(x) => { k.strength = x }
+        .Light(x) => { k.light = x }
+        .Solid(x) => { k.solid = x }
+        .Part { which, much } => {
+            let c = mix_colour(k.hue, k.strength, k.light)
+            let shift = (16 - std.num.min(which, 2) * 8).to_u32()
+            c = c & (0xff_ffffu32 ^ (0xffu32 << shift)) | std.num.clamp(much * 255.0 + 0.5, 0.0, 255.0).to_u32() << shift
+            let m = unmix_colour(c)
+            k.hue = m.0
+            k.strength = m.1
+            k.light = m.2
+        }
+        .Hex(text) => {
+            k.ends[k.end()] = text.clone()
+            mixed = false
+            again = true
+        }
+        .Named(name) => {
+            k.ends[k.end()] = name.clone()
+            mixed = false
+            again = true
+        }
+        .Kept(c) => {
+            k.ends[k.end()] = hex_of(c)
+            mixed = false
+            again = true
+        }
+        .Original => {
+            let was = k.original.clone()
+            let what = same_purpose(k.what)
+            p.update_picker(.Open { what, now: was }, mut out, mut jobs)
+            p.use_pick(false, mut out, mut jobs)
+            return
+        }
+        .Keep => {
+            let c = mix_colour(k.hue, k.strength, k.light)
+            let all: Vec<u32> = [c]
+            for x in p.paint.custom { if x != c && all.len() < 24 { all.push(x) } }
+            p.paint.custom = all
+            p.picker = .Some(move k)
+            return
+        }
+        .Changes(n) => {
+            k.changes = std.num.min(n, 2)
+            if n == 0 { k.second = false }
+            if k.ends[1].is_empty() { k.ends[1] = "Highlight" }
+            if k.ends[0].is_empty() { k.ends[0] = "Button" }
+            mixed = false
+            again = true
+        }
+        .End(second) => {
+            k.second = second
+            p.picker = .Some(move k)
+            p.read_pick()
+            return
+        }
+        _ => {}
+    }
+    p.picker = .Some(move k)
+    if again { p.read_pick() }
+    p.use_pick(mixed, mut out, mut jobs)
+}
+
+pub fn draw_picker(p: Player, mut v: ui.View<Msg>) {
+    let .Some(k) = p.picker else { return }
+    let c = p.look.colours.clone()
+    let cover = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.2)) })
+    let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(c.surface), border_w: 1.0, border: .Some(c.subtle.with_alpha(0.4)), radius: 8.0, pad: ui.Insets.all(14.0), shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4 })
+    let strong = v.style(ui.Style { color: .Some(c.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    let field = field_spec(mut v, p.look)
+    let now = mix_colour(k.hue, k.strength, k.light)
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let is_role = k.what is .Role(_)
+    v.stack("picker", ui.Box { w: .Fill, h: .Fill, style: cover }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .Pick(.Close))
+        v.rect("rest", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(ui.Color.clear()) }) })
+        v.on_input { move e => match e.kind { .Down { .. } => ui.Reply.Send(Msg.Pick(.Close)), .Wheel { .. } => .Take, _ => .Pass } }
+        v.col("place", ui.Box { w: .Fill, h: .Fill, align: .End, justify: .Center, pad: ui.Insets.all(20.0) }) { mut v =>
+            v.col("panel", ui.Box { w: .Fixed { pt: 380.0 }, h: .Hug, gap: 8.0, style: panel }) { mut v =>
+                v.row("head", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
+                    v.text("title", p.look.say("Select Colour"), strong)
+                    v.space()
+                    button(mut v, p.look, "close", p.look.say("Close"), small, .Pick(.Close))
+                }
+                v.row("both", ui.Box { w: .Fill, h: .Fixed { pt: 44.0 }, gap: 10.0, align: .Center }) { mut v =>
+                    for one in [("Original", as_solid(p, k.original)), ("Current", .Some(now))] {
+                        v.col("one-${one.0}", ui.Box { w: .Fixed { pt: 90.0 }, h: .Fill, gap: 2.0 }) { mut v =>
+                            v.text_box("label", p.look.say(one.0), .Fill, .Fixed { pt: 16.0 }, muted)
+                            draw_swatch(mut v, "colour", one.1, c, 88.0, 24.0)
+                            if one.0 == "Original" { v.on_click(.Pick(.Original)) }
+                        }
+                    }
+                    v.col("hex-box", ui.Box { w: .Fixed { pt: 130.0 }, h: .Hug, gap: 2.0 }) { mut v =>
+                        v.text_box("label", p.look.say("Hex (ARGB)"), .Fill, .Fixed { pt: 16.0 }, muted)
+                        v.field("hex", "#aarrggbb", k.ends[k.end()], field) { move text => Msg.Pick(.Hex(text)) }
+                    }
+                }
+                // A square of how strong and how bright it can be, in pieces.
+                v.col("square", ui.Box { w: .Fixed { pt: 350.0 }, h: .Fixed { pt: 96.0 } }) { mut v =>
+                    for y in 0..8 { v.row_ix(y, ui.Box { w: .Fill, h: .Fixed { pt: 12.0 } }) { mut v => for x in 0..20 { v.rect("cell-$x", ui.Box { w: .Fixed { pt: 17.5 }, h: .Fixed { pt: 12.0 }, style: v.style(ui.Style { bg: .Some(ui.Color.from_rgb(mix_colour(k.hue, (x.to_f32() + 0.5) / 20.0, 1.0 - (y.to_f32() + 0.5) / 8.0), 1.0)) }) }) } } }
+                }
+                v.on_drag { e =>
+                    if e.kind is .Cancel || e.rect.w <= 0.0 { return .None }
+                    let s = std.num.clamp((e.x - e.rect.x) / e.rect.w, 0.0, 1.0)
+                    let l = std.num.clamp(1.0 - (e.y - e.rect.y) / e.rect.h, 0.0, 1.0)
+                    // One after the other, by which way the pointer went.
+                    .Some(if std.f32.abs(s - k.strength) > std.f32.abs(l - k.light) { Msg.Pick(.Strength(s)) } else { Msg.Pick(.Light(l)) })
+                }
+                let spec = ui.kit.SliderSpec { width: 250.0, step: 0.01 }
+                let rgb: [f32; 3] = [(now >> 16 & 255).to_f32() / 255.0, (now >> 8 & 255).to_f32() / 255.0, (now & 255).to_f32() / 255.0]
+                let sliders: Vec<(str, f32, u64)> = [("Hue", k.hue, 0), ("Saturation", k.strength, 1), ("Brightness", k.light, 2), ("Red", rgb[0], 3), ("Green", rgb[1], 4), ("Blue", rgb[2], 5), ("Opacity", k.solid, 6)]
+                for s in sliders {
+                    v.row("by-${s.0}", ui.Box { w: .Fill, h: .Fixed { pt: 24.0 }, gap: 8.0, align: .Center }) { mut v =>
+                        v.text_box("label", p.look.say(s.0), .Fixed { pt: 84.0 }, .Fixed { pt: 20.0 }, muted)
+                        let which = s.2
+                        slider(mut v, p.look, "slider", p.look.say(s.0), s.1, spec) { x => match which { 0 => Msg.Pick(.Hue(x)), 1 => .Pick(.Strength(x)), 2 => .Pick(.Light(x)), 6 => .Pick(.Solid(x)), _ => .Pick(.Part { which: which - 3, much: x }) } }
+                    }
+                }
+                if !is_role {
+                    v.row("gradient", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 4.0, align: .Center }) { mut v =>
+                        let names: Vec<str> = ["One colour", "Changes to the right", "Changes downwards"]
+                        for i in 0..names.len() { button(mut v, p.look, "changes-$i", p.look.say(names[i]), ui.kit.ButtonStyle { kind: if k.changes == i { .Secondary } else { .Ghost }, size: .Sm }, .Pick(.Changes(i))) }
+                    }
+                    if k.changes > 0 { v.row("ends", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 4.0, align: .Center }) { mut v =>
+                        button(mut v, p.look, "first", p.look.say("From"), ui.kit.ButtonStyle { kind: if !k.second { .Primary } else { .Secondary }, size: .Sm }, .Pick(.End(false)))
+                        draw_swatch(mut v, "from", as_solid(p, k.ends[0]), c, 40.0, 18.0)
+                        button(mut v, p.look, "second", p.look.say("To"), ui.kit.ButtonStyle { kind: if k.second { .Primary } else { .Secondary }, size: .Sm }, .Pick(.End(true)))
+                        draw_swatch(mut v, "to", as_solid(p, k.ends[1]), c, 40.0, 18.0)
+                    } }
+                    v.text_box("named", p.look.say("Colours of the theme"), .Fill, .Fixed { pt: 18.0 }, muted)
+                    for r in 0..2 { v.row("roles-$r", ui.Box { w: .Fill, h: .Fixed { pt: 22.0 }, gap: 6.0, align: .Center }) { mut v =>
+                        for i in r * 10..r * 10 + 10 {
+                            draw_swatch(mut v, "role-$i", p.look.role(SKIN_ROLES[i]), c, 28.0, 18.0)
+                            v.on_click(.Pick(.Named(SKIN_ROLES[i].clone())))
+                        }
+                    } }
+                }
+                v.row("custom-head", ui.Box { w: .Fill, h: .Fixed { pt: 26.0 }, gap: 6.0, align: .Center }) { mut v =>
+                    v.text("label", p.look.say("Custom colours"), muted)
+                    v.space()
+                    button(mut v, p.look, "keep", p.look.say("Add"), small, .Pick(.Keep))
+                    button(mut v, p.look, "forget", p.look.say("Clear"), ui.kit.ButtonStyle { size: .Sm, disabled: p.paint.custom.is_empty() }, .Pick(.Forget))
+                }
+                if !p.paint.custom.is_empty() { v.row("custom", ui.Box { w: .Fill, h: .Fixed { pt: 22.0 }, gap: 5.0, align: .Center }) { mut v => for i in 0..std.num.min(p.paint.custom.len(), 12) {
+                    draw_swatch(mut v, "custom-$i", .Some(p.paint.custom[i]), c, 24.0, 18.0)
+                    v.on_click(.Pick(.Kept(p.paint.custom[i])))
+                } } }
+            }
+            v.on_input { move e => match e.kind { .Down { .. } => .Take, _ => .Pass } }
+        }
+    }
+}
+
+/// The colour that a value is, or starts with.
+fn as_solid(p: Player, text: str) -> Option<u32> {
+    let first = text.split(" ")[0].clone()
+    if p.look.role(first) is .Some(c) { return .Some(c) }
+    if fycore.formatting.read_colour(first) is .Some(c) { .Some(c.0) } else { .None }
+}

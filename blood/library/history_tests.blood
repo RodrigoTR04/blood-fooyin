@@ -1,0 +1,251 @@
+namespace fylibrary
+
+priv fn found_tracks(events: Vec<Found>) -> Vec<fycore.Track> {
+    let out: Vec<fycore.Track> = []
+    for e in events { if e is .Tracks { tracks } { for t in tracks { out.push(t.clone()) } } }
+    out
+}
+
+priv fn reported(events: Vec<Found>) -> fycore.history.Report {
+    for e in events { if e is .Report { report, .. } { return report.clone() } }
+    fycore.history.Report {}
+}
+
+priv fn messages(events: Vec<Found>) -> str {
+    let out: Vec<str> = []
+    for e in events {
+        match e {
+            .Imported { message } => out.push(message.clone())
+            .Note { message } => out.push(message.clone())
+            .Failed { message } => out.push(message.clone())
+            _ => {}
+        }
+    }
+    std.text.join(out, "; ")
+}
+
+test "plays, ratings and love stay with a track when its tags change" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        let song = std.path.join(music, "a.flac")
+        std.sys.Fs.make_dir_all(music)?
+        std.sys.Fs.write(song, std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+        let t = found_tracks(events(db, [.Open { path: music.clone() }]))[0]
+        assert t.title == "FLAC Test"
+
+        let now = fycore.date.now_ms()
+        let _ = events(db, [
+            .Played { listen: fycore.history.Listen.of(t, now - 1000) }
+            .Played { listen: fycore.history.Listen.of(t, now) }
+            .Rate { hashes: [t.hash()], rating: 0.7 }
+            .Love { hashes: [t.hash()], loved: true }
+        ])
+        let again = found_tracks(events(db, []))[0]
+        assert again.stats.play_count == 2
+        assert again.stats.first_played.ms == now - 1000
+        assert again.stats.last_played.ms == now
+        assert again.stats.half_stars() == 7
+        assert again.stats.loved
+
+        // Other tags at the same place are the same track with its tags changed.
+        std.sys.Fs.write(song, std.sys.Fs.read("../tests/data/audio/audiotest.ogg")?)?
+        let changed = found_tracks(events(db, []))
+        let later = events(db, [.Report { days: 7 }])
+        let last = changed[changed.len() - 1]
+        assert last.title == "OGG Test"
+        assert last.stats.play_count == 2
+        assert last.stats.loved
+        let r = reported(later)
+        assert r.total == 2
+        for e in later { if e is .Report { before, .. } { assert (if before is .Some(b) { b.total == 0 } else { false }) } }
+        assert r.library_tracks == 1
+        assert r.top_tracks[0].title == "OGG Test"
+
+        // A play can count without being in the history.
+        let more = events(db, [.Played { listen: fycore.history.Listen.of(last, now), uncounted: true }, .Report { days: 7 }])
+        assert reported(more).total == 2 && found_tracks(events(db, []))[0].stats.play_count == 3
+
+        // How it's played stays when its tags change, and plays can be forgotten.
+        let _ = events(db, [.Handle { hashes: [last.hash()], skip: .Some(.Shuffled), alone: .None }, .Handle { hashes: [last.hash()], skip: .None, alone: .Some(true) }])
+        std.sys.Fs.write(song, std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+        let handled = found_tracks(events(db, []))
+        let one = handled[handled.len() - 1]
+        assert one.title == "FLAC Test" && one.stats.skip == .Shuffled && one.stats.alone && one.stats.play_count == 3 && one.stats.loved
+        let _ = events(db, [.ForgetPlays { hashes: [one.hash()] }, .Handle { hashes: [one.hash()], skip: .Some(.Never), alone: .Some(false) }])
+        let forgotten = found_tracks(events(db, []))[0].stats.clone()
+        assert forgotten.play_count == 0 && forgotten.last_played.ms == 0 && forgotten.skip == .Never && forgotten.loved
+        let _ = events(db, [.Played { listen: fycore.history.Listen.of(one, now), uncounted: true, before: 2 }])
+
+        // They can be looked at, and forgotten without forgetting how many there were.
+        let _ = events(db, [.StationSong { at: 5, station: "Radio", artist: "Ada", title: "One" }, .StationSong { at: 6, station: "Radio", artist: "", title: "Two" }])
+        assert listens_in(events(db, [.Listens { find: "", most: 1, stations: true }, .Listens { find: "ADA", most: 9, stations: true }])) == "1 of 2, 1 of 1"
+        let shown = listens_in(events(db, [.Listens { find: "flac", most: 1 }, .Listens { find: "nothing", most: 9 }, .ClearHistory, .Listens { find: "", most: 9 }]))
+        assert shown == "1 of 2, 0 of 0, 0 of 0"
+        assert found_tracks(events(db, []))[0].stats.play_count == 3
+    }
+}
+
+test "history moves between devices without counting twice" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let here = std.path.join(dir.path(), "here.db")
+        let there = std.path.join(dir.path(), "there.db")
+        let file = std.path.join(dir.path(), "history.json")
+        let t = fyaudio.read_tags("../tests/data/audio/audiotest.flac")
+        let now = fycore.date.now_ms()
+        let first = messages(events(here, [
+            .Played { listen: fycore.history.Listen.of(t, now) }
+            .ExportHistory { path: file.clone() }
+            .Open { path: file.clone() }
+        ]))
+        assert first.contains("Saved 1 listen to")
+        assert first.contains("Added 0 listens, 1 already here")
+        let second = events(there, [.Open { path: file.clone() }, .Open { path: file.clone() }, .Report { days: 0 }])
+        assert messages(second).contains("Added 1 listen from")
+        assert messages(second).contains("Added 0 listens from")
+        assert reported(second).total == 1
+    }
+}
+
+test "a phone's backup is matched to the library" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music/Album")
+        std.sys.Fs.make_dir_all(music)?
+        std.sys.Fs.write(std.path.join(music, "a.flac"), std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+
+        let day = "[{\"dateAdded\":1700000000000,\"track\":\"/storage/emulated/0/Music/Album/a.mp3\"},{\"dateAdded\":1700000500000,\"track\":\"/storage/gone.mp3\"}]"
+        let inner = zip.Archive.new()
+        inner.put("19675.json", std.bytes.of_str(day), .Deflated)?
+        let outer = zip.Archive.new()
+        outer.put("LOCAL_HISTORY.zip", inner.to_bytes(), .Deflated)?
+        let backup = std.path.join(dir.path(), "Namida Backup.zip")
+        std.sys.Fs.write(backup, outer.to_bytes())?
+        let bad = std.path.join(dir.path(), "settings.json")
+        std.sys.write_text(bad, "{}")?
+
+        let all = messages(events(db, [.Open { path: std.path.join(dir.path(), "music") }, .Open { path: backup.clone() }, .Open { path: backup.clone() }, .Open { path: bad }]))
+        assert all.contains("Added 1 listen from Namida, 1 of files that aren't in the library, such as /storage/gone.mp3")
+        assert all.contains("Added 0 listens from Namida, 1 already here")
+        assert all.contains("isn't a listening history")
+
+        // Another computer's history, to have two devices beside this one.
+        let there = std.path.join(dir.path(), "there.db")
+        let file = std.path.join(dir.path(), "there.json")
+        let t = fyaudio.read_tags("../tests/data/audio/audiotest.flac")
+        let _ = events(there, [.Played { listen: fycore.history.Listen.of(t, 1600000000000) }, .ExportHistory { path: file.clone() }])
+        let both = devices_in(events(db, [.Open { path: file }, .Devices]))
+        assert both.len() == 3 && both[1].kind == "namida" && both[1].listens == 1 && both[2].kind == "fooyin" && both[2].listens == 1
+        let phone = both[1].id
+        let named = devices_in(events(db, [.RenameDevice { id: phone, name: "It's mine" }, .RenameDevice { id: 0, name: "Desk" }, .Devices]))
+        assert named[0].name == "Desk" && named[1].name == "It's mine"
+        let year = events(db, [.Report { days: 0, year: 2023 }])
+        assert reported(year).total == 1
+        assert reported(events(db, [.Report { days: 0, year: 2021 }])).total == 0
+        // A computer isn't merged into a phone.
+        assert devices_in(events(db, [.MergeDevice { from: both[2].id, to: phone }, .Devices])).len() == 3
+        // Another one of the same kind is, along with what was merged into it, and two of them can't share a name.
+        let elsewhere = std.path.join(dir.path(), "elsewhere.db")
+        let other = std.path.join(dir.path(), "other.json")
+        let _ = events(elsewhere, [.Played { listen: fycore.history.Listen.of(t, 1610000000000) }, .ExportHistory { path: other.clone() }])
+        let three = devices_in(events(db, [.Open { path: other.clone() }, .Devices]))
+        assert three.len() == 4 && three[3].listens == 1
+        let merged = devices_in(events(db, [.MergeDevice { from: three[2].id, to: three[3].id }, .Devices]))
+        assert merged.len() == 3 && merged[2].id == three[3].id && merged[2].listens == 2
+        // What's imported again from the one that's gone isn't new.
+        assert messages(events(db, [.Open { path: std.path.join(dir.path(), "there.json") }])).contains("Added 0 listens")
+        let gone = events(db, [.RemoveDevice { id: phone }, .RemoveDevice { id: three[3].id }, .Devices, .Report { days: 0 }])
+        assert devices_in(gone).len() == 1 && reported(gone).total == 0
+    }
+}
+
+priv fn devices_in(all: Vec<Found>) -> Vec<DeviceInfo> {
+    let out: Vec<DeviceInfo> = []
+    for f in all { if f is .Devices { devices } { out = devices.clone() } }
+    out
+}
+
+priv fn listens_in(all: Vec<Found>) -> str {
+    let out: Vec<str> = []
+    for e in all { if e is .Listens { listens, total, .. } { out.push("${listens.len()} of $total") } }
+    std.text.join(out, ", ")
+}
+
+test "how long things were heard is kept and forgotten by itself" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let one = Sitting { at: 1_700_000_000_000, heard_ms: 30_000, title: "One", artist: "A" }
+        let on = Sitting { heard_ms: 45_000, counted: true, ..one.clone() }
+        let live = Sitting { at: 1_700_000_100_000, heard_ms: 5000, radio: true, title: "Some Radio" }
+        let _ = events(db, [.Sitting { sitting: one, new_ms: 30_000, whole: true }, .Sitting { sitting: on, new_ms: 15_000, whole: true }, .Sitting { sitting: live, new_ms: 5000, whole: false }])
+        let says: Vec<str> = []
+        for e in events(db, [.Sittings { find: "", most: 10 }, .Sittings { find: "zz", most: 10 }, .ClearHistory {}, .Sittings { find: "one", most: 10 }, .ClearSittings, .Sittings { find: "", most: 10 }]) {
+            if e is .Sittings { sittings, total, heard, .. } { says.push("${std.text.join(["${s.title} ${s.heard_ms} ${s.counted}" for s in sittings], ",")} $total ${heard.files_ms} ${heard.radio_ms}") }
+        }
+        assert says == ["One 45000 true 1 45000 5000", " 0 45000 5000", "One 45000 true 1 45000 5000", " 0 0 0"]
+    }
+}
+
+test "a report has the time before it to compare with" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let t = fycore.Track { path: "/a.flac", title: "A", duration_ms: 100_000 }
+        let now = fycore.date.now_ms()
+        let jobs: Vec<Job> = [.Played { listen: fycore.history.Listen.of(t, now - 20 * 86_400_000) }, .Played { listen: fycore.history.Listen.of(t, now - 10 * 86_400_000) }, .Played { listen: fycore.history.Listen.of(t, now) }, .Report { days: 7 }, .Report { days: 0 }]
+        let found: Vec<str> = []
+        for e in events(db, jobs) { if e is .Report { report, before, .. } { found.push("${report.total} ${if before is .Some(b) { "${b.total}" } else { "-" }}") } }
+        assert found == ["1 1", "3 -"]
+    }
+}
+
+test "a listen to a station has the songs that were on meanwhile" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let first = Sitting { at: 1_000_000, heard_ms: 60_000, radio: true, title: "Some Radio" }
+        let second = Sitting { at: 2_000_000, title: "Other Radio", ..first.clone() }
+        let _ = events(db, [
+            .Sitting { sitting: first, new_ms: 60_000, whole: true }, .StationSong { at: 1_005_000, station: "Some Radio", artist: "Ada", title: "One" }, .StationSong { at: 1_050_000, station: "Some Radio", artist: "", title: "Two" }
+            .Sitting { sitting: second, new_ms: 60_000, whole: true }, .StationSong { at: 2_003_000, station: "Other Radio", artist: "Bo", title: "Three" }
+        ])
+        let says: Vec<str> = []
+        for e in events(db, [.Sittings { find: "", most: 10 }]) { if e is .Sittings { sittings, .. } { for s in sittings { says.push("${s.title}: ${std.text.join(["${x.0} ${x.1}" for x in s.songs], ", ")}") } } }
+        assert says == ["Other Radio: 3000 Bo - Three", "Some Radio: 5000 Ada - One, 50000 Two"]
+    }
+}
+
+test "what was heard is added up by time and by source" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let now = fycore.date.now_ms()
+        let old = Sitting { at: now - 40 * 86_400_000, heard_ms: 100_000, counted: true, title: "One", source: "/m/one.flac", about: "Jazz", played_at: now - 40 * 86_400_000 }
+        let new = Sitting { at: now - 1000, heard_ms: 30_000, played_at: now - 500, ..old.clone() }
+        let skipped = Sitting { at: now - 900, heard_ms: 5000, title: "Two", source: "/m/two.flac" }
+        let live = Sitting { at: now - 800, heard_ms: 7000, radio: true, title: "Some Radio", source: "http://x.org/live" }
+        let _ = events(db, [.Sitting { sitting: old, new_ms: 100_000, whole: true }, .Sitting { sitting: new, new_ms: 30_000, whole: true }, .Sitting { sitting: skipped, new_ms: 5000, whole: true }, .Sitting { sitting: live, new_ms: 7000, whole: true }])
+        let says: Vec<str> = []
+        for e in events(db, [.HeardOverview { of: .All }, .HeardOverview { of: .Radio }, .Sittings { find: "", most: 10, of: .Some(.All) }, .Sittings { find: "jazz", most: 10, of: .Some(.Files) }, .Sittings { find: "x.org", most: 10, of: .Some(.All) }]) {
+            if e is .HeardOverview { sums, .. } {
+                says.push("${std.text.join(["${x.heard_ms} ${x.listens} ${x.sources}" for x in sums.sums], ", ")}: ${std.text.join(["${x.name} ${x.listens}" for x in sums.top], ", ")}")
+                assert sums.since > 0
+            }
+            if e is .Sittings { sittings, .. } { says.push(std.text.join([x.title.clone() for x in sittings], ", ")) }
+        }
+        assert says[0] == "142000 3 3, 42000 2 3, 42000 2 3, 42000 2 3: One 2, Some Radio 1, Two 0"
+        assert says[1] == "7000 1 1, 7000 1 1, 7000 1 1, 7000 1 1: Some Radio 1"
+        assert says[2] == "Some Radio, One, One" && says[3] == "One, One" && says[4] == "Some Radio"
+    }
+}

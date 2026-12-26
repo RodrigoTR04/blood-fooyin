@@ -1,0 +1,25 @@
+/// How long the jobs that take a while have gone on, and how long they'll still take.
+namespace fooyin
+
+pub struct Timing {
+    /// The seconds since the player started, and when each job began.
+    pub seconds: i64 = 0
+    pub began: Map<str, i64> = Map.new()
+}
+
+/// Notes which jobs there are, once a second.
+pub fn Player.time_jobs(mut p: Player, second: i64) {
+    p.timing.seconds = second
+    for job in [("check", p.check_page.total), ("rip", p.check_page.rip.total), ("convert", p.convert_page.total), ("gain", p.gain_page.total), ("write", p.writing.total)] {
+        if job.1 == 0 { let _ = p.timing.began.remove(job.0) } else if !p.timing.began.contains(job.0) { p.timing.began.insert(job.0.clone(), second) }
+    }
+}
+
+/// What's said about a job of which that part is done.
+pub fn Player.time_told(p: Player, job: str, part: f64) -> str {
+    let gone = p.timing.seconds - (p.timing.began.lookup(job) ?? p.timing.seconds)
+    let left = if part <= 0.0 || gone <= 0 { p.look.say("Calculating…") } else { fycore.script.duration_text((gone.to_f64() * (1.0 - std.num.min(part, 1.0)) / part * 1000.0).to_u64()) }
+    "${p.look.fill("Time elapsed: %1", [fycore.script.duration_text(std.num.max(gone, 0).to_u64() * 1000)])}   ${p.look.fill("Estimated: %1", [left])}"
+}
+
+fn share_of(done: u64, total: u64) -> f64 { if total == 0 { 0.0 } else { done.to_f64() / total.to_f64() } }

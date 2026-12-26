@@ -1,0 +1,40 @@
+namespace fooyin
+
+priv const WITH_EFFECTS: str = "{\"Name\":\"Mine\",\"Widgets\":[{\"SplitterVertical\":{\"State\":\"\",\"Widgets\":[{\"DspSettings.fooyin.dsp.soundtouch.tempo\":{\"Editor\":{\"ShowName\":false,\"ShowSpinBox\":true},\"InstanceID\":\"7\"}},{\"DspSettings.fooyin.dsp.equaliser\":{}}]}}]}"
+
+test "effects are parts of a layout, and how they show themselves is where the C++ version has it" {
+    let l = fycore.layout.read_layout(WITH_EFFECTS).unwrap_or(fycore.layout.Layout {})
+    assert l.name == "Mine" && part_name(l.nodes[1].widget) == "Tempo" && effect_part(l.nodes[2].widget) == .Some(.Equaliser)
+    let text = l.text()
+    assert text.contains("\"DspSettings.fooyin.dsp.soundtouch.tempo\":{\"InstanceID\":\"7\",\"Editor\":{\"ShowName\":false,\"ShowSpinBox\":true}}")
+    let p = with_songs()
+    p.settle_options()
+    p.free.layout = .Some(l)
+    assert !p.flag_of(1, "DspPart/ShowName") && p.flag_of(1, "DspPart/ShowSpinBox") && p.flag_of(1, "DspPart/ShowSlider")
+    let _ = doing(mut p, .Option(.Set { at: .Some(1), key: "DspPart/ShowName", value: "true" }))
+    assert p.flag_of(1, "DspPart/ShowName")
+    assert effect_part_items(p, 1).len() == 9 && effect_part_items(p, 2).len() == 10
+}
+
+test "tempo, pitch and rate are changed, turned off and back on" {
+    let p = with_songs()
+    let _ = doing(mut p, .Effects(.Slide { what: .Tempo, value: 1.257 }))
+    assert p.sound.effects.speed == 1.26 && p.sound.effects.keep_pitch && p.effect_on(.Tempo) && !p.effect_on(.Rate)
+    let _ = doing(mut p, .Effects(.Turn(.Tempo)))
+    assert p.sound.effects.speed == 1.0 && !p.effect_on(.Tempo)
+    let _ = doing(mut p, .Effects(.Turn(.Tempo)))
+    assert p.effect_value(.Tempo) == 1.26
+    let _ = doing(mut p, .Effects(.Slide { what: .Rate, value: 9.0 }))
+    assert p.sound.effects.speed == 4.0 && !p.sound.effects.keep_pitch && p.effect_value(.Tempo) == 1.0
+    let _ = doing(mut p, .Effects(.Slide { what: .Pitch, value: -3.7 }))
+    assert read_sound(p.sound.text()).effects.pitch == -3.7
+    let _ = doing(mut p, .Effects(.Band { at: 1, ratio: 1.0 }))
+    assert p.equaliser.on && p.equaliser.band(0) == 20.0
+    let _ = doing(mut p, .Effects(.Usual(.Equaliser)))
+    assert p.equaliser.band(0) == 0.0 && p.effect_on(.Equaliser)
+}
+
+test "a part that the C++ version didn't know is what it was again" {
+    let l = fycore.layout.read_layout("{\"Name\":\"Mine\",\"Widgets\":[{\"Dummy\":{\"MissingWidget\":\"ScriptDisplay\",\"MissingWidgetData\":{\"Script\":\"%title%\"}}}]}").unwrap_or(fycore.layout.Layout {})
+    assert l.nodes[0].widget == "ScriptDisplay" && l.nodes[0].text_of("Script") == "%title%"
+}

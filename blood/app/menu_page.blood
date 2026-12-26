@@ -1,0 +1,73 @@
+/// The page for choosing what's in the menus of the right mouse button.
+namespace fooyin
+
+pub enum MenuPageMsg {
+    Open
+    Close
+    /// Hides an entry or has it back.
+    Toggle(str)
+    All
+}
+
+pub fn Player.update_menu_page(mut p: Player, msg: MenuPageMsg) {
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.menu_page_open = true
+        }
+        .Close => { p.menu_page_open = false }
+        .Toggle(id) => { if !p.menu_hides.remove(id) { let _ = p.menu_hides.insert(id.clone()) } }
+        .All => { p.menu_hides = Set.new() }
+    }
+}
+
+/// Those that are hidden on one line, and back.
+pub fn hides_text(hides: Set<str>) -> str {
+    let all = [id.clone() for id in hides.items_view()]
+    all.sort()
+    std.text.join(all, "\t")
+}
+
+pub fn read_hides(text: str) -> Set<str> {
+    let out: Set<str> = Set.new()
+    for id in text.split("\t") { if !id.is_empty() { let _ = out.insert(id.clone()) } }
+    out
+}
+
+pub fn draw_menu_page(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let c = p.look.colours.clone()
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let strong = v.style(ui.Style { color: .Some(c.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    v.row("menus-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("title", p.look.say("Menus"), strong)
+        v.text_box("about", p.look.say("What the right mouse button shows for tracks. Everything stays in the menu bar and on the pages."), .Fixed { pt: std.num.max(width - 330.0, 60.0) }, .Fixed { pt: 20.0 }, muted)
+        v.space()
+        button(mut v, p.look, "all", p.look.say("Show everything"), ui.kit.ButtonStyle { size: .Sm, disabled: p.menu_hides.len() == 0 }, .MenuPage(.All))
+        button(mut v, p.look, "close", p.look.say("Close"), small, .MenuPage(.Close))
+    }
+    let all: Vec<MenuItem> = []
+    for m in [worded(p, "Stop after this track", .Stop), act_as(p, "copy", "Copy"), act_as(p, "cut", "Cut"), act_as(p, "paste", "Paste at the end"), worded(p, "Everything but the selected", .Arrange(.Crop)), order_items(p, true)] { all.push(m.clone()) }
+    for m in track_items(p) { if !m.is_line() { all.push(m.clone()) } }
+    v.scroll("menus", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
+        for i in 0..all.len() {
+            let m = all[i]
+            v.row_ix(i, ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Hug, gap: 10.0 }) { mut v =>
+                let on = !p.menu_hides.contains(m.id)
+                v.row("whole", ui.Box { w: .Fixed { pt: 250.0 }, h: .Fixed { pt: 28.0 }, align: .Center }) { mut v => button(mut v, p.look, "one", m.label, ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, .MenuPage(.Toggle(m.id.clone()))) }
+                let inside = [x.clone() for x in m.more if !x.is_line() && !x.id.is_empty()]
+                v.col("inside", ui.Box { w: .Fill, h: .Hug, gap: 4.0 }) { mut v =>
+                    for row in 0..(inside.len() + 3) / 4 {
+                        v.row_ix(row, ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 6.0, align: .Center }) { mut v =>
+                            for k in row * 4..std.num.min(row * 4 + 4, inside.len()) {
+                                let x = inside[k]
+                                button(mut v, p.look, "in-$k", x.label, ui.kit.ButtonStyle { kind: if on && !p.menu_hides.contains(x.id) { .Secondary } else { .Ghost }, size: .Sm, disabled: !on }, .MenuPage(.Toggle(x.id.clone())))
+                                if p.menu_hides.contains(x.id) { v.text("off-$k", "✕", muted) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

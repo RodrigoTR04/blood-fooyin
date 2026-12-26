@@ -1,0 +1,58 @@
+namespace fooyin
+
+priv fn organise_jobs(mut p: Player, move msg: OrganiseMsg) -> str {
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } { p.update(.Organise(move msg), mut out, mut jobs) }
+    std.text.join([match j {
+        .Plan { organising } => "plan ${organising.tracks.len()} ${organising.pattern} ${organising.whole}"
+        .Organise { steps, .. } => "do ${steps.len()}"
+        .ThrowAway { paths, .. } => "trash ${paths.len()}"
+        _ => "?"
+    } for j in jobs], ", ")
+}
+
+test "files are only touched after a preview, and thrown away when that's pressed twice" {
+    let p = with_songs()
+    let _ = organise_jobs(mut p, .Open)
+    assert organise_jobs(mut p, .Preview) == "" && organise_jobs(mut p, .Trash { forever: false }) == ""
+    let _ = p.selected.insert(p.lists[0].entries[0].id)
+    let _ = p.selected.insert(p.lists[0].entries[1].id)
+    let _ = organise_jobs(mut p, .Pattern("%title%"))
+    assert organise_jobs(mut p, .Start) == ""
+    assert organise_jobs(mut p, .Preview) == "plan 2 %title% false"
+    p.planned([fylibrary.Step { from: "/a", to: "/b" }])
+    // Changing anything needs another look.
+    let _ = organise_jobs(mut p, .Pattern("%artist%"))
+    assert organise_jobs(mut p, .Start) == ""
+    let _ = organise_jobs(mut p, .Preview)
+    p.planned([fylibrary.Step { from: "/a", to: "/b" }])
+    assert organise_jobs(mut p, .Start) == "do 1" && organise_jobs(mut p, .Start) == ""
+    let _ = organise_jobs(mut p, .Use(.Move))
+    assert organise_jobs(mut p, .Preview) == "" && p.message == "The folder has to start with / or ~/"
+    assert organise_jobs(mut p, .Trash { forever: false }) == ""
+    assert organise_jobs(mut p, .ThrowNow) == "trash 2"
+    let _ = organise_jobs(mut p, .Trash { forever: false })
+    let _ = p.selected.remove(p.lists[0].entries[1].id)
+    assert organise_jobs(mut p, .Trash { forever: false }) == ""
+}
+
+test "deleting for good is asked for by itself" {
+    let p = with_songs()
+    let _ = organise_jobs(mut p, .Open)
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } { p.update(.SelectAll, mut out, mut jobs) }
+    assert organise_jobs(mut p, .Trash { forever: false }) == "" && organise_jobs(mut p, .Trash { forever: true }) == ""
+    assert organise_jobs(mut p, .ThrowNow) == "trash 3"
+}
+
+test "questions about files can be asked for the last time" {
+    let p = with_songs()
+    p.ask = .Some(question(.Discard))
+    let _ = doing(mut p, .Ask(.Never))
+    assert (if p.ask is .Some(a) { a.never } else { false }) && p.flag("FileOps/ConfirmDelete")
+    let _ = doing(mut p, .Ask(.Done))
+    p.settle_options()
+    assert !p.flag("FileOps/ConfirmDelete") && p.flag("FileOps/ConfirmDeleteSourceArchives")
+}

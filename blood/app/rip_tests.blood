@@ -1,0 +1,40 @@
+namespace fooyin
+
+priv fn cd_track(n: u64) -> fycore.Track { fycore.Track { path: "/m/a/$n.flac", title: "T$n", album: "Al", artists: ["Ar"], track_number: "$n", track_total: "3", sample_rate: 44100, channels: 2 } }
+
+priv fn chosen(tracks: Vec<fycore.Track>) -> str { match album_to_rip(tracks) { .Ok(all) => std.text.join([t.title.clone() for t in all], " "), .Err(why) => why } }
+
+test "only a whole CD is compared" {
+    assert chosen([cd_track(3), cd_track(1), cd_track(2)]) == "T1 T2 T3"
+    assert chosen([cd_track(1), cd_track(2)]).contains("All 3 tracks") && chosen([]).contains("Select all")
+    let high = cd_track(2)
+    high.sample_rate = 96_000
+    assert chosen([cd_track(1), high, cd_track(3)]).contains("44100 Hz")
+    let lossy = cd_track(2)
+    lossy.path = "/m/a/2.mp3"
+    assert chosen([cd_track(1), lossy, cd_track(3)]).contains("lossless")
+    let other = cd_track(2)
+    other.disc_number = "2"
+    let first = cd_track(1)
+    first.disc_number = "1"
+    assert chosen([first, other, cd_track(3)]).contains("one disc") && chosen([cd_track(1), cd_track(1), cd_track(3)]).contains("numbered from 1 to 3")
+}
+
+test "what others got from a CD is shown and written down" {
+    let p = with_songs()
+    let _ = doing(mut p, .Check(.Rip))
+    assert !p.check_page.rip.why.is_empty() && p.check_page.rip.to_do is .None
+    p.check_page.rip = RipPage { total: 3 }
+    let sums = fycore.rip.Sums { old: 0xabc, new: 0x1234_5678 }
+    p.ripped([.Progress { done: 1, name: "T2" }, .Done { id: fycore.rip.DiscId { tracks: 2, one: 0x12, two: 0x34, cddb: 0x56 }, offset: 12, tracks: [RipTrack { track: cd_track(1), sums, confirmed: 7 }, RipTrack { track: cd_track(2), sums }] }])
+    assert p.message.starts_with("1 of 2") && p.check_page.rip.total == 0
+    let text = rip_report(p.check_page.rip, "now")
+    assert text.contains("disc ID: dBAR-002-00000012-00000034-00000056\n") && text.contains("AR v1 CRC: 00000ABC\n     AR v2 CRC: 12345678\n     Confidence: 7\n     Pressing offset: +12 samples\n") && text.contains("     Accurately ripped: 1\n     No match: 1\n")
+}
+
+test "a report says which sums others have" {
+    let t = RipTrack { track: fycore.Track { path: "/a" }, sums: fycore.rip.Sums { old: 0xAB, new: 0xCD }, confirmed: 2, theirs: [0xCDu64, 1] }
+    assert matched_sums(t) == "000000CD (AR v2)" && matched_sums(RipTrack { theirs: [0xABu64, 0xCD], ..t.clone() }) == "000000AB (AR v1), 000000CD (AR v2)"
+    let text = rip_report(RipPage { id: fycore.rip.DiscId { tracks: 1, one: 1, two: 2, cddb: 3 }, tracks: [t.clone(), RipTrack { confirmed: 0, ..t }] }, "now")
+    assert text.contains("Track 1\n") && text.contains("Matched database CRC: 000000CD (AR v2)") && text.contains("Track 2\n") && text.contains("Database CRCs: 000000CD, 00000001") && text.contains("     Incomplete: 0\n")
+}

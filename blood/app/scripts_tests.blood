@@ -1,0 +1,81 @@
+namespace fooyin
+
+test "scripts can be tried out" {
+    let p = with_songs()
+    let _ = doing(mut p, .Scripts(.Open))
+    let _ = doing(mut p, .Tick)
+    assert p.scripts.about == "Select a track to try it on" && !p.on_list()
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: false })
+    let _ = doing(mut p, .Scripts(.Open))
+    let _ = doing(mut p, .Tick)
+    assert p.scripts.result == "B - Two" && p.scripts.about == "For Two" && p.scripts.problem.is_empty()
+    let _ = doing(mut p, .Scripts(.Type("$$upper(%title%")))
+    let _ = doing(mut p, .Tick)
+    assert p.scripts.problem.starts_with("At ")
+    let _ = doing(mut p, .Scripts(.Type("")))
+    let _ = doing(mut p, .Scripts(.Use(0)))
+    assert p.scripts.script == "%title%"
+    let some = found_in_reference("leading zeroes")
+    assert some.len() == 2 && fycore.script.REFERENCE[some[0]].0 == "$$num(value,length)" && found_in_reference("").len() == fycore.script.REFERENCE.len()
+}
+
+priv fn output_of(p: Player, row: u64) -> str {
+    provide { std.sys.Clock.Fixed } { fycore.script.parse("%output_samplerate% %output_volume% %output_dsps% %output_dsp_preset% %output_device%", .IgnoreLayout).evaluate(p.row_track(p.shown[row]), p.row_context(row)) }
+}
+
+test "scripts can say how the sound is played" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = hearing(mut p, Heard { out_rate: 48000, out_channels: 2, ..on(1) })
+    let _ = doing(mut p, .Volume(0.5))
+    let _ = doing(mut p, .Equaliser(.ToggleMono))
+    let _ = doing(mut p, .Presets(.Name("Quiet")))
+    let _ = doing(mut p, .Presets(.Save(.Sound)))
+    assert output_of(p, 0) == "48000 -10.00 dB Downmix to mono Quiet default"
+    // Only the one that's playing has these.
+    assert fycore.text.trimmed(output_of(p, 1)).is_empty()
+    let _ = doing(mut p, .Equaliser(.ToggleSwapped))
+    assert p.sound_preset().is_empty()
+    assert effect_names(fyaudio.Effects { speed: 1.5, pitch: -2.0, fixed_rate: 48000 }, true, 44100) == ["Tempo Shift (150.0%)", "Pitch Shift (-2.00 st)", "Resampler (SoX): 48000 Hz", "Equaliser"]
+}
+
+test "scripts are taken apart for their colours" {
+    let script = "$$if(%genre%,[<b>%title%</b>],\"a, b\") \\$$x ä"
+    let all = script_pieces(script)
+    assert std.text.join([x.text.clone() for x in all], "") == script
+    let kinds = [x.kind for x in all if x.kind != .Plain]
+    assert kinds == [ScriptKind.Function, .Variable, .Conditional, .Mark, .Variable, .Mark, .Conditional, .Quoted, .Function]
+    let tree = script_tree(script)
+    assert tree[0] == (0u64, "$$if") && tree[1] == (1u64, "%genre%") && tree[2] == (1u64, "[ ]") && tree[4] == (2u64, "%title%")
+    assert script_pieces("<x> 1 < 2")[0].kind == .Plain
+}
+
+test "scripts know how far the playlist is" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(1))
+    let _ = hearing(mut p, Heard { position_ms: 3000, ..on(1) })
+    let _ = doing(mut p, .Tick)
+    let first = p.lists[0].entries[0].track.duration_ms
+    assert p.context().elapsed_ms == .Some(first + p.position_ms)
+    assert provide { std.sys.Clock.Fixed } { fycore.script.parse("%playlist_elapsed%", .IgnoreLayout).evaluate(p.row_track(1), p.context()) } == fycore.format_duration(first + p.position_ms)
+}
+
+test "scripts of settings are edited in the window for that" {
+    let p = with_songs()
+    let _ = doing(mut p, .Scripts(.Edit { what: .Pref("Scrobbling/TitleField"), script: "%title%" }))
+    assert p.edits_script() && p.dialog_title() == "Script Editor"
+    let _ = doing(mut p, .Scripts(.Type("$$upper(%title%)")))
+    let _ = doing(mut p, .Scripts(.Done))
+    assert !p.scripts.open && p.prefs.changed.lookup("Scrobbling/TitleField") == .Some("$$upper(%title%)")
+    let _ = doing(mut p, .Scripts(.Edit { what: .Option { at: .None, key: "Interface/ScriptEditor/ShowWhitespace" }, script: "true" }))
+    let _ = doing(mut p, .CloseDialog)
+    assert !p.scripts.open && !p.flag("Interface/ScriptEditor/ShowWhitespace")
+}
+
+test "a script that's wrong says so, and settings are only replaced once that's agreed to" {
+    assert script_problem("%title%").is_empty() && script_problem("plain text").is_empty() && !script_problem("$$if(%title%").is_empty()
+    let p = with_songs()
+    p.ask = .Some(Ask { what: .UseSettings, text: "/x/settings" })
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.settings_wish is .Some(.Open { sure, .. }) && sure
+}

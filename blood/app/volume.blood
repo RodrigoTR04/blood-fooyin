@@ -1,0 +1,51 @@
+/// How the place of the volume's slider becomes how loud it is.
+namespace fooyin
+
+/// The C++ version's curves, by their numbers there. Half way is 20 dB softer, half as much, a quarter, an eighth, or 10 dB
+/// softer, which sounds half as loud.
+pub const VOLUME_CURVES: [str; 5] = ["Even in decibels", "Even in level", "Squared", "Cubed", "As it sounds"]
+pub const USUAL_CURVE: u64 = 4
+/// What other programs are told, as most players do it.
+pub const EVEN_LEVEL: u64 = 1
+
+priv const SOFTEST_DB: f64 = -40.0
+
+priv fn level_of(db: f64) -> f64 { std.num.clamp(std.f64.pow(10.0, db / 20.0), 0.0, 1.0) }
+
+pub fn volume_to_place(volume: f64, curve: u64) -> f64 {
+    let v = std.num.clamp(volume, 0.0, 1.0)
+    if v == 0.0 { return 0.0 }
+    let db = 20.0 * std.f64.log10(v)
+    match curve {
+        0 => (std.num.max(db, SOFTEST_DB) - SOFTEST_DB) / -SOFTEST_DB
+        2 => std.f64.sqrt(v)
+        3 => std.f64.pow(v, 1.0 / 3.0)
+        4 => std.f64.pow(2.0, db / 10.0)
+        _ => v
+    }
+}
+
+pub fn volume_at_place(place: f64, curve: u64) -> f64 {
+    let x = std.num.clamp(place, 0.0, 1.0)
+    if x == 0.0 { return 0.0 }
+    match curve {
+        0 => level_of(SOFTEST_DB * (1.0 - x))
+        2 => x * x
+        3 => x * x * x
+        4 => level_of(10.0 * std.f64.log10(x) / std.f64.log10(2.0))
+        _ => x
+    }
+}
+
+/// Where the slider is.
+pub fn Player.volume_place(p: Player) -> f32 { volume_to_place(p.volume.to_f64(), p.habits.curve).to_f32() }
+
+/// Moves the slider.
+pub fn Player.place_volume(mut p: Player, place: f32) { p.volume = if p.habits.fixed_volume { 1.0 } else { volume_at_place(place.to_f64(), p.habits.curve).to_f32() } }
+
+/// Makes it louder or quieter by so many decibels.
+pub fn Player.change_volume(mut p: Player, by: f64) {
+    if p.habits.fixed_volume || by == 0.0 || (p.volume <= 0.0 && by < 0.0) { return }
+    let now = if p.volume > 0.0 { 20.0 * std.f64.log10(p.volume.to_f64()) } else { -60.0 }
+    p.volume = if by < 0.0 && now + by <= -60.0 { 0.0 } else { level_of(now + by).to_f32() }
+}

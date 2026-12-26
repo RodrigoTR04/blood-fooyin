@@ -1,0 +1,28 @@
+namespace fooyin
+
+test "the window can be in another language" {
+    assert language_code("fooyin_pt_BR.ts") == .Some("pt_BR") && language_code("fooyin_de.qm") is .None && language_code("fooyin_.ts") is .None && language_code("fooyin_../x.ts") is .None
+    let p = with_songs()
+    p.languages = [Language { code: "de", path: "/x/fooyin_de.ts" }, Language { code: "xx", path: "" }]
+    assert p.languages[0].name() == "Deutsch" && p.languages[1].name() == "xx"
+    let _ = doing(mut p, .Language(0))
+    assert p.language == "de" && p.wants_language
+    p.speak(fycore.translation.read("<message><source>%1 tracks</source><translation>%1 Titel</translation></message>", "de"))
+    p.message = ""
+    assert p.status().contains(" Titel, ")
+    // Other colours don't change the language.
+    let _ = doing(mut p, .Look(.Use(1)))
+    assert p.look.say("%1 tracks") == "%1 Titel"
+    let q = with_songs()
+    q.restore(read_session(p.session(900.0, 600.0).text()))
+    assert q.language == "de" && q.wants_language
+    // Past the last is English.
+    let _ = doing(mut q, .Language(9))
+    assert q.language.is_empty() && read_session("language=../../x\n").language.is_empty()
+}
+
+test "the desktop's language is used unless another is chosen" {
+    let all: Vec<Language> = [Language { code: "de", path: "" }, Language { code: "pt", path: "" }, Language { code: "pt_BR", path: "" }, Language { code: "zh_Hant", path: "" }]
+    assert system_language(["", "pt_BR.UTF-8"], all) == "pt_BR" && system_language(["pt_AO"], all) == "pt" && system_language(["fi:de"], all) == "de"
+    assert system_language(["zh_TW.UTF-8"], all) == "zh_Hant" && system_language(["en_GB.UTF-8", "de"], all) == "" && system_language(["C", "de"], all) == "" && system_language([], all) == ""
+}

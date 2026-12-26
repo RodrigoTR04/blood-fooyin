@@ -1,0 +1,58 @@
+namespace fooyin
+
+priv fn advanced(p: Player, start: str) -> u64 {
+    let rows = p.advanced_rows()
+    for i in 0..rows.len() { if rows[i].cells[0].starts_with(start) { return i } }
+    1000
+}
+
+test "the advanced settings can be changed in their tree" {
+    let p = with_songs()
+    let _ = doing(mut p, .Prefs(.Go("Advanced")))
+    let rows = p.advanced_rows()
+    assert rows[0].cells[0] == "File Operations" && rows[0].level == 0 && rows[1].cells[0] == "[x]Confirm before deleting source archives after extraction"
+    let c = p.main_view() ?? { assert false; return }
+    // A box, one of several, a number and a list.
+    let at = advanced(p, "[ ]Immediately")
+    let _ = doing(mut p, .Prefs(.View { id: c.id, does: .Tick { row: at, cell: 0 } }))
+    assert !p.flag("FileOps/ImmediateDelete") && advanced(p, "[x]Immediately") == at
+    let hidden = advanced(p, "[ ]Bottom")
+    let _ = doing(mut p, .Prefs(.View { id: c.id, does: .Tick { row: hidden, cell: 0 } }))
+    let level = advanced(p, "Menu levels: 2")
+    let _ = doing(mut p, .Prefs(.View { id: c.id, does: .TwiceIn { row: level, cell: 0, now: "" } }))
+    assert (p.prefs.cell ?? (0u64, 0u64, "")).2 == "2"
+    let _ = doing(mut p, .Prefs(.View { id: c.id, does: .Type("9") }))
+    let _ = doing(mut p, .Prefs(.View { id: c.id, does: .Done }))
+    let list = advanced(p, "Fields that preserve")
+    let _ = doing(mut p, .Prefs(.View { id: c.id, does: .TwiceIn { row: list, cell: 0, now: "" } }))
+    // The title of a track isn't the album's.
+    let _ = doing(mut p, .Prefs(.View { id: c.id, does: .Type("genre;title") }))
+    assert !p.message.is_empty()
+    let _ = doing(mut p, .Prefs(.View { id: c.id, does: .Type(" genre; mood;GENRE") }))
+    let _ = doing(mut p, .Prefs(.Apply))
+    assert p.flag("FileOps/ImmediateDelete") && p.opt("Interface/SettingsSearchBarPosition") == "2" && p.num("Interface/EditingMenuLevels") == 4 && p.cue_rules.shared == ["GENRE", "MOOD"]
+    assert p.settings_open && p.prefs.changed.len() == 0
+    let _ = doing(mut p, .Prefs(.Sift("vbr")))
+    assert p.advanced_rows().len() == 3
+    let _ = doing(mut p, .Prefs(.ResetPage))
+    let _ = doing(mut p, .Prefs(.Ok))
+    assert !p.flag("FileOps/ImmediateDelete") && p.cue_rules.shared.len() == 5 && p.num("Interface/EditingMenuLevels") == 2
+}
+
+test "every advanced setting is kept" {
+    let p = with_songs()
+    let wrong: Vec<str> = []
+    for a in ADVANCED {
+        let value = if a.2 == "flag" { if (p.pref(a.1) ?? "") == "true" { "false" } else { "true" } } else if a.2.starts_with("pick") { let all = a.2[5..].clone().split("|"); all[all.len() - 1].split("=")[0].clone() } else if a.2.starts_with("number") { a.2.split(" ")[2].clone() } else if a.1.starts_with("TagEditor") { "/ ;" } else { "MOOD" }
+        preferring(mut p, a.1, value)
+        if p.pref(a.1) != .Some(value) { wrong.push("${a.1}: ${p.pref(a.1) ?? "nothing"}") }
+    }
+    assert std.text.join(wrong, "\n") == ""
+    let again = read_tag_style(tag_style_text(p.tag_style))
+    assert again.ape && !again.short && again.keep_times && again.opus == .Nothing
+}
+
+test "values are split at the signs that were chosen" {
+    assert split_at(true, "One; Two / Three", "; /") == ["One", "Two", "Three"] && split_at(true, "A // B/C", "/ //") == ["A", "B", "C"]
+    assert split_at(false, "One; Two", ";") == ["One; Two"] && separators_in("  ") == [";"]
+}

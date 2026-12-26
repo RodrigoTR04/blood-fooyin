@@ -1,0 +1,98 @@
+namespace fyaudio
+
+priv fn put_padded(mut to: Vec<u8>, bytes: Vec<u8>, size: u64) { for i in 0..size { to.push(if i < bytes.len() { bytes[i] } else { 0u8 }) } }
+
+/// A file for the NES that beeps, with three songs.
+priv fn three_beeps() -> Vec<u8> {
+    let out: Vec<u8> = []
+    put_padded(mut out, [0x4eu8, 0x45u8, 0x53u8, 0x4du8, 0x1au8, 1u8, 3u8, 1u8, 0u8, 0x80u8, 0u8, 0x80u8, 0x1fu8, 0x80u8], 14)
+    put_padded(mut out, std.bytes.of_str("Three Beeps"), 32)
+    put_padded(mut out, std.bytes.of_str("Nobody"), 32)
+    put_padded(mut out, [], 32)
+    put_padded(mut out, [0x1au8, 0x41u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0x20u8, 0x4eu8], 18)
+    // Sets the first voice up by the song's number, and then does nothing each time it's called.
+    put_padded(mut out, [0xaau8, 0xa9u8, 0x0fu8, 0x8du8, 0x15u8, 0x40u8, 0xa9u8, 0xbfu8, 0x8du8, 0u8, 0x40u8, 0xbdu8, 0x20u8, 0x80u8, 0x8du8, 2u8, 0x40u8, 0xa9u8, 0u8, 0x8du8, 3u8, 0x40u8, 0x60u8], 31)
+    put_padded(mut out, [0x60u8, 0xfdu8, 0xa9u8, 0x7eu8], 4)
+    out
+}
+
+/// A tracker module with a beep on every fourth row.
+priv fn module_file() -> Vec<u8> {
+    let out: Vec<u8> = []
+    put_padded(mut out, std.bytes.of_str("A Module"), 20)
+    for i in 0..31 {
+        put_padded(mut out, if i == 0 { std.bytes.of_str("lead") } else { [] }, 22)
+        put_padded(mut out, if i == 0 { [3u8, 0xe8u8, 0u8, 64u8, 0u8, 0u8, 0u8, 1u8] } else { [0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 1u8] }, 8)
+    }
+    put_padded(mut out, [1u8, 127u8], 130)
+    put_padded(mut out, std.bytes.of_str("M.K."), 4)
+    for row in 0..64 { put_padded(mut out, if row % 4 == 0 { [1u8, 0xacu8, 0x10u8, 0u8] } else { [] }, 16) }
+    for i in 0..2000 { out.push(if i / 16 % 2 == 0 { 100u8 } else { 156u8 }) }
+    out
+}
+
+priv fn loud(d: Decoder) -> (u64, bool) needs { Ffmpeg, Songs, std.Unsafe } {
+    let buf: Vec<f32> = [0.0 for _ in 0..2048]
+    let frames: u64 = 0
+    let heard = false
+    for _ in 0..50 {
+        let n = d.read(mut buf.items.slice_mut(0, 2048))
+        frames += n
+        for i in 0..n * 2 { if std.f32.abs(buf[i]) > 0.05 { heard = true } }
+    }
+    (frames, heard)
+}
+
+test "songs are read and played" {
+    provide { Ffmpeg, Libarchive, Songs, std.Unsafe, std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let game = std.path.join(dir.path(), "beeps.nsf")
+        std.sys.Fs.write(game, three_beeps())?
+        let songs = read_songs(game, fycore.songs.SongStyle {})
+        assert songs.len() == 3 && songs[0].album == "Three Beeps" && songs[0].artists == ["Nobody"] && songs[0].duration_ms == 180_000 && songs[0].key() == game && songs[2].cue_start == 2
+        assert songs[0].hash() != songs[1].hash() && part_of(songs[2]).song == 2 && part_of(songs[2]).start == 0
+        let module = std.path.join(dir.path(), "a.MOD")
+        std.sys.Fs.write(module, module_file())?
+        let one = read_songs(module, fycore.songs.SongStyle {})
+        // 64 rows of 0.12 seconds.
+        assert one.len() == 1 && one[0].title == "A Module" && one[0].duration_ms == 7680 && one[0].extra_tag("SMPL00") == ["lead"]
+        for path in [game.clone(), module.clone()] {
+            let .Some(d) = move Decoder.open(path) else { fail std.NotFound {} }
+            let all = read_samples(d, 60_000)
+            d.close()
+            let .Some(e) = move Decoder.open(path) else { fail std.NotFound {} }
+            assert e.rate == 44100 && e.channels == 2 && loud(e) == (51_200, true)
+            assert e.seek(20_000) == 20_000
+            let some = read_samples(e, 200)
+            for i in 0..200 { assert std.f32.abs(some[i] - all[40_000 + i]) < 0.02 }
+            e.close()
+        }
+        // Both go on and on, and the game's song fades out when it isn't meant to any more.
+        let long = songs[0].duration_ms * 441 / 10
+        let style = fycore.songs.SongStyle { again: 1, usual_ms: 60_000, gain: -600 }
+        assert read_songs(game, style)[0].duration_ms == 60_000
+        let .Some(g) = move Decoder.open_from(game, Part { style }, 0) else { fail std.NotFound {} }
+        assert g.duration_ms == 60_000 && g.seek(60 * 44_100) == 60 * 44_100 && read_samples(g, 10).is_empty()
+        g.set_endless(true)
+        assert g.seek(long) == long && read_samples(g, 1000).len() == 1000 && g.is_endless()
+        g.set_endless(false)
+        let rest: u64 = 0
+        while rest < 1000 && read_samples(g, 2048).len() > 0 { rest += 1 }
+        assert rest > 150 && rest < 180
+        g.close()
+        let .Some(m) = move Decoder.open_from(module, Part { style }, 0) else { fail std.NotFound {} }
+        let once = one[0].duration_ms * 441 / 10
+        assert m.duration_ms == one[0].duration_ms * 2 && m.seek(once + 1000) == once + 1000
+        assert m.seek(once - 100) == once - 100 && read_samples(m, 1000).len() == 1000
+        let _ = m.seek(once * 2 - 100)
+        assert read_samples(m, 20_000).len() < 20_000
+        m.set_endless(true)
+        assert m.seek(once * 3) == once * 3 && read_samples(m, 1000).len() == 1000
+        m.close()
+        let heard = Atomic.new<u64>(0)
+        let stop = Atomic.new<bool>(false)
+        assert check_file(module, Part {}, heard, stop).problem.is_empty()
+        assert read_songs("$DATA/audiotest.mp3", fycore.songs.SongStyle {}).is_empty() && Decoder.open(std.path.join(dir.path(), "none.xm")) is .None
+    }
+}

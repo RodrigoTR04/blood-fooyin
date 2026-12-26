@@ -1,0 +1,182 @@
+/// The tracks of a cover in a filter that's been opened, with what the scripts for that say.
+namespace fooyin
+
+/// A line in it: a track, or a text above some of them.
+pub struct PanelLine {
+    pub track: Option<u64> = .None
+    pub text: str = ""
+}
+
+/// What's in it and where that goes.
+pub struct Panel {
+    pub height: f32 = 0.0
+    pub lines: Vec<PanelLine> = []
+    pub columns: u64 = 1
+    pub per: u64 = 1
+    pub each: f32 = 100.0
+    pub header: str = ""
+    pub footer: str = ""
+    pub cover: f32 = 0.0
+}
+
+priv const PANEL_LINE: f32 = 22.0
+priv const PANEL_COLUMN: f32 = 230.0
+priv const PANEL_PAD: f32 = 10.0
+
+/// The part of the layout that a filter is.
+fn Player.filter_at(p: Player, n: u64) -> Option<u64> {
+    let .Some(l) = p.free.layout else { return .None }
+    let all = filter_nodes(l)
+    if n < all.len() { .Some(all[n]) } else { .None }
+}
+
+fn Player.filter_tint(p: Player, n: u64, key: str) -> Option<ui.Color> { as_colour(reading(p.filter_at(n)).text(p, key)) }
+
+/// Works out what's in the panel of filter `n`, if one is open.
+fn Player.panel_of(p: Player, n: u64, width: f32) -> Panel {
+    let c = p.filters.columns[n]
+    let r = reading(p.filter_at(n))
+    let row: Option<u64> = .None
+    if c.opened is .Some(key) { for i in 0..c.rows.len() { if c.rows[i].key == key { row = .Some(i) } } }
+    let .Some(at) = row else { return Panel {} }
+    let list = p.list_of(c)
+    let entries = p.lists[list].entries
+    let tracks = [i for i in c.rows[at].tracks if i < entries.len()]
+    if tracks.is_empty() { return Panel {} }
+    let cx = p.context()
+    cx.own.insert("FILTER_COLUMNS", std.text.join(c.rows[at].columns, " - "))
+    cx.own.insert("FILTER_COLUMN_COUNT", "${c.rows[at].columns.len()}")
+    for i in 0..c.rows[at].columns.len() { cx.own.insert("FILTER_COLUMN_${i + 1}", c.rows[at].columns[i].clone()) }
+    let whole = cx.clone()
+    whole.totals = .Some(fycore.script.Totals.of([entries[i].track.clone() for i in tracks]))
+    let out = Panel { header: p.scripted(r.text(p, "Filters/ExpansionHeader"), entries[tracks[0]].track, whole), footer: p.scripted(r.text(p, "Filters/ExpansionFooter"), entries[tracks[0]].track, whole) }
+    let below = r.text(p, "Filters/ExpansionSubheader")
+    let by = r.text(p, "Filters/ExpansionGroupBy")
+    let last = ""
+    for i in 0..tracks.len() {
+        if !below.is_empty() {
+            let text = p.scripted(below, entries[tracks[i]].track, cx)
+            let key = if by.is_empty() { text } else { p.scripted(by, entries[tracks[i]].track, cx) }
+            if i == 0 || key != last { if !says_nothing(text) { out.lines.push(PanelLine { text }) } }
+            last = key
+        }
+        out.lines.push(PanelLine { track: .Some(tracks[i]) })
+    }
+    // The cover takes its part of the width first.
+    let m = r.around(p, "Filters/ExpansionArtworkMargins")
+    let side = if r.on(p, "Filters/ExpandedArtwork") { std.num.max(c.room.width, c.room.height) * r.size(p, "Filters/ExpansionArtworkSize") / 100.0 } else { 0.0 }
+    let inner = width - PANEL_PAD * 2.0
+    if side > 0.0 { side = std.num.min(side, inner - PANEL_COLUMN - m.left - m.right) }
+    if side < 40.0 { side = 0.0 }
+    let room = inner - if side > 0.0 { side + m.left + m.right } else { 0.0 }
+    let least = PANEL_COLUMN * r.size(p, "Filters/ExpansionMinimumColumnWidth") / 100.0
+    let most = std.num.max((room / least).to_u64(), 1)
+    let limit = r.number(p, "Filters/ExpansionMaximumColumns").to_u64()
+    if limit > 0 { most = std.num.min(most, limit) }
+    let rows = r.number(p, "Filters/ExpansionMinimumRows").to_u64()
+    out.columns = std.num.clamp((out.lines.len() + rows - 1) / rows, 1, most)
+    out.per = (out.lines.len() + out.columns - 1) / out.columns
+    out.each = if r.on(p, "Filters/ExpansionStretchColumns") { room / out.columns.to_f32() } else { std.num.min(std.num.max(least, PANEL_COLUMN * 1.3), room / out.columns.to_f32()) }
+    let texts = (if out.header.is_empty() { 0.0 } else { height_of_lines(out.header) + 6.0 }) + (if out.footer.is_empty() { 0.0 } else { height_of_lines(out.footer) + 6.0 }) + out.per.to_f32() * PANEL_LINE
+    let mirror = if r.on(p, "Filters/ExpansionArtworkReflection") { side * r.size(p, "Filters/ExpansionArtworkReflectionHeight") / 100.0 + r.size(p, "Filters/ExpansionArtworkReflectionGap") } else { 0.0 }
+    let covered = if side == 0.0 { 0.0 } else if r.on(p, "Filters/ExpansionArtworkAutoMargins") && side >= texts { side } else { side + m.top + m.bottom }
+    // The reflection is only there if the tracks need that room anyway.
+    if texts < covered + mirror { mirror = 0.0 }
+    out.cover = side
+    out.height = std.num.max(texts, covered + mirror) + PANEL_PAD * 2.0
+    out
+}
+
+/// Draws it.
+priv fn draw_panel_of(p: Player, mut v: ui.View<Msg>, n: u64, width: f32) {
+    let c = p.filters.columns[n]
+    let r = reading(p.filter_at(n))
+    let x = p.panel_of(n, width)
+    if x.lines.is_empty() { return }
+    let theme = p.look.colours.clone()
+    let matches = r.on(p, "Filters/ExpansionMatchGridMargins")
+    let ms = r.number(p, "Filters/ExpansionAnimationDuration")
+    let animated = r.on(p, "Filters/ExpansionAnimated") && ms > 0
+    let behind = v.style(ui.Style { bg: .Some(as_colour(r.text(p, "Filters/ExpansionBackgroundColour")) ?? theme.surface), radius: 6.0, clip_children: true, fade_enter: animated })
+    let m = r.around(p, "Filters/ExpansionArtworkMargins")
+    let list = p.list_of(c)
+    let first = p.lists[list].entries[c.rows_first_of_open()].track.clone()
+    v.stack("panel", ui.Box { w: .Fill, h: .Fixed { pt: x.height - 6.0 }, pad: ui.Insets { left: if matches { c.look.grid.left } else { 0.0 }, top: 0.0, right: if matches { c.look.grid.right } else { 0.0 }, bottom: 0.0 } }) { mut v =>
+        v.row("inside", ui.Box { w: .Fill, h: .Fill, style: behind, pad: ui.Insets.xy(PANEL_PAD, PANEL_PAD - 3.0) }) { mut v =>
+            let left = r.on(p, "Filters/ExpansionArtworkOnLeft")
+            if x.cover > 0.0 && left { draw_panel_cover(p, mut v, c, r, first, x.cover, m) }
+            v.col("texts", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                let wide = x.each * x.columns.to_f32()
+                if !x.header.is_empty() { draw_head_lines(p, mut v, "header", x.header, std.num.max(wide, 100.0)) }
+                v.row("columns", ui.Box { w: .Fill, h: .Fixed { pt: x.per.to_f32() * PANEL_LINE } }) { mut v => for k in 0..x.columns { v.col_ix(k, ui.Box { w: .Fixed { pt: x.each }, h: .Fill, pad: ui.Insets { left: 0.0, top: 0.0, right: 10.0, bottom: 0.0 } }) { mut v => draw_panel_column(p, mut v, n, x, k, r) } } }
+                if !x.footer.is_empty() { draw_head_lines(p, mut v, "footer", x.footer, std.num.max(wide, 100.0)) }
+            }
+            if x.cover > 0.0 && !left { draw_panel_cover(p, mut v, c, r, first, x.cover, m) }
+        }
+        if r.on(p, "Filters/ExpansionShowCloseButton") { v.row("closing", ui.Box { w: .Fill, h: .Hug, justify: .End, pad: ui.Insets.all(4.0) }) { mut v => button(mut v, p.look, "shut", "×", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Filter(.Shut(n))) } }
+    }
+}
+
+/// The first track of what's opened.
+priv fn FilterColumn.rows_first_of_open(c: FilterColumn) -> u64 {
+    if c.opened is .Some(key) { for x in c.rows { if x.key == key && !x.tracks.is_empty() { return x.tracks[0] } } }
+    0
+}
+
+priv fn draw_panel_cover(p: Player, mut v: ui.View<Msg>, c: FilterColumn, r: Reading, t: fycore.Track, side: f32, m: Around) {
+    let found: Option<Thumb> = p.thumbs.lookup(tile_key(p, t, c.look))
+    let radius = c.look.radius
+    let shaped = v.style(ui.Style { radius, clip_children: true })
+    let empty = v.style(ui.Style { bg: .Some(p.look.colours.bg), radius: 4.0 })
+    v.col("cover", ui.Box { w: .Fixed { pt: side + m.left + m.right }, h: .Fill, pad: ui.Insets { left: m.left, top: m.top, right: m.right, bottom: m.bottom } }) { mut v =>
+        let art: Option<Artwork> = if found is .Some(x) { x.art } else { .None }
+        let .Some(a) = art else {
+            v.rect("none", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side }, style: empty })
+            return
+        }
+        let size = scaled_size(a.width, a.height, side, side, c.look.scaling)
+        v.col("shape", ui.Box { w: .Fixed { pt: std.num.min(size.w, side) }, h: .Fixed { pt: std.num.min(size.h, side) }, style: shaped }) { mut v => v.image_styled("picture", size, a.image, shaped) }
+        let mirror = if found is .Some(x) { x.mirror } else { ui.ImageId.none() }
+        if r.on(p, "Filters/ExpansionArtworkReflection") && !mirror.is_none() {
+            v.spacer("gap", .Fixed { pt: 1.0 }, .Fixed { pt: r.size(p, "Filters/ExpansionArtworkReflectionGap") })
+            v.image("mirror", ui.Size { w: size.w, h: size.h * r.size(p, "Filters/ExpansionArtworkReflectionHeight") / 100.0 }, mirror)
+        }
+    }
+}
+
+priv fn draw_panel_column(p: Player, mut v: ui.View<Msg>, n: u64, x: Panel, column: u64, r: Reading) {
+    let theme = p.look.colours.clone()
+    let striped = r.on(p, "Filters/ExpansionAlternatingRows")
+    let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 3.0, pad: ui.Insets.xy(4.0, 0.0) })
+    let other = v.style(ui.Style { bg: .Some(theme.text.with_alpha(0.009)), hover_bg: .Some(theme.border), radius: 3.0, pad: ui.Insets.xy(4.0, 0.0) })
+    let chosen = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 3.0, pad: ui.Insets.xy(4.0, 0.0) })
+    let lit: Option<ui.StyleId> = if as_colour(r.text(p, "Filters/ExpansionPlayingRowColour")) is .Some(bg) { .Some(v.style(ui.Style { bg: .Some(bg), radius: 3.0, pad: ui.Insets.xy(4.0, 0.0) })) } else { .None }
+    let list = p.list_of(p.filters.columns[n])
+    let entries = p.lists[list].entries
+    let script = r.text(p, "Filters/ExpansionTrack")
+    let playing = if p.playing is .Some(play) { play.track.key() } else { "" }
+    let cx = p.context()
+    let edits = has_editors(script)
+    if edits { cx = with_editors(cx) }
+    for i in column * x.per..std.num.min((column + 1) * x.per, x.lines.len()) {
+        let .Some(at) = x.lines[i].track else {
+            v.col("text-$i", ui.Box { w: .Fill, h: .Fixed { pt: PANEL_LINE }, justify: .Center }) { mut v => draw_head_lines(p, mut v, "text", x.lines[i].text, x.each - 18.0) }
+            continue
+        }
+        let e = entries[at]
+        let id = e.id
+        let here = e.track.key() == playing
+        if here { cx.playback = p.playback() } else { cx.playback = .None }
+        cx.own.insert("PLAYINGICON", if here { if p.state == fyaudio.PAUSED { "⏸" } else { "▶" } } else { "" })
+        let is_chosen = p.selected.contains(id) && p.tab == (Tab.List { id: p.lists[list].id })
+        let own: Option<RowEditors> = if edits { .Some(p.row_editors(mut v, 0, e.track, theme.text, .Some((p.lists[list].id, id)))) } else { .None }
+        v.row("track-$i", ui.Box { w: .Fill, h: .Fixed { pt: PANEL_LINE }, align: .Center, style: if is_chosen { chosen } else if here { lit ?? plain } else if striped && i % 2 == 1 { other } else { plain } }) { mut v => draw_head_lines(p, mut v, "text", p.scripted(script, e.track, cx), x.each - 18.0, own) }
+        v.on_input { move e =>
+            match e.kind {
+                .Down { button, clicks } if button is .Left => ui.Reply.Send(Msg.Filter(.Track { filter: n, entry: id, does: if clicks == 2 { 2 } else { 0 }, toggle: e.mods.cmd || e.mods.ctrl }))
+                .Down { button, .. } if button is .Middle => ui.Reply.Send(Msg.Filter(.Track { filter: n, entry: id, does: 1, toggle: false }))
+                _ => .Pass
+            }
+        }
+    }
+}

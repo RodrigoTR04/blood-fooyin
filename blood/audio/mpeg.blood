@@ -1,0 +1,125 @@
+/// What the first frame of an MP3 file says about how it was made.
+namespace fyaudio
+
+/// More than any frame takes.
+priv const MOST_FRAME: u64 = 2881
+/// How far into a file the first frame is looked for.
+priv const LOOKED_THROUGH: u64 = 65_536
+
+priv const MPEG_RATES: [u64; 3] = [44_100, 48_000, 32_000]
+priv const MPEG_BITRATES: [u64; 15] = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320]
+priv const MPEG_LOW_BITRATES: [u64; 15] = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160]
+
+/// The settings that LAME has names for, by the numbers it writes.
+priv const LAME_PRESETS: [(u64, str); 20] = [
+    (8, "8"), (320, "320"), (410, "V9"), (420, "V8"), (430, "V7"), (440, "V6"), (450, "V5"), (460, "V4"), (470, "V3"), (480, "V2"), (490, "V1"), (500, "V0")
+    (1000, "R3mix"), (1001, "Standard"), (1002, "Extreme"), (1003, "Insane"), (1004, "Standard Fast"), (1005, "Extreme Fast"), (1006, "Medium"), (1007, "Medium Fast")
+]
+
+@derive(Eq)
+pub struct MpegFacts {
+    /// `CBR`, `VBR` or `ABR`, with the setting after it if that's known.
+    pub profile: str = ""
+    /// The encoder, such as `LAME3.100`.
+    pub tool: str = ""
+    /// What else it says, by the C++ version's names.
+    pub more: Vec<(str, str)> = []
+}
+
+/// A number of `count` bytes, the highest first.
+priv fn high_first(b: Vec<u8>, at: u64, count: u64) -> u64 {
+    let n: u64 = 0
+    for i in 0..count { n = n * 256 + b[at + i].to_u64() }
+    n
+}
+
+/// The encoder's name in 9 bytes, or nothing if they aren't text.
+priv fn encoder_name(b: Vec<u8>, at: u64) -> Option<str> {
+    let out = ""
+    for i in at..at + 9 {
+        let c = b[i]
+        if c != 0 && (c < 32 || c > 126) { return .None }
+        if c != 0 { out.push_scalar(c.to_u32()) }
+    }
+    out = std.text.join([w.clone() for w in out.split(" ") if !w.is_empty()], " ")
+    .Some(if out.ends_with(".") { out[0..out.len() - 1].clone() } else { out })
+}
+
+/// Reads the start of a frame, which can have more after it. The C++ version looks at the same things.
+pub fn mpeg_facts(b: Vec<u8>) -> MpegFacts {
+    let out = MpegFacts {}
+    if b.len() < 4 { return out }
+    let header = high_first(b, 0, 4)
+    let version = header >> 19 & 3
+    let kbps = header >> 12 & 15
+    let rate = header >> 10 & 3
+    if header >> 21 != 0x7ff || (header >> 17 & 3) != 1 || version == 1 || kbps == 0 || kbps == 15 || rate == 3 { return out }
+    let hertz = MPEG_RATES[rate] / (if version == 3 { 1 } else if version == 2 { 2 } else { 4 })
+    let size = (if version == 3 { 144_000 * MPEG_BITRATES[kbps] } else { 72_000 * MPEG_LOW_BITRATES[kbps] }) / hertz + (header >> 9 & 1)
+    let end = std.num.min(b.len(), size)
+    let mode = header >> 6 & 3
+    let mono = mode == 3
+    let modes: [str; 4] = ["stereo", "joint stereo", "dual channel", "mono"]
+    out.more.push(("MP3_STEREO_MODE", modes[mode].clone()))
+    let at: u64 = 4 + (if version == 3 { if mono { 17 } else { 32 } } else { if mono { 9 } else { 17 } })
+    if end < at + 8 { return out }
+    let constant = says(b, at, "Info")
+    if !constant && !says(b, at, "Xing") {
+        if end >= 40 && says(b, 36, "VBRI") { out.profile = "VBR" }
+        return out
+    }
+    out.profile = if constant { "CBR" } else { "VBR" }
+    let flags = high_first(b, at + 4, 4)
+    if flags > 15 { return out }
+    // How many frames and bytes there are, a table for seeking and the quality, as far as each is there.
+    let name = at + 8 + (if flags & 1 != 0 { 4 } else { 0 }) + (if flags & 2 != 0 { 4 } else { 0 }) + (if flags & 4 != 0 { 100 } else { 0 }) + (if flags & 8 != 0 { 4 } else { 0 })
+    if flags & 1 != 0 && end >= at + 12 { if high_first(b, at + 8, 4) > 0 { out.more.push(("MP3_ACCURATE_LENGTH", "yes")) } }
+    if end < name + 9 { return out }
+    let .Some(tool) = encoder_name(b, name) else { return out }
+    out.tool = tool
+    let more = says(b, name, "LAME") || says(b, name, "L3.99") || says(b, name, "Lavc") || says(b, name, "Lavf")
+    if more && end >= name + 24 {
+        // How much the encoder put before and after the sound.
+        let both = high_first(b, name + 20, 4) & 0xffffff
+        out.more.push(("ENC_DELAY", "${both >> 12}"))
+        out.more.push(("ENC_PADDING", "${both & 0xfff}"))
+    }
+    if !more || constant || end < name + 28 { return out }
+    let way = b[name + 9] & 15
+    out.profile = if way == 1 || way == 8 { "CBR" } else if way == 2 || way == 9 { "ABR" } else { "VBR" }
+    let preset = high_first(b, name + 26, 2) & 0x7ff
+    for p in LAME_PRESETS { if p.0 == preset { out.profile = "${out.profile} ${p.1}" } }
+    out
+}
+
+/// What the first frame of an MP3 file says besides, wherever that is.
+fn mpeg_more(path: str) -> Vec<(str, str)> needs { std.sys.Fs } {
+    try {
+        let fd = std.sys.Fs.open(path, .Read)?
+        defer { let _ = (try std.sys.Fs.close(move fd)).is_ok() }
+        let head = bytes_at(fd, 0, 10)?
+        let at: u64 = 0
+        // Tags can come first, and say how long they are.
+        if head.len() == 10 { if head.byte(0) == 'I' && head.byte(1) == 'D' && head.byte(2) == '3' {
+            for i in 6..10 { at = at << 7 | (head.byte(i) & 0x7f).to_u64() }
+            at += 10
+        } }
+        let some = bytes_at(fd, at, LOOKED_THROUGH)?
+        for i in 0..std.num.max(some.len(), 4) - 4 {
+            if some.byte(i) != 0xff || some.byte(i + 1) & 0xe0 != 0xe0 { continue }
+            let all = mpeg_facts([some.byte(k) for k in i..std.num.min(i + MOST_FRAME, some.len())])
+            if !all.more.is_empty() { return all.more.clone() }
+        }
+        []
+    } catch { std.sys.IoError { .. } => [] }
+}
+
+/// The same for a file, whose first frame is at `at`.
+priv fn read_mpeg(path: str, at: u64) -> MpegFacts needs { std.sys.Fs } {
+    try {
+        let fd = std.sys.Fs.open(path, .Read)?
+        defer { let _ = (try std.sys.Fs.close(move fd)).is_ok() }
+        let b = bytes_at(fd, at, MOST_FRAME)?
+        mpeg_facts([b.byte(i) for i in 0..b.len()])
+    } catch { std.sys.IoError { .. } => MpegFacts {} }
+}

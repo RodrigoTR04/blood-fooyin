@@ -1,0 +1,54 @@
+namespace fooyin
+
+priv fn edited_title(p: Player) -> str { if p.editor is .Some(e) { "${e.tracks[0].title}: ${e.fields[1].text}" } else { "" } }
+
+test "the editor goes from track to track, and asks about changes" {
+    let p = with_songs()
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .EditTags)
+    let _ = doing(mut p, .EditMore(.Beside(true)))
+    assert edited_title(p) == "Two: Two"
+    let _ = doing(mut p, .EditField { at: 1, text: "Second" })
+    let _ = doing(mut p, .EditMore(.Beside(true)))
+    // It stays until that's answered.
+    assert edited_title(p) == "Two: Second" && (if p.ask is .Some(a) { a.what == .Edits } else { false })
+    let _ = doing(mut p, .Ask(.Close))
+    let _ = doing(mut p, .Back)
+    let _ = doing(mut p, .Ask(.No))
+    assert p.editor is .None && p.waiting.is_empty()
+    let _ = doing(mut p, .EditTags)
+    let _ = doing(mut p, .EditField { at: 1, text: "Second" })
+    let _ = doing(mut p, .EditMore(.Beside(true)))
+    let _ = doing(mut p, .Ask(.Done))
+    assert edited_title(p) == "Ten: Ten" && p.waiting.len() == 1 && p.waiting[0].track.title == "Second"
+    // There's nothing after the last one.
+    let _ = doing(mut p, .EditMore(.Beside(true)))
+    assert edited_title(p) == "Ten: Ten"
+    let _ = doing(mut p, .Show(.Queue))
+    assert p.editor is .None && p.tab is .Queue
+}
+
+test "fields are filled by scripts and copied" {
+    let p = with_songs()
+    let _ = doing(mut p, .SelectAll)
+    let _ = doing(mut p, .EditTags)
+    let _ = doing(mut p, .EditMore(.Script("$$upper(%title%) by %artist%")))
+    let _ = doing(mut p, .EditMore(.UseScript(1)))
+    assert (if p.editor is .Some(e) { [x.track.title.clone() for x in e.edits()] == ["ONE by A", "TWO by B", "TEN by B"] } else { false })
+    let _ = doing(mut p, .CancelEditing)
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .EditTags)
+    let _ = doing(mut p, .EditMore(.AddGain))
+    let count = if p.editor is .Some(e) { e.fields.len() } else { 0 }
+    let _ = doing(mut p, .EditField { at: count - 4, text: "-6.50 dB" })
+    let _ = doing(mut p, .EditMore(.Copy))
+    assert p.message == "Copied 4 fields"
+    let _ = doing(mut p, .CancelEditing)
+    let _ = doing(mut p, .Select { at: 2, toggle: false, extend: false })
+    let _ = doing(mut p, .EditTags)
+    let _ = doing(mut p, .EditMore(.Paste))
+    if p.editor is .Some(e) {
+        let t = e.edits()[0].track
+        assert t.title == "One" && t.artists == ["A"] && t.track_number == "1" && t.extra_tag("REPLAYGAIN_TRACK_GAIN") == ["-6.50 dB"]
+    } else { assert false }
+}

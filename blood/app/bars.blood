@@ -1,0 +1,102 @@
+/// Rows of controls in a layout that stay while a page is open, like toolbars.
+namespace fooyin
+
+/// The parts that a bar can be made of. Whatever has something else in it belongs to the list.
+priv const BAR_PARTS: [str; 14] = ["PlayerControls", "SeekBar", "PlaylistControls", "VolumeControls", "RatingControl", "LoveControl", "MainMenuButton", "PlaylistSwitcher", "OutputSelector", "ReplayGainMode", "ScrobbleToggle", "TagEditor", "RadioBrowser", "Spacer"]
+
+/// What's played with, and how high that is in the usual window, without the shape of the sound.
+priv const USUAL_CONTROLS: f32 = 72.0
+
+priv fn is_only_controls(l: fycore.layout.Layout, at: u64) -> bool {
+    let n = l.nodes[at]
+    if n.widget == fycore.layout.COLUMNS {
+        for c in n.children { if !is_only_controls(l, c) { return false } }
+        return !n.children.is_empty()
+    }
+    let part = window_part(n.widget)
+    for b in BAR_PARTS { if b == part { return true } }
+    // A text is a control too, such as for the title.
+    part == "ScriptDisplay"
+}
+
+/// The rows at the upper and the lower end of a layout that only have controls, unless one was told not to stay. Each is
+/// with whether it's above everything else.
+pub fn bars_of(l: fycore.layout.Layout) -> Vec<(u64, bool)> {
+    let root = l.nodes[l.root]
+    let out: Vec<(u64, bool)> = []
+    if root.widget != fycore.layout.ROWS { return out }
+    let first = root.children.len()
+    for i in 0..root.children.len() { if first == root.children.len() && !is_only_controls(l, root.children[i]) { first = i } }
+    // A window with nothing but controls has no place for a page.
+    if first == root.children.len() { return out }
+    for i in 0..first { if stays_put(l.nodes[root.children[i]]) { out.push((root.children[i], true)) } }
+    let last = root.children.len()
+    while last > first && is_only_controls(l, root.children[last - 1]) { last -= 1 }
+    for i in last..root.children.len() { if stays_put(l.nodes[root.children[i]]) { out.push((root.children[i], false)) } }
+    out
+}
+
+priv fn stays_put(n: fycore.layout.Node) -> bool {
+    for c in n.config { if c.0 == "Toolbar" { return c.1 != "false" } }
+    true
+}
+
+/// Whether something of the layout could be a bar, and is one.
+pub fn bar_state(l: fycore.layout.Layout, at: u64) -> (bool, bool) {
+    let all = [b.0 for b in bars_of(l)]
+    if all.contains(at) { return (true, true) }
+    // It could be one if it were allowed to.
+    let other = l.clone()
+    other.nodes[at].config = [(c.0.clone(), c.1.clone()) for c in other.nodes[at].config if c.0 != "Toolbar"]
+    ([b.0 for b in bars_of(other)].contains(at), false)
+}
+
+/// The bars that are there now, while a page is open instead of the layout.
+pub fn Player.bars(p: Player) -> Vec<(u64, bool)> {
+    if p.is_free() || p.enlarged { return [] }
+    if p.free.layout is .Some(l) { bars_of(l) } else { [] }
+}
+
+/// Whether one of them has the controls for playing, so that the usual ones aren't needed.
+pub fn Player.bars_play(p: Player) -> bool {
+    let .Some(l) = p.free.layout else { return false }
+    for b in p.bars() {
+        let i = b.0
+        if window_part(l.nodes[i].widget) == "PlayerControls" { return true }
+        for c in l.nodes[i].children { if window_part(l.nodes[c].widget) == "PlayerControls" { return true } }
+    }
+    false
+}
+
+/// Gives the bars their places in a window of this width.
+fn Player.fit_bars(mut p: Player, width: f32) {
+    let bars = p.bars()
+    if bars.is_empty() { return }
+    let .Some(l) = p.free.layout else { return }
+    let limits = p.layout_limits(l)
+    let places = [fycore.layout.Place {} for _ in l.nodes]
+    for b in bars {
+        // It's as high as it is in the layout.
+        let one = fycore.layout.Layout { nodes: [n.clone() for n in l.nodes], root: b.0 }
+        let all = one.places(limits, (width - MARGIN * 2.0).to_i64(), std.num.max(one.least_height(limits), std.num.min(l.nodes[b.0].size, 120)))
+        for i in 0..all.len() { if all[i].shown { places[i] = all[i] } }
+    }
+    p.free.places = places
+}
+
+/// How much more or less room they leave than the usual controls do.
+pub fn Player.bars_space(p: Player) -> f32 {
+    let bars = p.bars()
+    if bars.is_empty() { return 0.0 }
+    let sum: f32 = if p.bars_play() { 0.0 - USUAL_CONTROLS - p.wave_space() } else { 0.0 }
+    for b in bars { if b.0 < p.free.places.len() { sum += p.free.places[b.0].h.to_f32() + 8.0 } }
+    sum
+}
+
+/// Draws those that are above everything, or those below.
+pub fn draw_control_bars(p: Player, mut v: ui.View<Msg>, above: bool) {
+    let .Some(l) = p.free.layout else { return }
+    if p.free.places.len() != l.nodes.len() { return }
+    let field = field_spec(mut v, p.look)
+    for b in p.bars() { if b.1 == above { draw_node(p, mut v, l, b.0, field) } }
+}

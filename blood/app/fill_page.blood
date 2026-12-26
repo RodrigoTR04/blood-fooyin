@@ -1,0 +1,166 @@
+/// The window for filling in tags from the names of files or from a script, which shows what each track would get.
+namespace fooyin
+
+pub enum FillMsg {
+    Source(str)
+    Script(str)
+    Pattern(str)
+    Capitals
+    Done
+    Close
+}
+
+fn fill_options() -> Vec<(str, str, str, str, str, str)> {
+    [
+        ("TagFill/SourceMode", "", "word 0:File names|1:Other…", "0", "Source", "")
+        ("TagFill/SourceScript", "", "script", "%filename%", "Source", "")
+        ("TagFill/Pattern", "", "text", "%title%", "Pattern", "")
+        ("TagFill/Capitals", "", "flag", "false", "Auto Capitalisation", "")
+        ("TagFill/Patterns", "", "text", "", "Patterns", "")
+        ("TagFill/Scripts", "", "text", "", "Scripts", "")
+    ]
+}
+
+/// What filling in would do: the tags in their order, and for each track what it's read from and what each tag gets.
+pub struct Filling {
+    pub problem: str = ""
+    pub names: Vec<str> = []
+    pub rows: Vec<(str, Option<Vec<str>>)> = []
+}
+
+fn Player.filling(p: Player, tracks: Vec<fycore.Track>, most: u64) -> Filling {
+    let text = p.opt("TagFill/Pattern")
+    let pattern = fycore.fill.parse(text)
+    if !pattern.problem.is_empty() { return Filling { problem: pattern.problem.clone() } }
+    let own = p.opt("TagFill/SourceMode") == "1"
+    let capitals = p.flag("TagFill/Capitals")
+    let script: Option<fycore.script.Script> = if own { .Some(provide { std.sys.Clock.Fixed } { fycore.script.parse(p.opt("TagFill/SourceScript"), .IgnoreLayout) }) } else { .None }
+    let out = Filling {}
+    let found: Vec<(str, Option<Vec<(str, str)>>)> = []
+    for i in 0..std.num.min(tracks.len(), most) {
+        let from = if script is .Some(s) { provide { std.sys.Clock.Fixed } { s.evaluate(tracks[i], fycore.script.Context {}) }.replace(fycore.script.SEPARATOR, "; ") } else { fycore.fill.source_for(tracks[i], text) }
+        let got = pattern.read(from)
+        if got is .Some(all) { for x in all { if !out.names.contains(x.0) { out.names.push(x.0.clone()) } } }
+        found.push((from, got))
+    }
+    for f in found {
+        let cells: Option<Vec<str>> = .None
+        if f.1 is .Some(all) {
+            let row = ["" for _ in out.names]
+            for x in all { for n in 0..out.names.len() { if out.names[n] == x.0 { row[n] = if capitals { fycore.text.capitalised(x.1) } else { x.1.clone() } } } }
+            cells = .Some(row)
+        }
+        out.rows.push((f.0.clone(), cells))
+    }
+    out
+}
+
+/// The last few that were used, with this one first.
+priv fn with_latest(kept: str, now: str) -> str {
+    let out: Vec<str> = [now.clone()]
+    for x in kept.split("\n") { if !x.is_empty() && x != now && out.len() < 15 { out.push(x.clone()) } }
+    std.text.join(out, "\n")
+}
+
+fn Player.update_fill(mut p: Player, msg: FillMsg) {
+    match msg {
+        .Source(n) => p.set_option("TagFill/SourceMode", n)
+        .Script(text) => p.set_option("TagFill/SourceScript", text)
+        .Pattern(text) => p.set_option("TagFill/Pattern", text)
+        .Capitals => p.set_option("TagFill/Capitals", if p.flag("TagFill/Capitals") { "false" } else { "true" })
+        .Close => { p.details.filling = false }
+        .Done => {
+            p.details.filling = false
+            let .Some(e) = move std.mem.take(mut p.editor) else { return }
+            let f = p.filling(e.tracks, e.tracks.len())
+            let missed: u64 = 0
+            for n in 0..f.names.len() {
+                let name = f.names[n]
+                // A track whose text doesn't fit keeps what it has.
+                let values: Vec<str> = []
+                for i in 0..e.tracks.len() { values.push(if f.rows[i].1 is .Some(row) { std.text.join(split_at(fycore.has_several(name), row[n], p.opt("TagEditor/AutoFillMultiValueSeparators")), "$BETWEEN ") } else { e.now_of(name, i) }) }
+                e.set_each(name, values)
+            }
+            for r in f.rows { if r.1 is .None { missed += 1 } }
+            p.editor = .Some(move e)
+            p.message = if !f.problem.is_empty() { f.problem.clone() } else if missed > 0 { p.look.fill("%1 of the names don't look like that", ["$missed"]) } else { "" }
+            p.set_option("TagFill/Patterns", with_latest(p.opt("TagFill/Patterns"), p.opt("TagFill/Pattern")))
+            if p.opt("TagFill/SourceMode") == "1" { p.set_option("TagFill/Scripts", with_latest(p.opt("TagFill/Scripts"), p.opt("TagFill/SourceScript"))) }
+        }
+    }
+    p.settle_options()
+}
+
+/// What a track has for a tag now, with what was typed.
+fn Editor.now_of(e: Editor, name: str, i: u64) -> str {
+    for f in e.fields { if f.name == name { return e.value_of(f, i) } }
+    joined(name, e.tracks[i].tag(name))
+}
+
+/// The names of the C++ version's columns.
+priv fn fill_title(name: str) -> str {
+    for f in usual_fields(EDITOR_FIELDS) { if tag_of_field(f.field) == name { return f.name.clone() } }
+    name.clone()
+}
+
+fn fill_source_items(p: Player) -> Vec<MenuItem> { [worded(p, "File names", .Fill(.Source("0"))).rounded(p.opt("TagFill/SourceMode") != "1"), worded(p, "Other…", .Fill(.Source("1"))).rounded(p.opt("TagFill/SourceMode") == "1")] }
+fn fill_past_items(p: Player, scripts: bool) -> Vec<MenuItem> {
+    let out: Vec<MenuItem> = []
+    for x in p.opt(if scripts { "TagFill/Scripts" } else { "TagFill/Patterns" }).split("\n") { if !x.is_empty() { out.push(entry(x, .Fill(if scripts { .Script(x.clone()) } else { .Pattern(x.clone()) }))) } }
+    if !scripts { for x in ["%track% - %title%", "%artist% - %title%", "%artist%/%album%/%track% - %title%", "%artist% - %album%/%track% - %title%"] { let there = false; for o in out { if o.label == x { there = true } }; if !there { out.push(entry(x, .Fill(.Pattern(x.clone())))) } } }
+    out
+}
+
+pub fn draw_fill(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let l = p.look
+    let c = l.colours.clone()
+    let field = field_spec(mut v, l)
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let quiet = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    let wrong = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xDA4453, 1.0)), clip_children: true })
+    let own = p.opt("TagFill/SourceMode") == "1"
+    let tracks: Vec<fycore.Track> = if p.editor is .Some(e) { e.tracks.clone() } else { [] }
+    let f = p.filling(tracks, 500)
+    let line = ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }
+    v.key(.Escape, ui.Mods {}, .Fill(.Close))
+    v.row("source", line) { mut v =>
+        v.text_box("name", "${l.say("Source")}:", .Fixed { pt: 56.0 }, .Fixed { pt: 20.0 }, text)
+        choice_button(p, mut v, "which", if own { l.say("Other…") } else { l.say("File names") }, .FillSource, 130.0, BUTTON_HEIGHT)
+        if own {
+            v.col("script", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("text", "", p.opt("TagFill/SourceScript"), field) { move x => Msg.Fill(.Script(x)) } }
+            choice_button(p, mut v, "past", "", .FillPast { scripts: true }, 34.0, BUTTON_HEIGHT)
+        }
+    }
+    v.row("pattern", line) { mut v =>
+        v.text_box("name", "${l.say("Pattern")}:", .Fixed { pt: 56.0 }, .Fixed { pt: 20.0 }, text)
+        v.col("typed", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("text", "", p.opt("TagFill/Pattern"), field) { move x => Msg.Fill(.Pattern(x)) } }
+        choice_button(p, mut v, "past", "", .FillPast { scripts: false }, 34.0, BUTTON_HEIGHT)
+    }
+    v.text_box("preview", if f.problem.is_empty() { l.say("Preview") } else { l.say(f.problem) }, .Fill, .Fixed { pt: 20.0 }, if f.problem.is_empty() { text } else { wrong })
+    v.col("table", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(2.0), style: v.style(l.frame(false)) }) { mut v =>
+        let inner = width - 4.0 - SCROLLBAR
+        let each = std.num.min(150.0, inner * 0.6 / std.num.max(f.names.len(), 1).to_f32())
+        let first = inner - each * f.names.len().to_f32()
+        let heads = [HeadCell { name: if own { l.say("Source") } else { l.say("File Name") }, width: first }]
+        let all: Vec<HeadCell> = heads.to_vec()
+        for n in f.names { all.push(HeadCell { name: l.say(fill_title(n)), width: each }) }
+        draw_heads_row(p, mut v, all) { _ => Option<Msg>.None }
+        let other = v.style(ui.Style { bg: .Some(l.other) })
+        let plain = v.style(ui.Style {})
+        v.scroll("rows", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            for i in 0..f.rows.len() {
+                let r = f.rows[i]
+                v.row("row-$i", ui.Box { w: .Fixed { pt: inner }, h: .Fixed { pt: 24.0 }, align: .Center, style: if i % 2 == 1 { other } else { plain } }) { mut v =>
+                    v.text_box("from", " ${r.0}", .Fixed { pt: first }, .Fixed { pt: 20.0 }, if r.1 is .None { quiet } else { text })
+                    if r.1 is .Some(cells) { for n in 0..cells.len() { v.text_box("cell-$n", " ${cells[n]}", .Fixed { pt: each }, .Fixed { pt: 20.0 }, text) } }
+                }
+            }
+        }
+    }
+    v.row("below", line) { mut v =>
+        button(mut v, l, "capitals", l.say("Auto Capitalisation"), ui.kit.ButtonStyle { kind: if p.flag("TagFill/Capitals") { .Primary } else { .Secondary }, size: .Sm }, .Fill(.Capitals))
+        v.space()
+        button(mut v, l, "ok", l.say("OK"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: !f.problem.is_empty() || f.names.is_empty() }, .Fill(.Done))
+        button(mut v, l, "cancel", l.say("Cancel"), ui.kit.ButtonStyle { size: .Sm }, .Fill(.Close))
+    }
+}

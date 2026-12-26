@@ -1,0 +1,145 @@
+/// What the desktop is told about the player, and doing what it asks.
+namespace fooyin
+
+priv fn status_name(p: Player) -> str {
+    if p.playing is .None { "Stopped" } else if p.state == fyaudio.PLAYING { "Playing" } else if p.state == fyaudio.PAUSED { "Paused" } else { "Stopped" }
+}
+
+/// `None`, `Track` or `Playlist`. There's no word for repeating an album.
+priv fn loop_name(m: fycore.playlist.Mode) -> str { if m.repeat_playlist { "Playlist" } else if m.repeat_track { "Track" } else { "None" } }
+
+/// What to tell the desktop, if it's anything new.
+pub fn Player.news(mut p: Player) -> Option<fydesktop.State> {
+    let can_next = !(p.playing is .None) && (!(p.upcoming is .None) || !p.queue.items.is_empty())
+    let any = false
+    for list in p.lists { if !list.entries.is_empty() { any = true } }
+    let s = fydesktop.State {
+        status: status_name(p)
+        loop_status: loop_name(p.mode)
+        full_screen: p.full_screen
+        shuffle: p.mode.shuffle_tracks || p.mode.shuffle_albums
+        volume: volume_to_place(p.volume.to_f64(), p.habits.told_curve)
+        speed: p.sound.effects.speed
+        can_next
+        can_previous: !(p.playing is .None)
+        can_play: any || !(p.playing is .None)
+        stay_awake: p.stay_awake
+        always_awake: p.always_awake
+        screen_on: p.screen_on
+        notify: p.notify
+        places: p.places.clone()
+        note: p.telling.note.clone()
+        anywhere: if p.keys.on_x { [] } else { p.keys.for_desktop() }
+        choose_keys: p.keys.choose_keys
+        choosing: p.choosing.clone()
+        controls: p.desktop_controls
+    }
+    let about = ""
+    if p.playing is .Some(play) {
+        let t = play.track
+        s.play = play.serial
+        s.length_ms = p.duration_ms()
+        about = "${play.serial} ${s.length_ms} ${t.key()} ${t.title} ${t.modified.ms} ${t.stats.play_count} ${t.stats.rating}"
+    }
+    // The whole track is only copied when something has changed.
+    let key = "${s.status} ${s.loop_status} ${s.full_screen} ${s.shuffle} ${s.volume} ${s.speed} ${s.can_next} ${s.can_previous} ${s.can_play} ${s.stay_awake}${s.always_awake} ${s.screen_on} ${s.notify} ${p.telling.text()} ${p.keys.anywhere_text()} ${p.keys.choose_keys} ${p.choosing.id} ${p.desktop_controls} $about"
+    if key == p.told { return .None }
+    p.told = key
+    if p.playing is .Some(play) {
+        let t = play.track.clone()
+        if !p.radio.pictures && is_remote(t) { t.set_tag(fyonline.STATION_PICTURE, []) }
+        s.track = .Some(t)
+    }
+    .Some(s)
+}
+
+/// What to show in the tray, if it's anything new.
+pub fn Player.tray_news(mut p: Player) -> Option<fydesktop.TrayState> {
+    let title = if p.playing is .Some(play) { if play.track.artist().is_empty() { play.track.display_title() } else { "${play.track.artist()} – ${play.track.display_title()}" } } else { "" }
+    let s = fydesktop.TrayState { wanted: p.tray, playing: status_name(p) == "Playing", muted: p.volume == 0.0, title, icon: match p.opt("Interface/ApplicationIcon") { "0" => "0", "1" => "", _ => fycore.text.trimmed(p.opt("Interface/CustomApplicationIcon")) } }
+    let key = if p.tray { "on ${s.playing} ${s.muted} ${s.title}" } else { "" }
+    if key == p.told_tray { return .None }
+    p.told_tray = key
+    .Some(s)
+}
+
+/// Takes in whether a tray has the icon. Without one, a window that's hidden would be lost.
+pub fn Player.tray_is(mut p: Player, there: bool) {
+    p.tray_there = there
+    if !there || !p.tray { p.hidden = false }
+}
+
+priv fn jump_to(mut p: Player, ms: u64) {
+    if p.playing is .None { return }
+    p.seeking = .Some(ms)
+    p.position_ms = ms
+}
+
+/// Does what the desktop asks.
+pub fn Player.obey(mut p: Player, ask: fydesktop.Ask, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    match ask {
+        .Next => p.update(.Next, mut out, mut jobs)
+        .Previous => p.update(.Previous, mut out, mut jobs)
+        .Play => { if p.playing is .None || p.state != fyaudio.PLAYING { p.update(.TogglePlay, mut out, mut jobs) } }
+        .Pause => { if !(p.playing is .None) && p.state == fyaudio.PLAYING { p.update(.TogglePlay, mut out, mut jobs) } }
+        .PlayPause => p.update(.TogglePlay, mut out, mut jobs)
+        .Stop => p.update(.Stop, mut out, mut jobs)
+        .SeekBy { ms } => {
+            let to = p.position_ms.to_i64() + std.num.clamp(ms, -1_000_000_000, 1_000_000_000)
+            // Past the end is the next track, as the desktop expects.
+            if p.duration_ms() > 0 && to > p.duration_ms().to_i64() { p.update(.Next, mut out, mut jobs) } else { jump_to(mut p, std.num.max(to, 0).to_u64()) }
+        }
+        .SeekTo { ms } => jump_to(mut p, ms)
+        .Loop { status } => {
+            p.mode.repeat_playlist = status == "Playlist"
+            p.mode.repeat_track = status == "Track"
+            p.mode.repeat_album = false
+            prepare_next(mut p, mut out)
+        }
+        .Shuffle { on } => {
+            if on == (p.mode.shuffle_tracks || p.mode.shuffle_albums) { return }
+            p.mode.shuffle_tracks = on
+            p.mode.shuffle_albums = false
+            if on { p.mode.random = false }
+            prepare_next(mut p, mut out)
+        }
+        .Volume { level } => { if !p.habits.fixed_volume { p.volume = volume_at_place(level, p.habits.told_curve).to_f32() } }
+        .Open { path } => jobs.push(.Open { path: path.clone(), outside: true })
+        .Quit => { p.quitting = true }
+        .ToggleWindow => { p.hidden = !p.hidden && p.tray_there }
+        .ShowWindow => { p.hidden = false }
+        .FullScreen { on } => {
+            p.keys.wants_full_screen = on != p.full_screen
+            if on { p.hidden = false }
+        }
+        .Mute => p.toggle_mute()
+        .Do { id } => p.do_named(id, mut out, mut jobs)
+        .AnywhereIs { keys, missing } => {
+            p.keys.desktop_keys = Map.new()
+            p.keys.anywhere_problem = missing.clone()
+            for k in keys { let _ = p.keys.desktop_keys.insert(k.0.clone(), k.1.clone()) }
+        }
+        .Chosen { id, paths } => p.chosen(id, paths, mut out, mut jobs)
+        .CantChoose { id } => p.cannot_choose(id)
+        .AnywhereFailed { why } => {
+            p.keys.desktop_keys = Map.new()
+            p.keys.anywhere_problem = why.clone()
+        }
+        .Wishes { text } => p.do_wishes(text, mut out, mut jobs)
+        .Louder { by } => { p.place_volume(p.volume_place() + by.to_f32()) }
+    }
+}
+
+/// Whether the player can close now. What plays fades out before that, if stopping does.
+pub fn Player.may_quit(mut p: Player, size: (f32, f32), mut out: Vec<fyaudio.Command>) -> bool needs { std.sys.Clock } {
+    if !p.quitting { return false }
+    let now = fycore.date.now_ms()
+    if p.farewell_at > 0 { return now >= p.farewell_at }
+    let fade = p.sound.effects.stop.out_ms
+    if p.state != fyaudio.PLAYING || fade == 0 { return true }
+    p.farewell = p.session(size.0, size.1).text()
+    // A little more for what the sound server still has.
+    p.farewell_at = now + std.num.min(fade, 10_000).to_i64() + 150
+    out.push(.Stop)
+    false
+}

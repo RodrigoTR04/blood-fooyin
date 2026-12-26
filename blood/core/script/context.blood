@@ -1,0 +1,126 @@
+/// What a script can refer to besides the track.
+namespace fycore.script
+
+/// The result of part of a script. `ok` is what `[...]` and `$if` look at.
+pub struct Value {
+    pub text: str = ""
+    pub ok: bool = false
+}
+
+pub fn Value.of(move text: str) -> Value {
+    let ok = !text.is_empty()
+    Value { text, ok }
+}
+
+pub fn Value.flag(ok: bool) -> Value { Value { ok } }
+
+/// Separates the values of a tag that has several, until the script's result is shown.
+pub const SEPARATOR: str = "\u{1f}"
+
+@derive(Copy, Eq)
+pub enum PlayState { Stopped, Playing, Paused }
+
+/// What's playing, for the track it's about.
+pub struct Playback {
+    pub state: PlayState
+    pub position_ms: u64 = 0
+    pub duration_ms: u64 = 0
+    /// What's being sung, if that's known.
+    pub line: str = ""
+    /// What reads the file, and whether the queue is what's played from.
+    pub decoder: str = ""
+    pub from_queue: bool = false
+    /// How many thousand bits a second takes now, or 0 if that's not counted.
+    pub kbps: u64 = 0
+    /// Where the sound goes, if that's known.
+    pub output: Option<OutputInfo> = .None
+}
+
+/// What's sent to the device, and what's done to it before that.
+pub struct OutputInfo {
+    /// 0 while nothing is open.
+    pub rate: u64 = 0
+    pub channels: u64 = 0
+    pub bits: u64 = 0
+    pub device: str = ""
+    /// What the effects that are on are called, in their order.
+    pub effects: Vec<str> = []
+    /// The settings with a name that they're from.
+    pub preset: str = ""
+    /// From 0 to 1.
+    pub volume: f64 = 1.0
+    pub buffer_ms: u64 = 0
+    pub gain: fycore.GainNow = fycore.GainNow {}
+}
+
+/// What stars look like.
+@derive(Eq)
+pub struct Stars {
+    pub full: str = "★"
+    pub half: str = "⯪"
+    pub empty: str = "☆"
+}
+
+/// Where a track is in the list it's shown in.
+pub struct RowInfo {
+    pub index: u64
+    pub count: u64
+    /// The track's places in the queue, counting from 1.
+    pub queued: Vec<u64> = []
+    pub queue_total: u64 = 0
+}
+
+/// About all the tracks in a list.
+pub struct Totals {
+    pub count: u64
+    pub duration_ms: u64
+    pub bytes: u64
+    pub bitrate: u64
+    pub genres: str
+}
+
+pub struct Context {
+    /// The time now, as `YYYY-MM-DD hh:mm:ss`.
+    pub now: str = ""
+    /// The folder relative paths start from.
+    pub folder: str = "/"
+    pub libraries: Vec<str> = []
+    /// What each of `libraries` is called, if that's not just the name of the folder.
+    pub library_names: Vec<str> = []
+    pub playback: Option<Playback> = .None
+    pub row: Option<RowInfo> = .None
+    pub totals: Option<Totals> = .None
+    /// What variables about all tracks are while it isn't known which those are, unless it's empty.
+    pub no_totals: str = ""
+    pub playlist: str = ""
+    /// How long the playlist has been playing by its tracks, up to where the one that plays is.
+    pub elapsed_ms: Option<u64> = .None
+    /// Shown for variables that have no value.
+    pub missing: str = ""
+    /// Whether it's for the name of a file, where only paths may have a `/` and other values get a `-`.
+    pub for_path: bool = false
+    /// Whether albums that are compilations and don't say who they're by are by "Various Artists".
+    pub various: bool = false
+    pub stars: Stars = Stars {}
+    /// Variables that only whoever asks knows, by their names in upper case. They come before the others.
+    pub own: Map<str, str> = Map.new()
+    /// Seeds `$rand`.
+    pub seed: u64 = 0
+}
+
+pub fn Totals.of(tracks: Vec<fycore.Track>) -> Totals {
+    let duration_ms: u64 = 0
+    let bytes: u64 = 0
+    let weighted: u64 = 0
+    let genres: Set<str> = Set.new()
+    for t in tracks {
+        duration_ms += t.duration_ms
+        bytes += t.file_size
+        weighted += t.bitrate * t.duration_ms
+        for g in t.genres { let _ = genres.insert(g.clone()) }
+    }
+    let names: Vec<str> = [g.clone() for g in genres.items_view()]
+    names.sort()
+    let bitrate = if duration_ms == 0 { 0 } else { (weighted + duration_ms / 2) / duration_ms }
+    Totals { count: tracks.len(), duration_ms, bytes, bitrate, genres: std.text.join(names, " / ") }
+}

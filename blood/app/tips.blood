@@ -1,0 +1,52 @@
+/// Shows the whole of a text that's cut off in the list, once the pointer has been on it for a moment.
+namespace fooyin
+
+pub enum TipMsg {
+    /// The pointer is on the text of a column in a row, which is cut off.
+    Over { row: u64, column: u64, text: str, x: f32, y: f32 }
+    Off
+}
+
+pub struct Tip {
+    pub row: u64 = 0
+    pub column: u64 = 0
+    /// It's empty if there's none.
+    pub text: str = ""
+    pub shown: bool = false
+    priv place: (f32, f32) = no_place()
+    priv since: i64 = 0
+}
+
+/// How long the pointer has to be there, in milliseconds.
+priv const TIP_AFTER: i64 = 450
+priv const MOST_TIP: f32 = 640.0
+
+pub fn Player.update_tip(mut p: Player, msg: TipMsg) needs { std.sys.Clock } {
+    match msg {
+        .Over { row, column, text, x, y } => { p.tip = Tip { row, column, text: text.clone(), place: (x, y), since: fycore.date.now_ms() } }
+        .Off => { p.tip = Tip {} }
+    }
+}
+
+/// Has it show once it's time.
+fn Player.ripen_tip(mut p: Player, now: i64) { if !p.tip.text.is_empty() && now - p.tip.since >= TIP_AFTER { p.tip.shown = true } }
+
+pub fn draw_tip(p: Player, mut v: ui.View<Msg>) {
+    if !p.tip.shown || p.drag.on || !(p.menu is .None) || !(p.ask is .None) || !p.on_list() { return }
+    let c = p.look.colours.clone()
+    let font = ui.Font {}
+    let wide = std.num.min(std.f32.ceil(v.measure_text(p.tip.text, font)) + 22.0, std.num.min(MOST_TIP, v.width() - 8.0))
+    let cover = v.style(ui.Style { overlay: true, blocks_input: false })
+    let label = v.style(p.look.tip_style())
+    let x = place_menu(p.tip.place.0, wide, v.width())
+    let y = place_menu(p.tip.place.1 + 20.0, 34.0, v.height())
+    v.stack("tip", ui.Box { w: .Fill, h: .Fill, style: cover }) { mut v =>
+        v.col("place", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: y })
+            v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+                v.spacer("before", .Fixed { pt: x }, .Fixed { pt: 1.0 })
+                v.row("label", ui.Box { w: .Fixed { pt: wide }, h: .Hug, style: label }) { mut v => v.text_box("text", p.tip.text, .Fill, .Hug, v.style(ui.Style { color: .Some(p.look.ink_of("toolTip", "", "foregroundColour", c.text)), font })) }
+            }
+        }
+    }
+}

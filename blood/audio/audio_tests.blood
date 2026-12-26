@@ -1,0 +1,176 @@
+namespace fyaudio
+
+priv const DATA: str = "../tests/data/audio"
+
+priv fn count_frames(name: str) -> u64 needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let .Some(d) = Decoder.open("$DATA/$name") else { return 0 }
+    let buf: Vec<f32> = []
+    for _ in 0..4096 { buf.push(0.0) }
+    let total: u64 = 0
+    while true {
+        let n = d.read(mut buf.items.slice_mut(0, 4096))
+        if n == 0 { break }
+        total += n
+    }
+    d.close()
+    total
+}
+
+test "decoder reads every frame of each format" {
+    provide { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+        let flac = count_frames("audiotest.flac")
+        assert flac > 0
+        for ext in ["wav", "aiff", "m4a", "mp3", "ogg", "opus"] { assert count_frames("audiotest.$ext") == flac }
+        // These two are shorter recordings.
+        assert count_frames("audiotest.tak") == 44100
+        assert count_frames("audiotest.tta") == 4410
+    }
+}
+
+test "decoder refuses files that aren't audio" {
+    provide { Ffmpeg, Libarchive, Songs, std.Unsafe } { assert count_frames("missing.flac") == 0 }
+}
+
+test "tags are read from each format" {
+    provide { std.sys.Host, TagLib, std.Unsafe } {
+        for ext in ["flac", "mp3", "ogg", "opus", "m4a", "wav", "aiff"] {
+            let t = read_tags("$DATA/audiotest.$ext")
+            assert t.title.ends_with(" Test")
+            assert t.artist() == "Fooyin"
+            assert t.sample_rate > 0
+        }
+    }
+}
+
+/// Waits up to five seconds for `serial` to be the track that finished last.
+priv fn wait_for_end(st: Status, serial: u64) -> bool needs { std.sys.Clock } {
+    for _ in 0..500 {
+        if st.ended.load(.Acquire) == serial { return true }
+        std.sys.Clock.sleep(std.time.millis(10))
+    }
+    false
+}
+
+test "engine plays into the queued track and reports the end" {
+    provide { Ffmpeg, Libarchive, Songs, Speaker, std.Unsafe, std.sys.Clock.Live, std.tasks.PoolTasks } {
+        // Machines without a sound server can't run this.
+        let Some(probe) = Output.open(44100, 2, 0, "", .Float, 150) else { return }
+        probe.close()
+        let st = Status.new()
+        st.volume.store(0, .Release)
+        let commands = std.sync.Channel.new<Command>(0)
+        let news = std.sync.Channel.new<StreamNews>(0)
+        let heard = std.sync.Channel.new<HeardPiece>(0)
+        st.watched.store(true, .Release)
+        let finished = scope {
+            let engine = fork { run(commands, st, news, heard) }
+            let _ = commands.send(.Load { path: "$DATA/audiotest.flac", serial: 1, gain: 1.0 })
+            let _ = commands.send(.Seek { ms: 1700 })
+            let _ = commands.send(.Queue { path: "$DATA/audiotest.mp3", serial: 2, gain: 0.5 })
+            let ok = wait_for_end(st, 2)
+            let _ = commands.send(.Load { path: "missing.flac", serial: 3, gain: 1.0 })
+            let _ = commands.send(.Quit)
+            engine.join_ok()
+            ok
+        }
+        std.sync.Channel.release(move commands)
+        let pieces: Vec<HeardPiece> = []
+        assert heard.drain(mut pieces) > 0 && pieces[0].channels == 2
+        std.sync.Channel.release(move news)
+        std.sync.Channel.release(move heard)
+        assert finished
+        assert st.failed.load(.Acquire) == 3
+    }
+}
+
+/// Reads `count` samples from `d`, or fewer at the end.
+priv fn read_samples(d: Decoder, count: u64) -> Vec<f32> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let buf: Vec<f32> = []
+    for _ in 0..count { buf.push(0.0) }
+    let done: u64 = 0
+    while done < count {
+        let n = d.read(mut buf.items.slice_mut(done, count))
+        if n == 0 { break }
+        done += n * d.channels
+    }
+    buf.truncate(done)
+    buf
+}
+
+test "seeking lands on the exact frame" {
+    provide { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+        for ext in ["flac", "wav", "aiff", "tta", "tak"] {
+            let .Some(d) = move Decoder.open("$DATA/audiotest.$ext") else { fail std.NotFound {} }
+            let all = read_samples(d, 10_000_000)
+            let length = all.len() / d.channels
+            for frame in [length / 2 + 7, 0, length / 7, length - 100] {
+                let at = d.seek(frame)
+                assert at == frame
+                let part = read_samples(d, 64)
+                let from = frame * d.channels
+                assert part.view_of().eq(all.view_of()[from..from + 64])
+            }
+            d.close()
+        }
+    }
+}
+
+test "TAK files have their tags and length" {
+    provide { TagLib, std.Unsafe, std.sys.Host } {
+        let t = read_tags("../tests/data/audio/audiotest.tak")
+        assert "${t.title}|${t.artist()}|${t.album}|${t.date}" == "TAK Test|Fooyin|Fooyin Audio Tests|2026"
+        assert "${t.track_number}/${t.track_total} ${t.disc_number}/${t.disc_total}" == "8/8 1/1"
+        assert t.genres == ["Rock", "Pop", "Punk", "Classical Music"] && t.extra_tag("REPLAYGAIN_TRACK_PEAK") == ["0.000000"]
+        assert t.duration_ms == 1000 && t.sample_rate == 44100 && t.channels == 2 && t.bit_depth == 16 && t.format() == "TAK"
+        assert t.tag_types == ["APEv2"]
+        assert read_tags("/nowhere.tak").title.is_empty()
+    }
+}
+
+test "DTS is found in samples" {
+    let bytes: Vec<u8> = [(i % 251).to_u8() for i in 0..9000]
+    assert !is_dts(bytes)
+    for i in 0..3 { for k in 0..4 { bytes[100 + i * 2048 + k] = DTS_STARTS[2][k] } }
+    assert is_dts(bytes)
+    // Two could be chance.
+    bytes[100 + 2 * 2048] = 0
+    assert !is_dts(bytes)
+}
+
+test "FFmpeg's tags are given their names here" {
+    let t = fycore.Track { path: "" }
+    for x in [("album_artist", "Someone"), ("part_number", "3/9"), ("DATE_RELEASED", "2001"), ("encoder", "Lavf"), ("DURATION", "0:01"), ("Mood", "Wild")] { give_tag(mut t, x.0, x.1) }
+    assert t.album_artists == ["Someone"] && t.track_number == "3" && t.track_total == "9" && t.date == "2001" && t.tool == "Lavf"
+    assert t.extra_tag("MOOD") == ["Wild"] && t.extra_tag("DURATION").is_empty()
+}
+
+priv fn atom(name: str, inner: Vec<u8>) -> Vec<u8> {
+    let size = inner.len() + 8
+    let out: Vec<u8> = [0, 0, (size / 256).to_u8(), (size % 256).to_u8()]
+    for i in 0..4 { out.push(name.byte(i)) }
+    for b in inner { out.push(b) }
+    out
+}
+
+test "the rating in an MP4 file is found" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = std.path.join(dir.path(), "a.m4a")
+        for kind in [21u8, 1u8] {
+            let value: Vec<u8> = [0, 0, 0, kind, 0, 0, 0, 0]
+            for b in (if kind == 1 { [56u8, 48u8] } else { [0u8, 80u8] }) { value.push(b) }
+            let list = atom("cprt", [1, 2, 3])
+            for b in atom("rate", atom("data", value)) { list.push(b) }
+            let meta: Vec<u8> = [0, 0, 0, 0]
+            for b in atom("ilst", list) { meta.push(b) }
+            let all = atom("ftyp", [7])
+            for b in atom("moov", atom("udta", atom("meta", meta))) { all.push(b) }
+            std.sys.Fs.write(path, all)?
+            assert read_mp4_rate(path) == "80"
+        }
+        std.sys.Fs.write(path, atom("moov", [0, 0, 0, 3, 1]))?
+        assert read_mp4_rate(path).is_empty()
+        assert read_mp4_rate("../tests/data/audio/audiotest.m4a").is_empty()
+    }
+}

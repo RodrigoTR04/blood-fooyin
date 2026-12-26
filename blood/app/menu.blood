@@ -1,0 +1,881 @@
+/// The menus that open with the right mouse button.
+namespace fooyin
+
+/// One line of a menu.
+pub struct MenuItem {
+    /// What it's told apart by, whatever the language is.
+    pub id: str = ""
+    pub label: str = ""
+    pub msg: Option<Msg> = .None
+    pub keys: str = ""
+    pub off: bool = false
+    /// Whether it's what's chosen now, with a box for that, or a round one for one of several.
+    pub on: bool = false
+    pub box: bool = false
+    pub round: bool = false
+    /// One of the icons before it, and whether it's only a title for those after it.
+    pub icon: str = ""
+    pub head: bool = false
+    /// What opens next to it.
+    pub more: Vec<MenuItem> = []
+}
+
+/// What was pressed.
+@derive(Copy, Eq)
+pub enum MenuAbout {
+    /// A row of the list that's shown, or the space below them.
+    Row { at: u64 }
+    Space
+    /// A row of the library's tree or of a filter.
+    Branch { row: u64 }
+    Value { filter: u64, row: u64 }
+    /// The header of the tree.
+    TreeHead
+    Tab { list: u64 }
+    /// A column's name in the list, or a filter's.
+    Heading { column: u64 }
+    FilterHeading { filter: u64 }
+    /// One of the queue where that's a part of the window.
+    Queued { item: u64 }
+    Picture
+    /// A row of the folders that are looked around in.
+    Placed { at: u64 }
+    /// A place on the seek bar, the devices, the ways of ReplayGain, and presets for the sound.
+    SeekAt { thousandth: u64 }
+    Outputs
+    GainModes
+    Repeats
+    Shuffles
+    Chains
+    /// A group of playlists, by its place among them.
+    Group { at: u64 }
+    /// A part of the layout while arranging.
+    Part { at: u64 }
+    /// The empty space beside tabs, and the buttons for repeating and the rest.
+    TabSpace
+    Status
+    /// The options of a search bar, and of the window for searching.
+    Search { at: u64 }
+    Found
+    /// The tools for tags, and whether tracks come up by themselves.
+    TagTools
+    SaveTo
+    /// The pictures of one kind inside files.
+    PictureRow { cover: fyaudio.Cover }
+    /// A row of the track viewer, and its header.
+    Viewed { part: u64, row: u64 }
+    ViewerHead { part: u64 }
+    ListensBy
+    /// The ways to group the tree.
+    Groupings
+    /// The library's folders, for where files go.
+    Destinations
+    /// How the library is divided, and what can be done with the history.
+    Divided
+    Manage
+    Skips
+    /// The presets on their page, and the columns that one has.
+    Views
+    ViewColumns
+    ReviewExport
+    /// What tags are filled from, and what was typed for that before.
+    FillSource
+    FillPast { scripts: bool }
+    /// A row of the settings about menus.
+    OrderRow { at: Option<u64>, line: bool }
+    /// The part with everything about tracks.
+    Info { at: u64 }
+    /// A part that moves with the music.
+    Visual { at: Option<u64> }
+    /// The guide to stations, and what's there at the start.
+    Guide
+    GuideStart
+    /// One of the boxes for a rule of an autoplaylist, and the searches it can start from.
+    AutoChoice { what: u64, at: u64 }
+    SharingWay(u64)
+    ThemeMore
+    SavedSearch
+    EffectRow(u64)
+    /// What decodes or reads files, by its place among those.
+    LoaderRow { readers: bool, row: u64 }
+    /// An output device on the page about them.
+    DeviceRow(u64)
+    /// One of the library's folders.
+    LibraryRow(u64)
+    /// The text of a script that's being written.
+    Writer
+    AutoReady
+    /// A box in the window for converting.
+    ConvertChoice { what: u64 }
+    /// The names of the presets for a page.
+    PresetNames { kind: PresetKind }
+    /// A part for one of the effects, and the presets for the equaliser there.
+    EffectPart { at: u64 }
+    EqualiserPresets
+    /// What can be done with a script the library is divided by, and which kinds of listens are shown.
+    Breakdowns
+    HeardScope { history: bool }
+    /// A box in the window for looking up tags.
+    LookupChoice { what: u64 }
+    /// A button for a command.
+    Commander { at: u64 }
+    /// The lyrics.
+    Words
+    /// A text from a script.
+    Written { at: u64 }
+    /// A toolbar, and which of what's in it.
+    Strip { strip: u64, item: Option<u64> }
+    Stations
+    /// A menu of the bar over the window.
+    Bar { menu: u64 }
+}
+
+pub enum MenuMsg {
+    Open { about: MenuAbout, x: f32, y: f32 }
+    Close
+    /// The pointer is over a line of the menu, or of one that's open next to it, `depth` further in.
+    Over { depth: u64, at: u64 }
+    Press { depth: u64, at: u64 }
+    /// Keys.
+    Step(i64)
+    Enter
+    Into(bool)
+}
+
+pub struct Menu {
+    pub x: f32
+    pub y: f32
+    pub items: Vec<MenuItem>
+    /// The lines whose own are open next to them, and the one after those that Enter takes.
+    pub path: Vec<u64> = []
+    pub at: Option<u64> = .None
+    /// Which of the bar's it is.
+    pub bar: Option<u64> = .None
+}
+
+/// Lines, separators, what's above and below all, and what's before and after their texts.
+priv const MENU_ITEM: f32 = 29.0
+priv const MENU_LEFT: f32 = 38.0
+priv const MENU_RIGHT: f32 = 24.0
+
+/// The lines that are open `depth` deep.
+fn Menu.lines(m: Menu, depth: u64) -> Vec<MenuItem> {
+    let out = m.items.clone()
+    for i in 0..std.num.min(depth, m.path.len()) { if m.path[i] < out.len() { out = out[m.path[i]].more.clone() } }
+    out
+}
+
+priv fn line() -> MenuItem { MenuItem {} }
+fn MenuItem.is_line(m: MenuItem) -> bool { m.label.is_empty() }
+fn MenuItem.can_press(m: MenuItem) -> bool { !m.off && !m.is_line() && !m.head }
+
+/// The same with an icon, a box that's ticked or not, or a round one.
+fn MenuItem.with(m: MenuItem, icon: str) -> MenuItem { MenuItem { icon: icon.clone(), ..m.clone() } }
+fn MenuItem.boxed(m: MenuItem, on: bool) -> MenuItem { MenuItem { on, box: true, ..m.clone() } }
+fn MenuItem.rounded(m: MenuItem, on: bool) -> MenuItem { MenuItem { on, round: true, ..m.clone() } }
+fn MenuItem.off_if(m: MenuItem, off: bool) -> MenuItem { MenuItem { off, ..m.clone() } }
+
+priv fn entry(label: str, msg: Msg) -> MenuItem { MenuItem { label: label.clone(), msg: .Some(msg.clone()) } }
+priv fn group(label: str, more: Vec<MenuItem>) -> MenuItem {
+    let any = false
+    for m in more { if m.can_press() { any = true } }
+    MenuItem { label: label.clone(), off: !any, more: [m.clone() for m in more] }
+}
+
+/// The same with names in the language that's chosen.
+priv fn worded(p: Player, name: str, msg: Msg) -> MenuItem {
+    let out = entry(p.look.say(name), msg)
+    out.id = name.clone()
+    out
+}
+priv fn worded_group(p: Player, name: str, more: Vec<MenuItem>) -> MenuItem {
+    let out = group(p.look.say(name), more)
+    out.id = name.clone()
+    out
+}
+
+/// One of `ACTIONS`, with its keys.
+priv fn act(p: Player, name: str) -> MenuItem {
+    for i in 0..ACTIONS.len() { if ACTIONS[i].0 == name {
+        return MenuItem { id: name.clone(), label: p.action_name(i), msg: message_of(name), keys: p.keys.chords[i].split("|")[0].clone() }
+    } }
+    line()
+}
+
+/// The same with another name.
+priv fn act_as(p: Player, name: str, label: str) -> MenuItem {
+    let out = act(p, name)
+    out.label = p.look.say(label)
+    out
+}
+
+/// Takes out what the user doesn't want, and lines that have nothing on one side of them.
+priv fn tidy_items(all: Vec<MenuItem>, hidden: Set<str>) -> Vec<MenuItem> {
+    let out: Vec<MenuItem> = []
+    for one in all {
+        if !one.is_line() && hidden.contains(one.id) { continue }
+        let m = one.clone()
+        if !m.more.is_empty() { m.more = tidy_items(m.more, hidden) }
+        if one.more.len() > 0 && m.more.is_empty() { continue }
+        if !m.is_line() || (!out.is_empty() && !out[out.len() - 1].is_line()) { out.push(m.clone()) }
+    }
+    if !out.is_empty() { if out[out.len() - 1].is_line() { let _ = (try out.pop()).is_ok() } }
+    out
+}
+
+/// Where the selected tracks can go.
+priv fn send_items(p: Player) -> Vec<MenuItem> {
+    let here = if p.current_own() is .Some(id) { if p.list_at(id) is .Some(at) { p.lists[at].name.clone() } else { "" } } else { "" }
+    let into: Vec<MenuItem> = []
+    for list in p.lists { if list.id != LIBRARY && !p.is_fixed(list.id) && p.tab != (Tab.List { id: list.id }) { into.push(entry(list.name, .AddTo(list.id))) } }
+    let out: Vec<MenuItem> = []
+    if !here.is_empty() { out.push(MenuItem { id: "Append to current playlist", label: p.look.fill("Append to ‘%1’", [here.clone()]), msg: .Some(.Send(.Does(1))) }) }
+    out.push(worded(p, "Append to playing playlist", .Send(.Does(2))).off_if(p.playing is .None || p.active == LIBRARY || p.is_fixed(p.active)))
+    if !here.is_empty() { out.push(MenuItem { id: "Replace contents of current playlist", label: p.look.fill("Replace contents of ‘%1’", [here]), msg: .Some(.Send(.Does(3))) }) }
+    out.push(worded(p, "Create or replace named playlist", .Send(.ToNamed)))
+    if !into.is_empty() { out.push(worded_group(p, "Add to playlist", into)) }
+    out
+}
+
+priv fn queue_items(p: Player) -> Vec<MenuItem> {
+    let queued = false
+    for t in selected_tracks(p) { if !p.queue.places(t.key()).is_empty() { queued = true } }
+    let out: Vec<MenuItem> = [worded(p, "Add to playback queue", .Enqueue).with("list-add"), act_as(p, "play-next", "Queue to play next").with("media-skip-forward")]
+    if queued { out.push(worded(p, "Remove from playback queue", .Send(.Unqueue)).with("list-remove")) }
+    out
+}
+
+/// What there is for tracks wherever they're from.
+priv fn track_items(p: Player) -> Vec<MenuItem> {
+    let tracks = selected_tracks(p)
+    let first = if tracks.is_empty() { fycore.Track { path: "" } } else { tracks[0].clone() }
+    let now = first.stats.half_stars()
+    let stars: Vec<MenuItem> = [act_as(p, "rate-$n", ["Clear", "1 star", "2 stars", "3 stars", "4 stars", "5 stars"][n]).rounded(now == n * 2) for n in 0..6]
+    let can_tag = false
+    for t in tracks { if fyaudio.can_write(t.path) { can_tag = true } }
+    let files = false
+    let folder = if tracks.is_empty() { "" } else { (try std.path.parent(tracks[0].path)).ok() ?? "" }
+    let one_folder = true
+    for t in tracks {
+        if !is_remote(t) { files = true }
+        if ((try std.path.parent(t.path)).ok() ?? "") != folder { one_folder = false }
+    }
+    let gain = worded_group(p, "ReplayGain", [
+        worded(p, "Calculate ReplayGain values per-file", .Gain(.Measure(.Tracks))), worded(p, "Calculate ReplayGain values as a single album", .Gain(.Measure(.OneAlbum)))
+        worded(p, "Calculate ReplayGain values as albums (by tags)", .Gain(.Measure(.Albums))), line(), worded(p, "Remove ReplayGain information from files", .Gain(.Remove)), line(), worded(p, "Opus header gain…", .Opus(.Open))
+    ])
+    let quick: Vec<MenuItem> = [act_as(p, "quick", "Quick Tagger"), line()]
+    for i in 0..p.quick.tags.len() {
+        let t = p.quick.tags[i]
+        if fycore.text.trimmed(t.field).is_empty() || t.choices().is_empty() { continue }
+        let values: Vec<MenuItem> = [entry(x, .Quick(.Tag { at: i, value: x.clone() })) for x in t.choices()]
+        values.push(line())
+        let name = if t.name.is_empty() { t.field.clone() } else { t.name.clone() }
+        values.push(entry(p.look.fill("Remove %1", [name.clone()]), .Quick(.Untag(i))))
+        quick.push(worded_group(p, p.look.fill("Set %1 to", [name]), values))
+    }
+    quick.push(line())
+    for i in 0..p.quick.services.len() { if p.quick.services[i].on { quick.push(entry(p.service_label(i), .Quick(.Run(i)))) } }
+    let art = worded_group(p, "Artwork", [
+        worded(p, "View full size", .Enlarge), worded(p, "Search for artwork…", .Covers(.Open)), line(), worded(p, "Auto-extract artwork to files", .ExtractCover), worded(p, "Extract artwork to file…", .Choose(.Extract)), worded(p, "Attach image", .ToggleCoverTools), line()
+        worded(p, "Remove all artwork", .Ask(.Open(.AllCovers)))
+    ])
+    let tags = worded_group(p, "Tagging", [
+        act_as(p, "lookup", "Look up metadata by artist and album…"), act_as(p, "lookup-id", "Look up metadata by MusicBrainz ID…").off_if(lookup_for(p.rated_tracks()).number.is_empty() && lookup_for(p.rated_tracks()).group.is_empty()), line(), act_as(p, "read-again", "Reload tags from files"), line(), worded(p, "Edit tags", .EditTags), worded_group(p, "Quick Tagger", quick), line()
+        worded_group(p, "Rating", stars), if first.stats.loved { worded(p, "Unlove", .Send(.Love(false))).with("unlove") } else { worded(p, "Love", .Send(.Love(true))).with("love") }
+    ])
+    let toc = p.rated_tracks()
+    if !toc.is_empty() && !p.places_of(toc[0]).is_empty() { let _ = (try tags.more.insert(1, act_as(p, "lookup-disc", "Look up metadata by disc TOC…"))).is_ok() }
+    let conversions: Vec<MenuItem> = [act_as(p, "convert-default", "Using default settings"), act_as(p, "convert-last", "Repeat last conversion").off_if(p.opt("Converter/LastUsedPreset").is_empty())]
+    let own = [i for i in 0..p.presets.len() if p.presets[i].kind == "convert"]
+    if !own.is_empty() { conversions.push(line()) }
+    for i in own { conversions.push(entry(p.presets[i].name, .Convert(.WithPreset(i)))) }
+    conversions.push(line())
+    conversions.push(worded(p, "Custom conversion…", .Convert(.Open)))
+    let convert = worded_group(p, "Convert", conversions)
+    let words = worded_group(p, "Lyrics", [act_as(p, "edit-lyrics", "Edit lyrics"), act_as(p, "find-lyrics", "Search for lyrics…")])
+    let moving = worded_group(p, "File operations", [operation_item(p, "Copy to…", .Copy), operation_item(p, "Move to…", .Move), operation_item(p, "Rename to…", .Rename), act_as(p, "delete-files", "Delete"), line(), act_as(p, "copy-paths", "Copy file paths"), act_as(p, "copy-folders", "Copy folder paths")])
+    let checks = worded_group(p, "Utilities", [worded(p, "Verify file integrity", .Check(.Start)), worded(p, "Exclude from library", .Folders(.LeaveOutSelected)), act_as(p, "leave-out-folders", "Exclude containing folders…"), worded(p, "Regenerate waveform data", .WaveStyle(.Make { again: true })), worded(p, "Generate missing waveform data", .WaveStyle(.Make { again: false })), worded(p, "Remove waveform data", .WaveStyle(.Remove))])
+    let out: Vec<MenuItem> = [act_as(p, "show-folder", "Open containing folder").off_if(!files || !one_folder), art.off_if(!files), tags.off_if(!files), convert.off_if(!files), words, moving.off_if(!files), checks.off_if(!files), gain.off_if(!can_tag), line(), act_as(p, "details", "Properties")]
+    out
+}
+
+/// One of the things to do with files, with its presets if there are any.
+priv fn operation_item(p: Player, name: str, what: fylibrary.Operation) -> MenuItem {
+    let own = p.operation_presets(what)
+    if own.is_empty() { return worded(p, name, .Organise(.OpenFor(what))) }
+    let out = [entry(p.presets[i].name, .Organise(.OpenWith(i))) for i in own]
+    out.push(line())
+    out.push(entry("…", .Organise(.OpenFor(what))))
+    worded_group(p, name, out)
+}
+
+/// What one of the ways to order is called, from 1 on.
+fn Player.order_name(p: Player, n: u64) -> str {
+    if n == 0 { return "" }
+    let left = n
+    let all = [READY_ORDERS[i].0.clone() for i in 0..READY_ORDERS.len()]
+    for x in p.presets { if x.kind == "sort" { all.push(x.name.clone()) } }
+    left -= 1
+    if left < all.len() { p.look.say(all[left]) } else { "" }
+}
+
+/// The ways to order a list.
+fn order_items(p: Player, moves: bool) -> MenuItem {
+    let all: Vec<MenuItem> = [act_as(p, "mix", "Randomise"), act_as(p, "reverse", "Reverse"), line()]
+    for i in 0..READY_ORDERS.len() { all.push(entry(p.look.say(READY_ORDERS[i].0), .Arrange(.By(i)))) }
+    for i in 0..p.presets.len() { if p.presets[i].kind == "sort" { all.push(entry(p.presets[i].name, .Presets(.Use(i)))) } }
+    all.push(line())
+    if moves { for m in [act_as(p, "up", "Move up"), act_as(p, "down", "Move down"), line()] { all.push(m.clone()) } }
+    all.push(worded(p, "Configure…", .Arrange(.Open)))
+    worded_group(p, "Sort", all)
+}
+
+/// How the list shows its tracks: as they are, or in one of the ways with headers.
+/// Opens the settings of a part, as they are where it is in the layout.
+priv fn configure(p: Player, group: str) -> MenuItem { worded(p, "Configure…", .Option(.Open { group: group.clone(), at: if p.shown_part(group) is .Some(x) { .Some(x.0) } else { .None } })) }
+
+/// The menu for a row of the list that's shown.
+priv fn row_items(p: Player) -> Vec<MenuItem> {
+    let out: Vec<MenuItem> = [worded(p, "Play", .PlaySelected).with("media-playback-start")]
+    if p.tab is .Radio {
+        out.push(worded(p, "Save station", .Radio(.Save)))
+        if p.radio.showing_saved {
+            for m in [worded(p, "Move up", .Radio(.Shift { up: true })), worded(p, "Move down", .Radio(.Shift { up: false }))] { out.push(m.clone()) }
+        }
+        let own = if p.first_selected() is .Some(t) { is_saved(p, t.path) } else { false }
+        out.push(worded(p, if own { "Edit station…" } else { "View station details…" }, .Station(.Open)))
+        out.push(worded(p, "Add custom station…", .Station(.New)))
+        out.push(line())
+        out.push(worded(p, "Copy stream URL", .Radio(.CopyAddress)))
+        out.push(worded(p, "Open homepage", .Radio(.OpenPage)).off_if(if p.first_selected() is .Some(t) { t.extra_tag(fyonline.STATION_PAGE).is_empty() } else { true }))
+        let id = if p.first_selected() is .Some(t) { first_of(t.extra_tag(fyonline.STATION_ID)) } else { "" }
+        out.push(worded(p, "Open radio-browser.info page", .Radio(.OpenEntry)).off_if(id.is_empty()))
+        out = p.arranged(RADIO_MENU, out)
+        out.push(line())
+        for m in send_items(p) { out.push(m.clone()) }
+        out.push(line())
+        for m in queue_items(p) { out.push(m.clone()) }
+        if p.radio.showing_saved { for m in [line(), worded(p, "Import stations…", .Radio(.Import)), worded(p, "Export stations…", .Radio(.Export)).off_if(p.radio.saved.is_empty())] { out.push(m.clone()) } }
+        return out
+    }
+    let stop = worded(p, "Stop after this", .Send(.StopAfter)).with("media-playback-stop")
+    if !(p.stop_at is .None) { for i in 0..p.shown.len() { if p.selected.contains(p.row_id(p.shown[i])) {
+        stop.on = place_at(p, i) == p.stop_at
+        break
+    } } }
+    out.push(stop)
+    out.push(line())
+    if p.can_edit() {
+        out.push(act_as(p, "remove", if p.tab is .Queue { "Remove from playback queue" } else { "Remove" }).with("window-close"))
+        if !(p.tab is .Queue) {
+            out.push(worded(p, "Crop", .Arrange(.Crop)))
+            if p.can_order() { out.push(order_items(p, true)) }
+            out.push(line())
+            out.push(act_as(p, "cut", "Cut"))
+        }
+    }
+    out.push(act_as(p, "copy", "Copy"))
+    if p.can_order() && !p.arrange.copied.is_empty() { out.push(act_as(p, "paste", "Paste")) }
+    out.push(line())
+    out.push(worded_group(p, "Presets", preset_items(p)))
+    out.push(configure(p, "Playlist"))
+    below_each_other(p.arranged(LIST_MENU, out), p.arranged(TRACK_MENU, p.whole_track_menu()))
+}
+
+/// The one for the space around tracks.
+priv fn space_items(p: Player) -> Vec<MenuItem> {
+    let out: Vec<MenuItem> = []
+    if p.can_order() && !p.arrange.copied.is_empty() {
+        out.push(act_as(p, "paste", "Paste"))
+        out.push(line())
+    }
+    out.push(worded_group(p, "Presets", preset_items(p)))
+    out.push(configure(p, "Playlist"))
+    out
+}
+
+priv fn branch_items(p: Player) -> Vec<MenuItem> {
+    let out: Vec<MenuItem> = [worded(p, "Play", .PlaySelected).with("media-playback-start"), line()]
+    for m in send_items(p) { out.push(m.clone()) }
+    out.push(line())
+    out
+}
+
+/// How the tree groups the library.
+priv fn grouping_items(p: Player) -> MenuItem {
+    let out: Vec<MenuItem> = []
+    let all = fycore.tree.groupings()
+    for i in 0..all.len() { out.push(worded(p, all[i].name, .Browse(.Group(i))).rounded(p.browse.group == i)) }
+    for i in 0..p.presets.len() { if p.presets[i].kind == "tree" { out.push(entry(p.presets[i].name, .Presets(.Use(i))).rounded(p.browse.group == all.len() && p.browse.own.text() == p.presets[i].text)) } }
+    worded_group(p, "Grouping", out)
+}
+priv fn tree_head_items(p: Player) -> Vec<MenuItem> { [grouping_items(p), line(), configure(p, "LibraryTree")] }
+
+priv fn tab_space_items(p: Player) -> Vec<MenuItem> { [worded(p, "Add new playlist", .NewPlaylist), worded(p, "Add new autoplaylist", .Auto(.New)), line(), act_as(p, "playlists", "Playlist Manager"), configure(p, "PlaylistTabs")] }
+priv fn status_items(p: Player) -> Vec<MenuItem> { if p.to_look > 0 || p.scanning { [act_as(p, "stop-looking", "Cancel scan"), line(), worded(p, "Status bar settings…", .Texts(.Open))] } else { [worded(p, "Status bar settings…", .Texts(.Open))] } }
+
+priv fn tab_items(p: Player, id: u64) -> Vec<MenuItem> {
+    let new: Vec<MenuItem> = [worded(p, "Add new playlist", .NewPlaylist), worded(p, "Add new autoplaylist", .Auto(.New))]
+    if p.switcher.chosen.len() > 1 { new.push(worded(p, "Remove selected playlists", .Ask(.Open(.DeleteChosen)))) }
+    if !p.switcher.order.is_empty() { new.push(worded(p, "Restore playlist order", .Switcher(.OldOrder))) }
+    if !p.switcher.gone.is_empty() { new.push(worded_group(p, "Restore playlist", [entry(p.switcher.gone[i].name, .Switcher(.Restore(i))) for i in 0..p.switcher.gone.len()])) }
+    let .Some(at) = p.list_at(id) else { return new }
+    let list = p.lists[at]
+    let out: Vec<MenuItem> = []
+    if id != LIBRARY {
+        out.push(worded(p, "Rename playlist", .Ask(.Open(.Rename(id)))))
+        if !(list.auto is .None) { out.push(worded(p, "Edit autoplaylist", .Auto(.Edit))) } else { out.push(worded(p, "Lock playlist", .LockPlaylist).with("emblem-readonly").boxed(list.locked)) }
+        out.push(line())
+        out.push(worded_group(p, "Apply preset", preset_items(p)))
+        out.push(line())
+    }
+    for m in new { out.push(m.clone()) }
+    if id != LIBRARY {
+        for m in [line(), worded(p, "Move left", .Switcher(.Move { id, up: true })).off_if(at <= 1), worded(p, "Move right", .Switcher(.Move { id, up: false })).off_if(at + 1 == p.lists.len()), line()] { out.push(m.clone()) }
+        out.push(worded(p, "Duplicate playlist", .Ask(.Open(.Double(id)))))
+        out.push(worded(p, "Move to group…", .Ask(.Open(.Group(id)))))
+        out.push(worded(p, "Clear playlist", .ClearShown).off_if(!p.can_edit() || list.entries.is_empty()))
+        out.push(line())
+        out.push(worded(p, "Save playlist…", .Choose(.SaveList(id))))
+        out.push(worded(p, "Save all playlists…", .Ask(.Open(.SaveFormat))))
+        out.push(line())
+        out.push(worded(p, "Remove playlist", .Ask(.Open(.Delete(id)))))
+    }
+    out.push(line())
+    out.push(act_as(p, "playlists", "Playlist Manager"))
+    out.push(configure(p, "PlaylistTabs"))
+    out
+}
+
+priv fn group_items(p: Player, at: u64) -> Vec<MenuItem> {
+    let all = p.lists_by_group()
+    if at >= all.len() { return [] }
+    let name = all[at].0.clone()
+    [
+        worded(p, "Rename group", .Switcher(.AskGroup { name: name.clone(), deletes: false })), worded(p, "Sort by name", .Switcher(.SortGroup(name.clone()))), line()
+        worded(p, "Ungroup", .Switcher(.Ungroup(name.clone()))), worded(p, "Remove group", .Switcher(.AskGroup { name, deletes: true }))
+    ]
+}
+
+priv fn heading_items(p: Player, column: u64) -> Vec<MenuItem> {
+    if p.tab is .Radio { return station_heading_items(p) }
+    let now = p.shown_columns()
+    let shown = [c.script.input.clone() for c in now]
+    let more: Vec<MenuItem> = [entry(p.look.say(READY_COLUMNS[i].0), .Columns(.Toggle(i))).boxed(shown.contains(READY_COLUMNS[i].1)) for i in 0..READY_COLUMNS.len()]
+    more.push(line())
+    more.push(worded(p, "More…", .Columns(.Open)))
+    let out: Vec<MenuItem> = [worded_group(p, "Columns", more), line()]
+    if column < now.len() {
+        let side = now[column].side
+        out.push(MenuItem { id: "Hide this column", label: p.look.fill("Hide \"%1\"", [p.look.say(now[column].name)]), msg: .Some(.Columns(.TakeOut(column))), off: now.len() < 2 })
+        out.push(line())
+        out.push(worded_group(p, "Alignment", [worded(p, "Left", .Columns(.Align { at: column, side: .Left })).rounded(side == .Left), worded(p, "Centre", .Columns(.Align { at: column, side: .Middle })).rounded(side == .Middle), worded(p, "Right", .Columns(.Align { at: column, side: .Right })).rounded(side == .Right)]))
+    }
+    for m in [worded(p, "Single-column mode", .Views(.Single)).boxed(!p.single_column.is_empty()), worded(p, "Reset columns to default", .Columns(.Usual)), line(), worded_group(p, "Presets", preset_items(p)), configure(p, "Playlist")] { out.push(m.clone()) }
+    out
+}
+
+priv fn filter_heading_items(p: Player, filter: u64) -> Vec<MenuItem> {
+    [
+        worded(p, "Reverse sort order", .Filter(.Flip { filter, column: 0 })), worded(p, "Clear selection", .Filter(.Choose { filter, row: 0, toggle: false, extend: false })), line()
+        filter_column_items(p, filter), configure(p, "LibraryFilter")
+    ]
+}
+
+priv fn queued_items(p: Player, item: u64) -> Vec<MenuItem> {
+    [worded(p, "Play", .Free(.PlayQueued(item))).with("media-playback-start"), worded(p, "Move to top", .Free(.QueueFirst(item))), line(), worded(p, "Remove", .Free(.Unqueue(item))).with("list-remove"), worded(p, "Shuffle", .Free(.MixQueue)), act_as(p, "clear-queue", "Clear"), line(), configure(p, "PlaybackQueue")]
+}
+
+priv fn picture_items(p: Player) -> Vec<MenuItem> {
+    let now = p.cover
+    [
+        worded(p, "Front cover", .ShowCover(.Front)).rounded(now == .Front), worded(p, "Back cover", .ShowCover(.Back)).rounded(now == .Back), worded(p, "Artist", .ShowCover(.Artist)).rounded(now == .Artist), line()
+        worded(p, "View full size", .Enlarge), worded(p, "Search for artwork…", .Covers(.Open)), line(), worded(p, "Copy image", .Pictures(.Copy { cover: now, inside: false })).off_if(p.art is .None)
+        worded_group(p, "Paste image", [worded(p, "Embed in file", .Pictures(.Paste { cover: now, inside: true })), worded(p, "Save to artwork directory", .Pictures(.Paste { cover: now, inside: false }))]), line(), worded(p, "Auto-extract artwork to files", .ExtractCover), worded(p, "Extract artwork to file…", .Choose(.Extract)), worded(p, "Attach image", .ToggleCoverTools), line()
+        configure(p, "ArtworkPanel")
+    ]
+}
+
+/// How a part is turned, for those that can be both ways.
+priv fn turning_items(p: Player, group: str) -> Vec<MenuItem> {
+    let at: Option<u64> = if p.shown_part(group) is .Some(x) { .Some(x.0) } else { .None }
+    let now = reading(at).text(p, "$group/Orientation")
+    let all: Vec<MenuItem> = []
+    for x in [("Automatic", "0"), ("Horizontal", "1"), ("Vertical", "2")] { all.push(worded(p, x.0, .Option(.Set { at, key: "$group/Orientation", value: x.1.clone() })).rounded(now == x.1)) }
+    [worded_group(p, "Orientation", all)]
+}
+
+/// Selects everything a branch or value has, which is what's shown once it's been chosen.
+priv fn take_all(mut p: Player) {
+    if p.free.apart {
+        p.picked = [p.lists[0].entries[i].track.clone() for i in p.library_rows()]
+        return
+    }
+    p.selected = Set.new()
+    for row in p.shown { let _ = p.selected.insert(p.row_id(row)) }
+}
+
+pub fn Player.update_menu(mut p: Player, msg: MenuMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    match msg {
+        .Open { about, x, y } => {
+            p.menu = .None
+            let items = match about {
+                .Row { at } => {
+                    if at >= p.shown.len() { return }
+                    if !p.selected.contains(p.row_id(p.shown[at])) { p.update(.Select { at, toggle: false, extend: false }, mut out, mut jobs) }
+                    row_items(p)
+                }
+                .Space => space_items(p)
+                .Branch { row } => {
+                    p.update(.Browse(.Choose(row)), mut out, mut jobs)
+                    take_all(mut p)
+                    let out = branch_items(p)
+                    for m in [grouping_items(p), configure(p, "LibraryTree")] { out.push(m.clone()) }
+                    below_each_other(p.arranged(TREE_MENU, out), p.arranged(TRACK_MENU, p.whole_track_menu()))
+                }
+                .TreeHead => tree_head_items(p)
+                .Value { filter, row } => {
+                    let has = if filter < p.filters.columns.len() { p.filters.has_chosen(filter, row) } else { false }
+                    if !has { p.update(.Filter(.Choose { filter, row, toggle: false, extend: false }), mut out, mut jobs) }
+                    take_all(mut p)
+                    let out = branch_items(p)
+                    out.push(configure(p, "LibraryFilter"))
+                    below_each_other(p.arranged(FILTER_MENU, out), p.arranged(TRACK_MENU, p.whole_track_menu()))
+                }
+                .Tab { list } => {
+                    if p.tab != (Tab.List { id: list }) { p.update(.Switcher(.Go(list)), mut out, mut jobs) }
+                    tab_items(p, list)
+                }
+                .Views => view_choices(p)
+                .ReviewExport => review_export_items(p)
+                .ViewColumns => view_column_items(p)
+                .Heading { column } => heading_items(p, column)
+                .FilterHeading { filter } => filter_heading_items(p, filter)
+                .Queued { item } => p.arranged(QUEUE_MENU, queued_items(p, item))
+                .Picture => picture_items(p)
+                .SeekAt { thousandth } => seek_items(p, thousandth)
+                .Outputs => output_items(p)
+                .Repeats => turning_items(p, "PlaylistControls")
+                .Shuffles => turning_items(p, "PlaylistControls")
+                .TabSpace => tab_space_items(p)
+                .Status => status_items(p)
+                .Guide => guide_items(p)
+                .GuideStart => guide_start_items(p)
+                .AutoChoice { what, at } => tree_items(p, what, at)
+                .SharingWay(what) => sharing_items(p, what)
+                .ThemeMore => theme_items(p)
+                .SavedSearch => search_items(p)
+                .Writer => writer_items(p)
+                .EffectRow(id) => effect_items(p, id)
+                .DeviceRow(row) => device_items(p, row)
+                .LibraryRow(row) => library_folder_items(p, row)
+                .LoaderRow { readers, row } => loader_items(p, readers, row)
+                .AutoReady => auto_ready_items(p)
+                .ConvertChoice { what } => convert_items(p, what)
+                .EffectPart { at } => effect_part_items(p, at)
+                .EqualiserPresets => equaliser_preset_items(p)
+                .PresetNames { kind } => preset_name_items(p, kind)
+                .LookupChoice { what } => lookup_items(p, what)
+                .Commander { at } => commander_items(p, at)
+                .Search { at } => bar_menu_items(p, at)
+                .Divided => division_items(p)
+                .Breakdowns => breakdown_items(p)
+                .HeardScope { history } => scope_items(p, history)
+                .Manage => manage_items(p)
+                .Groupings => grouping_items(p).more.clone()
+                .Destinations => destination_items(p)
+                .ListensBy => divided_items(p)
+                .TagTools => tag_tool_items(p)
+                .SaveTo => save_items(p)
+                .PictureRow { cover } => picture_row_items(p, cover)
+                .ViewerHead { part } => viewer_items(p, part)
+                .Viewed { part, row } => {
+                    let rows = p.viewer_rows(part)
+                    let there = row < rows.len() && p.free.viewed.contains(p.lists[0].entries[rows[row]].id)
+                    if !there { p.update(.Viewer(.Press { part, row, toggle: false, extend: false, x: 0.0, y: 0.0 }), mut out, mut jobs) }
+                    p.drag = Drag {}
+                    let out = branch_items(p)
+                    below_each_other(p.arranged(FILTER_MENU, out), p.arranged(TRACK_MENU, p.whole_track_menu()))
+                }
+                .Stations => station_items(p)
+                .OrderRow { at, line } => order_items_of(p, at, line)
+                .Info { at } => info_items(p, at)
+                .Visual { at } => visual_items(p, at)
+                .Words => lyrics_items(p)
+                .Written { at } => written_items(p, at)
+                .Strip { strip, item } => strip_items(p, strip, item)
+                .FillSource => fill_source_items(p)
+                .FillPast { scripts } => fill_past_items(p, scripts)
+                .Skips => skip_items(p)
+                .Found => found_menu_items(p)
+                .Part { at } => p.arranged(PART_MENU, part_items(p, at))
+                .GainModes => gain_items(p)
+                .Chains => chain_items(p)
+                .Placed { at } => {
+                    let rows = p.place_rows()
+                    if at < rows.len() { if !p.places_page.chosen.contains(rows[at].path) { p.update(.Places(.Pick { at, toggle: false }), mut out, mut jobs) } }
+                    p.arranged(PLACES_MENU, placed_items(p))
+                }
+                .Bar { menu } => bar_items(p, menu)
+                .Group { at } => group_items(p, at)
+            }
+            p.menu = .Some(if about is .Bar { menu } { Menu { x: 0.0, y: p.bar_origin().1 + BAR_HEIGHT, items: tidy_items(items, Set.new()), bar: .Some(menu) } } else { Menu { x, y, items: tidy_items(items, Set.new()) } })
+        }
+        .Close => { p.menu = .None }
+        .Over { depth, at } => {
+            let .Some(m) = move std.mem.take(mut p.menu) else { return }
+            let here = m.lines(depth)
+            while m.path.len() > depth { let _ = (try m.path.pop()).ok() }
+            m.at = .Some(at)
+            if at < here.len() && !here[at].more.is_empty() && !here[at].off {
+                m.path.push(at)
+                m.at = .None
+            }
+            p.menu = .Some(move m)
+        }
+        .Press { depth, at } => {
+            let .Some(m) = move std.mem.take(mut p.menu) else { return }
+            let list = m.lines(depth)
+            if at >= list.len() || !list[at].can_press() {
+                p.menu = .Some(move m)
+                return
+            }
+            if !list[at].more.is_empty() {
+                while m.path.len() > depth { let _ = (try m.path.pop()).ok() }
+                m.path.push(at)
+                m.at = .None
+                p.menu = .Some(move m)
+                return
+            }
+            if list[at].msg is .Some(wanted) { p.update(wanted, mut out, mut jobs) }
+        }
+        .Step(by) => {
+            let .Some(m) = move std.mem.take(mut p.menu) else { return }
+            // From a line that's open it goes on beside that, until something in there has been chosen.
+            if m.at is .None && !m.path.is_empty() { m.at = (try m.path.pop()).ok() }
+            m.at = next_line(m.lines(m.path.len()), m.at, by)
+            p.menu = .Some(move m)
+        }
+        .Into(deeper) => {
+            // At the edge of a menu it goes to the one beside it.
+            let beside: Option<u64> = .None
+            if p.menu is .Some(m) { if m.bar is .Some(n) {
+                let here = m.lines(m.path.len())
+                let goes_in = m.at is .None && !m.path.is_empty() || (if m.at is .Some(i) { !here[i].more.is_empty() && !here[i].off } else { false })
+                if !deeper && m.path.is_empty() { beside = .Some((n + BAR_NAMES.len() - 1) % BAR_NAMES.len()) }
+                if deeper && !goes_in { beside = .Some((n + 1) % BAR_NAMES.len()) }
+            } }
+            if beside is .Some(n) {
+                p.update_menu(.Open { about: .Bar { menu: n }, x: 0.0, y: 0.0 }, mut out, mut jobs)
+                return
+            }
+            let .Some(m) = move std.mem.take(mut p.menu) else { return }
+            if !deeper { if !m.path.is_empty() { m.at = (try m.path.pop()).ok() } } else {
+                if m.at is .Some(n) {
+                    let here = m.lines(m.path.len())
+                    if !here[n].more.is_empty() && !here[n].off {
+                        m.path.push(n)
+                        m.at = .None
+                    }
+                }
+                if m.at is .None && !m.path.is_empty() { m.at = next_line(m.lines(m.path.len()), .None, 1) }
+            }
+            p.menu = .Some(move m)
+        }
+        .Enter => {
+            let .Some(m) = p.menu else { return }
+            let depth = m.path.len()
+            let .Some(at) = m.at else {
+                if depth > 0 { p.update_menu(.Into(true), mut out, mut jobs) }
+                return
+            }
+            if !m.lines(depth)[at].more.is_empty() { p.update_menu(.Into(true), mut out, mut jobs) } else { p.update_menu(.Press { depth, at }, mut out, mut jobs) }
+        }
+    }
+}
+
+/// The next line that can be pressed, round and round.
+priv fn next_line(items: Vec<MenuItem>, from: Option<u64>, by: i64) -> Option<u64> {
+    let count = items.len().to_i64()
+    if count == 0 { return .None }
+    let at = if from is .Some(n) { n.to_i64() } else if by > 0 { -1 } else { count }
+    for _ in 0..items.len() {
+        at = (at + by + count) % count
+        if items[at.to_u64()].can_press() { return .Some(at.to_u64()) }
+    }
+    .None
+}
+
+fn MenuItem.high(m: MenuItem, room: MenuRoom) -> f32 { if m.is_line() { room.line } else if m.head { MENU_ITEM - 2.0 } else { MENU_ITEM } }
+
+priv fn height_of(l: Look, items: Vec<MenuItem>) -> f32 {
+    let room = l.menu_room()
+    let out = room.above * 2.0
+    for m in items { out += m.high(room) }
+    out
+}
+
+/// Has the right mouse button open a menu on what was drawn last. Everything else is as it was.
+pub fn opens_menu(mut v: ui.View<Msg>, about: MenuAbout) {
+    v.on_input { move e =>
+        match e.kind {
+            .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about, x: e.rect.x + e.x, y: e.rect.y + e.y }))
+            _ => .Pass
+        }
+    }
+}
+
+/// How wide a menu has to be for its texts.
+priv fn width_of(p: Player, mut v: ui.View<Msg>, items: Vec<MenuItem>) -> f32 {
+    let font = ui.Font.sized(13.0, 0u8)
+    let name: f32 = 40.0
+    let keys: f32 = 0.0
+    for m in items {
+        if m.is_line() { continue }
+        name = std.num.max(name, v.measure_text(m.label, font) + if m.head { -20.0 } else { 0.0 })
+        if !m.keys.is_empty() { keys = std.num.max(keys, v.measure_text(m.keys, font) + p.look.menu_room().gap) }
+    }
+    std.f32.ceil(name + keys + MENU_LEFT + MENU_RIGHT)
+}
+
+/// Draws a menu's panel, and in it all lines that fit.
+priv fn draw_items(p: Player, mut v: ui.View<Msg>, key: str, items: Vec<MenuItem>, x: f32, y: f32, wide: f32, at: Option<u64>, depth: u64, most: f32) {
+    let c = p.look.colours.clone()
+    let whole = height_of(p.look, items)
+    let high = std.num.min(whole, most)
+    let l = p.look
+    let solid = l.size_of("menu", "panel", "backgroundOpacity", 100.0) / 100.0
+    let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(l.ink_of("menu", "panel", "backgroundColour", l.panel).with_alpha(solid)), border_w: l.size_of("menu", "panel", "borderWidth", 1.0), border: .Some(l.ink_of("menu", "panel", "borderColour", l.line)), radius: l.size_of("menu", "panel", "radius", 0.0), pad: ui.Insets.xy(p.look.menu_room().side, p.look.menu_room().above), shadow_blur: 12.0, shadow_dy: 4.0, shadow_alpha: 0.35, clip_children: true })
+    v.col("$key-place", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: y })
+        v.row("across", ui.Box { w: .Fill, h: .Fixed { pt: high } }) { mut v =>
+            v.spacer("before", .Fixed { pt: x }, .Fixed { pt: 1.0 })
+            v.col("panel", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: high }, style: panel }) { mut v => draw_menu_lines(p, mut v, items, at, depth, wide - p.look.menu_room().side * 2.0 - if whole > most { 12.0 } else { 0.0 }) }
+        }
+    }
+}
+
+priv fn draw_menu_lines(p: Player, mut v: ui.View<Msg>, items: Vec<MenuItem>, at: Option<u64>, depth: u64, wide: f32) {
+    let l = p.look
+    let c = l.colours.clone()
+    let round = l.size_of("menu", "", "radius", 5.0)
+    let room = l.menu_room()
+    let lit = l.wash_of("menu", "selected", ui.Color.over_srgb(l.panel, c.accent, 0.3), 16.0)
+    let edge = l.size_of("menu", "selected", "borderWidth", 1.0)
+    let plain = v.style(ui.Style { radius: round, bg: .Some(l.wash_of("menu", "normal", ui.Color.clear(), 0.0)), border_w: edge, border: .Some(if l.size_of("menu", "normal", "borderWidth", 0.0) > 0.0 { l.ink_of("menu", "normal", "borderColour", c.accent) } else { ui.Color.clear() }) })
+    let picked = v.style(ui.Style { radius: round, bg: .Some(lit), border_w: edge, border: .Some(l.ink_of("menu", "selected", "borderColour", c.accent)) })
+    let titled = v.style(ui.Style { bg: .Some(c.surface) })
+    let text = v.style(ui.Style { color: .Some(l.ink_of("menu", "normal", "foregroundColour", c.text)), clip_children: true })
+    let strong = v.style(ui.Style { color: .Some(l.ink_of("menu", "separator", "foregroundColour", l.ink_of("menu", "normal", "foregroundColour", c.text))), font: ui.Font { face: if l.on_of("menu", "separator", "bold", true) { ui.FACE_SEMIBOLD } else { 0u8 } }, text_align: .Some(.Center), clip_children: true })
+    let muted = v.style(ui.Style { color: .Some(l.ink_of("menu", "disabled", "foregroundColour", l.off)), clip_children: true })
+    let right = v.style(ui.Style { color: .Some(c.muted), text_align: .Some(.Right), clip_children: true })
+    let right_off = v.style(ui.Style { color: .Some(l.off), text_align: .Some(.Right), clip_children: true })
+    let rule = v.style(ui.Style { bg: .Some(l.ink_of("menu", "separator", "lineColour", l.line)) })
+    v.scroll("lines", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        for i in 0..items.len() {
+            let m = items[i]
+            if m.is_line() {
+                v.col_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: room.line }, justify: .Center, pad: ui.Insets.xy(4.0, 0.0) }) { mut v => v.rect("rule", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: rule }) }
+                continue
+            }
+            if m.head {
+                v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: MENU_ITEM - 2.0 }, align: .Center, style: titled }) { mut v => v.text_box("label", m.label, .Fill, .Fixed { pt: 20.0 }, strong) }
+                continue
+            }
+            let left = MENU_LEFT - room.side
+            let end = if m.keys.is_empty() { if m.more.is_empty() { 0.0 } else { 18.0 } } else { std.f32.ceil(v.measure_text(m.keys, ui.Font.sized(13.0, 0u8))) + 2.0 }
+            let after: f32 = if m.keys.is_empty() { 6.0 } else { MENU_RIGHT }
+            v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: MENU_ITEM }, align: .Center, style: if at == .Some(i) && !m.off { picked } else { plain } }) { mut v =>
+                v.row("lead", ui.Box { w: .Fixed { pt: left }, h: .Fill, align: .Center, pad: ui.Insets { left: if m.icon.is_empty() { 5.0 } else { 12.0 }, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+                    if m.box || m.round { draw_indicator(mut v, l, m.on, m.round, m.off) } else if !m.icon.is_empty() { sign(p, mut v, "icon", m.icon, SMALL_SIGN, m.off) } else if m.on { v.text_box("mark", "✓", .Fixed { pt: 16.0 }, .Fixed { pt: 20.0 }, text) }
+                }
+                v.text_box("label", m.label, .Fixed { pt: std.num.max(wide - left - end - after, 10.0) }, .Fixed { pt: 20.0 }, if m.off { muted } else { text })
+                if !m.keys.is_empty() { v.text_box("keys", m.keys, .Fixed { pt: end }, .Fixed { pt: 20.0 }, if m.off { right_off } else { right }) } else if !m.more.is_empty() { draw_pointer(mut v, "more", .Right, 12.0, room.arrow, room.arrow_w, false, if m.off { l.off } else { l.ink_of("menu", if at == .Some(i) { "selected" } else { "normal" }, "foregroundColour", c.text) }) }
+            }
+            v.on_input { move e =>
+                match e.kind {
+                    .Down { .. } => ui.Reply.Send(Msg.Menu(.Press { depth, at: i }))
+                    .Move => if at == .Some(i) { ui.Reply.Pass } else { ui.Reply.Send(Msg.Menu(.Over { depth, at: i })) }
+                    _ => .Pass
+                }
+            }
+        }
+    }
+}
+
+/// A small arrow to the right.
+/// The box or the dot before something that can be on, as the desktop draws them.
+pub fn draw_indicator(mut v: ui.View<Msg>, l: Look, on: bool, round: bool, off: bool) {
+    let c = l.colours
+    if l.dresses(if round { "radioButton" } else { "checkBox" }) {
+        draw_dressed_indicator(mut v, l, on, round, off)
+        return
+    }
+    let side: f32 = 16.0
+    let style = v.style(ui.Style { bg: .Some(if on { ui.Color.over_srgb(l.panel, c.accent, 0.4) } else { c.surface }), border: .Some(if on { ui.Color.over_srgb(l.panel, c.accent, 0.9) } else { l.head_line }), border_w: 1.0, radius: if round { side / 2.0 } else { 4.0 }, opacity: if off { 0.45 } else { 1.0 } })
+    v.col("indicator", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side }, align: .Center, justify: .Center, style }) { mut v =>
+        if !on { return }
+        if round { v.rect("dot", ui.Box { w: .Fixed { pt: 6.0 }, h: .Fixed { pt: 6.0 }, style: v.style(ui.Style { bg: .Some(c.text), radius: 3.0 }) }) } else {
+            v.canvas("tick", ui.Size { w: 8.0, h: 8.0 }) { mut g, _ =>
+                let line = ui.canvas.StrokeStyle { width: 1.8, ink: c.text }
+                g.line(ui.canvas.Pt.new(0.0, 4.2), ui.canvas.Pt.new(3.0, 7.0), line)
+                g.line(ui.canvas.Pt.new(3.0, 7.0), ui.canvas.Pt.new(8.0, 1.0), line)
+            }
+        }
+    }
+}
+
+/// Draws the menu that's open over everything else.
+pub fn draw_open_menu(p: Player, mut v: ui.View<Msg>) {
+    let .Some(m) = p.menu else { return }
+    let width = v.width()
+    let height = v.height()
+    let cover = v.style(ui.Style { overlay: true, blocks_input: true })
+    v.stack("menu", ui.Box { w: .Fill, h: .Fill, style: cover }) { mut v =>
+        v.rect("rest", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(ui.Color.clear()) }) })
+        let bar = m.bar
+        let names = bar_edges(p, mut v)
+        let edges = names.clone()
+        let from = p.bar_origin()
+        v.on_input { move e =>
+            // The names of the bar are below this, but still open their menus.
+            if bar is .Some(now) && (e.kind is .Move || e.kind is .Down { .. }) { if bar_at(names, e.x - from.0, e.y - from.1) is .Some(n) { if n != now { return ui.Reply.Send(Msg.Menu(.Open { about: .Bar { menu: n }, x: 0.0, y: 0.0 })) } } }
+            match e.kind {
+                .Down { .. } => ui.Reply.Send(Msg.Menu(.Close))
+                .Wheel { .. } => ui.Reply.Send(Msg.Menu(.Close))
+                _ => .Pass
+            }
+        }
+        v.key(.Escape, ui.Mods {}, .Menu(.Close))
+        v.key(.Down, ui.Mods {}, .Menu(.Step(1)))
+        v.key(.Up, ui.Mods {}, .Menu(.Step(-1)))
+        v.key(.Right, ui.Mods {}, .Menu(.Into(true)))
+        v.key(.Left, ui.Mods {}, .Menu(.Into(false)))
+        v.key(.Enter, ui.Mods {}, .Menu(.Enter))
+        let most = height - 8.0
+        let wide = width_of(p, mut v, m.items)
+        let high = std.num.min(height_of(p.look, m.items), most)
+        // Those of a bar at the bottom open upwards.
+        let y = place_menu(if bar is .Some(_) && m.y + high > height && from.1 >= high { from.1 - high } else { m.y }, high, height)
+        let x = place_menu(if bar is .Some(n) { edges[n] + from.0 } else { m.x }, wide, width)
+        for depth in 0..m.path.len() + 1 {
+            let items = m.lines(depth)
+            draw_items(p, mut v, "level-$depth", items, x, y, wide, if depth < m.path.len() { .Some(m.path[depth]) } else { m.at }, depth, most)
+            if depth == m.path.len() { break }
+            let room = p.look.menu_room()
+            let down = room.above
+            for i in 0..m.path[depth] { down += items[i].high(room) }
+            let next = items[m.path[depth]].more.clone()
+            let next_wide = width_of(p, mut v, next)
+            let beside = x + wide - 1.0
+            if beside + next_wide > width { beside = std.num.max(x - next_wide + 1.0, 0.0) }
+            y = place_menu(y + down - room.above, std.num.min(height_of(p.look, next), most), height)
+            x = beside
+            wide = next_wide
+        }
+    }
+}
+
+/// Where a menu starts so that it ends in the window.
+pub fn place_menu(wanted: f32, size: f32, room: f32) -> f32 { std.num.max(std.num.min(wanted, room - size - 4.0), 0.0) }

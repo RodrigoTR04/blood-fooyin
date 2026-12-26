@@ -1,0 +1,61 @@
+namespace fyonline
+
+priv const ONE: str = "[{\"stationuuid\":\"96-ab\",\"name\":\" Jazz FM \",\"url\":\"http://a/x.pls\",\"url_resolved\":\"https://a/live\",\"tags\":\"jazz, smooth,,blues,soul,funk\",\"country\":\"France\",\"codec\":\"MP3\",\"bitrate\":128,\"votes\":5,\"hls\":0},{\"name\":\"Bad\",\"url\":\"file:///etc/passwd\"},{\"name\":\"\",\"url\":\"http://b/s\",\"bitrate\":0}]"
+
+test "stations are read, and only those on the internet" {
+    let all = read_stations(ONE) ?? []
+    assert all.len() == 2
+    let t = all[0].clone()
+    assert t.path == "https://a/live" && t.title == "Jazz FM" && t.artists == ["France"] && t.album == "jazz, smooth, blues, soul"
+    assert t.bitrate == 128 && t.comment == "MP3" && t.extra_tag(STATION_ID) == ["96-ab"]
+    assert all[1].title == "http://b/s"
+    assert read_stations("<html>") is .None
+}
+
+test "searches can be for more than names" {
+    assert station_address(.Named { text: "radio tag:smooth jazz country:New Zealand" }, 100) == "/json/stations/search?country=New%20Zealand&name=radio&tag=smooth%20jazz&hidebroken=true&limit=100&offset=100&reverse=true&order=clickcount"
+    assert station_address(.Named { text: "AC/DC: live" }, 0).starts_with("/json/stations/search?name=AC%2FDC%3A%20live&")
+    assert station_address(.Named { text: "tag:live genre:jazz countrycode:DE bitrateMin:128" }, 0, true).starts_with("/json/stations/search?countrycode=DE&bitrateMin=128&tagList=live%2Cjazz&hidebroken=false")
+    let tags = read_categories("[{\"name\":\"jazz\",\"stationcount\":4},{\"name\":\"rock\",\"stationcount\":9}]", "tag") ?? []
+    assert [t.code.clone() for t in tags] == ["rock", "jazz"]
+    assert station_address(.Popular, 0) == "/json/stations/topclick/100?offset=0&hidebroken=true"
+}
+
+test "another server is asked if one doesn't answer" {
+    provide { http.Client.Stub(http.ClientStubConfig.empty()) } {
+        http.ClientStubCtrl.on(.Get, .Url { url: "https://nl1.api.radio-browser.info/json/stations/topvote/100?offset=0&hidebroken=true" }, 200, ONE)
+        let found = find_stations(.TopVoted, 0, 0) ?? []
+        assert found.len() == 2 && http.ClientStubCtrl.request_count() == 3
+        http.ClientStubCtrl.clear_requests()
+        assert find_stations(.Popular, 0, 1) is .None && http.ClientStubCtrl.request_count() == 4
+        http.ClientStubCtrl.clear_requests()
+        count_listener("../x", 0)
+        assert http.ClientStubCtrl.request_count() == 0
+    }
+}
+
+test "playlists at an address are looked into" {
+    provide { http.Client.Stub(http.ClientStubConfig.empty()) } {
+        http.ClientStubCtrl.on(.Get, .Any, 200, "[playlist]\nFile1=http://a/live\nTitle1=Radio A\nFile2=/etc/passwd\n")
+        let all = open_address("http://a/listen.pls?x=1")
+        assert all.len() == 1 && all[0].path == "http://a/live" && all[0].title == "Radio A"
+        assert open_address("http://a/live.mp3")[0].path == "http://a/live.mp3"
+        assert http.ClientStubCtrl.request_count() == 1
+    }
+}
+
+test "the guide's questions and the countries are read" {
+    let all = read_countries("[{\"name\":\"Iceland\",\"iso_3166_1\":\"IS\",\"stationcount\":40},{\"name\":\"Nowhere\",\"iso_3166_1\":\"\",\"stationcount\":4},{\"name\":\"Germany\",\"iso_3166_1\":\"DE\",\"stationcount\":6859}]") ?? []
+    assert [c.code.clone() for c in all] == ["DE", "IS"] && read_countries("no") is .None
+    assert station_address(.Ordered { by: "random" }, 0).contains("reverse=false")
+    let found = read_stations("[{\"name\":\"A\",\"url\":\"http://a/live\",\"favicon\":\" https://a/x.ico \"},{\"name\":\"B\",\"url\":\"http://b/live\",\"favicon\":\"file:///etc/passwd\"}]") ?? []
+    assert found[0].extra_tag(STATION_PICTURE) == ["https://a/x.ico"] && found[1].extra_tag(STATION_PICTURE).is_empty()
+}
+
+test "pictures of stations are followed to where they are" {
+    provide { http.Client.Stub(http.ClientStubConfig.empty()) } {
+        http.ClientStubCtrl.on(.Get, .Exact { path: "/x.png" }, 200, "picture")
+        assert fetch_icon("http://a.example/x.png") == std.bytes.of_str("picture") && fetch_icon("ftp://a.example/x.png").is_empty() && fetch_icon("http://a.example/other").is_empty()
+    }
+    assert next_place("https://a.b/c/d", "/x") == "https://a.b/x" && next_place("http://a.b", "//c.d/x") == "http://c.d/x" && next_place("https://a.b", "file:///x") == "" && next_place("https://a.b", "http://c") == "http://c"
+}

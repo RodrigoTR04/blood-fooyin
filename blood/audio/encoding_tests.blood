@@ -1,0 +1,51 @@
+namespace fyaudio
+
+test "text from before UTF-8 is read as what it's likely to be" {
+    provide { TagLib, std.Unsafe } {
+        assert decode_text(bytes_of("436166e92064656c204d6172209620566f6c756d656e20556e6f")) == "Café del Mar – Volumen Uno"
+        assert decode_text(bytes_of("426af6726b0a4d6f74f672686561640a53696775722052f373")) == "Björk\nMotörhead\nSigur Rós"
+        assert decode_text(bytes_of("5a61bff3b3e62067ea9c6cb9206a619ff12c206d69b36f9ce620692077696f736e61")) == "Zażółć gęślą jaźń, miłość i wiosna"
+        assert decode_text(bytes_of("50f8ed6c699a209e6c759d6f75e86bfd206bf9f2")) == "Příliš žluťoučký kůň"
+        assert decode_text(bytes_of("cae8edee202d20c3f0f3efefe020eaf0eee2e8")) == "Кино - Группа крови"
+        assert decode_text(bytes_of("c7e5ecf4e8f0e00ac8f1eae0ebe0")) == "Земфира\nИскала"
+        assert decode_text(bytes_of("894691bd93638371834a838b204669727374204c6f7665")) == "宇多田ヒカル First Love"
+        assert decode_text(bytes_of("c4c7ccbeced3b8e90aa5aba1bca5cda1bca5b7a5e7a5f30ab2cec9f1b4ecc4aea4cebdf7b2a6")) == "椎名林檎\nカーネーション\n歌舞伎町の女王"
+        assert decode_text(bytes_of("d6dcbddcc2d720c7e0bba8b4c90aced2b5c4b5d8c5cc")) == "周杰伦 青花瓷\n我的地盘"
+        assert decode_text(bytes_of("be48c452a76720a4ebab47a54eaaeda7daaabaa4df")) == "鄧麗君 月亮代表我的心"
+        assert decode_text(bytes_of("bec6c0ccc0af20c1c1c0ba20b3af0abbe7b6fbc0cc20c1f6b3aab0a1b8e9")) == "아이유 좋은 날\n사랑이 지나가면"
+        // UTF-16 without its mark, and Japanese in seven bits.
+        assert decode_text([0x48, 0, 0xe9, 0, 0x3a, 0, 0x20, 0]) == "Hé: " && decode_text([0, 0x48, 0, 0xe9]) == "Hé"
+        assert decode_text(bytes_of("1b24422435242f24691b2842")) == "さくら" && decode_text([0xff]) == "ÿ"
+        // Tags that say they're Latin-1.
+        let t = fycore.Track { path: "/a.mp3", title: "Ãðóïïà êðîâè", artists: ["Êèíî"], album: "Plain" }
+        put_right_latin(mut t, ReadStyle {})
+        assert t.title == "Группа крови" && t.artists == ["Кино"] && t.album == "Plain"
+        let own = fycore.Track { path: "/a.mp3", title: "Jóga", artists: ["Björk"] }
+        put_right_latin(mut own, ReadStyle {})
+        assert own.title == "Jóga" && own.artists == ["Björk"]
+    }
+}
+
+priv fn digit(c: u8) -> u8 { if c >= 'a' { c - 'a' + 10 } else { c - '0' } }
+
+/// Bytes from how they're written in two digits each.
+priv fn bytes_of(hex: str) -> Vec<u8> { [digit(hex.byte(i * 2)) * 16 + digit(hex.byte(i * 2 + 1)) for i in 0..hex.len() / 2] }
+
+test "text in Greek, Hebrew, Arabic, Turkish and Russian from different systems is told apart" {
+    provide { TagLib, std.Unsafe } {
+        assert decode_text(bytes_of("d7dcf1e9f220c1ebe5eedfeff50acce9e120f0dff3f4e120e1f0fc20f6fef3f6eff1ef")) == "Χάρις Αλεξίου\nΜια πίστα από φώσφορο"
+        assert decode_text(bytes_of("c5ebebdce4e1")) == "Ελλάδα"
+        assert decode_text(bytes_of("f2f4f8e420e7e6e40ae9f8e5f9ece9ed20f9ec20e6e4e1")) == "עפרה חזה\nירושלים של זהב"
+        assert decode_text(bytes_of("c3e320dfe1cbe6e30ac3e4ca20dae3d1ed")) == "أم كلثوم\nأنت عمري"
+        assert decode_text(bytes_of("ddedd1e6d2")) == "فيروز"
+        assert decode_text(bytes_of("426172fdfe204d616ee76f0a47fc6c70656d62650a4461f06c6172204461f06c6172")) == "Barış Manço\nGülpembe\nDağlar Dağlar"
+        assert decode_text(bytes_of("53657a656e20416b7375209620defd6d6172fd6b")) == "Sezen Aksu – Şımarık"
+        assert decode_text(bytes_of("ebc9cecf0ae7d2d5d0d0c120cbd2cfd7c9")) == "Кино\nГруппа крови"
+        assert decode_text(bytes_of("dad7c5dac4c120d0cf20c9cdc5cec920d3cfcccec3c5")) == "звезда по имени солнце"
+        assert decode_text(bytes_of("c7c2c5c7c4c020cfce20c8ccc5cdc820d1cecbcdd6c5")) == "ЗВЕЗДА ПО ИМЕНИ СОЛНЦЕ"
+        assert decode_text(bytes_of("e7e2e5e7e4e020efee20e8ece5ede820f1eeebedf6e5")) == "звезда по имени солнце"
+        assert decode_text(bytes_of("edc1dbc9cec120d7d2c5cdc5cec9")) == "Машина времени"
+        // Icelandic has some of the letters that are others in Turkish.
+        assert decode_text(bytes_of("53696775722052f373209620537665666e2d672d656e676c61722c20de61f02062657374612073656d206775f020686566757220736b617061f0")) == "Sigur Rós – Svefn-g-englar, Það besta sem guð hefur skapað"
+    }
+}

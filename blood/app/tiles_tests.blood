@@ -1,0 +1,27 @@
+namespace fooyin
+
+test "covers fill the width they have" {
+    let k = FilterLook { width: 100.0, height: 50.0 }
+    let r = tile_room(k, 2, 500.0)
+    assert r.across == 4 && r.cell == 116.0 && r.height == 58.0 && r.line == 94.0
+    assert tile_room(k, 1, 50.0).across == 1 && tile_room(FilterLook { fits: false, ..k }, 1, 500.0).cell == 100.0
+    assert tile_room(FilterLook { captions: 2, ..k }, 1, 540.0).across == 2 && tile_room(FilterLook { captions: 0, fits: false, ..k }, 3, 500.0).line == 50.0
+}
+
+test "a layout's filter can be covers" {
+    let p = with_songs()
+    let at: u64 = 5
+    let _ = doing(mut p, .Free(.Use(at)))
+    assert p.fit_free(1000.0, 700.0) && p.filters.columns.len() == 2
+    // The first is a list and the second a grid in the C++ version's Gallery.
+    let grid = p.filters.columns[1]
+    assert !p.filters.columns[0].is_tiled() && grid.tile == 160.0 && grid.room.across > 2 && grid.view.rows.len() == (grid.count() + grid.room.across - 1) / grid.room.across
+    assert !p.wanted_list_pictures(1.0).is_empty() && p.wanted_list_pictures(1.0).is_empty()
+    let _ = doing(mut p, .Free(.Edit))
+    let _ = p.fit_free(1000.0, 700.0)
+    let filters: Vec<u64> = if p.free.layout is .Some(l) { filter_nodes(l) } else { [] }
+    let _ = doing(mut p, .Free(.Choose(filters[1])))
+    let _ = doing(mut p, .Free(.Tiles(0)))
+    let _ = p.fit_free(1000.0, 700.0)
+    assert !p.filters.columns[1].is_tiled() && p.filters.columns[1].view.rows.len() == p.filters.columns[1].rows.len() + 1
+}

@@ -1,0 +1,173 @@
+/// Unpacks what zlib has packed.
+namespace fycore.inflate
+
+/// More than this isn't taken for what anyone asked for.
+priv const MOST: u64 = 16_000_000
+
+priv struct Bits {
+    data: Vec<u8>
+    at: u64 = 0
+    held: u32 = 0
+    count: u32 = 0
+    broken: bool = false
+}
+
+priv fn Bits.take(mut b: Bits, n: u32) -> u32 {
+    while b.count < n {
+        if b.at >= b.data.len() {
+            b.broken = true
+            return 0
+        }
+        b.held = b.held | b.data[b.at].to_u32() << b.count
+        b.at += 1
+        b.count += 8
+    }
+    let out = b.held & ((1u32 << n) - 1)
+    b.held = b.held >> n
+    b.count -= n
+    out
+}
+
+/// How many codes there are of each length, and what they stand for in order.
+priv struct Codes {
+    counts: Vec<u32>
+    symbols: Vec<u32>
+}
+
+priv fn codes_from(lengths: Vec<u32>) -> Codes {
+    let counts: Vec<u32> = [0 for _ in 0..16]
+    for l in lengths { counts[l.to_u64()] += 1 }
+    counts[0] = 0
+    let symbols: Vec<u32> = []
+    for size in 1..16 { for i in 0..lengths.len() { if lengths[i].to_u64() == size { symbols.push(i.to_u32()) } } }
+    Codes { counts, symbols }
+}
+
+priv fn Bits.symbol(mut b: Bits, c: Codes) -> u32 {
+    let code: u32 = 0
+    let first: u32 = 0
+    let index: u32 = 0
+    for size in 1..16 {
+        code = code | b.take(1)
+        if b.broken { return 0 }
+        let count = c.counts[size]
+        if code < first + count {
+            let at = (index + code - first).to_u64()
+            return c.symbols[at]
+        }
+        index += count
+        first = (first + count) << 1
+        code = code << 1
+    }
+    b.broken = true
+    0
+}
+
+priv const LENGTHS: [u32; 29] = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258]
+priv const LENGTH_BITS: [u32; 29] = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0]
+priv const DISTANCES: [u32; 30] = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577]
+/// The order in which the lengths of the codes for the lengths come.
+priv const ORDER: [u64; 19] = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]
+
+priv fn usual_codes() -> (Codes, Codes) {
+    (codes_from([if i < 144 { 8u32 } else if i < 256 { 9u32 } else if i < 280 { 7u32 } else { 8u32 } for i in 0..288]), codes_from([5u32 for _ in 0..30]))
+}
+
+priv fn Bits.own_codes(mut b: Bits) -> (Codes, Codes) {
+    let literals = b.take(5).to_u64() + 257
+    let distances = b.take(5).to_u64() + 1
+    let count = b.take(4).to_u64() + 4
+    let small: Vec<u32> = [0 for _ in 0..19]
+    for i in 0..count { small[ORDER[i]] = b.take(3) }
+    let codes = codes_from(small)
+    let all: Vec<u32> = []
+    while all.len() < literals + distances && !b.broken {
+        let s = b.symbol(codes)
+        if s < 16 {
+            all.push(s)
+            continue
+        }
+        if s == 16 && all.is_empty() {
+            b.broken = true
+            break
+        }
+        let value: u32 = if s == 16 { all[all.len() - 1] } else { 0 }
+        let times = if s == 16 { 3 + b.take(2) } else if s == 17 { 3 + b.take(3) } else { 11 + b.take(7) }
+        for _ in 0u32..times { all.push(value) }
+    }
+    if all.len() != literals + distances { b.broken = true }
+    if b.broken { return (codes_from([]), codes_from([])) }
+    (codes_from([all[i] for i in 0..literals]), codes_from([all[i] for i in literals..all.len()]))
+}
+
+/// What `data` was before zlib packed it, or `.None` if something is wrong with it.
+pub fn unpack(data: Vec<u8>) -> Option<Vec<u8>> {
+    if data.len() < 6 || data[0] & 0x0f != 8 || (data[0].to_u32() * 256 + data[1].to_u32()) % 31 != 0 || data[1] & 0x20 != 0 { return .None }
+    let b = Bits { data: data.clone(), at: 2 }
+    let out: Vec<u8> = []
+    while true {
+        let last = b.take(1) == 1
+        let kind = b.take(2)
+        if b.broken || kind == 3 { return .None }
+        if kind == 0 {
+            // As it is, from the next whole byte on.
+            b.held = 0
+            b.count = 0
+            let size = b.take(16)
+            let check = b.take(16)
+            if b.broken || size + check != 0xffff { return .None }
+            for _ in 0u32..size { out.push(b.take(8).to_u8()) }
+        } else {
+            let (literals, distances) = if kind == 1 { usual_codes() } else { b.own_codes() }
+            while !b.broken && out.len() < MOST {
+                let s = b.symbol(literals)
+                if b.broken || s == 256 { break }
+                if s < 256 {
+                    out.push(s.to_u8())
+                    continue
+                }
+                if s > 285 { return .None }
+                let i = (s - 257).to_u64()
+                let length = LENGTHS[i] + b.take(LENGTH_BITS[i])
+                let d = b.symbol(distances)
+                if b.broken || d > 29 { return .None }
+                let back = (DISTANCES[d.to_u64()] + b.take(if d < 4 { 0u32 } else { d / 2 - 1 })).to_u64()
+                if back > out.len() { return .None }
+                for _ in 0u32..length { out.push(out[out.len() - back]) }
+            }
+        }
+        if b.broken || out.len() >= MOST { return .None }
+        if last { break }
+    }
+    // The sum at the end says whether it came out right.
+    let low: u32 = 1
+    let high: u32 = 0
+    for x in out {
+        low = (low + x.to_u32()) % 65521
+        high = (high + low) % 65521
+    }
+    let sum: u32 = 0
+    b.count = 0
+    b.held = 0
+    for i in 0..4 { sum = sum << 8 | b.take(8) }
+    if b.broken || sum != (high << 16 | low) { .None } else { .Some(out) }
+}
+
+/// The bytes in base64, or none if it isn't that.
+pub fn from_base64(text: str) -> Vec<u8> {
+    let out: Vec<u8> = []
+    let held: u32 = 0
+    let count: u32 = 0
+    for i in 0..text.len() {
+        let c = text.byte(i).to_u32()
+        if c == '=' || c == '\n' || c == '\r' { continue }
+        let six = if c >= 'A' && c <= 'Z' { c - 'A' } else if c >= 'a' && c <= 'z' { c - 'a' + 26 } else if c >= '0' && c <= '9' { c - '0' + 52 } else if c == '+' || c == '-' { 62 } else if c == '/' || c == '_' { 63 } else { return [] }
+        held = (held << 6 | six) & 0xffff
+        count += 6
+        if count >= 8 {
+            count -= 8
+            out.push((held >> count & 0xff).to_u8())
+        }
+    }
+    out
+}

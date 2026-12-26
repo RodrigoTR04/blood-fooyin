@@ -1,0 +1,131 @@
+/// Files with presets of the converter, as the C++ version writes and reads them.
+namespace fooyin
+
+fn no_converter_file() -> (str, bool) { ("", false) }
+
+@derive(std.Json)
+priv struct ProfileFile {
+    id: Option<str> = .None
+    formatId: Option<str> = .None
+    name: Option<str> = .None
+    extension: Option<str> = .None
+    container: Option<str> = .None
+    codec: Option<str> = .None
+    mode: Option<i64> = .None
+    bitrateKbps: Option<i64> = .None
+    quality: Option<f64> = .None
+    compressionLevel: Option<i64> = .None
+}
+
+@derive(std.Json)
+priv struct ConverterEntry {
+    name: Option<str> = .None
+    id: Option<str> = .None
+    profile: Option<ProfileFile> = .None
+    sampleFormat: Option<i64> = .None
+    dither: Option<i64> = .None
+    destinationMode: Option<i64> = .None
+    fixedFolder: Option<str> = .None
+    filenamePattern: Option<str> = .None
+    existingFileMode: Option<i64> = .None
+    outputStyle: Option<i64> = .None
+    transferMetadata: Option<bool> = .None
+    transferRating: Option<bool> = .None
+    transferPlaycount: Option<bool> = .None
+    transferPictures: Option<bool> = .None
+    replayGainMode: Option<i64> = .None
+    replayGainPreventClipping: Option<bool> = .None
+    replayGainPreampDb: Option<f64> = .None
+    replayGainWithoutInfoPreampDb: Option<f64> = .None
+    copyFilesPattern: Option<str> = .None
+    verifyOutput: Option<bool> = .None
+    showReport: Option<bool> = .None
+    showOutputFiles: Option<bool> = .None
+    writeCueSheet: Option<bool> = .None
+    embedCueSheet: Option<bool> = .None
+}
+
+@derive(std.Json)
+priv struct ConverterFile { version: Option<i64> = .None, entries: Vec<ConverterEntry> = [] }
+
+/// The C++ version's numbers for the ways to use bits, for samples, noise and joining, in that order.
+priv const FILE_RATES: [fycore.convert.Rate; 7] = [.Plain, .Variable, .Constrained, .Quality, .Average, .Constant, .Lossless]
+priv const FILE_BITS: [u64; 7] = [0, 8, 16, 24, 32, 132, 164]
+priv const FILE_DITHER: [fycore.convert.Dither; 4] = [.Never, .Lossy, .Always, .Fitting]
+priv const FILE_JOIN: [fycore.convert.Join; 3] = [.Separate, .ByName, .All]
+
+/// Presets as such a file.
+pub fn converter_file_text(all: Vec<(str, ConvertSettings)>) -> str {
+    let out = ConverterFile { version: .Some(1) }
+    for x in all {
+        let s = x.1
+        let c = s.choice
+        let f = fycore.convert.format_of(c.format)
+        let mode: i64 = 0
+        for i in 0..FILE_RATES.len() { if FILE_RATES[i] == c.rate { mode = i.to_i64() } }
+        let bits: i64 = 0
+        for i in 0..FILE_BITS.len() { if FILE_BITS[i] == c.bits { bits = i.to_i64() } }
+        let dither: i64 = 0
+        for i in 0..FILE_DITHER.len() { if FILE_DITHER[i] == c.dither { dither = i.to_i64() } }
+        let join: i64 = 0
+        for i in 0..FILE_JOIN.len() { if FILE_JOIN[i] == s.join { join = i.to_i64() } }
+        out.entries.push(ConverterEntry {
+            name: .Some(x.0.clone()), id: .Some(fycore.md5.hex(x.0))
+            profile: .Some(ProfileFile { id: .Some(f.id.clone()), formatId: .Some(f.id.clone()), name: .Some(f.name.clone()), extension: .Some(f.ending.clone()), container: .Some(f.container.clone()), codec: .Some(f.codec.clone()), mode: .Some(mode), bitrateKbps: .Some(c.kbps.to_i64()), quality: .Some(c.quality), compressionLevel: .Some(c.level) })
+            sampleFormat: .Some(bits), dither: .Some(dither), destinationMode: .Some(s.place().to_i64()), fixedFolder: .Some(s.folder.clone()), filenamePattern: .Some(s.pattern.clone())
+            existingFileMode: .Some(if s.asks { 0 } else if s.replace { 2 } else { 1 }), outputStyle: .Some(join), transferMetadata: .Some(s.tags), transferRating: .Some(s.ratings), transferPlaycount: .Some(s.plays), transferPictures: .Some(s.pictures)
+            replayGainMode: .Some(s.gain.to_i64()), replayGainPreventClipping: .Some(s.unclipped), replayGainPreampDb: .Some(s.with_gain), replayGainWithoutInfoPreampDb: .Some(s.without_gain)
+            copyFilesPattern: .Some(s.others.clone()), verifyOutput: .Some(s.verify), showReport: .Some(s.report), showOutputFiles: .Some(s.shows), writeCueSheet: .Some(s.sheet), embedCueSheet: .Some(s.embed)
+        })
+    }
+    std.json.encode(out)
+}
+
+/// The presets in such a file. Formats that aren't known here are left out.
+pub fn read_converter_file(text: str) -> Vec<(str, ConvertSettings)> {
+    let file = (try std.json.decode<ConverterFile>(text)).ok() ?? return []
+    let out: Vec<(str, ConvertSettings)> = []
+    for e in file.entries {
+        let q = e.profile.clone() ?? continue
+        let id = (q.formatId ?? q.id ?? "").replace("ffmpeg-", "")
+        let f = fycore.convert.format_of(id)
+        let name = fycore.text.trimmed(e.name.clone() ?? "").replace("\t", " ")
+        if f.id != id || name.is_empty() { continue }
+        let c = f.usual.clone()
+        let mode = std.num.clamp(q.mode ?? 0, 0, 6).to_u64()
+        if f.rates.contains(FILE_RATES[mode]) { c.rate = FILE_RATES[mode] }
+        if f.kbps.is_used() && (q.bitrateKbps ?? 0) > 0 { c.kbps = std.num.clamp(q.bitrateKbps ?? 0, f.kbps.least.to_i64(), f.kbps.most.to_i64()).to_u64() }
+        if f.quality.is_used() { c.quality = std.num.clamp(q.quality ?? c.quality, f.quality.least, f.quality.most) }
+        if f.level.is_used() && (q.compressionLevel ?? -1) >= 0 { c.level = std.num.min(q.compressionLevel ?? 0, f.level.most.to_i64()) }
+        let bits = FILE_BITS[std.num.clamp(e.sampleFormat ?? 0, 0, 6).to_u64()]
+        c.bits = if f.bits.contains(bits) { bits } else { 0 }
+        c.dither = FILE_DITHER[std.num.clamp(e.dither ?? 0, 0, 3).to_u64()]
+        let place = e.destinationMode ?? 1
+        let there = e.existingFileMode ?? 1
+        out.push((name, ConvertSettings {
+            choice: c, folder: e.fixedFolder.clone() ?? "", pattern: e.filenamePattern.clone() ?? "%filename%", tags: e.transferMetadata ?? true, ratings: e.transferRating ?? true, pictures: e.transferPictures ?? true, plays: e.transferPlaycount ?? false
+            ask: place == 0, fixed: place == 2, asks: there == 0, replace: there == 2, join: FILE_JOIN[std.num.clamp(e.outputStyle ?? 0, 0, 2).to_u64()], gain: std.num.clamp(e.replayGainMode ?? 0, 0, 2).to_u64()
+            unclipped: e.replayGainPreventClipping ?? true, with_gain: std.num.clamp(e.replayGainPreampDb ?? 0.0, -20.0, 20.0), without_gain: std.num.clamp(e.replayGainWithoutInfoPreampDb ?? 0.0, -20.0, 20.0)
+            others: e.copyFilesPattern.clone() ?? "", verify: e.verifyOutput ?? false, report: e.showReport ?? true, shows: e.showOutputFiles ?? false, sheet: e.writeCueSheet ?? true, embed: e.embedCueSheet ?? false
+        }))
+    }
+    out
+}
+
+/// The preset that's marked in the converter, by its name, and its settings.
+pub fn Player.marked_preset(p: Player) -> (str, ConvertSettings) {
+    let n: u64 = 0
+    for x in p.presets { if x.kind == "convert" { n += 1; if n == p.convert_page.preset { return (x.name.clone(), read_convert(x.text)) } } }
+    ("", p.convert.clone())
+}
+
+/// Adds the presets of a file, instead of those with the same names. Gives what to say about it.
+pub fn Player.take_converter_file(mut p: Player, text: str) {
+    let all = read_converter_file(text)
+    if all.is_empty() { p.message = p.look.say("The preset file is invalid or empty."); return }
+    for x in all {
+        p.presets.retain({ o => o.kind != "convert" || o.name != x.0 })
+        p.presets.push(Preset { kind: "convert", name: x.0.clone(), text: x.1.text() })
+    }
+    p.message = p.look.fill("Added %1", [std.text.join([x.0.clone() for x in all], ", ")])
+}

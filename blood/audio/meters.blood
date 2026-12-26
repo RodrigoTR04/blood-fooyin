@@ -1,0 +1,126 @@
+/// How the meters and the oscilloscope look.
+namespace fyaudio
+
+@derive(Copy, Eq)
+pub struct MeterStyle {
+    /// How fast the bars and their peaks fall, in decibels a second, and how long peaks wait for that.
+    pub fall_db: u64 = 13
+    pub peaks: bool = false
+    pub hold_ms: u64 = 500
+    pub peak_fall_db: u64 = 13
+    /// What's between two channels.
+    pub gap: u64 = 1
+    /// How long each piece of a bar is, or 0 for one that's whole, and what's between two.
+    pub piece: u64 = 0
+    pub piece_gap: u64 = 1
+    /// How many of them are next to each other, and what's between those.
+    pub sections: u64 = 1
+    pub section_gap: u64 = 1
+}
+
+@derive(Copy, Eq)
+pub struct ShapeStyle {
+    /// How much sound it shows, and how much larger than it is, in percent.
+    pub ms: u64 = 150
+    pub zoom: u64 = 100
+    /// One line for all channels, and a line where silence is.
+    pub mixed: bool = false
+    pub middle: bool = false
+}
+
+/// How far along a number of decibels is, from 0 to 1.
+pub fn meter_place(db: f32) -> f32 { std.num.clamp((db - METER_MIN_DB) / (METER_MAX_DB - METER_MIN_DB), 0.0, 1.0) }
+
+/// Draws the meters in a part of a picture, with `sharp` pixels for each point. They go to the right if they lie, and else up.
+pub fn Meters.draw(m: Meters, mut c: Canvas, plot: Area, lies: bool, colours: Blend, peak: u32, s: MeterStyle, sharp: f32) {
+    let count = m.levels.len()
+    if count == 0 || plot.w == 0 || plot.h == 0 { return }
+    let long = if lies { plot.w } else { plot.h }
+    let across = if lies { plot.h } else { plot.w }.to_f32()
+    let gap = s.gap.to_f32() * sharp
+    let each = std.num.max((across - gap * (count - 1).to_f32()) / count.to_f32(), 1.0)
+    let right = colours.goes_right(lies)
+    // Meters that stand have the first colour at the bottom.
+    let table = colours.table(if right { plot.w } else { plot.h })
+    if !right && !lies { table.reverse() }
+    let between = s.section_gap.to_f32() * sharp
+    let sections = s.sections.to_f32()
+    let thick = std.num.max((each - between * (sections - 1.0)) / sections, 1.0)
+    let step = (s.piece + s.piece_gap).to_f32() * sharp
+    let pieces: u64 = if s.piece == 0 { 1 } else { std.num.max((long.to_f32() / step).to_u64(), 1) }
+    for i in 0..count {
+        let start = i.to_f32() * (each + gap)
+        let level = std.f32.round(meter_place(m.levels[i]) * long.to_f32()).to_u64()
+        for k in 0..s.sections {
+            let from = std.f32.round(start + k.to_f32() * (thick + between)).to_u64()
+            let wide = std.num.max(std.f32.round(start + k.to_f32() * (thick + between) + thick).to_u64(), from + 1) - from
+            if from >= across.to_u64() { break }
+            if pieces == 1 { fill_along(mut c, plot, lies, 0, level, from, wide, table, right); continue }
+            for n in 0..pieces {
+                if m.levels[i] <= METER_MIN_DB + n.to_f32() * (METER_MAX_DB - METER_MIN_DB) / pieces.to_f32() { break }
+                fill_along(mut c, plot, lies, (n.to_f32() * step).to_u64(), std.num.max((s.piece.to_f32() * sharp).to_u64(), 1), from, wide, table, right)
+            }
+        }
+        if !s.peaks || m.peaks.len() <= i || m.peaks[i] <= METER_MIN_DB { continue }
+        let mark = std.num.min(std.f32.round(meter_place(m.peaks[i]) * long.to_f32()).to_u64(), long - 1)
+        let from = std.f32.round(start).to_u64()
+        let wide = std.num.max(std.f32.round(each).to_u64(), 1)
+        let thin = std.num.max(sharp.to_u64(), 1)
+        if lies { c.ink(plot.x + mark, plot.y + from, thin, std.num.min(wide, plot.h - std.num.min(from, plot.h)), peak) } else { c.ink(plot.x + from, plot.y + plot.h - 1 - mark, std.num.min(wide, plot.w - std.num.min(from, plot.w)), thin, peak) }
+    }
+}
+
+/// Fills `length` pixels of a bar, `start` from where it begins, of what's `wide` and `from` the side.
+priv fn fill_along(mut c: Canvas, plot: Area, lies: bool, start: u64, length: u64, from: u64, wide: u64, table: Vec<u32>, right: bool) {
+    if lies {
+        if start >= plot.w || from >= plot.h { return }
+        c.wash(plot.x + start, plot.y + from, std.num.min(length, plot.w - start), std.num.min(wide, plot.h - from), plot, table, right)
+    } else {
+        if start >= plot.h || from >= plot.w { return }
+        let some = std.num.min(length, plot.h - start)
+        c.wash(plot.x + from, plot.y + plot.h - start - some, std.num.min(wide, plot.w - from), some, plot, table, right)
+    }
+}
+
+/// Draws the shape of samples, with up to two channels next to each other. It goes to the right if it lies, and else down.
+pub fn draw_shape(samples: Vec<f32>, channels: u64, mut c: Canvas, lies: bool, colours: Blend, middle: u32, s: ShapeStyle, sharp: f32) {
+    let lanes: u64 = if s.mixed { 1 } else { 2 }
+    let long = if lies { c.width } else { c.height }
+    let across = if lies { c.height } else { c.width }.to_f32()
+    let gap = if lanes == 2 { 4.0 * sharp } else { 0.0 }
+    let tall = std.num.max((across - gap) / lanes.to_f32(), 1.0)
+    let zoom = s.zoom.to_f32() / 100.0
+    let frames = if channels == 0 { 0 } else { samples.len() / channels }
+    let points = std.num.min(frames, long)
+    let thin = std.num.max(sharp.to_u64(), 1)
+    let right = colours.goes_right(lies)
+    for lane in 0..lanes {
+        let start = lane.to_f32() * (tall + gap)
+        let centre = start + tall * 0.5
+        let reach = std.num.max((tall - std.num.max(2.0 * sharp, tall * 0.05) * 2.0) * 0.5, 1.0)
+        if s.middle { if lies { c.ink(0, centre.to_u64(), c.width, thin, middle) } else { c.ink(centre.to_u64(), 0, thin, c.height, middle) } }
+        if frames == 0 { continue }
+        let whole = if lies { Area { x: 0, y: std.num.max(centre - reach, 0.0).to_u64(), w: c.width, h: (reach * 2.0).to_u64() } } else { Area { x: std.num.max(centre - reach, 0.0).to_u64(), y: 0, w: (reach * 2.0).to_u64(), h: c.height } }
+        let table = colours.along(whole, lies)
+        let channel = std.num.min(lane, channels - 1)
+        let before: Option<f32> = .None
+        for x in 0..points {
+            let sum = 0.0
+            let from = x * frames / points
+            let to = std.num.max((x + 1) * frames / points, from + 1)
+            for f in from..to {
+                if s.mixed { for k in 0..channels { sum += samples[f * channels + k].to_f64() / channels.to_f64() } } else { sum += samples[f * channels + channel].to_f64() }
+            }
+            let value = (sum / (to - from).to_f64()).to_f32() * zoom * reach
+            let y = std.num.clamp(if lies { centre - value } else { centre + value }, 0.0, across - 1.0)
+            // From where the last one was, so that it's one line.
+            let last = before ?? y
+            let top = std.num.min(y, last)
+            let some = (std.num.max(y, last) - top).to_u64() + thin
+            let place = x * long / points
+            let step = std.num.max((x + 1) * long / points, place + 1) - place
+            if lies { c.wash(place, top.to_u64(), step, some, whole, table, right) } else { c.wash(top.to_u64(), place, some, step, whole, table, right) }
+            before = .Some(y)
+        }
+    }
+}

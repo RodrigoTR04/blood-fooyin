@@ -1,0 +1,1040 @@
+/// `parity WHAT FILE`: runs each record of FILE (separated by 0x1e) through the port and prints the result.
+/// WHAT is `scan-preserve`, `scan-layout`, `scan-all`, `script`, `query`, `cue`, `rule`, `problem`, `lyrics` or `similar`, for which each record
+/// is two names with 0x1f between them.
+///
+/// `parity eval SCRIPTS TRACKS` evaluates each script for each track, `parity search SEARCHES TRACKS` prints the tracks
+/// each search finds and `parity sort TRACKS SCRIPT` the order a script puts them in. TRACKS has a `name=value` line for
+/// each tag, with an empty line between tracks.
+///
+/// `parity decode FILE [FRAME]` writes an audio file's samples as 32-bit floats, as `ffmpeg -f f32le` does, starting
+/// from FRAME if it's given.
+namespace parity
+
+priv fn put_tokens(mut out: std.bytes.Bytes, record: str, mode: fycore.script.WhitespaceMode) {
+    let s = fycore.script.Scanner.new(record.clone(), mode)
+    while true {
+        let t = s.next()
+        if t.kind is .Eos { break }
+        out.push_str("${t.kind}:${s.text(t)}\u{1f}")
+    }
+}
+
+priv fn put_expr(mut out: std.bytes.Bytes, e: fycore.script.Expr) {
+    out.push_str("${e.kind}\u{1f}${e.text}")
+    for arg in e.args {
+        out.push_str("(")
+        put_expr(mut out, arg)
+        out.push_str(")")
+    }
+    match e.kind {
+        .Before | .After | .Since | .During | .Between => out.push_str("\u{1d}${e.operand}\u{1d}${e.end_operand}")
+        _ => {}
+    }
+}
+
+priv fn put_script(mut out: std.bytes.Bytes, s: fycore.script.Script) {
+    for e in s.exprs {
+        put_expr(mut out, e)
+        out.push_str("\u{1c}")
+    }
+    for e in s.errors { out.push_str("E${e.position} ${e.value} ${e.message}\u{1c}") }
+}
+
+/// A file as `cpp/cue.cpp` has them.
+priv fn cue_file(path: str) -> fycore.Track {
+    fycore.Track {
+        path: path.clone(), title: "File title", album: "File album", album_artists: ["File artist"], track_number: "7", duration_ms: 600_000
+        modified: fycore.Moment { ms: 5000 }
+        extra: [
+            fycore.Tag { name: "MOOD", values: ["Calm"] }
+            fycore.Tag { name: "CUE_TRACK02_TITLE", values: ["Special"] }
+            fycore.Tag { name: "CUE_TRACK1_MOOD", values: ["Wild"] }
+        ]
+    }
+}
+
+priv fn gain_text(x: Option<f64>) -> str { if x is .Some(n) { std.text.fmt_f64_fixed(n, 3) } else { "-" } }
+
+priv fn cue_text(record: str) -> str {
+    let text = record[1..].clone()
+    if record.starts_with("W") {
+        let parts = text.split("\u{1f}")
+        let tracks: Vec<fycore.Track> = []
+        let starts: Vec<u64> = []
+        let gaps: Vec<Option<u64>> = []
+        for i in 3..parts.len() {
+            let a = parts[i].split("\u{1c}")
+            starts.push((fycore.number.to_double(a[0]) ?? 0.0).to_u64())
+            tracks.push(fycore.Track { path: "/x.flac", title: a[1].clone(), artists: values_in(a[2]), album: a[3].clone(), album_artists: values_in(a[4]), genres: values_in(a[5]), date: a[6].clone(), disc_number: a[7].clone(), composers: values_in(a[8]) })
+            gaps.push(if a.len() > 9 && !a[9].is_empty() { .Some((fycore.number.to_double(a[9]) ?? 0.0).to_u64()) } else { .None })
+        }
+        let made = fycore.cue.sheet_for(parts[0], tracks, starts, fycore.leading_number(parts[1]), parts[2] == "1", gaps)
+        return if made.0.is_empty() { "refused" } else { made.0.clone() }
+    }
+    if record.is_empty() { return "" }
+    let between = "\u{1d}"
+    if record.starts_with("E") {
+        let parts = text.split("\u{1f}")
+        let rules = fycore.cue.Rules { album: fycore.cue.read_fields(parts[3]), shared: fycore.cue.read_fields(parts[4]) }
+        let changes: Vec<fycore.Tag> = []
+        for c in parts[1].split("\u{1c}") {
+            let equals = (try c.find("=")).ok() ?? 0
+            changes.push(fycore.Tag { name: c[0..equals].clone(), values: if equals + 1 < c.len() { c[equals + 1..].clone().split(between) } else { [] } })
+        }
+        return fycore.cue.parse(parts[2]).edited(fycore.leading_number(parts[0]), changes, rules) ?? "refused"
+    }
+    let embedded = record.starts_with("F")
+    let first: fycore.cue.Side = if text.starts_with("1") { .File } else if text.starts_with("2") { .Sheet } else { .Fitting }
+    text = text[1..].clone()
+    let sheet = fycore.cue.parse(text)
+    let paths: Vec<str> = []
+    let files: Map<str, fycore.Track> = Map.new()
+    for t in sheet.tracks {
+        let path = if embedded { "/none/image.flac" } else { fycore.playlist.entry_path("/none", t.file) }
+        paths.push(path.clone())
+        files.insert(path.clone(), cue_file(path))
+    }
+    let out = ""
+    for t in sheet.split(if embedded { fycore.cue.EMBEDDED } else { "/none/a.cue" }, paths, files, fycore.Moment {}, first) {
+        let g = t.gains()
+        let extra: Vec<str> = []
+        for e in t.extra { if !e.name.starts_with("REPLAYGAIN_") { extra.push("${e.name}=${std.text.join(e.values, between)}") } }
+        extra.sort()
+        let all: Vec<str> = [
+            t.path.clone(), t.title.clone(), std.text.join(t.artists, between), t.album.clone(), std.text.join(t.album_artists, between), std.text.join(t.genres, between)
+            std.text.join(t.composers, between), std.text.join(t.performers, between), t.comment.clone(), t.date.clone(), t.track_number.clone(), t.track_total.clone()
+            t.disc_number.clone(), t.disc_total.clone(), std.text.join(extra, ";"), "${t.cue_start * 1000 / 75}", "${t.duration_ms}", "${t.cue_start}", "${t.cue_end}", t.cue_number.clone()
+            if t.cue_own_file { "1" } else { "0" }, gain_text(g.track), gain_text(g.track_peak), gain_text(g.album), gain_text(g.album_peak)
+        ]
+        out.push("${std.text.join(all, "|")}\n")
+    }
+    out
+}
+
+priv fn lyrics_text(text: str) -> str {
+    let l = fycore.lyrics.parse(text)
+    let kind: u64 = match l.kind {
+        .Plain => 0
+        .Lines => 1
+        .Words => 2
+    }
+    let out = "$kind ${l.offset_ms}|${std.text.join([l.title.clone(), l.artist.clone(), l.album.clone(), l.author.clone(), l.length.clone(), l.by.clone(), l.tool.clone(), l.version.clone()], "|")}\n"
+    for line in l.lines {
+        out.push("${line.at_ms}+${line.length_ms}")
+        for w in line.words { out.push("\u{1f}${w.at_ms}+${w.length_ms} ${w.text}") }
+        out.push("\n")
+    }
+    let moments: Vec<u64> = [0, 1000, 5000, 61000, 90000]
+    for at in moments {
+        let r = l.lines_at(at)
+        out.push("${r.0}-${r.1} ")
+    }
+    out
+}
+
+priv fn read_track(block: str) -> fycore.Track {
+    let t = fycore.Track { path: "" }
+    for line in block.split("\n") {
+        let .Some(equals) = (try line.find("=")).ok() else { continue }
+        let name = line[0..equals].clone()
+        let value = line[equals + 1..].clone()
+        match name {
+            "path" => { t.path = value }
+            "title" => { t.title = value }
+            "artist" => t.artists.push(value)
+            "album" => { t.album = value }
+            "albumartist" => t.album_artists.push(value)
+            "genre" => t.genres.push(value)
+            "composer" => t.composers.push(value)
+            "performer" => t.performers.push(value)
+            "comment" => { t.comment = value }
+            "date" => { t.date = value }
+            "track" => t.set_number(value)
+            "tracktotal" => { t.track_total = value }
+            "disc" => t.set_disc(value)
+            "disctotal" => { t.disc_total = value }
+            "duration" => { t.duration_ms = fycore.leading_number(value) }
+            "bitrate" => { t.bitrate = fycore.leading_number(value) }
+            "samplerate" => { t.sample_rate = fycore.leading_number(value) }
+            "channels" => { t.channels = fycore.leading_number(value) }
+            "profile" => { t.codec_profile = value }
+            "tool" => { t.tool = value }
+            "tagtype" => t.tag_types.push(value)
+            "filesize" => { t.file_size = (fycore.number.to_long(value) ?? 0).to_u64() }
+            _ => {
+                let tag = name[6..].clone()
+                let known = false
+                for e in mut t.extra {
+                    if e.name == tag {
+                        e.values.push(value.clone())
+                        known = true
+                    }
+                }
+                if !known { t.extra.push(fycore.Tag { name: tag, values: [value] }) }
+            }
+        }
+    }
+    t
+}
+
+priv fn read_tracks(path: str) -> Vec<fycore.Track> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    [read_track(block) for block in std.sys.Fs.read_text(path)?.split("\n\n") if !block.is_empty()]
+}
+
+priv fn number_in(v: Vec<str>, i: u64) -> Option<f64> { if v[i].is_empty() { .None } else { fycore.number.to_double(v[i]) } }
+
+/// Everything scripts can say about the device, for a line of `track gain|peak|album gain|peak|mode|type|with|without|volume|
+/// rate|channels|buffer`.
+priv fn output_text(line: str, about: fycore.Track) -> str needs { std.sys.Clock } {
+    let v = line.split("|")
+    if v.len() < 12 { return "" }
+    let s = fycore.GainSettings { apply: v[4] == "1" || v[4] == "3", prevent_clipping: v[4] == "2" || v[4] == "3", kind: if v[5] == "0" { .Track } else { .Album }, with_gain: number_in(v, 6) ?? 0.0, without_gain: number_in(v, 7) ?? 0.0 }
+    let gain = s.now(fycore.Gains { track: number_in(v, 0), track_peak: number_in(v, 1), album: number_in(v, 2), album_peak: number_in(v, 3) }, false)
+    let output = fycore.script.OutputInfo { rate: fycore.leading_number(v[9]), channels: fycore.leading_number(v[10]), bits: 32, device: "default", effects: ["Skip Silence", "Equaliser"], preset: "Mine", volume: number_in(v, 8) ?? 0.0, buffer_ms: fycore.leading_number(v[11]), gain }
+    let cx = fycore.script.Context { playback: .Some(fycore.script.Playback { state: .Playing, output: .Some(output) }) }
+    let names: Vec<str> = ["samplerate", "channels", "channel_mask", "bitdepth", "device", "dsps", "dsp_preset", "volume", "rg_source", "rg_mode", "rg_gain", "rg_peak", "rg_peak_db", "buffer_length"]
+    std.text.join([fycore.script.parse("[%output_$n%]", .IgnoreLayout).evaluate(about, cx) for n in names], "/")
+}
+
+priv fn bit_of(x: bool) -> str { if x { "1" } else { "0" } }
+
+priv fn evaluate(args: Vec<str>) -> str needs { std.sys.Clock, std.sys.Env, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let cx = fycore.script.Context { folder: std.sys.Env.var("PWD") ?? "/" }
+    let out: str = ""
+    if args[0] == "auto" {
+        // Each search in turn, as an autoplaylist that already has some of the tracks.
+        let tracks = read_tracks(args[2])?
+        let library = fycore.playlist.Playlist.new(0, "")
+        library.append(tracks)
+        for record in std.sys.Fs.read_text(args[1])?.split("\u{1e}") {
+            let parts = record.split("\u{1f}")
+            if parts.len() == 4 {
+                let a = fycore.playlist.Auto { query: parts[0].clone(), sort: parts[1].clone(), sorted: parts[2] == "1" }
+                let before = [library.entries[fycore.leading_number(n)].clone() for n in parts[3].split(" ") if !n.is_empty()]
+                for t in a.fill(library.entries, before, cx, fycore.script.SearchRules {}) { for i in 0..tracks.len() { if tracks[i].path == t.path { out.push("$i ") } } }
+            }
+            out.push("\u{1e}")
+        }
+        return out
+    }
+    if args[0] == "tree" {
+        let library = fycore.playlist.Playlist.new(0, "")
+        library.append(read_tracks(args[2])?)
+        cx.libraries = ["/m"]
+        for record in std.sys.Fs.read_text(args[1])?.split("\u{1e}") {
+            let t = fycore.tree.build(fycore.script.parse(record, .IgnoreLayout), library.entries, cx)
+            let open: Set<str> = Set.new()
+            for n in t.nodes { let _ = open.insert(n.path.clone()) }
+            for i in t.rows(open) { out.push("${t.nodes[i].level} ${t.nodes[i].title} ${std.text.join(["$x" for x in t.nodes[i].tracks], ",")}\n") }
+            out.push("\u{1e}")
+        }
+        return out
+    }
+    if args[0] == "filter" {
+        let library = fycore.playlist.Playlist.new(0, "")
+        library.append(read_tracks(args[2])?)
+        cx.libraries = ["/m"]
+        for record in std.sys.Fs.read_text(args[1])?.split("\u{1e}") {
+            let parts: Vec<fycore.filter.Part> = []
+            for column in record.split("\u{1c}") {
+                let own = column.split("\u{1d}")
+                parts.push(fycore.filter.Part { show: own[0].clone(), sort: if own.len() > 1 { own[1].clone() } else { "" }, group: if own.len() > 2 { own[2].clone() } else { "" } })
+            }
+            let scripts = fycore.filter.Scripts.new(parts)
+            let values = fycore.filter.values_of(scripts, library.entries, cx)
+            for by in 0..parts.len() { for r in fycore.filter.rows_of(values, [i for i in 0..library.entries.len()], by, false, scripts, library.entries, cx) { out.push("${std.text.join(r.columns, "/")} ${std.text.join(["$x" for x in r.tracks], ",")}\n") } }
+            out.push("\u{1e}")
+        }
+        return out
+    }
+    if args[0] == "sort" {
+        let script = fycore.script.parse(args[2], .IgnoreLayout)
+        for at in fycore.script.sorted(script, read_tracks(args[1])?, false, cx) { out.push("$at ") }
+        return out
+    }
+    let tracks = read_tracks(args[2])?
+    for record in std.sys.Fs.read_text(args[1])?.split("\u{1e}") {
+        if args[0] == "output" {
+            out.push(output_text(record, tracks[0]))
+        } else if args[0] == "key" {
+            let script: Option<fycore.script.Script> = if record.is_empty() { .None } else { .Some(fycore.script.parse(record, .Preserve)) }
+            out.push(if fycore.regroup.problem_with(record).is_empty() { "1" } else { "0" })
+            for t in tracks {
+                let key = fycore.regroup.key_of(script, t, cx)
+                out.push(" ${key.0}${if key.1 { "1" } else { "0" }}")
+            }
+            out.push("\n")
+            continue
+        } else if args[0] == "eval" {
+            let script = fycore.script.parse(record, .IgnoreLayout)
+            for t in tracks {
+                out.push(script.evaluate(t, cx))
+                out.push("\u{1d}")
+            }
+        } else if !record.is_empty() {
+            let rules = match args[0].clone() {
+                "search-starts" => fycore.script.usual_rules()
+                "search-any" => fycore.script.SearchRules { starts: false, ..fycore.script.usual_rules() }
+                "search-own" => fycore.script.SearchRules { script: "%title% ($$upper(%artist%))", starts: true }
+                _ => fycore.script.SearchRules {}
+            }
+            for at in fycore.script.Query.parse_with(record, rules).run(tracks, cx) { out.push("$at ") }
+        }
+        out.push("\u{1e}")
+    }
+    out
+}
+
+priv fn track_text(t: fycore.history.RankedTrack, at: i64) -> str { "${t.hash}|${t.title}|${t.artist}|${t.album}|${t.count}|$at|${t.days}" }
+priv fn numbers(name: str, list: Vec<u64>) -> str { "$name ${std.text.join(["$n" for n in list], " ")}\n" }
+priv fn rank_text(name: str, list: Vec<fycore.history.Rank>) -> str { "$name ${std.text.join(["${r.name}:${r.count}" for r in list], ";")}\n" }
+priv fn category_text(name: str, c: fycore.history.Category) -> str { "${rank_text(name, c.top)}$name ${c.other} ${c.unique}\n" }
+
+priv fn report_text(r: fycore.history.Report) -> str {
+    let out = "days ${r.first_day} ${r.last_day} total ${r.total} active ${r.active_days} tracks ${r.tracks} library ${r.library_tracks} seconds ${r.seconds}\n"
+    out.push(numbers("perday", r.per_day))
+    out.push(numbers("hours", r.hours))
+    out.push(numbers("weekdays", r.weekdays))
+    out.push(numbers("months", r.months))
+    out.push(numbers("weekhours", r.week_hours))
+    out.push(numbers("bitrates", r.bitrates))
+    out.push(category_text("genres", r.genres))
+    out.push(category_text("artists", r.artists))
+    out.push(category_text("albumartists", r.album_artists))
+    out.push(category_text("composers", r.composers))
+    out.push(category_text("albums", r.albums))
+    for t in r.top_tracks { out.push("top ${track_text(t, 0)}\n") }
+    for t in r.new_tracks_top { out.push("new ${track_text(t, t.at)}\n") }
+    for t in r.obsessions { out.push("obsession ${track_text(t, t.at)}\n") }
+    for t in r.rediscoveries { out.push("again ${track_text(t, 0)}\n") }
+    if r.oldest_favourite is .Some(t) { out.push("favourite ${track_text(t, t.at)}\n") }
+    if r.longest_track_streak is .Some(t) { out.push("streak ${track_text(t, t.at)}\n") }
+    out.push("newtracks ${r.new_tracks} newartists ${r.new_artists}\n")
+    out.push(rank_text("newartists", r.new_artists_top))
+    out.push(rank_text("decades", r.decades))
+    if r.longest_session is .Some(s) { out.push("session ${s.start} ${s.end} ${s.listens}\n") }
+    out.push("streaks ${r.longest_streak} ${r.longest_streak_end} ${r.current_streak} peak ${r.peak_day} ${r.peak_listens}\n")
+    out.push("repeats ${r.repeats} once ${r.played_once} heavy ${r.heavy_rotation} lossless ${r.lossless} lossy ${r.lossy} minutes ${r.first_minute} ${r.last_minute}\n")
+    for a in r.completed { out.push("completed ${a.name}|${a.tracks}|${a.listens}\n") }
+    out
+}
+
+priv fn merge_text(what: str, d: fycore.history.Imported) -> str {
+    "$what added ${d.added.len()} duplicates ${d.duplicates} unmatched ${d.unmatched} invalid ${d.invalid} devices ${std.text.join(d.devices, ";")} missing ${std.text.join(d.missing, ";")}\n"
+}
+
+/// Imports each of `files` in turn, then writes everything.
+priv fn merge(tracks: Vec<fycore.Track>, files: Vec<str>) -> str needs { std.sys.Clock, std.sys.Fs } fails { std.sys.IoError } {
+    let l = fycore.history.Ledger { device: "dev-1", name: "Here" }
+    let now = fycore.date.now_ms()
+    let out: str = ""
+    for n in 0..files.len() {
+        let data = std.sys.Fs.read(files[n])?
+        try {
+            let done = if fycore.history.is_phone_file(data) {
+                l.import_phone(fycore.history.read_phone(data, now)?, tracks, "Phone", "phone-$n", now)
+            } else {
+                l.import_export(fycore.history.read_export(std.text.from_utf8_lossy(data), now)?, now)
+            }
+            out.push(merge_text("$n", done))
+            for item in done.added { l.listens.push(item.clone()) }
+            l.listens.sort_by { a, b => a.at.cmp(b.at) }
+        } catch { _ => out.push("$n refused\n") }
+    }
+    try { out.push(fycore.history.write_export(l.export(0)?)) } catch { e => out.push(e.why) }
+    "$out\n"
+}
+
+/// `parity hash|match|rewrite|stats|merge …` does what `cpp/history.cpp` says.
+priv fn history(args: Vec<str>) -> str needs { std.sys.Clock, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    if args[0] == "hash" { return std.text.join(["${t.hash()}\n" for t in read_tracks(args[1])?], "") }
+    if args[0] == "match" {
+        let m = fycore.history.Matcher.new(read_tracks(args[1])?)
+        let out: str = ""
+        for path in std.sys.Fs.read_text(args[2])?.split("\n") {
+            if path.is_empty() { continue }
+            out.push(if m.find(path) is .Some(at) { "$at\n" } else { "-1\n" })
+        }
+        return out
+    }
+    if args[0] == "merge" { return merge(read_tracks(args[2])?, [args[i].clone() for i in 3..args.len()])? }
+    let text = std.sys.Fs.read_text(args[1])?
+    let read = (try fycore.history.read_export(text, fycore.date.now_ms())).ok()
+    let Some(e) = read else { return "bad file\n" }
+    if args[0] == "rewrite" { return "${e.invalid} ${fycore.history.write_export(e)}\n" }
+    let shelf = fycore.history.Shelf {}
+    for l in e.listens {
+        if l.hash.byte(l.hash.len() - 1) % 2 == 0 { continue }
+        let _ = shelf.tracks.insert(l.hash.clone())
+        let key = fycore.history.album_key(l.album, l.album_artists)
+        if key.is_empty() { continue }
+        let tracks = shelf.albums.remove(key) ?? Set.new()
+        let _ = tracks.insert(l.hash.clone())
+        shelf.albums.insert(key, tracks)
+    }
+    let first = fycore.number.to_long(args[2]) ?? 0
+    let last = fycore.number.to_long(args[3]) ?? 0
+    report_text(fycore.history.report(fycore.history.History.of(e.listens, first, last), first, last, shelf))
+}
+
+priv fn decode(path: str, from: u64) -> u8 needs { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe, std.sys.Stdio } fails { std.sys.IoError } {
+    let .Some(d) = move fyaudio.Decoder.open(path) else { return 1 }
+    defer fyaudio.Decoder.close(move d)
+    if from > 0 { let _ = d.seek(from) }
+    let samples: Vec<f32> = [0.0 for _ in 0..4096 * d.channels]
+    let out = std.bytes.Bytes.new()
+    while true {
+        let size = samples.len()
+        let n = d.read(mut samples.items.slice_mut(0, size))
+        if n == 0 { break }
+        out.clear()
+        for i in 0..n * d.channels { out.push_u32_le(samples[i].to_bits()) }
+        std.sys.Stdio.write_out(out)?
+    }
+    0
+}
+
+/// `parity put JOBS` does what `cpp/cover.cpp` says.
+priv fn put_covers(path: str) -> str needs { fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let out: str = ""
+    for job in std.sys.Fs.read_text(path)?.split("\n") {
+        let parts = job.split("|")
+        if parts.len() < 3 { continue }
+        let cover: fyaudio.Cover = if parts[0] == "0" { .Front } else if parts[0] == "1" { .Back } else { .Artist }
+        let data = if parts[1].is_empty() { [] } else { std.sys.Fs.read(parts[1])? }
+        let problem = fyaudio.write_cover(parts[2], cover, data, fyaudio.TagStyle {})
+        out.push(if problem.is_empty() { "1\n" } else { "0 $problem\n" })
+    }
+    out
+}
+
+/// The 32-bit floats in a file, and the other way around.
+priv fn floats_of(bytes: Vec<u8>) -> Vec<f32> { [std.f32.from_bits(bytes[i * 4].to_u32() | bytes[i * 4 + 1].to_u32() << 8 | bytes[i * 4 + 2].to_u32() << 16 | bytes[i * 4 + 3].to_u32() << 24) for i in 0..bytes.len() / 4] }
+
+priv fn bytes_of(samples: Vec<f32>) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for x in samples {
+        let n = x.to_bits()
+        for i in 0..4u32 { out.push((n >> (i * 8) & 0xff).to_u8()) }
+    }
+    out
+}
+
+/// `parity fade|stream|pack|chain|soxr …` does what `cpp/sound.cpp` says, but `soxr` has the bits for the quality and the
+/// band in tenths of a percent.
+priv fn change_sound(args: Vec<str>, samples: Vec<f32>) -> Vec<u8> needs { fyaudio.Ffmpeg } {
+    if args[0] == "pack" {
+        let out: Vec<u8> = []
+        let noise: u64 = 1
+        let bits: fyaudio.Bits = if args[1] == "16" { .S16 } else if args[1] == "24" { .S24 } else if args[1] == "32" { .S32 } else { .Dithered }
+        bits.pack(samples.view_of(), mut noise, mut out)
+        return out
+    }
+    let rate = fycore.leading_number(args[2])
+    let channels = fycore.leading_number(args[3])
+    if args[0] == "fade" || args[0] == "stream" {
+        let f = fyaudio.Fader {}
+        let curves = fyaudio.fade_curves()
+        let out: Vec<f32> = []
+        let at: u64 = 0
+        for i in 4..args.len() {
+            let parts = args[i].split(":")
+            let n = fycore.leading_number(parts[1])
+            if parts[0] == "go" {
+                let some: Vec<f32> = [samples[k] for k in at..std.num.min(at + n * channels, samples.len())]
+                at += some.len()
+                f.apply(mut some, some.len() / channels, channels)
+                for x in some { out.push(x) }
+            } else {
+                if parts[0] == "in" && (args[0] == "stream" || !f.is_moving()) { f = fyaudio.Fader.at(0.0) }
+                f.start(if parts[0] == "in" { 1.0 } else { 0.0 }, n * rate / 1000, curves[fycore.leading_number(parts[2])].1)
+            }
+        }
+        return bytes_of(out)
+    }
+    let to = fycore.leading_number(args[4])
+    if args[0] == "soxr" {
+        let phases: Vec<fyaudio.Phase> = [.Linear, .Between, .Least]
+        let style = fyaudio.SoxrStyle { band: fycore.leading_number(args[6]), phase: phases[fycore.leading_number(args[7])], images: args[8] == "1" }
+        return bytes_of(fyaudio.resampled(samples, channels, rate, to, fycore.leading_number(args[5]), style))
+    }
+    let e = fyaudio.Effects { silence_ms: 500, precision: 28 }
+    let numbers: Vec<f64> = [fycore.number.to_double(args[i]) ?? 0.0 for i in 6..args.len()]
+    let curve = fyaudio.Curve {}
+    let at: u64 = 0
+    // Those that aren't in it are off, and it doesn't matter where they are.
+    for c in std.bytes.of_str("${args[5]}") {
+        let one: fyaudio.Effect = if c == 'q' { .Silence } else if c == 's' { .Swap } else if c == 'm' { .Mono } else if c == 'r' { .Rate } else { .Equaliser }
+        if one == .Silence { e.skip_silence = true }
+        if one == .Swap { e.swapped = true }
+        if one == .Mono { e.mono = true }
+        if one == .Rate { e.fixed_rate = to }
+        if one == .Equaliser { curve = fyaudio.Curve { preamp: numbers[0], bands: [numbers[i] for i in 1..numbers.len()] } }
+        for i in 0..e.links.len() { if e.links[i].what == one { for k in 0..i - std.num.min(at, i) { e.move_effect(i - k, false) } ; break } }
+        at += 1
+    }
+    bytes_of(fyaudio.shaped(samples, channels, rate, fyaudio.Sound { effects: e, curve }))
+}
+
+/// `parity loud [peak:]FILE...` does what `cpp/loud.cpp` says.
+priv fn scan_files(args: Vec<str>) -> str needs { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    let out: str = ""
+    let stop = Atomic.new<bool>(false)
+    let album: Option<fyaudio.AlbumScan> = .Some(fyaudio.AlbumScan.new())
+    for i in 1..args.len() { if fyaudio.scan(args[i].replace("peak:", ""), fyaudio.Part {}, args[1].starts_with("peak:"), mut album, stop) is .Some(l) { out.push("${if l.gain is .Some(g) { std.text.fmt_f64_fixed(g, 6) } else { "none" }} ${std.text.fmt_f64_fixed(l.peak, 6)}\n") } }
+    if move std.mem.take(mut album) is .Some(a) {
+        out.push("${if a.gain() is .Some(g) { std.text.fmt_f64_fixed(g, 6) } else { "none" }}\n")
+        a.close()
+    }
+    out
+}
+
+/// `parity factor|measure …` does what `cpp/gain.cpp` says.
+priv fn gain(args: Vec<str>) -> str needs { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let out: str = ""
+    if args[0] == "measure" {
+        let known: Vec<fyaudio.Loudness> = []
+        let stop = Atomic.new<bool>(false)
+        for i in 1..args.len() {
+            if fyaudio.measure(args[i].replace("peak:", ""), fyaudio.Part {}, args[i].starts_with("peak:"), stop) is .Some(l) {
+                out.push("${if l.gain is .Some(g) { std.text.fmt_f64_fixed(g, 6) } else { "none" }} ${std.text.fmt_f64_fixed(l.peak, 6)}\n")
+                known.push(l)
+            }
+        }
+        out.push("${if fyaudio.album_gain(known) is .Some(g) { std.text.fmt_f64_fixed(g, 6) } else { "none" }}\n")
+        for l in known { l.close() }
+        return out
+    }
+    for line in std.sys.Fs.read_text(args[1])?.split("\n") {
+        let v = line.split("|")
+        if v.len() < 9 { continue }
+        let names: Vec<str> = ["REPLAYGAIN_TRACK_GAIN", "REPLAYGAIN_TRACK_PEAK", "REPLAYGAIN_ALBUM_GAIN", "REPLAYGAIN_ALBUM_PEAK"]
+        let t = fycore.Track { path: "a.mp3" }
+        for i in 0..4 { if !v[i].is_empty() { t.extra.push(fycore.Tag { name: names[i].clone(), values: [v[i].clone()] }) } }
+        let s = fycore.GainSettings {
+            apply: v[4] == "1" || v[4] == "3"
+            prevent_clipping: v[4] == "2" || v[4] == "3"
+            kind: if v[5] == "0" { .Track } else { .Album }
+            with_gain: fycore.number.to_double(v[6]) ?? 0.0
+            without_gain: fycore.number.to_double(v[7]) ?? 0.0
+        }
+        out.push("${std.text.fmt_f64_fixed(s.factor(t.gains(), false), 5)}\n")
+    }
+    out
+}
+
+/// `parity embedded|nearby|pixels …` does what `cpp/cover.cpp` says.
+priv fn picture(args: Vec<str>) -> u8 needs { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, fyaudio.TagLib, std.Unsafe, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if args[0] == "pixels" || args[0] == "scaled" {
+        let room = if args[0] == "pixels" { 100_000 } else { fycore.leading_number(args[1]) }
+        let Some(image) = fyaudio.decode_image(std.sys.Fs.read(args[args.len() - 1])?, room) else { return 1 }
+        std.sys.Stdio.write_out("${image.width} ${image.height}\n")?
+        std.sys.Stdio.write_out(image.rgba)?
+        return 0
+    }
+    let cover: fyaudio.Cover = match args[1] {
+        "0" => .Front
+        "1" => .Back
+        _ => .Artist
+    }
+    if args[0] == "embedded" {
+        std.sys.Stdio.write_out(fyaudio.read_cover(args[2], cover))?
+    } else {
+        let found = fylibrary.picture_nearby(fyaudio.read_tags(args[2]), cover, fylibrary.ArtPlaces {})
+        if !found.path.is_empty() { std.sys.Stdio.write_out("${found.path}\n")? }
+    }
+    0
+}
+
+/// `parity write JOBS` and `parity read PATHS` do what `cpp/tags.cpp` says.
+priv fn tags(args: Vec<str>) -> str needs { fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let out: str = ""
+    let text = std.sys.Fs.read_text(args[1])?
+    if args[0] == "write" {
+        for job in text.split("\n\n") {
+            if job.is_empty() { continue }
+            let lines = job.split("\n")
+            let t = fyaudio.read_tags(lines[0][5..].clone())
+            let names: Vec<str> = []
+            let found: Vec<Vec<str>> = []
+            for i in 1..lines.len() {
+                let line = lines[i].clone()
+                let .Some(equals) = (try line.find("=")).ok() else { continue }
+                let name = line[0..equals].clone()
+                if !names.contains(name) {
+                    names.push(name)
+                    found.push([])
+                }
+                let value = line[equals + 1..].clone()
+                let last = found.len() - 1
+                if !value.is_empty() { found[last].push(value) }
+            }
+            for i in 0..names.len() {
+                if names[i] == "PLAYS" {
+                    t.stats.play_count = if found[i].is_empty() { 0 } else { fycore.leading_number(found[i][0]) }
+                    names[i] = fyaudio.PLAYS.clone()
+                } else if names[i] == "RATING" {
+                    t.stats.rating = if found[i].is_empty() { 0.0 } else { fycore.number.to_double(found[i][0]) ?? 0.0 }
+                } else {
+                    t.set_tag(names[i], found[i])
+                }
+            }
+            let problem = fyaudio.write_tags(t, names, fyaudio.TagStyle {})
+            out.push(if problem.is_empty() { "1\n" } else { "0 $problem\n" })
+        }
+        return out
+    }
+    for path in text.split("\n") {
+        if path.is_empty() { continue }
+        let t = fyaudio.read_tags(path)
+        let lines: Vec<str> = ["TITLE=${t.title}"]
+        for name in ["ARTIST", "ALBUM", "ALBUMARTIST", "GENRE", "COMPOSER", "PERFORMER", "COMMENT", "DATE"] { lines.push("$name=${std.text.join(t.tag(name), "|")}") }
+        lines.push("TRACK=${t.track_number}/${t.track_total}")
+        lines.push("DISC=${t.disc_number}/${t.disc_total}")
+        lines.push("RATING=${fycore.number.general(fycore.rating_in_tags(t, fycore.RatingRead {}))}")
+        lines.push("PLAYS=${fycore.plays_in_tags(t)}")
+        let g = t.gains()
+        lines.push("GAINS=${std.text.join([if x is .Some(n) { std.text.fmt_f64_fixed(n, 2) } else { "" } for x in [g.track, g.track_peak, g.album, g.album_peak]], "|")}")
+        let extra = ["+${e.name}=${std.text.join(e.values, "|")}" for e in t.extra if e.name != "POPM" && e.name != fycore.SHARED_RATING && !e.name.starts_with("REPLAYGAIN_") && !e.name.starts_with("R128_")]
+        extra.sort()
+        for e in extra { lines.push(e.clone()) }
+        out.push("${std.text.join(lines, "\n")}\u{1d}\u{1e}")
+    }
+    out
+}
+
+pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let args = std.os.args()
+    if args.len() < 2 {
+        std.sys.Stdio.eprintln("usage: parity WHAT FILE")
+        return 2
+    }
+    if args[0] == "factor" || args[0] == "measure" {
+        std.sys.Stdio.write_out(provide { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } { gain(args)? })?
+        return 0
+    }
+    if args[0] == "listen" {
+        // The first seconds of an address as samples, and what it says about itself: ADDRESS SECONDS FILE [SONG [FRAME [STYLE]]].
+        provide { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+            let Some(d) = move fyaudio.Decoder.open_from(args[1], fyaudio.Part { song: if args.len() > 4 { fycore.leading_number(args[4]) } else { 0 }, style: if args.len() > 6 { fycore.songs.read_song_style(args[6]) } else { fycore.songs.SongStyle {} } }, 0) else {
+                std.sys.Stdio.eprintln("can't open it")
+                return 1
+            }
+            if args.len() > 5 { let _ = d.seek(fycore.leading_number(args[5])) }
+            let left = fycore.leading_number(args[2]) * d.rate
+            let samples: Vec<f32> = [0.0 for _ in 0..1024 * d.channels]
+            let bytes: Vec<u8> = []
+            let last = ""
+            while left > 0 {
+                let size = samples.len()
+                let n = std.num.min(d.read(mut samples.items.slice_mut(0, size)), left)
+                if n == 0 { break }
+                left -= n
+                for i in 0..n * d.channels {
+                    let bits = samples[i].to_bits()
+                    for k in 0..4u32 { bytes.push((bits >> (k * 8) & 0xff).to_u8()) }
+                }
+                let info = d.stream_info()
+                let text = "${info.station} | ${info.genre} | ${info.bitrate} | ${info.title}"
+                if text != last { std.sys.Stdio.eprintln("${bytes.len() / 4 / d.channels / d.rate} s: $text") }
+                last = text
+            }
+            std.sys.Stdio.eprintln("rate ${d.rate} channels ${d.channels} duration ${d.duration_ms}")
+            d.close()
+            std.sys.Fs.write(args[3], bytes)?
+        }
+        return 0
+    }
+    if args[0] == "songs" {
+        // What's known about each song in a file.
+        provide { fyaudio.Songs, fyaudio.Libarchive, std.Unsafe } {
+            for t in fyaudio.read_songs(args[1], fycore.songs.read_song_style(if args.len() > 2 { args[2].clone() } else { "" })) {
+                std.sys.Stdio.write_out("${t.key().replace("\u{1f}", "|")}\t${t.title}\t${std.text.join(t.artists, ";")}\t${t.album}\t${t.duration_ms}\t${std.text.join(["${e.name}=${std.text.join(e.values, ";")}" for e in t.extra], ",").replace("\n", "/")}\n")?
+            }
+        }
+        return 0
+    }
+    if args[0] == "check" {
+        // Whether each file is damaged, and its sound's checksums.
+        provide { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+            let heard = Atomic.new<u64>(0)
+            let stop = Atomic.new<bool>(false)
+            for i in 1..args.len() {
+                let r = fyaudio.check_file(args[i], fyaudio.Part {}, heard, stop)
+                std.sys.Stdio.write_out("${args[i]}|${r.problem}|${r.frames}|${r.md5}|${r.crc}|${r.proven}\n")?
+            }
+        }
+        return 0
+    }
+    if args[0] == "kinds" {
+        provide { fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+            for i in 1..args.len() {
+                let t = fyaudio.read_tags(args[i])
+                std.sys.Stdio.write_out("${t.codec}|${t.bit_depth}|${t.encoding}|${t.codec_profile}|${t.tool}|${std.text.join(t.tag_types, "+")}\n")?
+            }
+        }
+        return 0
+    }
+    if args[0] == "opus" {
+        // As parity/cpp/tags.cpp: opus FILE MODE TRACK ALBUM, where the gains are in parts of 256 to the decibel or `-`.
+        provide { fyaudio.TagLib, std.Unsafe } {
+            let t = fycore.Track { path: args[1].clone() }
+            if args[3] != "-" { t.set_tag("R128_TRACK_GAIN", [args[3].clone()]) }
+            if args[4] != "-" { t.set_tag("R128_ALBUM_GAIN", [args[4].clone()]) }
+            let to: fyaudio.OpusGain = if args[2] == "1" { .Track } else if args[2] == "2" { .Album } else { .Nothing }
+            std.sys.Stdio.write_out(fyaudio.write_tags(t, ["R128_TRACK_GAIN", "R128_ALBUM_GAIN"], fyaudio.TagStyle { opus: to }))?
+        }
+        return 0
+    }
+    if args[0] == "loud" {
+        std.sys.Stdio.write_out(provide { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } { scan_files(args) })?
+        return 0
+    }
+    let kinds: Vec<str> = ["fade", "stream", "pack", "chain", "soxr"]
+    if kinds.contains(args[0]) {
+        let samples = floats_of(std.sys.Fs.read(args[if args[0] == "pack" { 2 } else { 1 }])?)
+        std.sys.Stdio.write_out(provide { fyaudio.Ffmpeg } { change_sound(args, samples) })?
+        return 0
+    }
+    if args[0] == "resample" {
+        // RAW CHANNELS RATE NEW BITS FILE: stereo or other 32-bit floats at another sample rate.
+        let bytes = std.sys.Fs.read(args[1])?
+        let channels = fycore.leading_number(args[2])
+        let samples: Vec<f32> = [std.f32.from_bits(bytes[i * 4].to_u32() | bytes[i * 4 + 1].to_u32() << 8 | bytes[i * 4 + 2].to_u32() << 16 | bytes[i * 4 + 3].to_u32() << 24) for i in 0..bytes.len() / 4]
+        let out = provide { fyaudio.Ffmpeg } { fyaudio.resampled(samples, channels, fycore.leading_number(args[3]), fycore.leading_number(args[4]), fycore.leading_number(args[5]), fyaudio.SoxrStyle {}) }
+        let made: Vec<u8> = []
+        for x in out { let bits = x.to_bits(); for k in 0..4u32 { made.push((bits >> (k * 8) & 0xff).to_u8()) } }
+        std.sys.Fs.write(args[6], made)?
+        return 0
+    }
+    if args[0] == "rip" {
+        // As parity/cpp/rip.cpp: ANSWER RAW...
+        let sums: Vec<fycore.rip.TrackSum> = []
+        let samples: Vec<Vec<u32>> = []
+        for i in 2..args.len() {
+            let b = std.sys.Fs.read(args[i])?
+            let one: Vec<u32> = [b[k * 4].to_u32() | b[k * 4 + 1].to_u32() << 8 | b[k * 4 + 2].to_u32() << 16 | b[k * 4 + 3].to_u32() << 24 for k in 0..b.len() / 4]
+            let t = fycore.rip.TrackSum.new(i - 2, args.len() - 2)
+            for x in one { t.add(x) }
+            sums.push(t)
+            samples.push(one)
+        }
+        let id = match fycore.rip.disc_of([t.frames for t in sums]) {
+            .Ok(id) => id
+            .Err(_) => {
+                std.sys.Stdio.write_out("no disc\n")?
+                return 0
+            }
+        }
+        let out = "${id.address()}\n${std.text.join(["${t.sums.old} ${t.sums.new}" for t in sums], " ")}\n"
+        let answer = fycore.rip.read_answer(std.sys.Fs.read(args[1])?, id)
+        let Some(pressings) = answer else {
+            std.sys.Stdio.write_out("${out}no answer\n")?
+            return 0
+        }
+        let offset = fycore.rip.best_offset(sums, pressings) ?? 0
+        let again = fycore.rip.OffsetSum.new([t.frames for t in sums], offset)
+        for one in samples { for x in one { again.add(x) } }
+        out.push("$offset\n${std.text.join(["${s.old} ${s.new}" for s in again.sums], " ")}\n${std.text.join(["${again.sums[i].confirmed(pressings, i)}" for i in 0..again.sums.len()], " ")}\n")
+        std.sys.Stdio.write_out(out)?
+        return 0
+    }
+    if args[0] == "formatting" {
+        // As parity/cpp/formatting.cpp.
+        let said = ""
+        for text in std.sys.Fs.read_text(args[1])?.split("\u{1e}") {
+            let r = fycore.formatting.read(text, fycore.formatting.Format { font: "F" })
+            for p in r.0 {
+                let f = p.format
+                let colour = if f.colour is .Some(c) { "#${std.text.fmt_hex_u64(c.0.to_u64(), 6)}${c.1}" } else { "" }
+                said.push("${if p.is_line { 1u64 } else { 0u64 }}|${p.text}|${f.weight}|${bit_of(f.italic)}|${bit_of(f.underlined)}|${bit_of(f.struck)}|${f.size}|${f.font}|$colour|${f.alpha}|${f.link}|${match f.side { .Usual => 2u64, .Left => 0, .Right => 1 }}\u{1d}")
+            }
+            said.push("${r.1.len()}\u{1e}")
+        }
+        std.sys.Stdio.write_out(said)?
+        return 0
+    }
+    if args[0] == "stereo" {
+        // A file mixed down to two channels, as 32-bit floats.
+        return provide { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+            let .Some(d) = move fyaudio.Decoder.open_stereo(args[1], fyaudio.Part {}, 0) else { return 1 }
+            defer d.close()
+            let samples: Vec<f32> = [0.0 for _ in 0..8192]
+            let out: Vec<u8> = []
+            while true {
+                let n = d.read(mut samples.items.slice_mut(0, 8192))
+                if n == 0 { break }
+                for i in 0..n * d.channels { for k in 0..4u32 { out.push((samples[i].to_bits() >> (k * 8) & 0xff).to_u8()) } }
+            }
+            std.sys.Stdio.write_out(out)?
+            0
+        }
+    }
+    if args[0] == "disc" {
+        // As parity/cpp/disc.cpp.
+        let side = fycore.leading_number(args[2])
+        let m = fyaudio.Image { width: side, height: side, rgba: std.sys.Fs.read(args[1])? }
+        std.sys.Stdio.write_out(m.disc(args[3] == "2").rgba)?
+        return 0
+    }
+    if args[0] == "cd" {
+        for line in std.sys.Fs.read_text(args[1])?.split("\u{1e}") { std.sys.Stdio.write_out("${cd_line(line)}\n")? }
+        return 0
+    }
+    if args[0] == "qt-theme" {
+        // What's in the theme of a layout file, and the same written again.
+        let t = fycore.qt_theme.read(args[1]) ?? fycore.qt_theme.Theme { name: "?" }
+        let all = ["${c.group}.${c.role}=${std.text.fmt_hex_u64(c.argb.to_u64(), 8)}" for c in t.colours]
+        all.sort()
+        std.sys.Stdio.write_out("${t.name}\n${std.text.join(all, " ")}\n${t.text()}\n")?
+        return 0
+    }
+    if args[0] == "combine" {
+        // As parity/cpp/regroup.cpp.
+        let said = ""
+        for line in std.sys.Fs.read_text(args[1])?.split("\n") {
+            let n = [(fycore.number.to_long(x) ?? 0).to_u64() for x in line.split(" ")]
+            if n.len() < 5 { continue }
+            let rules = fycore.regroup.read_rules("{\"playcount\":${n[0]},\"rating\":${n[1]},\"loved\":${n[2]},\"clearFirstPlayed\":${n[3] == 1},\"clearLastPlayed\":${n[4] == 1}}")
+            let all: Vec<fycore.regroup.Counted> = []
+            let i: u64 = 5
+            while i + 4 < n.len() {
+                all.push(fycore.regroup.Counted { first: n[i].to_i64(), last: n[i + 1].to_i64(), plays: n[i + 2].to_i64(), rating: n[i + 3].to_f64() / 10.0, loved: n[i + 4] == 1 })
+                i += 5
+            }
+            let c = rules.combine(all)
+            said.push("${c.first} ${c.last} ${c.plays} ${(c.rating * 10.0 + 0.5).to_u64()} ${if c.loved { "1" } else { "0" }}\n")
+        }
+        std.sys.Stdio.write_out(said)?
+        return 0
+    }
+    if args[0] == "share" {
+        // As parity/cpp/share.cpp, for each line of FILE.
+        let said = ""
+        for line in std.sys.Fs.read_text(args[1])?.split("\n") {
+            if line.is_empty() { continue }
+            let n = [fycore.leading_number(x).to_i64() for x in line.split(" ")]
+            let items: Vec<fycore.share.Item> = []
+            let at: u64 = 5
+            while at + 3 < n.len() {
+                items.push(fycore.share.Item { size: n[at], locked: n[at + 1] == 1, min: n[at + 2], max: n[at + 3] })
+                at += 4
+            }
+            // What's locked keeps what it had in the first room.
+            let first = [fycore.share.Item { locked: false, ..x } for x in items]
+            let a = fycore.share.shares(first, n[0], n[1])
+            for i in 0..items.len() { if items[i].locked { items[i].size = a[i].size } }
+            let b = fycore.share.shares(items, n[0], n[2])
+            let c = if n[3] > 0 { fycore.share.drag(items, b, n[0], n[2], n[3].to_u64(), n[4]) } else { [s.size for s in b] }
+            for all in [a, b] { said.push("${std.text.join(["${s.at},${s.size}" for s in all], " ")} \t") }
+            said.push("${std.text.join(["$s" for s in c], " ")}\n")
+        }
+        std.sys.Stdio.write_out(said)?
+        return 0
+    }
+    if args[0] == "layout" {
+        // Reads layout files and writes each of them again.
+        for i in 1..args.len() {
+            match fycore.layout.read_layout(std.sys.Fs.read_text(args[i])?) {
+                .Ok(l) => std.sys.Stdio.write_out("${l.text()}\n")?
+                .Err(why) => std.sys.Stdio.write_out("refused\t$why\n")?
+            }
+        }
+        return 0
+    }
+    if args[0] == "theme" {
+        // As parity/cpp/theme.cpp, with the colours that are used here. `theme-out` writes each of them again.
+        for i in 1..args.len() {
+            match fooyin.read_theme_file(std.sys.Fs.read_text(args[i])?) {
+                .Ok(t) => {
+                    let line = if t.colours is .Some(c) { c.line().split("\t")[1].clone() } else { "none" }
+                    std.sys.Stdio.write_out("${t.name}\t$line\t${t.font}\t${t.lyrics_font}\n")?
+                }
+                .Err(why) => std.sys.Stdio.write_out("refused\t$why\n")?
+            }
+        }
+        return 0
+    }
+    if args[0] == "theme-out" {
+        std.sys.Fs.write(args[2], std.bytes.of_str(fooyin.theme_file_text(fooyin.read_colours_line(args[1].replace("|", "\t")) ?? fooyin.first_look().raw, args[3], args[4], fooyin.Skin {})))?
+        return 0
+    }
+    if args[0] == "whole-gram" {
+        // How long the spectrogram of a whole file takes, and a sum of it: FILE STYLE.
+        provide { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+            let turn = Atomic.new<u64>(1)
+            let before = fycore.date.now_ms()
+            let Some(s) = fyaudio.read_spectrogram(args[1], fyaudio.Part {}, 0, fyaudio.read_gram_style(if args.len() > 2 { args[2].clone() } else { "" }), turn, 1) else { return 1 }
+            let sum: u64 = 0
+            for x in s.levels { sum += x.to_u64() }
+            std.sys.Stdio.write_out("${fycore.date.now_ms() - before} ms, ${s.columns} columns, ${s.parts} parts, sum $sum\n")?
+        }
+        return 0
+    }
+    if args[0] == "gram" {
+        // As parity/cpp/gram.cpp: RAW CHANNELS RATE STYLE ROWS.
+        let bytes = std.sys.Fs.read(args[1])?
+        let channels = fycore.leading_number(args[2])
+        let style = fyaudio.read_gram_style(args[4])
+        let one: Vec<f32> = []
+        for i in 0..style.size {
+            let at = i * channels * 4
+            one.push(std.f32.from_bits(bytes[at].to_u32() | bytes[at + 1].to_u32() << 8 | bytes[at + 2].to_u32() << 16 | bytes[at + 3].to_u32() << 24))
+        }
+        let strengths = fyaudio.Analyser.with_window(style.size, style.window).pair(one, []).0
+        let levels: Vec<u8> = []
+        style.levels(strengths, fycore.leading_number(args[3]), fycore.leading_number(args[5]), mut levels)
+        std.sys.Stdio.write_out(std.text.join(["$x\n" for x in levels], ""))?
+        return 0
+    }
+    if args[0] == "spectrum" {
+        // As parity/cpp/spectrum.cpp.
+        let bytes = std.sys.Fs.read(args[1])?
+        let channels = fycore.leading_number(args[2])
+        let rate = fycore.leading_number(args[3])
+        let samples: Vec<f32> = [std.f32.from_bits(bytes[i * 4].to_u32() | bytes[i * 4 + 1].to_u32() << 8 | bytes[i * 4 + 2].to_u32() << 16 | bytes[i * 4 + 3].to_u32() << 24) for i in 0..bytes.len() / 4]
+        let style = fyaudio.read_spectrum_style(if args.len() > 5 { args[5].clone() } else { "" })
+        let t = fyaudio.Analyser.with_window(fyaudio.transform_size(fycore.leading_number(args[4]) * rate / 1000), style.window)
+        let b = fyaudio.Bars.new(style)
+        b.show(t.magnitudes(samples, channels), rate)
+        let out = "${t.size}\n"
+        for x in b.levels { out.push("${std.text.fmt_f64_fixed(x.to_f64(), 6)}\n") }
+        std.sys.Stdio.write_out(out)?
+        return 0
+    }
+    if args[0] == "wave" {
+        // As parity/cpp/wave.cpp.
+        let bytes = std.sys.Fs.read(args[1])?
+        let channels = fycore.leading_number(args[2])
+        let samples: Vec<f32> = [std.f32.from_bits(bytes[i * 4].to_u32() | bytes[i * 4 + 1].to_u32() << 8 | bytes[i * 4 + 2].to_u32() << 16 | bytes[i * 4 + 3].to_u32() << 24) for i in 0..bytes.len() / 4]
+        let m = fyaudio.WaveMeter.new(channels, fycore.leading_number(args[3]), fycore.leading_number(args[4]))
+        let _ = m.take(samples, samples.len() / channels)
+        m.end_piece()
+        let out = ""
+        let how = if args.len() > 6 { fycore.leading_number(args[6]) } else { 0 }
+        for w in [m.wave.clone(), m.wave.styled(fycore.leading_number(args[5]), fyaudio.WaveStyle { average: how == 1, smooth: how == 2, filled: args.len() > 7 && args[7] == "1" })] {
+            for c in w.channels { for list in [c.max.clone(), c.min.clone(), c.rms.clone()] {
+                for x in list { out.push("${x.to_bits()} ") }
+                out.push("\n")
+            } }
+        }
+        std.sys.Stdio.write_out(out)?
+        return 0
+    }
+    if args[0] == "convert" {
+        // Does each line of a file as parity/cpp/convert.cpp does.
+        provide { fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+            for line in std.text.from_utf8_lossy(std.sys.Fs.read(args[1])?).split("\n") {
+                let a = line.split("|")
+                if a.len() < 9 { continue }
+                let rate: fycore.convert.Rate = match a[2] {
+                    "variable" => .Variable
+                    "constrained" => .Constrained
+                    "quality" => .Quality
+                    "average" => .Average
+                    "constant" => .Constant
+                    "lossless" => .Lossless
+                    _ => .Plain
+                }
+                let c = fycore.convert.Choice { format: a[1].clone(), rate, kbps: fycore.leading_number(a[3]), quality: fycore.number.to_double(a[4]) ?? 0.0, level: if a[5].starts_with("-") { -1 } else { fycore.leading_number(a[5]).to_i64() }, bits: fycore.leading_number(a[6]) }
+                let more = a.len() > 11
+                if more { c.dither = if a[9] == "never" { .Never } else if a[9] == "lossy" { .Lossy } else if a[9] == "always" { .Always } else { .Fitting } }
+                let t = fyaudio.read_tags(a[0])
+                let s = fycore.GainSettings { apply: true, prevent_clipping: true, kind: if a[7] == "album" { .Album } else { .Track } }
+                let gain: Option<f64> = if a[7] == "none" { .None } else { .Some(s.factor(t.gains(), false)) }
+                let made = fyaudio.join_files([fyaudio.Piece { path: a[0].clone(), part: fyaudio.Part {}, gain, lossy: fycore.history.is_lossy(t), most_ms: if more && a[11] != "100" { .Some(fylibrary.preview_length(fycore.leading_number(a[10]), fycore.leading_number(a[11]))) } else { .None } }], a[8], c, .None, true, Atomic.new<u64>(0), Atomic.new<bool>(false))
+                let wrong = made.problem.clone()
+                // What's kept as it is has to be recognised as that.
+                if wrong.is_empty() && !made.md5.is_empty() {
+                    let now = fyaudio.check_file(a[8], fyaudio.Part {}, Atomic.new<u64>(0), Atomic.new<bool>(false))
+                    if now.md5 != made.md5 { wrong = "doesn't have the same sound: ${now.problem}" }
+                    std.sys.Stdio.eprintln("checked")
+                }
+                std.sys.Stdio.write_out(if wrong.is_empty() { "ok\n" } else { "$wrong\n" })?
+            }
+        }
+        return 0
+    }
+    if args[0] == "equalise" {
+        // Samples from a file through the equaliser, 1024 frames at a time: FILE RATE CHANNELS PREAMP BAND...
+        let bytes = std.sys.Fs.read(args[1])?
+        let samples: Vec<f32> = []
+        for i in 0..bytes.len() / 4 {
+            let n = bytes[i * 4].to_u32() | bytes[i * 4 + 1].to_u32() << 8 | bytes[i * 4 + 2].to_u32() << 16 | bytes[i * 4 + 3].to_u32() << 24
+            samples.push(std.f32.from_bits(n))
+        }
+        let channels = fycore.leading_number(args[3])
+        let numbers: Vec<f64> = [fycore.number.to_double(args[i]) ?? 0.0 for i in 4..args.len()]
+        let e = fyaudio.Equaliser.new(fycore.leading_number(args[2]), channels, fyaudio.Curve { preamp: numbers[0], bands: [numbers[i] for i in 1..numbers.len()] })
+        let done: Vec<f32> = []
+        let at: u64 = 0
+        while at < samples.len() {
+            let end = std.num.min(at + 1024 * channels, samples.len())
+            e.process(samples.view_of()[at..end], mut done)
+            at = end
+        }
+        e.finish(mut done)
+        let out: Vec<u8> = []
+        for x in done {
+            let n = x.to_bits()
+            for i in 0..4u32 { out.push((n >> (i * 8) & 0xff).to_u8()) }
+        }
+        std.sys.Stdio.write_out(out)?
+        return 0
+    }
+    if args[0] == "put" {
+        std.sys.Stdio.write_out(provide { fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } { put_covers(args[1])? })?
+        return 0
+    }
+    if args[0] == "write" || args[0] == "read" {
+        std.sys.Stdio.write_out(provide { fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } { tags(args)? })?
+        return 0
+    }
+    if args[0] == "embedded" || args[0] == "nearby" || args[0] == "pixels" || args[0] == "scaled" {
+        return provide { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, fyaudio.TagLib, std.Unsafe } { picture(args)? }
+    }
+    if args[0] == "decode" { return provide { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } { decode(args[1], if args.len() > 2 { fycore.leading_number(args[2]) } else { 0 })? } }
+    if args[0] == "hash" || args[0] == "match" || args[0] == "rewrite" || args[0] == "stats" || args[0] == "merge" {
+        std.sys.Stdio.write_out(history(args)?)?
+        return 0
+    }
+    if args.len() > 2 {
+        std.sys.Stdio.write_out(evaluate(args)?)?
+        return 0
+    }
+    let out = std.bytes.Bytes.new()
+    let input = std.sys.Fs.read_text(args[1])?
+    for record in input.split("\u{1e}") {
+        match args[0] {
+            "scan-preserve" => put_tokens(mut out, record, .Preserve)
+            "scan-layout" => put_tokens(mut out, record, .IgnoreLayout)
+            "scan-all" => put_tokens(mut out, record, .IgnoreAll)
+            "rule" => {
+                let parts = record.split("\u{1f}")
+                if parts.len() == 4 {
+                    let field = fycore.playlist.rule_fields()[fycore.leading_number(parts[0])].clone()
+                    let c = fycore.playlist.comparisons(field.kind)
+                    out.push_str(fycore.playlist.rule_text(field, c[fycore.leading_number(parts[1]) % c.len()], parts[2]) ?? "-")
+                }
+            }
+            "problem" => {
+                let parts = record.split("\u{1f}")
+                if parts.len() == 2 { out.push_str(fycore.playlist.Auto { query: parts[0].clone(), sort: parts[1].clone() }.problem()) }
+            }
+            "laid-out" => out.push_str(fycore.playlist.laid_out(record.split("\u{1f}")[0]))
+            "cue" => out.push_str(cue_text(record))
+            "lyrics" => out.push_str(lyrics_text(record))
+            "similar" => {
+                let names = record.split("\u{1f}")
+                if names.len() == 2 { out.push_str("${fycore.lyrics.similarity(names[0], names[1])}") }
+            }
+            "script" => put_script(mut out, fycore.script.parse(record, .IgnoreLayout))
+            _ => put_script(mut out, fycore.script.parse_query(record))
+        }
+        out.push_str("\u{1e}")
+    }
+    std.sys.Stdio.write_out(out)?
+    0
+}
+
+priv fn values_in(text: str) -> Vec<str> { if text.is_empty() { [] } else { text.split("\u{1d}") } }

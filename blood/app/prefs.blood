@@ -1,0 +1,577 @@
+/// Every setting by the name it has in the C++ version's settings file, over where this player keeps it.
+namespace fooyin
+
+priv fn yes(on: bool) -> str { if on { "true" } else { "false" } }
+priv fn bit(on: bool, n: u64) -> u64 { if on { n } else { 0 } }
+
+/// `; ` in between here, and spaces or commas there.
+priv fn types_there(text: str) -> str { std.text.join([fycore.text.trimmed(x) for x in text.replace(",", ";").split(";") if !fycore.text.trimmed(x).is_empty()], ";") }
+
+/// Where the C++ version's numbered controls for what's behind the window are kept.
+priv fn kept_as(key: str) -> str {
+    match key.clone() {
+        "Interface/Background#1" => "Interface/Background/ImageMode"
+        "Interface/Background#2" => "Interface/Background/Scaling"
+        "Interface/Background#3" => "Interface/Background/Position"
+        "Interface/Background#4" => "Interface/Background/MaxSize"
+        "Interface/Background#5" => "Interface/Background/Blur"
+        "Interface/Background#6" => "Interface/Background/Opacity"
+        "Interface/Background#8" => "Interface/Background/UseSharedBase"
+        "Interface/Background#7" => "Interface/Background/FadeDuration"
+        _ => key.clone()
+    }
+}
+priv const SERVICE_KEYS: [(str, str); 3] = [("LastFM/IsEnabled", "lastfm"), ("LibreFM/IsEnabled", "librefm"), ("ListenBrainz/IsEnabled", "listenbrainz")]
+
+/// Where a colour of that page is kept.
+priv fn palette_key(key: str) -> str { if key.starts_with("Palette/disabled:") { skin_key("palette", "disabled", key[17..].clone()) } else { skin_key("palette", "", key[8..].clone()) } }
+
+/// The kind of picture a key of that page is about.
+priv fn kind_at(key: str) -> str { if key.ends_with("0") { "Front" } else if key.ends_with("1") { "Back" } else { "Artist" } }
+
+/// What a setting is now, or `.None` for one that this player doesn't have.
+pub fn Player.pref(p: Player, named: str) -> Option<str> {
+    let key = kept_as(named)
+    for x in SERVICE_KEYS { if x.0 == key {
+        for a in p.scrobble.accounts { if a.service == x.1 { return .Some(yes(a.on)) } }
+        return .None
+    } }
+    // Those two are kept as a part of the whole, and in thousandths of a second.
+    if key == "Playback/PlayedThreshold" { return .Some(part_text(p.habits.percent)) }
+    if key == "Playback/PlayedThresholdTime" { return .Some("${p.habits.longest * 1000}") }
+    if key.starts_with("LayoutPage/") { return p.layout_pref(key) }
+    if !(p.options.rows.lookup(key) is .None) { return .Some(p.shared(key)) }
+    let h = p.habits
+    let e = p.sound.effects
+    let r = p.rating_read
+    let n = p.telling.note
+    let t = p.texts.texts
+    let s = p.scrobble.settings
+    let lists = p.list_page.rules
+    let g = p.gain
+    .Some(match key.clone() {
+        "Language" => p.language.clone()
+        "Interface/ShowTrayIcon" => yes(p.tray)
+        "Playlist/ConfirmRemoval" => yes(p.list_page.ask_first)
+        "FileOps/DeleteEmptyFolders" => yes(p.organise.tidy)
+        "Library/CueGlobalFields" => std.text.join(p.cue_rules.album, ";")
+        "Library/CueInheritedFields" => std.text.join(p.cue_rules.shared, ";")
+        "Tagging/PreserveTimestamps" => yes(p.tag_style.keep_times)
+        "Tagging/Id3v2WriteVersion" => if p.tag_style.older { "3" } else { "4" }
+        "Tagging/Mp3TagWritingScheme" => if p.tag_style.ape { if p.tag_style.short { "2" } else { "3" } } else if p.tag_style.short { "0" } else { "1" }
+        "Engine/OpusHeaderWriteMode" => match p.tag_style.opus { .Track => "1", .Album => "2", .Nothing => "0", .Tags => "" }
+        "Interface/TrayOnClose" => yes(p.closes_to_tray)
+        "Interface/ShowMenuBar" => yes(p.menu_bar)
+        "Interface/LockSplitterHandles" => yes(p.free.held)
+        "Interface/WindowTitleTrackScript" => t.title.clone()
+        "Interface/RatingFullStarSymbol" => t.stars.full.clone()
+        "Interface/RatingHalfStarSymbol" => t.stars.half.clone()
+        "Interface/RatingEmptyStarSymbol" => t.stars.empty.clone()
+        "Artwork/Kind" => "${p.prefs.cover_tab}"
+        "Theme/Tab" => p.prefs.theme_tab.clone()
+        "Theme/Name" => p.wanted_look.name.replace(";", ",").replace("=", "-")
+        "Artwork/SaveMethods#1/0" | "Artwork/SaveMethods#1/1" | "Artwork/SaveMethods#1/2" => p.opt("Artwork/SaveMethods/${kind_at(key)}/Method")
+        "Artwork/SaveMethods#5/0" | "Artwork/SaveMethods#5/1" | "Artwork/SaveMethods#5/2" => p.opt("Artwork/SaveMethods/${kind_at(key)}/Directory")
+        "Artwork/SaveMethods#6/0" | "Artwork/SaveMethods#6/1" | "Artwork/SaveMethods#6/2" => p.opt("Artwork/SaveMethods/${kind_at(key)}/Filename")
+        "Artwork/SaveMethods#3/0" | "Artwork/SaveMethods#3/1" | "Artwork/SaveMethods#3/2" => match p.covers.kind_out { .Same => "0", .Jpeg => "1", .Png => "2", .Webp => "3" }
+        "Artwork/SaveMethods#4/0" | "Artwork/SaveMethods#4/1" | "Artwork/SaveMethods#4/2" => "${p.covers.quality}"
+        "Artwork/Paths#1/0" => p.places.front.replace("; ", "\n")
+        "Artwork/Paths#1/1" => p.places.back.replace("; ", "\n")
+        "Artwork/Paths#1/2" => p.places.artist.replace("; ", "\n")
+        "Artwork/Paths#2/0" => p.places.no_front.clone()
+        "Artwork/Paths#2/1" => p.places.no_back.clone()
+        "Artwork/Paths#2/2" => p.places.no_artist.clone()
+        "Artwork/LocalSourcePreference" => if p.places.inside_first { "1" } else { "0" }
+        "Artwork/ArtistFallbackToFront" => yes(p.places.front_for_artist)
+        "Artwork/AutoSearch" => yes(p.covers.by_itself)
+        "Theme/ArtworkColours" => "${p.wanted_look.tinted}"
+        "StatusWidget/PlayingScript" => if t.bottom.is_empty() { USUAL_STATUS } else { t.bottom.clone() }
+        "Library/RestrictTypes" => types_there(p.only_types)
+        "Library/ExcludeTypes" => types_there(p.left_types)
+        "Library/AutoRefresh" => yes(p.looks_at_start)
+        "Library/MonitorLibraries" => yes(p.watching)
+        "Library/MonitorTrackFiles" => yes(p.watches_files)
+        "Library/UseVariousArtistsForCompilations" => yes(p.various)
+        "Library/SavePlaycountToFile" => yes(p.plays_in_files)
+        "Library/SaveRatingToFile" => yes(p.ratings_in_files)
+        "Library/OverwritePlaycountOnReload" => yes(r.over_plays)
+        "Library/OverwriteRatingOnReload" => yes(r.over_rating)
+        "Library/CueMetadataPriority" => side_number(p.cue_rules.first)
+        "Library/CueEditDestination" => side_number(p.cue_rules.save)
+        "Library/SortScript" => p.sort_text.clone()
+        "Rating/ReadTag" => if r.tag.is_empty() { "Automatic" } else { r.tag.clone() }
+        "Rating/ReadScale" => match r.scale { 1 => "Normalized01", 5 => "OneToFive", 10 => "OneToTen", 100 => "OneToHundred", _ => "Automatic" }
+        "Rating/ReadId3Popm" => yes(r.popm)
+        "Rating/WriteId3Popm" => yes(p.tag_style.popm)
+        "Playcount/ReadTag" => if r.plays_tag.is_empty() { "Automatic" } else { r.plays_tag.clone() }
+        "Playcount/ReadId3Popm" => yes(r.plays_popm)
+        "Playcount/WriteId3Popm" => yes(p.tag_style.popm_plays)
+        "Rating/PopmOwner" => r.owner.clone()
+        "Rating/WriteTag" => if p.tag_style.scale == 0 { "FMPS_RATING" } else { "RATING" }
+        "Rating/WriteScale" => match p.tag_style.scale { 5 => "OneToFive", 10 => "OneToTen", 100 => "OneToHundred", _ => "Normalized01" }
+        "Playcount/WriteTag" => if p.tag_style.plain_plays { "PLAYCOUNT" } else { "FMPS_PLAYCOUNT" }
+        "Scrobbling/AlbumArtistField" => s.band.clone()
+        "Rating/PopmMapping" => match r.steps { .Usual => "Default", .WholeStars => "CommonFiveStar", .Even => "LinearByte" }
+        "Rating/ReadAsfSharedRating" => yes(r.shared)
+        "Rating/WriteAsfSharedRating" => yes(p.tag_style.shared)
+        "Searching/SearchMode" => if p.search_rules.starts { "0" } else { "1" }
+        "Searching/SearchScript" => p.search_rules.script.clone()
+        "Playlist/SaveActivePlaylistState" => yes(p.resume)
+        "Player/SavePlaybackState" => yes(p.resume && !p.resume_paused)
+        "Playback/StopAfterCurrent" => yes(p.stop_after)
+        "Playback/ResetStopAfterCurrent" => yes(h.stop_once)
+        "Playlist/CursorFollowsPlayback" => yes(h.cursor_follows)
+        "Playlist/PlaybackFollowsCursor" => yes(h.follows_cursor)
+        "Playlist/RewindPreviousTrack" => yes(p.rewind)
+        "Playlist/SkipUnavailable" => yes(!h.stops_at_bad)
+        "Playback/StopIfActivePlaylistDeleted" => yes(h.stop_if_deleted)
+        "Playback/ListeningHistoryMode" => if !h.history { "0" } else if h.only_sums { "1" } else { "2" }
+        "Statistics/ListenTimeUnit" => "${h.unit}"
+        "Playback/ShuffleAlbumsGroupScript" => if p.albums_used.0.is_empty() { USUAL_GROUP } else { p.albums_used.0.clone() }
+        "Playback/ShuffleAlbumsSortScript" => if p.albums_used.1.is_empty() { USUAL_SORT } else { p.albums_used.1.clone() }
+        "Playback/CrossfadeSwitchPolicy" => "${h.switches}"
+        "Playback/SkipSameAlbumCrossfade" => yes(!p.sound.blend_albums)
+        "NowPlayingOutput/Enabled" => yes(!t.path.is_empty())
+        "NowPlayingOutput/Script" => t.script.clone()
+        "NowPlayingOutput/OutputFilePath" => t.path.clone()
+        "NowPlayingOutput/Options" => if t.append { "1" } else { "0" }
+        "NowPlayingOutput/AppendLineLimit" => "${t.most}"
+        "Engine/GaplessPlayback" => yes(h.gapless)
+        "Engine/AudioOutput#1" => if is_alsa(p.sound.device) { "ALSA" } else { "PulseAudio" }
+        "Devices/Output" => p.listed_output()
+        "Engine/AudioOutput#2" => p.sound.device.replace("=", EQUALS)
+        "Engine/DecodeLowWatermarkRatio" => part_text(if e.high > 0 { e.low } else { 50 })
+        "Engine/DecodeHighWatermarkRatio" => part_text(if e.high > 0 { e.high } else { 95 })
+        "Engine/VolumeControlEnabled" => yes(!h.fixed_volume)
+        "Engine/OutputBitDepth" => match p.sound.bits { .Float => "0", .S16 => "1", .Dithered => "2", .S24 => "3", .S32 => "4" }
+        "Engine/BufferLength" => "${std.num.max(e.ready_ms, 50)}"
+        "Playback/PlaybackQueueMode" => if p.queue.keeps { "1" } else { "0" }
+        "Playback/ClearPlaybackQueueOnStartup" => yes(h.empty_queue)
+        "Playback/FollowPlaybackQueue" => yes(h.from_queue)
+        "Playback/PlaybackQueueStopWhenFinished" => yes(h.ends_with_queue)
+        "Playback/PlaybackQueuePlayNowAction" => match h.takes { .Selected => "0", .Album => "1", .List => "2", .Next => "3" }
+        "Engine/ReplayGainMode" => "${bit(g.apply, 1) + bit(g.prevent_clipping, 2)}"
+        "Engine/ReplayGainType" => match g.kind { .Track => "0", .Album => "1", .PlayOrder => "2" }
+        "Engine/ReplayGainPreAmp" => std.text.fmt_f64_fixed(g.with_gain, 2)
+        "Engine/NonReplayGainPreAmp" => std.text.fmt_f64_fixed(g.without_gain, 2)
+        "RGScanner/Scanner" => if p.scanner == .Library { "libebur128" } else { "FFmpeg" }
+        "RGScanner/TruePeak" => yes(p.true_peak)
+        "RGScanner/AlbumGroupScript" => p.album_script.clone()
+        "PlaylistWidget/InlineTagEditing" => yes(h.edits_cells)
+        "PlaylistWidget/PlayingRowColour" => p.wanted_look.playing.clone()
+        "Playlist/SkipMissing" => yes(!lists.keep_missing)
+        "Playlist/PreventDuplicates" => yes(p.list_page.no_duplicates)
+        "Playlist/AddFoldersIgnorePlaylists" => yes(!lists.lists_too)
+        "Playlist/AutoExportRemove" => yes(p.mirroring.mirror.removes)
+        "Playlist/AutoExport" => yes(!p.mirroring.mirror.folder.is_empty())
+        "Playlist/AutoExportType" => p.mirroring.mirror.ending()
+        "Playlist/AutoExportPath" => p.mirroring.mirror.folder.clone()
+        "Playlist/SavePathType" => match lists.paths { .Short => "0", .Whole => "1", .Relative => "2" }
+        "Playlist/SaveMetadata" => yes(lists.titles)
+        "Playlist/OpenFilesSendToPlaylist" => yes(lists.opens == .Named)
+        "Playlist/OpenFileAddDirectory" => yes(lists.whole_folder)
+        "Playlist/OpenFilesPlaylist" => lists.into.clone()
+        "Library/ExternalSortScript" => lists.order.clone()
+        "Library/ExternalRestrictTypes" => types_there(lists.only)
+        "Library/ExternalExcludeTypes" => types_there(lists.never)
+        "QuickTagger/ConfirmationThreshold" => "${p.quick.ask}"
+        "Lyrics/AutoSearch" => yes(p.lyrics.auto)
+        "Lyrics/SearchTags" => p.lyrics.places.tags.replace("; ", ";")
+        "Lyrics/Paths" => p.lyrics.places.files.replace("; ", "\n")
+        "Discord/Enable" => yes(p.discord)
+        "Discord/TitleField" => p.telling.title.clone()
+        "Discord/ArtistField" => p.telling.artist.clone()
+        "Discord/AlbumField" => p.telling.album.clone()
+        "Discord/ShowPlayStateIcon" => yes(p.telling.icon)
+        "Discord/ClearOnPause" => yes(p.telling.hide_paused)
+        "Discord/ArtworkEnable" => yes(p.telling.pictures)
+        "MPRIS/Enabled" => yes(p.desktop_controls)
+        "MPRIS/VolumeCurve" => "${h.told_curve}"
+        "Notify/Enabled" => yes(p.notify)
+        "Notify/NotifyOnRepeat" => yes(n.again)
+        "Notify/Timeout" => "${n.stays}"
+        "Notify/TitleField" => n.title.clone()
+        "Notify/BodyField" => n.body.clone()
+        "Notify/ShowAlbumArt" => yes(n.art)
+        "Notify/PlaybackControls" => if n.buttons { "${n.which}" } else { "0" }
+        "Scrobbling/Enabled" => yes(!s.off)
+        "Scrobbling/SendNowPlaying" => yes(s.now)
+        "Scrobbling/Delay" => "${s.wait}"
+        "Scrobbling/StreamMode" => "${s.radio}"
+        "Scrobbling/EnableScrobbleFilter" => yes(!s.left_out.is_empty())
+        "Scrobbling/Filter" => s.left_out.clone()
+        "Scrobbling/TitleField" => s.title.clone()
+        "Scrobbling/ArtistField" => s.artist.clone()
+        "Scrobbling/AlbumField" => s.album.clone()
+        "Scrobbling/SendAlbumArtist" => yes(s.album_artist)
+        "Scrobbling/SyncPlaybackStats" => yes(s.ask)
+        "ListenBrainz/SubmitLoved" => yes(s.loves)
+        _ => {
+            if key.starts_with("Palette/") { return .Some(p.look.skin.said.lookup(palette_key(key)) ?? "") }
+            if key.starts_with("RunServices/Services#") {
+                let .Some(r) = p.chosen_row() else { return .None }
+                let at = fycore.leading_number(r.id)
+                if p.prefs.at != "Integrations/Run Services" || at >= p.quick.services.len() { return .None }
+                let one = p.quick.services[at]
+                return .Some(if key.ends_with("1") { one.name.clone() } else if key.ends_with("2") { one.script.clone() } else { "${one.most}" })
+            }
+            if key.starts_with("Engine/") { return fade_pref(e, key) }
+            return .None
+        }
+    })
+}
+
+priv fn side_number(s: fycore.cue.Side) -> str { match s { .Fitting => "0", .File => "1", .Sheet => "2" } }
+priv fn sheet_side(n: str) -> fycore.cue.Side { if n == "1" { .File } else if n == "2" { .Sheet } else { .Fitting } }
+
+priv fn fade_named(e: fyaudio.Effects, name: str) -> fyaudio.Fade { match name.clone() { "pause" => e.pause, "stop" => e.stop, "between" => e.between, "seek" => e.seek, "change" => e.change, _ => e.blend } }
+/// Which fade a control is for, and what about it.
+priv fn fade_place(key: str) -> Option<(str, str)> {
+    let parts = key.split("#")
+    if parts.len() != 2 { return .None }
+    let n = fycore.leading_number(parts[1])
+    if n == 0 { return .None }
+    if parts[0] == "Engine/FadingValues" {
+        // Pause and stop have a box, two times and a curve; between tracks has its box with the crossfades.
+        let all: [(str, str); 11] = [("pause", "on"), ("pause", "in"), ("pause", "out"), ("pause", "curve"), ("stop", "on"), ("stop", "in"), ("stop", "out"), ("stop", "curve"), ("between", "in"), ("between", "out"), ("between", "curve")]
+        return if n <= 11 { .Some(all[n - 1].clone()) } else { .None }
+    }
+    if parts[0] == "Engine/CrossfadingValues" {
+        let all: [(str, str); 10] = [("between", "on"), ("seek", "on"), ("seek", "in"), ("seek", "out"), ("change", "on"), ("change", "in"), ("change", "out"), ("blend", "on"), ("blend", "in"), ("blend", "out")]
+        return if n <= 10 { .Some(all[n - 1].clone()) } else { .None }
+    }
+    .None
+}
+priv fn fade_pref(e: fyaudio.Effects, key: str) -> Option<str> {
+    if key == "Engine/Fading" { return .Some(yes(e.pause.out_ms + e.pause.in_ms + e.stop.out_ms + e.stop.in_ms + e.between.in_ms + e.between.out_ms > 0)) }
+    if key == "Engine/Crossfading" { return .Some(yes(e.seek.in_ms + e.seek.out_ms + e.change.in_ms + e.change.out_ms + e.blend.in_ms + e.blend.out_ms > 0)) }
+    let place = fade_place(key)?
+    let f = fade_named(e, place.0)
+    let curves = fyaudio.fade_curves()
+    let curve: u64 = 0
+    for i in 0..curves.len() { if curves[i].1 == f.curve { curve = i } }
+    .Some(match place.1.clone() { "on" => yes(f.in_ms + f.out_ms > 0), "in" => "${f.in_ms}", "out" => "${f.out_ms}", _ => "$curve" })
+}
+
+/// How long a fade is once it's turned on, as in the C++ version.
+priv fn usual_fade(name: str) -> (u64, u64) { match name.clone() { "pause" => (120, 120), "stop" => (120, 300), "seek" => (120, 120), "change" => (300, 300), _ => (700, 700) } }
+
+priv fn with_fade(e: fyaudio.Effects, name: str, f: fyaudio.Fade) -> fyaudio.Effects {
+    let out = e.clone()
+    match name.clone() { "pause" => { out.pause = f }, "stop" => { out.stop = f }, "between" => { out.between = f }, "seek" => { out.seek = f }, "change" => { out.change = f }, _ => { out.blend = f } }
+    out
+}
+
+priv fn set_fades(e: fyaudio.Effects, key: str, value: str) -> fyaudio.Effects {
+    let on = value == "true"
+    let out = e.clone()
+    let some: Vec<str> = if key == "Engine/Fading" { ["pause", "stop"] } else if key == "Engine/Crossfading" { ["seek", "change", "blend"] } else { [] }
+    for name in some {
+        let was = fade_named(out, name)
+        let usual = usual_fade(name)
+        out = with_fade(out, name, if on { fyaudio.Fade { in_ms: usual.0, out_ms: usual.1, curve: was.curve } } else { fyaudio.Fade { curve: was.curve } })
+    }
+    if key == "Engine/Fading" && !on { out.between = fyaudio.Fade { curve: out.between.curve } }
+    let .Some(place) = fade_place(key) else { return out }
+    let f = fade_named(out, place.0)
+    let usual = usual_fade(place.0)
+    match place.1.clone() {
+        "on" => { f = if on { fyaudio.Fade { in_ms: usual.0, out_ms: usual.1, curve: f.curve } } else { fyaudio.Fade { curve: f.curve } } }
+        "in" => { f.in_ms = std.num.min(fycore.leading_number(value), 30_000) }
+        "out" => { f.out_ms = std.num.min(fycore.leading_number(value), 30_000) }
+        _ => {
+            let curves = fyaudio.fade_curves()
+            f.curve = curves[std.num.min(fycore.leading_number(value), curves.len() - 1)].1
+        }
+    }
+    with_fade(out, place.0, f)
+}
+
+/// Changes a setting, as pressing its control in this player would.
+pub fn Player.set_pref(mut p: Player, named: str, value: str, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let key = kept_as(named)
+    let .Some(now) = p.pref(key) else { return }
+    if now == value { return }
+    if key.starts_with("LayoutPage/") {
+        p.set_layout_pref(key, value)
+        return
+    }
+    for x in SERVICE_KEYS { if x.0 == key {
+        p.update_scrobble(.Toggle(x.1.clone()))
+        return
+    } }
+    if key == "Interface/ApplicationIcon" {
+        // The box for an own one is a bit over the others.
+        let n = fycore.leading_number(value)
+        p.update(.Option(.Set { at: .None, key: key.clone(), value: if n >= 2 { "2" } else if now == "2" { "1" } else { "$n" } }), mut out, mut jobs)
+        return
+    }
+    if key == "Playback/PlayedThreshold" {
+        p.update(.Option(.Set { at: .None, key: key.clone(), value: "${std.f64.round((fycore.number.to_double(value) ?? 0.5) * 100.0).to_i64()}" }), mut out, mut jobs)
+        return
+    }
+    if key == "Playback/PlayedThresholdTime" {
+        p.update(.Option(.Set { at: .None, key: key.clone(), value: "${fycore.leading_number(value) / 1000}" }), mut out, mut jobs)
+        return
+    }
+    if !(p.options.rows.lookup(key) is .None) {
+        p.update(.Option(.Set { at: .None, key: key.clone(), value: value.clone() }), mut out, mut jobs)
+        return
+    }
+    let on = value == "true"
+    let n = fycore.leading_number(value)
+    let h = p.habits
+    let t = p.texts.texts.clone()
+    let rules = p.list_page.rules.clone()
+    let read = p.rating_read.clone()
+    let msg: Msg = match key.clone() {
+        "Language" => {
+            for i in 0..p.languages.len() { if p.languages[i].code == value {
+                p.choose_language(i)
+                return
+            } }
+            p.choose_language(p.languages.len())
+            return
+        }
+        "Interface/ShowTrayIcon" => .Setting(.Tray)
+        "Interface/TrayOnClose" => .Setting(.ClosesToTray)
+        "Interface/ShowMenuBar" => .MenuBar
+        "Interface/LockSplitterHandles" => .Free(.HoldEdges)
+        "Interface/WindowTitleTrackScript" => .Texts(.Title(value.clone()))
+        "Interface/RatingFullStarSymbol" => .Texts(.Star { at: 0, text: value.clone() })
+        "Interface/RatingHalfStarSymbol" => .Texts(.Star { at: 1, text: value.clone() })
+        "Interface/RatingEmptyStarSymbol" => .Texts(.Star { at: 2, text: value.clone() })
+        "Theme/Name" => {
+            let at: Option<u64> = .None
+            let names = p.wanted_look.names()
+            for i in 0..names.len() { if names[i].replace(";", ",").replace("=", "-") == value { at = .Some(i) } }
+            if at is .Some(i) { .Look(.Use(i)) } else { return }
+        }
+        "Artwork/SaveMethods#1/0" | "Artwork/SaveMethods#1/1" | "Artwork/SaveMethods#1/2" => .Option(.Set { at: .None, key: "Artwork/SaveMethods/${kind_at(key)}/Method", value: value.clone() })
+        "Artwork/SaveMethods#5/0" | "Artwork/SaveMethods#5/1" | "Artwork/SaveMethods#5/2" => .Option(.Set { at: .None, key: "Artwork/SaveMethods/${kind_at(key)}/Directory", value: value.clone() })
+        "Artwork/SaveMethods#6/0" | "Artwork/SaveMethods#6/1" | "Artwork/SaveMethods#6/2" => .Option(.Set { at: .None, key: "Artwork/SaveMethods/${kind_at(key)}/Filename", value: value.clone() })
+        // What they're turned into is one choice for all kinds.
+        "Artwork/SaveMethods#3/0" | "Artwork/SaveMethods#3/1" | "Artwork/SaveMethods#3/2" => .Covers(.Kind(n))
+        "Artwork/SaveMethods#4/0" | "Artwork/SaveMethods#4/1" | "Artwork/SaveMethods#4/2" => .Covers(.Quality(n.to_i64() - p.covers.quality.to_i64()))
+        "Artwork/Paths#1/0" | "Artwork/Paths#1/1" | "Artwork/Paths#1/2" | "Artwork/Paths#2/0" | "Artwork/Paths#2/1" | "Artwork/Paths#2/2" => {
+            let cover: fyaudio.Cover = if key.ends_with("0") { .Front } else if key.ends_with("1") { .Back } else { .Artist }
+            if key.starts_with("Artwork/Paths#2") { .Look(.Standing { cover, text: value.clone() }) } else {
+                let lines = [fycore.text.trimmed(x) for x in value.replace(";", "\n").split("\n") if !fycore.text.trimmed(x).is_empty()]
+                .Look(.Places { cover, text: std.text.join(lines, "; ") })
+            }
+        }
+        "Artwork/LocalSourcePreference" => .Look(.InsideFirst)
+        "Artwork/ArtistFallbackToFront" => .Look(.FrontForArtist)
+        "Artwork/AutoSearch" => .Covers(.ToggleByItself)
+        "Theme/ArtworkColours" => .Look(.Tint(std.num.min(n, 3)))
+        "StatusWidget/PlayingScript" => .Texts(.Bottom(if value == USUAL_STATUS { "" } else { value.clone() }))
+        "Library/RestrictTypes" => {
+            p.page.only = value.clone()
+            p.page.types = p.left_types.clone()
+            .Folders(.SaveTypes)
+        }
+        "Library/ExcludeTypes" => {
+            p.page.types = value.clone()
+            p.page.only = p.only_types.clone()
+            .Folders(.SaveTypes)
+        }
+        "Library/AutoRefresh" => .Folders(.AtStart)
+        "Library/MonitorLibraries" => .ToggleWatching
+        "Library/MonitorTrackFiles" => {
+            p.watches_files = on
+            jobs.push(.Watch { on: p.watching, files: on })
+            return
+        }
+        "Library/UseVariousArtistsForCompilations" => .Setting(.Various)
+        "Library/SavePlaycountToFile" => .Setting(.PlaysInFiles)
+        "Library/SaveRatingToFile" => .ToggleRatingsInFiles
+        "Library/OverwritePlaycountOnReload" => .ReadRatings(fycore.RatingRead { over_plays: on, ..read })
+        "Playlist/ConfirmRemoval" => { p.list_page.ask_first = on; return }
+        "FileOps/DeleteEmptyFolders" => { p.organise.tidy = on; return }
+        "Library/CueGlobalFields" | "Library/CueInheritedFields" => {
+            let some = fycore.cue.read_fields(value)
+            p.message = fycore.cue.problem_with(some)
+            if !p.message.is_empty() { return }
+            if key.contains("Global") { p.cue_rules.album = some } else { p.cue_rules.shared = some }
+            jobs.push(.UseSheets { rules: p.cue_rules.clone() })
+            return
+        }
+        "Tagging/PreserveTimestamps" => .Setting(.Tags(fyaudio.TagStyle { keep_times: on, ..p.tag_style.clone() }))
+        "Tagging/Id3v2WriteVersion" => .Setting(.Tags(fyaudio.TagStyle { older: n == 3, ..p.tag_style.clone() }))
+        "Tagging/Mp3TagWritingScheme" => .Setting(.Tags(fyaudio.TagStyle { short: n == 0 || n == 2, ape: n > 1, ..p.tag_style.clone() }))
+        "Engine/OpusHeaderWriteMode" => .Setting(.Tags(fyaudio.TagStyle { opus: match n { 0 => .Nothing, 1 => .Track, _ => .Album }, ..p.tag_style.clone() }))
+        "Library/OverwriteRatingOnReload" => .ReadRatings(fycore.RatingRead { over_rating: on, ..read })
+        "Library/CueMetadataPriority" => .Folders(.SheetFirst(sheet_side(value)))
+        "Library/CueEditDestination" => .Folders(.SheetSave(sheet_side(value)))
+        "Library/SortScript" => {
+            p.entry = value.clone()
+            .SortLibrary
+        }
+        "Rating/ReadTag" => .ReadRatings(fycore.RatingRead { tag: if value == "Automatic" { "" } else { value.clone() }, ..read })
+        "Rating/ReadScale" => .ReadRatings(fycore.RatingRead { scale: match value.clone() { "Normalized01" => 1, "OneToFive" => 5, "OneToTen" => 10, "OneToHundred" => 100, _ => 0 }, ..read })
+        "Rating/ReadId3Popm" => .ReadRatings(fycore.RatingRead { popm: on, ..read })
+        "Rating/ReadAsfSharedRating" => .ReadRatings(fycore.RatingRead { shared: on, ..read })
+        "Rating/PopmMapping" => .ReadRatings(fycore.RatingRead { steps: if value == "Default" { .Usual } else if value == "LinearByte" { .Even } else { .WholeStars }, ..read })
+        "Playcount/ReadTag" => .ReadRatings(fycore.RatingRead { plays_tag: if value == "Automatic" { "" } else { value.clone() }, ..read })
+        "Playcount/ReadId3Popm" => .ReadRatings(fycore.RatingRead { plays_popm: on, ..read })
+        "Playcount/WriteId3Popm" => .Setting(.Tags(fyaudio.TagStyle { popm_plays: on, ..p.tag_style.clone() }))
+        "Rating/PopmOwner" => {
+            p.update(.Setting(.Tags(fyaudio.TagStyle { owner: fycore.text.trimmed(value), ..p.tag_style.clone() })), mut out, mut jobs)
+            .ReadRatings(fycore.RatingRead { owner: fycore.text.trimmed(value), ..read })
+        }
+        "Rating/WriteTag" => .Setting(.Tags(fyaudio.TagStyle { scale: if value == "RATING" { 5 } else { 0 }, ..p.tag_style.clone() }))
+        "Rating/WriteScale" => .Setting(.Tags(fyaudio.TagStyle { scale: match value.clone() { "OneToFive" => 5, "OneToTen" => 10, "OneToHundred" => 100, _ => 0 }, ..p.tag_style.clone() }))
+        "Playcount/WriteTag" => .Setting(.Tags(fyaudio.TagStyle { plain_plays: value == "PLAYCOUNT", ..p.tag_style.clone() }))
+        "Scrobbling/AlbumArtistField" => { p.scrobble.settings.band = value.clone(); return }
+        "Rating/WriteId3Popm" => .Setting(.Tags(fyaudio.TagStyle { popm: on, ..p.tag_style.clone() }))
+        "Rating/WriteAsfSharedRating" => .Setting(.Tags(fyaudio.TagStyle { shared: on, ..p.tag_style.clone() }))
+        "Searching/SearchMode" => .Setting(.SearchRules(fycore.script.SearchRules { starts: value == "0", ..p.search_rules.clone() }))
+        "Searching/SearchScript" => .Setting(.SearchRules(fycore.script.SearchRules { script: value.clone(), ..p.search_rules.clone() }))
+        "Playlist/SaveActivePlaylistState" => .Setting(.Resume)
+        "Player/SavePlaybackState" => .Setting(.ResumePaused)
+        "Playback/StopAfterCurrent" => .Setting(.StopAfter)
+        "Playback/ResetStopAfterCurrent" => with_habits(Habits { stop_once: on, ..h })
+        "Playlist/CursorFollowsPlayback" => with_habits(Habits { cursor_follows: on, ..h })
+        "Playlist/PlaybackFollowsCursor" => with_habits(Habits { follows_cursor: on, ..h })
+        "Playlist/RewindPreviousTrack" => .Setting(.Rewind)
+        "Playlist/SkipUnavailable" => with_habits(Habits { stops_at_bad: !on, ..h })
+        "Playback/StopIfActivePlaylistDeleted" => with_habits(Habits { stop_if_deleted: on, ..h })
+        "Playback/ListeningHistoryMode" => with_habits(Habits { history: n > 0, only_sums: n == 1, ..h })
+        "Statistics/ListenTimeUnit" => with_habits(Habits { unit: std.num.min(n, 3), ..h })
+        "Playback/ShuffleAlbumsGroupScript" => { let _ = p.use_albums(if value == USUAL_GROUP { "" } else { value.clone() }, p.albums_used.1.clone()); return }
+        "Playback/ShuffleAlbumsSortScript" => { let _ = p.use_albums(p.albums_used.0.clone(), if value == USUAL_SORT { "" } else { value.clone() }); return }
+        "Playback/CrossfadeSwitchPolicy" => with_habits(Habits { switches: std.num.min(n, 2), ..h })
+        "Playback/SkipSameAlbumCrossfade" => .Equaliser(.ToggleAlbums)
+        "NowPlayingOutput/Enabled" => { if !on { p.texts.texts.path = "" }; return }
+        "NowPlayingOutput/Script" => .Texts(.Script(value.clone()))
+        "NowPlayingOutput/OutputFilePath" => .Texts(.Path(value.clone()))
+        "NowPlayingOutput/Options" => { p.texts.texts = Texts { append: n & 1 == 1, ..t }; return }
+        "NowPlayingOutput/AppendLineLimit" => .Texts(.Most(n))
+        "Engine/AudioOutput#1" => .Equaliser(.Output(value.clone()))
+        "Engine/AudioOutput#2" => {
+            let value = value.replace(EQUALS, "=")
+            let at = p.devices.len()
+            for i in 0..p.devices.len() { if p.devices[i].name == value { at = i } }
+            .Equaliser(.Device(at))
+        }
+        "Engine/DecodeLowWatermarkRatio" | "Engine/DecodeHighWatermarkRatio" => {
+            let to = std.num.clamp(std.f64.round((fycore.number.to_double(value) ?? 0.5) * 100.0).to_i64(), 1, 99).to_u64()
+            if p.sound.effects.high == 0 {
+                p.sound.effects.low = 50
+                p.sound.effects.high = 95
+            }
+            if key.contains("Low") { p.sound.effects.low = to } else { p.sound.effects.high = to }
+            p.set_option("Engine/Watermarks", "${p.sound.effects.low} ${p.sound.effects.high}")
+            out.push(.SetEffects { effects: p.sound.effects.clone() })
+            return
+        }
+        "Engine/GaplessPlayback" => with_habits(Habits { gapless: on, ..h })
+        "Engine/VolumeControlEnabled" => with_habits(Habits { fixed_volume: !on, ..h })
+        "Engine/OutputBitDepth" => .Equaliser(.SendAs(if n < 5 { n } else { 0 }))
+        "Engine/BufferLength" => { p.sound.effects.ready_ms = std.num.clamp(n, 50, 30_000); out.push(.SetEffects { effects: p.sound.effects.clone() }); return }
+        "Playback/PlaybackQueueMode" => .Setting(.UseQueue)
+        "Playback/ClearPlaybackQueueOnStartup" => with_habits(Habits { empty_queue: on, ..h })
+        "Playback/FollowPlaybackQueue" => with_habits(Habits { from_queue: on, ..h })
+        "Playback/PlaybackQueueStopWhenFinished" => with_habits(Habits { ends_with_queue: on, ..h })
+        "Playback/PlaybackQueuePlayNowAction" => with_habits(Habits { takes: match n { 0 => .Selected, 1 => .Album, 3 => .Next, _ => .List }, ..h })
+        "Engine/ReplayGainMode" => {
+            if p.gain.apply != (n & 1 == 1) { p.update(.Gain(.ToggleApply), mut out, mut jobs) }
+            if p.gain.prevent_clipping != (n & 2 == 2) { p.update(.Gain(.ToggleClipping), mut out, mut jobs) }
+            return
+        }
+        "Engine/ReplayGainType" => .Gain(.Use(match n { 1 => .Album, 2 => .PlayOrder, _ => .Track }))
+        "Engine/ReplayGainPreAmp" => .Gain(.WithGain(gain_ratio(value)))
+        "Engine/NonReplayGainPreAmp" => .Gain(.WithoutGain(gain_ratio(value)))
+        "RGScanner/Scanner" => .Gain(.ToggleScanner)
+        "RGScanner/TruePeak" => .Gain(.ToggleTruePeak)
+        "RGScanner/AlbumGroupScript" => .Gain(.AlbumScript(value.clone()))
+        "PlaylistWidget/InlineTagEditing" => with_habits(Habits { edits_cells: on, ..h })
+        "PlaylistWidget/PlayingRowColour" => .Look(.Playing(value.clone()))
+        "Playlist/SkipMissing" => with_rules(fylibrary.ListRules { keep_missing: !on, ..rules })
+        "Playlist/PreventDuplicates" => .Lists(.NoDuplicates)
+        "Playlist/AddFoldersIgnorePlaylists" => with_rules(fylibrary.ListRules { lists_too: !on, ..rules })
+        "Playlist/AutoExportRemove" => {
+            p.mirroring.mirror.removes = on
+            p.mirroring.changed()
+            return
+        }
+        "Playlist/AutoExport" => if on { .Mirror(.Start) } else { .Mirror(.Stop) }
+        "Playlist/AutoExportType" => .Mirror(.Type(value.clone()))
+        "Playlist/AutoExportPath" => .Mirror(.Folder(value.clone()))
+        "Playlist/SavePathType" => with_rules(fylibrary.ListRules { paths: match n { 1 => .Whole, 2 => .Relative, _ => .Short }, ..rules })
+        "Playlist/SaveMetadata" => with_rules(fylibrary.ListRules { titles: on, ..rules })
+        "Playlist/OpenFilesSendToPlaylist" => with_rules(fylibrary.ListRules { opens: if on { .Named } else { .New }, ..rules })
+        "Playlist/OpenFileAddDirectory" => with_rules(fylibrary.ListRules { whole_folder: on, ..rules })
+        "Playlist/OpenFilesPlaylist" => with_rules(fylibrary.ListRules { into: value.clone(), ..rules })
+        "Library/ExternalSortScript" => with_rules(fylibrary.ListRules { order: value.clone(), ..rules })
+        "Library/ExternalRestrictTypes" => with_rules(fylibrary.ListRules { only: value.replace(";", "; "), ..rules })
+        "Library/ExternalExcludeTypes" => with_rules(fylibrary.ListRules { never: value.replace(";", "; "), ..rules })
+        "QuickTagger/ConfirmationThreshold" => .Quick(.Ask(n))
+        "Lyrics/AutoSearch" => .Lyrics(.ToggleAuto)
+        "Lyrics/SearchTags" => .Lyrics(.Tags(value.replace(";", "; ")))
+        "Lyrics/Paths" => .Lyrics(.Files(value.replace("\n", "; ")))
+        "Discord/Enable" => .Setting(.Discord)
+        "Discord/TitleField" => .Tell(.Title(value.clone()))
+        "Discord/ArtistField" => .Tell(.Artist(value.clone()))
+        "Discord/AlbumField" => .Tell(.Album(value.clone()))
+        "Discord/ShowPlayStateIcon" => .Tell(.Icon)
+        "Discord/ClearOnPause" => .Tell(.HidePaused)
+        "Discord/ArtworkEnable" => .Tell(.Pictures)
+        "MPRIS/Enabled" => .Setting(.DesktopControls)
+        "MPRIS/VolumeCurve" => with_habits(Habits { told_curve: std.num.min(n, 4), ..h })
+        "Notify/Enabled" => .Setting(.Notify)
+        "Notify/NotifyOnRepeat" => .Tell(.NoteAgain)
+        "Notify/Timeout" => { p.telling.note.stays = fycore.number.to_int(value) ?? -1; return }
+        "Notify/TitleField" => .Tell(.NoteTitle(value.clone()))
+        "Notify/BodyField" => .Tell(.NoteBody(value.clone()))
+        "Notify/ShowAlbumArt" => .Tell(.NoteArt)
+        "Notify/PlaybackControls" => {
+            p.telling.note.buttons = n > 0
+            if n > 0 { p.telling.note.which = n & 7 }
+            return
+        }
+        "Scrobbling/Enabled" => .Scrobble(.Pause)
+        "Scrobbling/SendNowPlaying" => .Scrobble(.ToggleNow)
+        "Scrobbling/Delay" => .Scrobble(.Wait(n))
+        "Scrobbling/StreamMode" => .Scrobble(.Radio(n))
+        "Scrobbling/EnableScrobbleFilter" => { if !on { p.scrobble.settings.left_out = "" }; return }
+        "Scrobbling/Filter" => .Scrobble(.LeftOut(value.clone()))
+        "Scrobbling/TitleField" => .Scrobble(.TitleField(value.clone()))
+        "Scrobbling/ArtistField" => .Scrobble(.ArtistField(value.clone()))
+        "Scrobbling/AlbumField" => .Scrobble(.AlbumField(value.clone()))
+        "Scrobbling/SendAlbumArtist" => .Scrobble(.ToggleAlbumArtist)
+        "Scrobbling/SyncPlaybackStats" => .Scrobble(.ToggleAsk)
+        "ListenBrainz/SubmitLoved" => .Scrobble(.ToggleLoves)
+        _ => {
+            if key.starts_with("Palette/") {
+                let one = palette_key(key)
+                if value.is_empty() { let _ = p.look.skin.said.remove(one) } else { p.look.skin.said.insert(one, value.clone()) }
+                p.dress()
+                return
+            }
+            if key.starts_with("RunServices/Services#") {
+                if p.chosen_row() is .Some(r) {
+                    let at = fycore.leading_number(r.id)
+                    if at < p.quick.services.len() { if key.ends_with("1") { p.quick.services[at].name = value.clone() } else if key.ends_with("2") { p.quick.services[at].script = value.clone() } else { p.quick.services[at].most = std.num.max(n, 1) } }
+                }
+                return
+            }
+            if key.starts_with("Engine/") {
+                p.sound.effects = set_fades(p.sound.effects, key, value)
+                out.push(.SetEffects { effects: p.sound.effects.clone() })
+            }
+            return
+        }
+    }
+    p.update(msg, mut out, mut jobs)
+}
+
+/// From -20 to 20 dB as a place on the slider for it.
+priv fn gain_ratio(value: str) -> f32 { (std.num.clamp(((fycore.number.to_double(value) ?? 0.0) + 20.0) / 40.0, 0.0, 1.0)).to_f32() }
+
+/// So many percent as a part of one, such as 0.5 or 0.33.
+priv fn part_text(percent: u64) -> str {
+    if percent % 100 == 0 { return "${percent / 100}" }
+    if percent % 10 == 0 { return "0.${percent / 10}" }
+    if percent < 10 { "0.0$percent" } else { "0.$percent" }
+}

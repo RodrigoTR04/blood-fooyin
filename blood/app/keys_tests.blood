@@ -1,0 +1,151 @@
+namespace fooyin
+
+priv fn action(name: str) -> u64 {
+    for i in 0..ACTIONS.len() { if ACTIONS[i].0 == name { return i } }
+    1000
+}
+
+priv fn chord(text: str) -> Chord { read_chord(text) ?? Chord { key: .Escape } }
+
+test "every usual shortcut makes sense" {
+    let seen: Set<str> = Set.new()
+    for a in ACTIONS {
+        if a.2.is_empty() { continue }
+        for one in a.2.split("|") { assert chord(one).text() == one && problem_of(chord(one)).is_empty() && seen.insert(one.clone()) }
+    }
+    let others: Vec<str> = ["forward", "back", "far-forward", "far-back", "louder", "quieter", "mute", "full-screen", "quit", "search", "toggle-window"]
+    for a in ACTIONS { assert !(message_of(a.0) is .None) || others.contains(a.0) }
+}
+
+test "shortcuts are changed and remembered" {
+    let p = with_songs()
+    let _ = doing(mut p, .Keys(.Open))
+    let _ = doing(mut p, .Keys(.Change(action("next"))))
+    let _ = doing(mut p, .Keys(.Pressed(chord("Tab"))))
+    // The window needs it, so it still waits.
+    assert p.message.contains("can't be used") && p.keys.changing == .Some(action("next"))
+    let _ = doing(mut p, .Keys(.Pressed(chord("Ctrl+P"))))
+    // The settings have those, so that's asked about first.
+    assert p.keys.chords[action("settings")] == "Ctrl+P" && p.clash_text().contains("Ctrl+P is already assigned to ")
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.keys.chords[action("next")] == "Ctrl+P" && p.keys.chords[action("settings")] == "" && p.keys.changing is .None && p.message.contains("Settings")
+    let _ = doing(mut p, .Keys(.Change(action("mute"))))
+    let _ = doing(mut p, .Keys(.Pressed(chord("Alt+Shift+F9"))))
+    assert p.keys.text() == "next:Ctrl+P mute:Alt+Shift+F9 settings:"
+    assert read_session(p.session(900.0, 600.0).text()).keys == p.keys.chords
+    assert read_keys("next:Space stop:Ctrl+Nope love:F12 what:F1")[action("love")] == "F12" && read_keys("next:Tab")[action("next")] == ""
+    let _ = doing(mut p, .Keys(.Reset))
+    assert p.keys.text() == ""
+}
+
+test "an action can have several shortcuts" {
+    let p = with_songs()
+    let _ = doing(mut p, .Keys(.Add(action("play"))))
+    let _ = doing(mut p, .Keys(.Pressed(chord("F5"))))
+    let _ = doing(mut p, .Keys(.Add(action("play"))))
+    let _ = doing(mut p, .Keys(.Pressed(chord("F5"))))
+    assert p.keys.chords[action("play")] == "Space|Ctrl+Space|F5" && p.keys.text() == "play:Space|Ctrl+Space|F5"
+    assert read_keys(p.keys.text()) == p.keys.chords && read_keys("play:F5|Nope|F5|F6")[action("play")] == "F5|F6"
+    // Taking one away leaves the other.
+    let _ = doing(mut p, .Keys(.Change(action("stop"))))
+    let _ = doing(mut p, .Keys(.Pressed(chord("Space"))))
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.keys.chords[action("play")] == "Ctrl+Space|F5" && p.message.contains("Space any more")
+}
+
+test "actions can work everywhere" {
+    let p = with_songs()
+    p.habits.curve = EVEN_LEVEL
+    p.volume = 0.5
+    let _ = doing(mut p, .Keys(.Anywhere(action("louder"))))
+    assert read_session(p.session(900.0, 600.0).text()).anywhere == "louder" && read_anywhere("love mute nothing").len() == 1
+    let news = provide { std.sys.Clock.Fixed } { p.news() }
+    if news is .Some(s) { assert s.anywhere.len() == 1 && s.anywhere[0].about == "Volume up" && s.anywhere[0].repeats } else { assert false }
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } {
+        p.obey(.AnywhereIs { keys: [("louder", "Meta+Up")] }, mut out, mut jobs)
+        p.obey(.Do { id: "louder" }, mut out, mut jobs)
+        // This one wasn't allowed to.
+        p.obey(.Do { id: "mute" }, mut out, mut jobs)
+    }
+    assert p.volume > 0.55 && p.volume < 0.57 && (p.keys.desktop_keys.get("louder") ?? "") == "Meta+Up"
+}
+
+test "shortcuts do what they say" {
+    let p = with_songs()
+    p.volume = 0.5
+    let _ = doing(mut p, .Keys(.Run(action("mute"))))
+    assert p.volume == 0.0
+    let _ = doing(mut p, .Keys(.Run(action("mute"))))
+    assert p.volume == 0.5
+    let _ = doing(mut p, .Keys(.Run(action("lyrics"))))
+    assert p.tab is .Lyrics
+    let _ = doing(mut p, .Keys(.Run(action("search"))))
+    assert (p.tab == Tab.List { id: LIBRARY }) && p.keys.wants_search
+    let _ = doing(mut p, .Keys(.Run(action("quit"))))
+    assert p.quitting
+}
+
+test "everything that's shown can be selected" {
+    let p = with_songs()
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } { p.update(.SelectAll, mut out, mut jobs) }
+    assert p.selected.len() == p.shown.len() && p.selected.len() > 1
+}
+
+test "tracks with the same name share a converted file if that's wanted" {
+    let p = with_songs()
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } {
+        p.update(.SelectAll, mut out, mut jobs)
+        p.update_convert(.Open)
+        p.update_convert(.Folder("/new"))
+        p.update_convert(.Pattern("%artist%"))
+        p.update_convert(.Join(.ByName))
+        p.update_convert(.Start)
+    }
+    let words: Vec<str> = []
+    if p.convert_page.to_convert is .Some(r) { for f in r.files { words.push("${f.path} ${f.all().len()} ${f.joined}") } }
+    assert std.text.join(words, ", ") == "/new/A.flac 1 true, /new/B.flac 2 true"
+    assert read_convert(p.convert.text()).join == fycore.convert.Join.ByName
+    p.convert_page = ConvertPage { open: true }
+    provide { std.sys.Clock.Fixed } {
+        p.update_convert(.Join(.All))
+        p.update_convert(.ToggleSheet)
+        p.update_convert(.Start)
+    }
+    if p.convert_page.to_convert is .Some(r) { assert r.files.len() == 1 && r.files[0].all().len() == 3 && !r.sheet } else { assert false }
+}
+
+test "keys are written the way the portal wants them" {
+    assert portal_keys("Ctrl+Alt+P | F5") == "CTRL+ALT+p" && portal_keys("Meta+PageUp") == "LOGO+Page_Up" && portal_keys("F9") == "F9" && portal_keys("").is_empty()
+    let p = with_songs()
+    let last: u64 = 0
+    for i in 0..ACTIONS.len() { if ACTIONS[i].0 == "layout-12" { last = i } }
+    assert p.action_name(last) == "Switch to layout 12"
+    assert p.action_name(last - 11) == "Switch to layout ‘${p.all_layouts()[0].name}’"
+}
+
+test "one action gets its usual keys back, and Alt shows the hidden menu bar" {
+    let p = with_songs()
+    let n = [i for i in 0..ACTIONS.len() if ACTIONS[i].0 == "menu"][0]
+    let other = if n == 0 { 1 } else { 0 }
+    p.keys.chords[other] = "F10|Ctrl+Shift+Y"
+    p.keys.chords[n] = ""
+    let _ = doing(mut p, .Keys(.ResetOne(n)))
+    assert p.keys.chords[n] == usual_keys()[n] && p.keys.chords[other] == "Ctrl+Shift+Y"
+    p.menu_bar = false
+    let _ = doing(mut p, .Alt(.Down))
+    let _ = doing(mut p, .MoveCursor(1))
+    let _ = doing(mut p, .Alt(.Up))
+    assert !p.menu_bar
+    let _ = doing(mut p, .Alt(.Down))
+    let _ = doing(mut p, .Alt(.Up))
+    assert p.menu_bar && p.alt_menu
+    let _ = doing(mut p, .Alt(.Down))
+    let _ = doing(mut p, .Alt(.Up))
+    assert !p.menu_bar && !p.alt_menu
+}

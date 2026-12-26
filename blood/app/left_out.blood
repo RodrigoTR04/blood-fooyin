@@ -1,0 +1,78 @@
+/// The window for what's left out of one of the library's folders.
+namespace fooyin
+
+pub enum LeftOutMsg {
+    /// Opens it for the folder with that path.
+    Open(str)
+    Close
+    AddFiles
+    AddFolder
+    Pick(str)
+    Remove
+}
+
+/// What's left out of a folder, in the order of the paths.
+pub fn left_out_of(p: Player, folder: str) -> Vec<str> { [x.clone() for x in p.left_out if x != folder && fylibrary.is_in(x, folder)] }
+
+/// What a folder is called, or empty if it isn't one of the library's any more.
+fn Player.folder_called(p: Player, path: str) -> str {
+    for f in p.folders { if f.path == path { return f.name.clone() } }
+    ""
+}
+
+pub fn Player.update_left_out(mut p: Player, msg: LeftOutMsg, mut jobs: Vec<fylibrary.Job>) {
+    match msg {
+        .Open(path) => {
+            p.page.out_of = path.clone()
+            p.page.picked = ""
+        }
+        .Close => { p.page.out_of = "" }
+        .AddFiles => p.choose(.LeaveOutFiles)
+        .AddFolder => p.choose(.LeaveOut)
+        .Pick(path) => { p.page.picked = path.clone() }
+        .Remove => {
+            if !p.page.picked.is_empty() { jobs.push(.TakeBack { path: p.page.picked.clone() }) }
+            p.page.picked = ""
+        }
+    }
+}
+
+/// Leaves out what was chosen, if it's in that folder.
+fn Player.leave_out_chosen(mut p: Player, path: str, mut jobs: Vec<fylibrary.Job>) {
+    let folder = p.page.out_of.clone()
+    if path == folder || !fylibrary.is_in(path, folder) { p.message = p.look.fill("Select a file or subfolder within ‘%1’.", [folder]) } else { jobs.push(.LeaveOut { paths: [path.clone()] }) }
+}
+
+fn draw_left_out(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let l = p.look
+    let c = l.colours.clone()
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let lit = v.style(ui.Style { color: .Some(l.on_accent), clip_children: true })
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    if p.folder_called(p.page.out_of).is_empty() { v.text("gone", l.say("This library has been removed."), text); return }
+    let all = left_out_of(p, p.page.out_of)
+    v.text_box("about", l.say("Excluded files and folders are skipped when scanning. Folder exclusions include all files and subfolders."), .Fill, .Fixed { pt: 20.0 }, text)
+    v.col("table", ui.Box { w: .Fill, h: .Fill, style: v.style(l.frame(false)), pad: ui.Insets.all(2.0) }) { mut v =>
+        draw_heads_row(p, mut v, [HeadCell { name: l.say("Type"), width: 100.0 }, HeadCell { name: l.say("Path"), width: width - 104.0 }]) { _ => Option<Msg>.None }
+        v.scroll("rows", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            for n in 0..all.len() {
+                let path = all[n].clone()
+                let on = path == p.page.picked
+                // What was left out isn't looked at again, so its name has to do.
+                let file = fylibrary.is_music(path) || std.text.lower(path).ends_with(".cue") || fycore.archive.is_archive(path)
+                v.row_ix(n, ui.Box { w: .Fixed { pt: width - 18.0 }, h: .Fixed { pt: 24.0 }, align: .Center, style: v.style(if on { ui.Style { bg: .Some(c.accent) } } else { ui.Style { hover_bg: .Some(ui.Color.over_srgb(c.bg, c.accent, 0.13)) } }) }) { mut v =>
+                    v.text_box("type", "  ${l.say(if file { "File" } else { "Folder" })}", .Fixed { pt: 100.0 }, .Fixed { pt: 20.0 }, if on { lit } else { text })
+                    v.text_box("path", path, .Fill, .Fixed { pt: 20.0 }, if on { lit } else { text })
+                }
+                v.on_click(.LeftOut(.Pick(path)))
+            }
+        }
+    }
+    v.row("tools", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
+        button(mut v, l, "files", l.say("Add files…"), small, .LeftOut(.AddFiles))
+        button(mut v, l, "folder", l.say("Add folder…"), small, .LeftOut(.AddFolder))
+        button(mut v, l, "remove", l.say("Remove exclusion"), ui.kit.ButtonStyle { size: .Sm, disabled: p.page.picked.is_empty() }, .LeftOut(.Remove))
+        v.space()
+        button(mut v, l, "close", l.say("Close"), small, .LeftOut(.Close))
+    }
+}

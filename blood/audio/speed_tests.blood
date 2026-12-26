@@ -1,0 +1,73 @@
+namespace fyaudio
+
+priv fn stereo_tone(hz: f64, frames: u64) -> Vec<f32> {
+    let out: Vec<f32> = []
+    for i in 0..frames {
+        let x = (std.f64.sin(i.to_f64() * hz * 6.283185307179586 / 44100.0) * 0.5).to_f32()
+        out.push(x)
+        out.push(x)
+    }
+    out
+}
+
+/// How high the left channel is in the middle, and the largest step in it.
+priv fn pitch(samples: Vec<f32>, rate: f64) -> (f64, f32) {
+    let ups: u64 = 0
+    let step: f32 = 0.0
+    let all = samples.len() / 2
+    let frames = all * 8 / 10
+    for i in all / 10 + 1..all / 10 + 1 + frames {
+        if samples[i * 2] >= 0.0 && samples[i * 2 - 2] < 0.0 { ups += 1 }
+        step = std.num.max(step, std.f32.abs(samples[i * 2] - samples[i * 2 - 2]))
+    }
+    (ups.to_f64() * rate / frames.to_f64(), step)
+}
+
+test "speed changes the length, and the pitch only if that's wanted" {
+    provide { Ffmpeg } {
+        // Half and twice as fast, with the pitch and without, and to another rate.
+        let cases: Vec<(f64, bool, u64, f64)> = [(0.5, true, 44100u64, 0.0), (1.5, true, 44100u64, 0.0), (2.0, true, 48000u64, 0.0), (1.5, false, 44100u64, 0.0), (1.0, true, 48000u64, 0.0), (0.75, false, 96000u64, 0.0), (1.0, true, 44100u64, 12.0), (1.0, true, 44100u64, -5.0), (1.5, true, 48000u64, 3.0), (0.25, true, 44100u64, 0.0), (4.0, true, 44100u64, 0.0), (1.0, true, 44100u64, 24.0), (1.0, true, 44100u64, -24.0)]
+        for precision in [0u64, 20, 28] { for one in cases {
+            let all = stereo_tone(441.0, 44100 * 3)
+            let s = Speeder.new(44100, one.2, 2, one.0, one.1, one.3, precision, SoxrStyle {})
+            let out: Vec<f32> = []
+            let at: u64 = 0
+            while at < all.len() {
+                let some = [all[i] for i in at..std.num.min(at + 2048, all.len())]
+                s.process(mut some, mut out)
+                at += 2048
+                // What went in is what came out and what's still in there.
+                let told = (out.len() / 2).to_f64() * 44100.0 * one.0 / one.2.to_f64() + s.waiting().to_f64()
+                assert std.f64.abs(told - std.num.min(at, all.len()).to_f64() / 2.0) < 1500.0
+            }
+            s.finish(mut out)
+            s.close()
+            let seconds = (out.len() / 2).to_f64() / one.2.to_f64()
+            assert std.f64.abs(seconds - 3.0 / one.0) < 0.06
+            let p = pitch(out, one.2.to_f64())
+            assert std.f64.abs(p.0 - 441.0 * std.f64.pow(2.0, one.3 / 12.0) * (if one.1 { 1.0 } else { one.0 })) < 3.0
+            // No clicks where pieces are joined.
+            assert p.1 < 0.14
+        } }
+    }
+}
+
+/// How much is left of a tone that's too high for the new rate, which should be nothing.
+priv fn leak(precision: u64) -> f32 needs { Ffmpeg } {
+    let s = Speeder.new(44100, 32000, 2, 1.0, true, 0.0, precision, SoxrStyle {})
+    let out: Vec<f32> = []
+    let all = stereo_tone(18_000.0, 44_100)
+    s.process(mut all, mut out)
+    s.finish(mut out)
+    s.close()
+    let most: f32 = 0.0
+    for i in out.len() / 4..out.len() / 4 * 3 { most = std.num.max(most, std.f32.abs(out[i])) }
+    most
+}
+
+test "changing the sample rate can be more or less exact" {
+    provide { Ffmpeg } { assert leak(28) < 0.000_01 && leak(20) < 0.000_01 && leak(20) < leak(0) }
+    let e = Effects { fixed_rate: 96_000, kept: "44100 88200" }
+    assert e.rate_for(44_100) == 44_100 && e.rate_for(48_000) == 96_000 && e.rate_for(88_200) == 88_200 && e.rate_for(22_050) == 96_000
+    assert Effects { kept: "44100" }.rate_for(48_000) == 48_000
+}

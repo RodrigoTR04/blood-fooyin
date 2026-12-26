@@ -1,0 +1,118 @@
+/// Fonts, sizes and pictures of their own for the parts of a layout.
+namespace fooyin
+
+/// How a part's text is drawn.
+@derive(Copy, Eq)
+pub struct PartFont {
+    pub size: f32 = DRAWN
+    /// The slots of its usual and its strong face.
+    pub face: u8 = 0u8
+    pub strong: u8 = 2u8
+}
+
+/// How much larger everything is than usual.
+pub fn PartFont.times(f: PartFont) -> f32 { f.size / DRAWN }
+pub fn PartFont.plain(f: PartFont) -> ui.Font { if f.size == DRAWN { ui.Font { face: f.face } } else { ui.Font.sized(f.size, f.face) } }
+pub fn PartFont.bold(f: PartFont) -> ui.Font { if f.size == DRAWN { ui.Font { face: f.strong } } else { ui.Font.sized(f.size, f.strong) } }
+/// Its face for text that usually has `face`.
+pub fn PartFont.face_for(f: PartFont, face: u8) -> u8 { if face == 0u8 { f.face } else if face >= 2u8 && face <= 3u8 && f.strong != 2u8 { f.strong } else { face } }
+
+/// The first of the slots for them. Each family has two.
+priv const FIRST_FACE: u64 = 20
+priv const MOST_FAMILIES: u64 = 40
+
+/// A font as Qt writes it, such as `Noto Sans,12,-1,5,400`: its family, and its size in points or 0.
+pub fn read_qt_font(text: str) -> (str, u64) {
+    let parts = text.split(",")
+    let size: u64 = 0
+    if parts.len() > 1 { size = std.num.min(fycore.leading_number(fycore.text.trimmed(parts[1])), 72) }
+    (fycore.text.trimmed(parts[0]), size)
+}
+
+/// The fonts that a script has its text in.
+pub fn named_fonts(script: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let parts = script.split("<font=")
+    for i in 1..parts.len() { if (try parts[i].find(">")).ok() is .Some(end) { let name = parts[i][..end].clone(); if !name.is_empty() && !out.contains(name) { out.push(name) } } }
+    out
+}
+
+/// The slot of a font by its name and weight, or `usual` if it isn't there.
+fn face_in(families: Vec<str>, name: str, weight: i64, usual: u8) -> u8 {
+    if name.is_empty() { return usual }
+    for i in 0..families.len() { if families[i] == name { return (FIRST_FACE + i * 2 + if weight >= 550 { 1u64 } else { 0u64 }).to_u8() } }
+    usual
+}
+
+/// Works out the fonts of the parts that can be seen.
+fn Player.find_part_fonts(mut p: Player) {
+    let out: Map<str, PartFont> = Map.new()
+    let families: Vec<str> = []
+    for r in p.options.rows.values_view() {
+        if r.2 != "font" { continue }
+        // What it's for the part that's used, for all, and for each part that says something else.
+        let all: Vec<str> = [p.opt(r.0), p.shared(r.0)]
+        if p.free.layout is .Some(l) { if r.0.starts_with("Lyrics/") { for n in l.nodes { if window_part(n.widget) == "Lyrics" { if node_value(n, r.1) is .Some(own) { all.push(own) } } } } }
+        for i in 0..all.len() {
+            if all[i].is_empty() || (i > 0 && out.contains("=${all[i]}")) { continue }
+            let font = read_qt_font(all[i])
+            let one = PartFont {}
+            if font.1 > 0 { one.size = std.num.clamp(font.1.to_f32() * DRAWN / POINTS.to_f32(), 8.0, 60.0) }
+            if !font.0.is_empty() && families.len() < MOST_FAMILIES {
+                let n = families.len()
+                for k in 0..families.len() { if families[k] == font.0 { n = k } }
+                if n == families.len() { families.push(font.0) }
+                one.face = (FIRST_FACE + n * 2).to_u8()
+                one.strong = (FIRST_FACE + n * 2 + 1).to_u8()
+            }
+            if i == 0 { out.insert(r.0.clone(), one) }
+            out.insert("=${all[i]}", one)
+        }
+    }
+    if p.free.layout is .Some(l) {
+        for at in l.all() {
+            let text = l.nodes[at].text_of("Font")
+            if text.is_empty() { continue }
+            let font = read_qt_font(text)
+            let one = PartFont {}
+            if font.1 > 0 { one.size = std.num.clamp(font.1.to_f32() * DRAWN / POINTS.to_f32(), 8.0, 60.0) }
+            if !font.0.is_empty() && families.len() < MOST_FAMILIES {
+                let n = families.len()
+                for i in 0..families.len() { if families[i] == font.0 { n = i } }
+                if n == families.len() { families.push(font.0) }
+                one.face = (FIRST_FACE + n * 2).to_u8()
+                one.strong = (FIRST_FACE + n * 2 + 1).to_u8()
+            }
+            // Those that can be there more than once are told apart by where they are.
+            out.insert("$at", one)
+            let part = window_part(l.nodes[at].widget)
+            if !out.contains(part) { out.insert(part, one) }
+        }
+    }
+    // Those that scripts name.
+    let texts = [x.clone() for x in p.options.now.values_view()]
+    if p.free.layout is .Some(l) { for n in l.nodes { for c in n.config { if c.1.contains("<font=") { texts.push((try std.json.decode<str>(c.1)).ok() ?? "") } } } }
+    if p.list_style is .Some(s) {
+        texts.push(s.head.text.clone())
+        for x in s.subs { texts.push(x.text.clone()) }
+    }
+    // The one that's being chosen shows how it looks.
+    if p.font_page.open && !p.font_page.family.is_empty() && !families.contains(p.font_page.family) && families.len() < MOST_FAMILIES { families.push(p.font_page.family.clone()) }
+    for x in ["Rating", "Love"] {
+        let name = read_qt_font(p.opt("Interface/${x}SymbolFont")).0
+        if !name.is_empty() && families.len() < MOST_FAMILIES && !families.contains(name) { families.push(name) }
+    }
+    for t in texts { for name in named_fonts(t) { if families.len() < MOST_FAMILIES && !families.contains(name) { families.push(name.clone()) } } }
+    p.free.fonts = out
+    p.free.families = families
+}
+
+/// The font that a setting says.
+/// The font that a setting says.
+fn Player.font_in(p: Player, text: str) -> PartFont { p.free.fonts.lookup("=$text") ?? PartFont {} }
+
+pub fn Player.font_of(p: Player, key: str) -> PartFont { p.free.fonts.lookup(key) ?? PartFont {} }
+
+/// The font of a part, by its name or by where it is in the layout.
+pub fn Player.part_font(p: Player, part: str) -> PartFont { if p.is_free() { p.free.fonts.lookup(part) ?? PartFont {} } else { PartFont {} } }
+

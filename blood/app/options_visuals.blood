@@ -1,0 +1,268 @@
+/// The settings of the parts that move with the music, with the C++ version's names, and what they are for one of them.
+namespace fooyin
+
+priv const FRAMES: str = "word 15:15|20:20|24:24|25:25|30:30|40:40|48:48|50:50|60:60|72:72|75:75|90:90|100:100|120:120|144:144|165:165|180:180|200:200|240:240"
+priv const OF_TRACK: str = "pick Playing track|Selected track|Playing (or selected when stopped)|Playing (blank at startup)|Playing (blank when stopped)"
+priv const LIES: str = "word 0:Automatic|1:Horizontal|2:Vertical"
+
+/// On which sides labels are.
+priv fn label_rows(g: str, on: [bool; 4]) -> Vec<(str, str, str, str, str, str)> {
+    let names = ["Top", "Bottom", "Left", "Right"]
+    let words = ["Top labels", "Bottom labels", "Left labels", "Right labels"]
+    [("$g/Show${names[i]}Labels", "Show${names[i]}Labels", "flag", if on[i] { "true" } else { "false" }, words[i].clone(), "") for i in 0..4]
+}
+
+priv fn visual_option_rows(group: str) -> Vec<(str, str, str, str, str, str)> {
+    let g = group.clone()
+    match group.clone() {
+        "Spectrum" => {
+            let out = [
+                ("$g/Tab1", "", "tab", "", "General", ""), ("$g/Title1", "", "title", "", "Scale", "")
+                ("$g/LabelMode", "LabelMode", "pick Frequencies|Notes", "0", "Axis", "Choose whether bands are spaced by frequency or by musical note")
+                ("$g/MinFrequencyHz", "MinFrequencyHz", "number 20 25000 10 Hz", "50", "Lowest frequency shown", "")
+                ("$g/MaxFrequencyHz", "MaxFrequencyHz", "number 20 25000 1000 Hz", "25000", "Highest frequency", "")
+                ("$g/MinNote", "MinNote", "number 0 113 1", "0", "Lowest note shown", "")
+                ("$g/MaxNote", "MaxNote", "number 12 125 1", "125", "Highest note shown", "")
+                ("$g/AmplitudeMinDb", "AmplitudeMinDb", "number -120 12 1 dB", "-60", "Minimum level", "Signal level mapped to the bottom of the spectrum")
+                ("$g/AmplitudeMaxDb", "AmplitudeMaxDb", "number -120 12 1 dB", "0", "Maximum level", "Signal level mapped to the top of the spectrum")
+                ("$g/BandCount", "BandCount", "number 1 2048 10", "80", "Bands", "Number of frequency bands to draw"), ("$g/Title2", "", "title", "", "Analysis", "")
+                ("$g/FftSizingMode", "FftSizingMode", "pick Fixed samples|Duration (sample-rate based)", "1", "FFT sizing", "Keep the analysis duration consistent across sample rates, or use a fixed number of samples")
+                ("$g/FftSize", "FftSize", "word 256:256|512:512|1024:1024|2048:2048|4096:4096|8192:8192|16384:16384", "8192", "FFT size", "")
+                ("$g/FftDurationMs", "FftDurationMs", "number 6 372 1 ms", "100", "Duration", "Length of audio analysed per spectrum frame; the FFT size adapts to the sample rate")
+                ("$g/WindowFunction", "WindowFunction", "pick Blackman-Harris|Hann|None", "0", "Window", "Window applied before FFT analysis")
+                ("$g/PitchHz", "PitchHz", "number 220 880 1 Hz", "440", "Pitch (A4)", "Reference frequency for A4")
+                ("$g/Transpose", "Transpose", "number -24 24 1 st", "0", "Transpose", "Shift note labels and note-based bands by semitones"), ("$g/Title3", "", "title", "", "Amplitudes", "")
+                ("$g/AmplitudesEnabled", "AmplitudesEnabled", "flag", "false", "Amplitudes", "Enable smoothing for falling bar levels")
+                ("$g/AmplitudeHoldTimeMs", "AmplitudeHoldTimeMs", "number 0 5000 100 ms", "0", "Hold time", "How long a raised bar level is held before it starts falling")
+                ("$g/AmplitudeGravity", "AmplitudeGravity", "number 0 500 10 dB/s", "100", "Falloff", "How quickly bar levels fall after the hold time"), ("$g/Title4", "", "title", "", "Peaks", "")
+                ("$g/PeaksEnabled", "PeaksEnabled", "flag", "true", "Peaks", "Show peak markers above the current bar levels")
+                ("$g/PeakHoldTimeMs", "PeakHoldTimeMs", "number 0 5000 100 ms", "500", "Hold time", "How long each peak marker is held before it starts falling")
+                ("$g/PeakGravity", "PeakGravity", "number 0 500 10 dB/s", "50", "Falloff", "How quickly peak markers fall after the hold time"), ("$g/Tab2", "", "tab", "", "Display", ""), ("$g/Title5", "", "title", "", "Axes", "")
+            ].to_vec()
+            for x in label_rows(g, [false, true, false, true]) { out.push(x.clone()) }
+            for x in [
+                ("$g/ShowHorizontalGrid", "ShowHorizontalGrid", "flag", "true", "Horizontal gridlines", ""), ("$g/ShowVerticalGrid", "ShowVerticalGrid", "flag", "false", "Vertical gridlines", "")
+                ("$g/ShowWhiteKeys", "ShowWhiteKeys", "flag", "false", "White keys", "Highlight white piano-key note ranges behind the spectrum")
+                ("$g/ShowBlackKeys", "ShowBlackKeys", "flag", "false", "Black keys", "Highlight black piano-key note ranges behind the spectrum"), ("$g/AxisFont", "AxisFont", "font", "", "Axis font", ""), ("$g/Title6", "", "title", "", "Display", "")
+                ("$g/ShowTooltip", "ShowTooltip", "flag", "false", "Tooltip", "Show frequency or note and level when hovering over the spectrum")
+                ("$g/FillSpectrum", "FillSpectrum", "flag", "true", "Fill spectrum", "Fill the spectrum area instead of drawing only the outline")
+                ("$g/Interpolate", "Interpolate", "flag", "true", "Interpolate", "Smooth low-frequency bands when several bands map to the same FFT bin")
+                ("$g/ClearWhenPaused", "ClearWhenPaused", "flag", "false", "Clear when paused", "Clear the spectrum and peaks when playback is paused.")
+                ("$g/UpdateFps", "UpdateFps", FRAMES, "40", "Update FPS", "Maximum spectrum refresh rate"), ("$g/BarSpacing", "BarSpacing", "number 0 20 1 px", "1", "Bar spacing", "Horizontal gap between adjacent bars")
+                ("$g/BarSections", "BarSections", "number 1 200 1", "1", "Sections", "Split each bar into this many vertical segments"), ("$g/SectionSpacing", "SectionSpacing", "number 1 20 1 px", "1", "Section spacing", "Vertical gap between bar segments")
+                ("$g/DrawStyle", "DrawStyle", "pick Bars|Curve", "0", "Style", "Choose whether to draw separate bars or a continuous curve"), ("$g/Tab3", "", "tab", "", "Colours", "")
+                ("$g/BackgroundColour", "BackgroundColour", "brush", "", "Background colour", ""), ("$g/TextColour", "TextColour", "colour", "", "Text colour", ""), ("$g/HorizontalGridColour", "HorizontalGridColour", "colour", "", "Horizontal gridlines", "")
+                ("$g/VerticalGridColour", "VerticalGridColour", "colour", "", "Vertical gridlines", ""), ("$g/OctaveGridColour", "OctaveGridColour", "colour", "", "Octave gridlines", ""), ("$g/WhiteKeyColour", "WhiteKeyColour", "colour", "", "White keys", "")
+                ("$g/BlackKeyColour", "BlackKeyColour", "colour", "", "Black keys", ""), ("$g/PeaksColour", "PeaksColour", "colour", "", "Peaks colour", ""), ("$g/BarGradient", "BarGradient", "brush", "", "Bar gradient", "Colour gradient used for bars and filled curves")
+                ("$g/GradientOrientation", "GradientOrientation", "pick Vertical|Horizontal", "0", "Orientation", "")
+            ] { out.push(x.clone()) }
+            out
+        }
+        "VUMeter" | "PeakMeter" => {
+            let out = [
+                ("$g/Tab1", "", "tab", "", "General", ""), ("$g/Title1", "", "title", "", "Display", ""), ("$g/FalloffTime", "FalloffTime", "number 0 500 10 dB/s", "13", "Falloff", ""), ("$g/UpdateFps", "UpdateFps", FRAMES, "40", "Refresh rate", "")
+                ("$g/ClearWhenPaused", "ClearWhenPaused", "flag", "false", "Clear when paused", "Clear the meter levels and peaks when playback is paused."), ("$g/Orientation", "Orientation", LIES, "0", "Orientation", ""), ("$g/Title2", "", "title", "", "Axes", "")
+            ].to_vec()
+            for x in label_rows(g, [false, false, false, false]) { out.push(x.clone()) }
+            for x in [
+                ("$g/RightAlignScaleLabels", "RightAlignScaleLabels", "flag", "false", "Right-align scale labels", ""), ("$g/Title3", "", "title", "", "Peaks", ""), ("$g/ShowPeaks", "ShowPeaks", "flag", "false", "Show peaks", "")
+                ("$g/PeakHoldTimeMs", "PeakHoldTimeMs", "number 0 5000 100 ms", "500", "Hold time", ""), ("$g/PeakFalloffTime", "PeakFalloffTime", "number 0 500 10 dB/s", "13", "Falloff", ""), ("$g/Title4", "", "title", "", "Dimension", "")
+                ("$g/ChannelSpacing", "ChannelSpacing", "number 0 20 1 px", "1", "Channel spacing", ""), ("$g/BarSize", "BarSize", "number 0 50 1 px", "0", "Bar size", ""), ("$g/BarSpacing", "BarSpacing", "number 1 20 1 px", "1", "Bar spacing", "")
+                ("$g/BarSections", "BarSections", "number 1 20 1", "1", "Sections", ""), ("$g/SectionSpacing", "SectionSpacing", "number 1 20 1 px", "1", "Section spacing", ""), ("$g/Tab3", "", "tab", "", "Colours", "")
+                ("$g/BackgroundColour", "BackgroundColour", "brush", "", "Background colour", ""), ("$g/PeakColour", "PeakColour", "colour", "", "Peak colour", ""), ("$g/LegendColour", "LegendColour", "colour", "", "Legend colour", "")
+                ("$g/GridlinesColour", "GridlinesColour", "colour", "", "Gridlines", ""), ("$g/BarGradient", "BarGradient", "brush", "", "Bar gradient", "")
+            ] { out.push(x.clone()) }
+            out
+        }
+        "Oscilloscope" => [
+            ("$g/Tab1", "", "tab", "", "General", ""), ("$g/DownmixMode", "DownmixMode", "pick Stereo|Mono", "0", "Downmix mode", ""), ("$g/CurveDurationMs", "CurveDurationMs", "number 25 1000 25 ms", "150", "Curve duration", "")
+            ("$g/ZoomPercent", "ZoomPercent", "number 50 800 25 %", "100", "Zoom", ""), ("$g/UpdateFps", "UpdateFps", FRAMES, "30", "Refresh rate", ""), ("$g/ShowZeroLine", "ShowZeroLine", "flag", "false", "Show zero line", "")
+            ("$g/ClearWhenPaused", "ClearWhenPaused", "flag", "false", "Clear when paused", ""), ("$g/Orientation", "Orientation", LIES, "0", "Orientation", ""), ("$g/Title2", "", "title", "", "Colours", "")
+            ("$g/BackgroundColour", "BackgroundColour", "brush", "", "Background colour", ""), ("$g/WaveformColour", "WaveformColour", "brush", "", "Waveform colour", ""), ("$g/ZeroLineColour", "ZeroLineColour", "colour", "", "Zero line colour", "")
+        ]
+        "Spectrogram" => {
+            let out = [
+                ("$g/Tab1", "", "tab", "", "General", ""), ("$g/Title1", "", "title", "", "General", ""), ("$g/ChannelMode", "ChannelMode", "pick Unchanged|Mono|Front Only|Back Only", "0", "Channels", "")
+                ("$g/PresentationMode", "PresentationMode", "pick Scrolling|Stationary|Full Track (Seekbar)", "0", "Style", ""), ("$g/TrackPreference", "TrackPreference", OF_TRACK, "0", "Track preference", "")
+                ("$g/ClearOnTrackChange", "ClearOnTrackChange", "flag", "false", "Clear on track change", ""), ("$g/Title2", "", "title", "", "Analysis", "")
+                ("$g/FftSize", "FftSize", "word 256:256|512:512|1024:1024|2048:2048|4096:4096|8192:8192|16384:16384", "8192", "FFT size", ""), ("$g/WindowFunction", "WindowFunction", "pick Hann|Blackman-Harris|None", "1", "Window function", "")
+                ("$g/TimeColumns", "TimeColumns", "word 256:256|512:512|1024:1024|2048:2048|4096:4096|8192:8192", "1024", "Time resolution", ""), ("$g/Title3", "", "title", "", "Scale", "")
+                ("$g/LogFrequency", "LogFrequency", "flag", "true", "Use logarithmic frequency scale", ""), ("$g/MinDb", "MinDb", "number -120 0 1 dB", "-70", "Minimum level", ""), ("$g/MaxDb", "MaxDb", "number -60 12 1 dB", "0", "Maximum level", "")
+                ("$g/ChannelSpacing", "ChannelSpacing", "number 0 100 1 px", "0", "Channel spacing", "Vertical space between the left and right channel spectrograms."), ("$g/Title4", "", "title", "", "Axes", "")
+            ].to_vec()
+            for x in label_rows(g, [false, true, true, false]) { out.push(x.clone()) }
+            for x in [
+                ("$g/Title5", "", "title", "", "Cursors", ""), ("$g/ShowCursor", "ShowCursor", "flag", "true", "Show progress cursor", ""), ("$g/CursorWidth", "CursorWidth", "number 1 20 1 px", "3", "Cursor width", ""), ("$g/Tab3", "", "tab", "", "Colours", "")
+                ("$g/Gradient", "Gradient", "brush", "", "Colour gradient", ""), ("$g/CursorColour", "CursorColour", "colour", "", "Playing", ""), ("$g/SeekingCursorColour", "SeekingCursorColour", "colour", "", "Seeking", "")
+                ("$g/PlayedOverlayColour", "PlayedOverlayColour", "brush", "", "Played", ""), ("$g/UnplayedOverlayColour", "UnplayedOverlayColour", "brush", "", "Unplayed", "")
+            ] { out.push(x.clone()) }
+            out
+        }
+        "WaveBar" => [
+            ("$g/Tab1", "", "tab", "", "Display", ""), ("$g/Title1", "", "title", "", "General", ""), ("$g/TrackPreference", "TrackPreference", OF_TRACK, "0", "Preferred track", ""), ("$g/Title2", "", "title", "", "Appearance", "")
+            ("$g/ShowLabels", "ShowLabels", "flag", "false", "Show labels", ""), ("$g/ShowRemainingTime", "ShowRemainingTime", "flag", "false", "Show remaining time", ""), ("$g/ShowPlayedThreshold", "ShowPlayedThreshold", "flag", "false", "Show played threshold", ""), ("$g/Title3", "", "title", "", "Display", "")
+            ("$g/Mode", "Mode", "word 1:Min/Max|2:RMS|3:Min/Max + RMS|5:Min/Max + Silence|6:RMS + Silence|7:Min/Max + RMS + Silence", "3", "Display", "Draw a line in place of silence"), ("$g/Downmix", "Downmix", "pick Off|Stereo|Mono", "0", "Downmix", ""), ("$g/Title4", "", "title", "", "Cursor", "")
+            ("$g/ShowCursor", "ShowCursor", "flag", "true", "Show progress cursor", ""), ("$g/CursorWidth", "CursorWidth", "number 1 20 1 px", "3", "Cursor width", ""), ("$g/Title5", "", "title", "", "Amplitude", ""), ("$g/ChannelScale", "ChannelScale", "real 0 1 0.1", "0.9", "Channel scale", "")
+            ("$g/MaxScale", "MaxScale", "real 0 2 0.25", "1", "Max scale", ""), ("$g/NormaliseToPeak", "NormaliseToPeak", "flag", "false", "Normalise waveform", "Scale the displayed waveform so the loudest peak reaches full height")
+            ("$g/DecibelScale", "DecibelScale", "flag", "false", "dB scale", "Use a decibel scale to make quieter waveform details more visible"), ("$g/Title6", "", "title", "", "Rendering", ""), ("$g/BarWidth", "BarWidth", "number 1 50 1 px", "1", "Bar width", ""), ("$g/BarGap", "BarGap", "number 0 50 1 px", "0", "Bar gap", "")
+            ("$g/CentreGap", "CentreGap", "number 0 10 1 px", "0", "Centre gap", ""), ("$g/SupersampleFactor", "SupersampleFactor", "word 1:Off|2:2x|4:4x|8:8x", "1", "Supersampling", "")
+            ("$g/PeakDisplayMode", "PeakDisplayMode", "pick Maximum|Average|Smoothed average", "0", "Peak display", "How peaks are combined when waveform data is scaled to the current width"), ("$g/Tab2", "", "tab", "", "Colours", "")
+            ("$g/TitleA", "", "title", "", "Unplayed", ""), ("$g/BgUnplayedColour", "BgUnplayedColour", "brush", "", "Background", ""), ("$g/MaxUnplayedColour", "MaxUnplayedColour", "brush", "", "Max", ""), ("$g/MinUnplayedColour", "MinUnplayedColour", "brush", "", "Min", "")
+            ("$g/RmsMaxUnplayedColour", "RmsMaxUnplayedColour", "brush", "", "RMS Max", ""), ("$g/RmsMinUnplayedColour", "RmsMinUnplayedColour", "brush", "", "RMS Min", ""), ("$g/TitleB", "", "title", "", "Played", ""), ("$g/BgPlayedColour", "BgPlayedColour", "brush", "", "Background", "")
+            ("$g/MaxPlayedColour", "MaxPlayedColour", "brush", "", "Max", ""), ("$g/MinPlayedColour", "MinPlayedColour", "brush", "", "Min", ""), ("$g/RmsMaxPlayedColour", "RmsMaxPlayedColour", "brush", "", "RMS Max", ""), ("$g/RmsMinPlayedColour", "RmsMinPlayedColour", "brush", "", "RMS Min", "")
+            ("$g/TitleC", "", "title", "", "Border", ""), ("$g/MaxBorderColour", "MaxBorderColour", "colour", "", "Max", ""), ("$g/MinBorderColour", "MinBorderColour", "colour", "", "Min", ""), ("$g/RmsMaxBorderColour", "RmsMaxBorderColour", "colour", "", "RMS Max", "")
+            ("$g/RmsMinBorderColour", "RmsMinBorderColour", "colour", "", "RMS Min", ""), ("$g/TitleD", "", "title", "", "Cursor", ""), ("$g/CursorColour", "CursorColour", "colour", "", "Playing", ""), ("$g/SeekingCursorColour", "SeekingCursorColour", "colour", "", "Seeking", "")
+            ("$g/PlayedThresholdColour", "PlayedThresholdColour", "colour", "", "Threshold", ""), ("$g/Tab3", "", "tab", "", "Global", "")
+            ("$g/NumSamples", "", "word 2048:2048|4096:4096|8192:8192", "2048", "Number of samples", "Number of samples (per channel) to use for waveform data."), ("$g/Cache", "", "press waves", "", "Clear Cache", "")
+        ]
+        _ => []
+    }
+}
+
+/// What one is for a part at a place in the layout, or for one that's in no layout.
+pub fn Player.opt_at(p: Player, at: Option<u64>, key: str) -> str { if at is .Some(n) { p.opt_of(n, key) } else { p.shared(key) } }
+fn Player.flag_at(p: Player, at: Option<u64>, key: str) -> bool { p.opt_at(at, key) == "true" }
+fn Player.num_at(p: Player, at: Option<u64>, key: str) -> i64 { if at is .Some(n) { p.num_of(n, key) } else { p.num_shared(key) } }
+
+/// A colour as `0xaarrggbb`, by its name in the theme or as it's written.
+priv fn Player.argb(p: Player, text: str) -> Option<u32> {
+    let t = fycore.text.trimmed(text)
+    if t.is_empty() { return .None }
+    if p.look.role(t) is .Some(c) { return .Some(fyaudio.solid(c)) }
+    if fycore.formatting.read_colour(t) is .Some(c) { return .Some(fyaudio.see_through(c.0, c.1.to_u32())) }
+    .None
+}
+
+fn Player.ink_at(p: Player, at: Option<u64>, key: str, usual: u32) -> u32 { p.argb(p.opt_at(at, key)) ?? usual }
+
+/// Several colours as they're written: with ` > ` between them if they go to the right, ` v ` downwards, ` | ` along the part
+/// and ` / ` across it. Each can have its place after an `@`.
+fn Player.blend_at(p: Player, at: Option<u64>, key: str) -> Option<fyaudio.Blend> {
+    let text = p.opt_at(at, key)
+    if text.is_empty() { return .None }
+    for x in [(" > ", fyaudio.BlendWay.Level), (" v ", fyaudio.BlendWay.Upright), (" | ", fyaudio.BlendWay.Along), (" / ", fyaudio.BlendWay.Across)] {
+        if !text.contains(x.0) { continue }
+        let parts = text.split(x.0)
+        let out = fyaudio.Blend { way: x.1 }
+        for i in 0..parts.len() {
+            let sides = parts[i].split("@")
+            let place = if sides.len() > 1 { fycore.number.to_double(sides[1]) ?? 0.0 } else { i.to_f64() / std.num.max(parts.len() - 1, 1).to_f64() }
+            if p.argb(sides[0]) is .Some(c) { out.stops.push((place, c)) }
+        }
+        return if out.stops.is_empty() { .None } else { .Some(out) }
+    }
+    .Some(fyaudio.one_colour(p.argb(text)?))
+}
+
+fn Player.spectrum_style(p: Player, at: Option<u64>) -> fyaudio.SpectrumStyle {
+    let low = p.num_at(at, "Spectrum/MinFrequencyHz").to_u64()
+    let note = p.num_at(at, "Spectrum/MinNote").to_u64()
+    let quiet = p.num_at(at, "Spectrum/AmplitudeMinDb")
+    fyaudio.SpectrumStyle {
+        bands: p.num_at(at, "Spectrum/BandCount").to_u64()
+        lowest_hz: std.num.min(low, 24_999)
+        highest_hz: std.num.clamp(p.num_at(at, "Spectrum/MaxFrequencyHz").to_u64(), std.num.min(low, 24_999) + 1, 25_000)
+        notes: p.num_at(at, "Spectrum/LabelMode").to_u64() == 1
+        lowest_note: note
+        highest_note: std.num.clamp(p.num_at(at, "Spectrum/MaxNote").to_u64(), note + 12, 125)
+        pitch_hz: p.num_at(at, "Spectrum/PitchHz").to_u64()
+        transpose: p.num_at(at, "Spectrum/Transpose")
+        min_db: std.num.min(quiet, 11)
+        max_db: std.num.clamp(p.num_at(at, "Spectrum/AmplitudeMaxDb"), std.num.min(quiet, 11) + 1, 12)
+        window: match p.num_at(at, "Spectrum/WindowFunction").to_u64() { 1 => .Hann, 2 => .None, _ => .BlackmanHarris }
+        smooth: p.flag_at(at, "Spectrum/Interpolate")
+        ms: p.num_at(at, "Spectrum/FftDurationMs").to_u64()
+        counted: p.num_at(at, "Spectrum/FftSizingMode").to_u64() == 0
+        samples: std.num.max(p.num_at(at, "Spectrum/FftSize").to_u64(), 256)
+        falls: p.flag_at(at, "Spectrum/AmplitudesEnabled")
+        hold_ms: p.num_at(at, "Spectrum/AmplitudeHoldTimeMs").to_u64()
+        fall_db: p.num_at(at, "Spectrum/AmplitudeGravity").to_u64()
+        peaks: p.flag_at(at, "Spectrum/PeaksEnabled")
+        peak_hold_ms: p.num_at(at, "Spectrum/PeakHoldTimeMs").to_u64()
+        peak_fall_db: p.num_at(at, "Spectrum/PeakGravity").to_u64()
+        curve: p.num_at(at, "Spectrum/DrawStyle").to_u64() == 1
+        filled: p.flag_at(at, "Spectrum/FillSpectrum")
+        sections: p.num_at(at, "Spectrum/BarSections").to_u64()
+        gap: p.num_at(at, "Spectrum/BarSpacing").to_u64()
+        section_gap: p.num_at(at, "Spectrum/SectionSpacing").to_u64()
+        top: p.flag_at(at, "Spectrum/ShowTopLabels")
+        bottom: p.flag_at(at, "Spectrum/ShowBottomLabels")
+        left: p.flag_at(at, "Spectrum/ShowLeftLabels")
+        right: p.flag_at(at, "Spectrum/ShowRightLabels")
+        level_lines: p.flag_at(at, "Spectrum/ShowHorizontalGrid")
+        upright_lines: p.flag_at(at, "Spectrum/ShowVerticalGrid")
+        white_keys: p.flag_at(at, "Spectrum/ShowWhiteKeys")
+        black_keys: p.flag_at(at, "Spectrum/ShowBlackKeys")
+        level: p.num_at(at, "Spectrum/GradientOrientation").to_u64() == 1
+    }
+}
+
+fn Player.meter_style(p: Player, at: Option<u64>, g: str) -> fyaudio.MeterStyle {
+    fyaudio.MeterStyle { fall_db: p.num_at(at, "$g/FalloffTime").to_u64(), peaks: p.flag_at(at, "$g/ShowPeaks"), hold_ms: p.num_at(at, "$g/PeakHoldTimeMs").to_u64(), peak_fall_db: p.num_at(at, "$g/PeakFalloffTime").to_u64(), gap: p.num_at(at, "$g/ChannelSpacing").to_u64(), piece: p.num_at(at, "$g/BarSize").to_u64(), piece_gap: p.num_at(at, "$g/BarSpacing").to_u64(), sections: p.num_at(at, "$g/BarSections").to_u64(), section_gap: p.num_at(at, "$g/SectionSpacing").to_u64() }
+}
+
+fn Player.shape_style(p: Player, at: Option<u64>) -> fyaudio.ShapeStyle {
+    fyaudio.ShapeStyle { ms: p.num_at(at, "Oscilloscope/CurveDurationMs").to_u64(), zoom: p.num_at(at, "Oscilloscope/ZoomPercent").to_u64(), mixed: p.num_at(at, "Oscilloscope/DownmixMode") == 1, middle: p.flag_at(at, "Oscilloscope/ShowZeroLine") }
+}
+
+fn Player.gram_style(p: Player, at: Option<u64>) -> fyaudio.GramStyle {
+    let quiet = p.num_at(at, "Spectrogram/MinDb")
+    fyaudio.GramStyle {
+        channels: match p.num_at(at, "Spectrogram/ChannelMode").to_u64() { 1 => .Mixed, 2 => .Left, 3 => .Right, _ => .Both }
+        octaves: p.flag_at(at, "Spectrogram/LogFrequency")
+        size: std.num.max(p.num_at(at, "Spectrogram/FftSize").to_u64(), 256)
+        columns: std.num.clamp(p.num_at(at, "Spectrogram/TimeColumns").to_u64(), 256, 8192)
+        min_db: quiet
+        max_db: std.num.max(p.num_at(at, "Spectrogram/MaxDb"), quiet + 1)
+        window: match p.num_at(at, "Spectrogram/WindowFunction").to_u64() { 0 => .Hann, 2 => .None, _ => .BlackmanHarris }
+        still: p.num_at(at, "Spectrogram/PresentationMode").to_u64() == 1
+        fresh: p.flag_at(at, "Spectrogram/ClearOnTrackChange")
+        apart: p.num_at(at, "Spectrogram/ChannelSpacing").to_u64()
+    }
+}
+
+/// Whether a part that's this large lies, and doesn't stand.
+fn Player.lies(p: Player, at: Option<u64>, g: str, w: f32, h: f32) -> bool { match p.num_at(at, "$g/Orientation") { 1 => true, 2 => false, _ => w >= h } }
+
+/// Where the seek bar with the shape of the sound is, if a layout has one.
+fn Player.wave_part(p: Player) -> Option<u64> { if p.is_free() && p.free.floating != "WaveBar" { if p.shown_part("SeekBar") is .Some(x) { .Some(x.0) } else { .None } } else { .None } }
+
+fn Player.wave_style(p: Player, at: Option<u64>) -> fyaudio.WaveStyle {
+    let mode = p.num_at(at, "WaveBar/Mode").to_u64()
+    let peaks = p.num_at(at, "WaveBar/PeakDisplayMode")
+    fyaudio.WaveStyle {
+        mixed: p.num_at(at, "WaveBar/Downmix") == 2
+        two: p.num_at(at, "WaveBar/Downmix") == 1
+        bar: p.num_at(at, "WaveBar/BarWidth").to_u64()
+        gap: p.num_at(at, "WaveBar/BarGap").to_u64()
+        finer: std.num.max(p.num_at(at, "WaveBar/SupersampleFactor"), 1).to_u64()
+        filled: p.flag_at(at, "WaveBar/NormaliseToPeak")
+        decibels: p.flag_at(at, "WaveBar/DecibelScale")
+        average: peaks == 1
+        smooth: peaks == 2
+        peaks: mode & 1 == 1
+        body: mode & 2 == 2
+        silence: mode & 4 == 4
+        centre_gap: p.num_at(at, "WaveBar/CentreGap").to_u64()
+        most: as_real(p, "WaveBar/MaxScale", p.opt_at(at, "WaveBar/MaxScale")).to_f32()
+        part: as_real(p, "WaveBar/ChannelScale", p.opt_at(at, "WaveBar/ChannelScale")).to_f32()
+    }
+}
+
+/// The colours of what's been played or what hasn't.
+fn Player.wave_colours(p: Player, at: Option<u64>, played: bool) -> fyaudio.WaveColours {
+    let high = p.wanted_look.visual_colour(2, p.look.role("Highlight") ?? 0)
+    // As Qt makes a colour darker by half.
+    let dark = fyaudio.mix(0xff000000, fyaudio.solid(high), 100.0 / 150.0)
+    let outer = fyaudio.one_colour(if played { fyaudio.solid(high) } else { 0xff8c8c8c })
+    let inner = fyaudio.one_colour(if played { dark } else { 0xff414141 })
+    let side = if played { "Played" } else { "Unplayed" }
+    fyaudio.WaveColours {
+        max: p.blend_at(at, "WaveBar/Max${side}Colour") ?? outer
+        min: p.blend_at(at, "WaveBar/Min${side}Colour") ?? outer
+        body_max: p.blend_at(at, "WaveBar/RmsMax${side}Colour") ?? inner
+        body_min: p.blend_at(at, "WaveBar/RmsMin${side}Colour") ?? inner
+        borders: [p.ink_at(at, "WaveBar/${x}BorderColour", 0) for x in ["Max", "Min", "RmsMax", "RmsMin"]]
+        ground: p.blend_at(at, "WaveBar/Bg${side}Colour") ?? fyaudio.Blend {}
+    }
+}

@@ -1,0 +1,287 @@
+/// Getting music out of archives, through libarchive. TagLib and FFmpeg want files, so what's needed is unpacked to one
+/// that's removed again at once.
+namespace fyaudio
+
+pub shareable extern service Libarchive {
+    fn new_reader() -> u64 = "archive_read_new";
+    fn all_filters(archive: u64) -> i32 = "archive_read_support_filter_all";
+    fn all_formats(archive: u64) -> i32 = "archive_read_support_format_all";
+    fn open_file(archive: u64, path: std.ffi.CStr, block: u64) -> i32 = "archive_read_open_filename";
+    fn next_header(archive: u64, mut entry: u64) -> i32 = "archive_read_next_header";
+    fn has_encrypted(archive: u64) -> i32 = "archive_read_has_encrypted_entries";
+    fn format(archive: u64) -> i32 = "archive_format";
+    fn read_data(archive: u64, @ptr mut to: [u8], count: u64) -> i64 = "archive_read_data";
+    fn free_reader(archive: u64) -> i32 = "archive_read_free";
+    fn name_utf8(entry: u64) -> u64 = "archive_entry_pathname_utf8";
+    fn name_raw(entry: u64) -> u64 = "archive_entry_pathname";
+    fn kind(entry: u64) -> u32 = "archive_entry_filetype";
+    fn size(entry: u64) -> i64 = "archive_entry_size";
+    fn variable(name: std.ffi.CStr) -> u64 = "getenv";
+    fn make_file(name: u64, ending: i32) -> i32 = "mkstemps";
+    fn write_file(file: i32, @ptr from: [u8], count: u64) -> i64 = "write";
+    fn close_file(file: i32) -> i32 = "close";
+    fn remove_file(name: u64) -> i32 = "unlink";
+    fn about_file(folder: i32, name: std.ffi.CStr, flags: i32, what: u32, @ptr mut out: [u8]) -> i32 = "statx";
+    fn copy_text(to: u64, @ptr from: [u8], count: u64) -> u64 = "memcpy";
+    fn allocate_text(size: u64) -> u64 = "malloc";
+    fn free_text(block: u64) = "free";
+}
+
+priv const REGULAR_FILE: u32 = 0o100000
+priv const FORMAT_ZIP: i32 = 0x50000
+priv const PIECE: u64 = 65536
+
+/// The largest picture that's read, which is far more than any has.
+priv const MOST_PICTURE: u64 = 64 * 1024 * 1024
+
+pub struct ArchiveEntry {
+    pub name: str
+    pub size: u64
+}
+
+/// An archive that's being gone through from its start to its end.
+pub struct ArchiveReader {
+    priv handle: u64
+    /// Whether it can't be read any further, though it isn't at its end.
+    pub failed: bool = false
+    priv piece: Vec<u8> = []
+}
+
+pub fn ArchiveReader.open(path: str) -> Option<ArchiveReader> needs { Libarchive, Songs, std.Unsafe } {
+    let handle = Libarchive.new_reader()
+    if handle == 0 { return .None }
+    let _ = Libarchive.all_filters(handle)
+    let _ = Libarchive.all_formats(handle)
+    let opened = provide { std.mem.Arena } {
+        try { Libarchive.open_file(handle, std.ffi.CStr.from_str(path)?, 10240) } catch { std.Malformed { .. } => -1 }
+    }
+    if opened != 0 {
+        let _ = Libarchive.free_reader(handle)
+        return .None
+    }
+    .Some(ArchiveReader { handle, piece: [0u8 for _ in 0..PIECE] })
+}
+
+pub fn ArchiveReader.close(move r: ArchiveReader) needs { Libarchive, Songs } { let _ = Libarchive.free_reader(r.handle) }
+
+fn ArchiveReader.format(r: ArchiveReader) -> i32 needs { Libarchive, Songs } { Libarchive.format(r.handle) & 0xff0000 }
+
+/// The next file in it. It's `.None` at the end, and if it's damaged or needs a password.
+pub fn ArchiveReader.next(mut r: ArchiveReader) -> Option<ArchiveEntry> needs { Libarchive, Songs, std.Unsafe } {
+    while !r.failed {
+        let entry: u64 = 0
+        let result = Libarchive.next_header(r.handle, mut entry)
+        if result == 1 { return .None }
+        if result != 0 || Libarchive.has_encrypted(r.handle) == 1 {
+            r.failed = true
+            return .None
+        }
+        if Libarchive.kind(entry) != REGULAR_FILE { continue }
+        let name = Libarchive.name_utf8(entry)
+        if name == 0 { name = Libarchive.name_raw(entry) }
+        if name == 0 { continue }
+        return .Some(ArchiveEntry { name: string_at(name), size: std.num.max(Libarchive.size(entry), 0).to_u64() })
+    }
+    .None
+}
+
+/// Reads the next piece of the current file and gives its size, which is 0 at the end.
+fn ArchiveReader.advance(mut r: ArchiveReader) -> u64 needs { Libarchive, Songs } {
+    if r.failed { return 0 }
+    let got = Libarchive.read_data(r.handle, mut r.piece.items.slice_mut(0, PIECE), PIECE)
+    if got < 0 { r.failed = true }
+    std.num.max(got, 0).to_u64()
+}
+
+/// The whole of the current file, or nothing if it's too large to be a picture.
+fn ArchiveReader.read_picture(mut r: ArchiveReader) -> Vec<u8> needs { Libarchive, Songs } {
+    let out: Vec<u8> = []
+    while true {
+        let n = r.advance()
+        if n == 0 { return if r.failed { [] } else { out } }
+        if out.len() + n > MOST_PICTURE { return [] }
+        for i in 0..n { out.push(r.piece[i]) }
+    }
+    out
+}
+
+/// A file with something from an archive, until it's removed.
+pub struct TakenOut {
+    /// Where its name is for C, or 0 if there's no such file.
+    priv name: u64
+    priv file: i32
+    pub path: str
+}
+
+/// Starts a file with the same ending as `name`, which is what TagLib goes by.
+fn TakenOut.start(name: str) -> Option<TakenOut> needs { Libarchive, Songs, std.Unsafe } {
+    let ending = ""
+    let last = fycore.archive.last_name(name)
+    if (try last.rfind(".")).ok() is .Some(dot) {
+        let plain = last.len() - dot <= 9
+        for b in std.bytes.of_str(last[dot + 1..].clone()) { if !((b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')) { plain = false } }
+        if plain { ending = last[dot..].clone() }
+    }
+    let folder = Libarchive.variable(c"TMPDIR")
+    let place = if folder == 0 { "" } else { string_at(folder) }
+    let text = std.bytes.of_str("${if place.is_empty() { "/tmp" } else { place }}/fooyin-XXXXXX$ending")
+    text.push(0)
+    let name = Libarchive.allocate_text(text.len())
+    if name == 0 { return .None }
+    let _ = Libarchive.copy_text(name, text.view_of(), text.len())
+    let file = Libarchive.make_file(name, ending.len().to_i32())
+    if file < 0 {
+        Libarchive.free_text(name)
+        return .None
+    }
+    .Some(TakenOut { name, file, path: string_at(name) })
+}
+
+/// Adds the piece that was read last. Gives whether that worked.
+fn TakenOut.add(t: TakenOut, piece: Vec<u8>, size: u64) -> bool needs { Libarchive, Songs } {
+    let at: u64 = 0
+    while at < size {
+        let n = Libarchive.write_file(t.file, piece.view_of()[at..size], size - at)
+        if n <= 0 { return false }
+        at += n.to_u64()
+    }
+    true
+}
+
+/// Removes the file. Whoever has it open can go on reading it.
+pub fn TakenOut.remove(move t: TakenOut) needs { Libarchive, Songs } {
+    let _ = Libarchive.close_file(t.file)
+    let _ = Libarchive.remove_file(t.name)
+    Libarchive.free_text(t.name)
+}
+
+/// Unpacks the current file.
+pub fn ArchiveReader.take_out(mut r: ArchiveReader, name: str) -> Option<TakenOut> needs { Libarchive, Songs, std.Unsafe } {
+    let .Some(t) = move TakenOut.start(name) else { return .None }
+    let ok = true
+    while ok {
+        let n = r.advance()
+        if n == 0 { break }
+        ok = t.add(r.piece, n)
+    }
+    if r.failed || !ok {
+        t.remove()
+        return .None
+    }
+    .Some(move t)
+}
+
+/// Unpacks what's at a path inside an archive, a little at a time.
+struct Unpacking {
+    reader: ArchiveReader
+    inner: str
+    /// It's `.None` until the archive has been gone through that far.
+    out: Option<TakenOut> = .None
+    started: bool = false
+}
+
+@derive(Copy, Eq)
+enum Progress { More, Ready, Failed }
+
+fn Unpacking.start(path: str) -> Option<Unpacking> needs { Libarchive, Songs, std.Unsafe } {
+    let parts = fycore.archive.split(path)
+    if parts.0.is_empty() { return .None }
+    let .Some(reader) = move ArchiveReader.open(parts.0) else { return .None }
+    .Some(Unpacking { reader, inner: parts.1.clone() })
+}
+
+/// Goes on by a piece or a file.
+fn Unpacking.step(mut u: Unpacking) -> Progress needs { Libarchive, Songs, std.Unsafe } {
+    if u.reader.failed { return .Failed }
+    if move std.mem.take(mut u.out) is .Some(t) {
+        let n = u.reader.advance()
+        let ok = !u.reader.failed && (n == 0 || t.add(u.reader.piece, n))
+        u.out = .Some(move t)
+        return if !ok { .Failed } else if n == 0 { .Ready } else { .More }
+    }
+    // Files in most archives can only be got past by unpacking them, so that's done by the piece too.
+    if u.started && u.reader.format() != FORMAT_ZIP && u.reader.advance() > 0 { return .More }
+    u.started = true
+    let .Some(e) = u.reader.next() else { return .Failed }
+    if e.name == u.inner {
+        u.out = TakenOut.start(e.name)
+        if u.out is .None { return .Failed }
+    }
+    .More
+}
+
+/// Ends it, and gives the file if it has been unpacked.
+fn Unpacking.end(move u: Unpacking) -> Option<TakenOut> needs { Libarchive, Songs } {
+    let h = move u
+    h.reader.close()
+    move h.out
+}
+
+/// Unpacks what's at a path inside an archive.
+pub fn take_out(path: str) -> Option<TakenOut> needs { Libarchive, Songs, std.Unsafe } {
+    let .Some(u) = move Unpacking.start(path) else { return .None }
+    let progress: Progress = .More
+    while progress is .More { progress = u.step() }
+    let out = move u.end()
+    if progress is .Ready { return move out }
+    if move out is .Some(t) { t.remove() }
+    .None
+}
+
+/// Whether a file named like `name` is a picture.
+priv fn is_picture_name(name: str) -> bool {
+    let lower = std.text.lower(name)
+    for ending in [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"] { if lower.ends_with(ending) { return true } }
+    false
+}
+
+priv fn folder_part(name: str) -> str { if (try name.rfind("/")).ok() is .Some(at) { name[0..at].clone() } else { "" } }
+
+/// The picture that's in a track's file, or for a track in an archive the first picture file in the same folder of it.
+pub fn picture_of(path: str, cover: Cover) -> Vec<u8> needs { Libarchive, Songs, TagLib, std.Unsafe } {
+    if !fycore.archive.is_inside(path) { return read_cover(path, cover) }
+    if move take_out(path) is .Some(t) {
+        let data = read_cover(t.path, cover)
+        t.remove()
+        if !data.is_empty() { return data }
+    }
+    if cover != .Front { return [] }
+    let parts = fycore.archive.split(path)
+    let .Some(r) = move ArchiveReader.open(parts.0) else { return [] }
+    let data: Vec<u8> = []
+    while r.next() is .Some(e) {
+        if is_picture_name(e.name) && folder_part(e.name) == folder_part(parts.1) {
+            data = r.read_picture()
+            break
+        }
+    }
+    r.close()
+    data
+}
+
+/// What's in a small file in an archive, or nothing if it isn't there.
+priv fn read_inside(path: str) -> Vec<u8> needs { Libarchive, Songs, std.Unsafe } {
+    let parts = fycore.archive.split(path)
+    let .Some(r) = move ArchiveReader.open(parts.0) else { return [] }
+    let data: Vec<u8> = []
+    while r.next() is .Some(e) {
+        if e.name != parts.1 { continue }
+        data = r.read_picture()
+        break
+    }
+    r.close()
+    data
+}
+
+/// When a file was made, in milliseconds since 1970, or 0 where that isn't kept.
+pub fn made_ms(path: str) -> i64 needs { Libarchive } {
+    let about: [u8; 256] = [0; 256]
+    // By its whole path, following links, and only when it was made.
+    let failed = provide { std.mem.Arena } { try { Libarchive.about_file(-100, std.ffi.CStr.from_str(path)?, 0, 0x800, mut about[0..256]) } catch { std.Malformed { .. } => -1 } }
+    if failed != 0 || about[1] & 8 == 0 { return 0 }
+    let seconds: u64 = 0
+    let part: u64 = 0
+    for i in 0..8 { seconds |= about[80 + i].to_u64() << (8 * i) }
+    for i in 0..4 { part |= about[88 + i].to_u64() << (8 * i) }
+    std.num.max(seconds.to_i64() * 1000 + (part / 1_000_000).to_i64(), 0)
+}

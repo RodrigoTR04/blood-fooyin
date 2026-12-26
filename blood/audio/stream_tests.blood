@@ -1,0 +1,24 @@
+/// The same titles as in the C++ version's `networkstreamdevicetest.cpp`, and some more.
+namespace fyaudio
+
+test "titles are found among what a station says" {
+    assert icy_value("StreamTitle='Kenny G - Don't Make Me Wait for Love';StreamUrl='x';", "StreamTitle") == "Kenny G - Don't Make Me Wait for Love"
+    assert icy_value("StreamTitle='Guns N\\' Roses - Patience';", "StreamTitle") == "Guns N' Roses - Patience"
+    assert icy_value("NotStreamTitle='wrong'; StreamTitle='Artist - Correct';", "StreamTitle") == "Artist - Correct"
+    assert icy_value("StreamTitle='unfinished", "StreamTitle") == ""
+    assert icy_value("streamtitle='Low'", "StreamTitle") == "Low"
+    assert icy_value("StreamTitle='';StreamUrl='http://a.b/c';", "StreamUrl") == "http://a.b/c"
+    assert icy_value("", "StreamTitle") == ""
+}
+
+test "titles are split into artist and song" {
+    assert split_title("Björk - Jóga - Live") == ("Björk", "Jóga - Live")
+    assert split_title("The News") == ("", "The News")
+    assert split_title("{\"title\": \"Close The Door\", \"artist\": \"Teddy Pendergrass\", \"id\": 5}") == ("Teddy Pendergrass", "Close The Door")
+    assert split_title("{broken") == ("", "{broken")
+}
+
+test "headers are read whatever their capitals" {
+    assert header_value("Icy-Name: Radio One\nicy-br: 128,128\n", "icy-name") == "Radio One"
+    assert fycore.leading_number(header_value("icy-br: 128,128", "icy-br")) == 128
+}

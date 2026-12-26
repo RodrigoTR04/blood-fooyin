@@ -1,0 +1,126 @@
+/// The window for choosing a font, over whatever it's for.
+namespace fooyin
+
+pub enum FontFor {
+    /// A setting, or that of a part of the layout.
+    Setting { at: Option<u64>, key: str }
+    /// A setting that isn't applied yet.
+    Pref(str)
+    /// The window's own font, and that of lyrics.
+    Window
+    Lyrics
+}
+
+pub enum FontMsg {
+    Open { what: FontFor, now: str }
+    Find(str)
+    Family(str)
+    Size(u64)
+    Done
+    Close
+}
+
+pub struct FontPage {
+    pub open: bool = false
+    pub what: FontFor = FontFor.Window
+    pub find: str = ""
+    pub family: str = ""
+    pub size: u64 = 10
+    /// Every family there is, once they've been asked for.
+    pub names: Vec<str> = []
+    pub wants_names: bool = false
+}
+
+/// The families in what `fc-list` says, where a line can have several names for one.
+pub fn font_names(text: str) -> Vec<str> {
+    let once: Set<str> = Set.new()
+    for line in text.split("\n") {
+        let name = fycore.text.trimmed(line.split(",")[0])
+        if !name.is_empty() && !name.starts_with(".") { let _ = once.insert(name) }
+    }
+    let out = [x.clone() for x in once.items_view()]
+    out.sort_by { a, b => std.text.lower(a).cmp(std.text.lower(b)) }
+    out
+}
+
+/// What a font is called on its button.
+fn font_title(text: str) -> str {
+    let f = read_qt_font(text)
+    if f.1 > 0 { "${f.0} (${f.1})" } else { f.0 }
+}
+
+pub fn Player.update_font_page(mut p: Player, msg: FontMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    match msg {
+        .Open { what, now } => {
+            let f = read_qt_font(now)
+            p.font_page = FontPage { open: true, what: what.clone(), family: f.0, size: if f.1 > 0 { f.1 } else { 10 }, names: std.mem.take(mut p.font_page.names) }
+            p.font_page.wants_names = p.font_page.names.is_empty()
+        }
+        .Find(text) => { p.font_page.find = text.clone() }
+        .Family(name) => { p.font_page.family = name.clone() }
+        .Size(n) => { p.font_page.size = std.num.clamp(n, 5, 72) }
+        .Close => { p.font_page.open = false }
+        .Done => {
+            let q = p.font_page
+            let text = "${q.family},${q.size}"
+            let family = q.family.clone()
+            let wanted: Msg = match q.what {
+                .Setting { at, key } => .Option(.Set { at, key: key.clone(), value: text })
+                .Pref(key) => .Prefs(.Put { key: key.clone(), value: text })
+                .Window => .Look(.Font(family))
+                .Lyrics => .Look(.LyricsFont(family))
+            }
+            p.font_page.open = false
+            p.update(wanted, mut out, mut jobs)
+        }
+    }
+    p.find_part_fonts()
+}
+
+pub fn draw_font_page(p: Player, mut v: ui.View<Msg>) {
+    let q = p.font_page
+    if !q.open { return }
+    let l = p.look
+    let c = l.colours.clone()
+    let cover = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
+    let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(l.window), border_w: 1.0, border: .Some(l.line), radius: 6.0, pad: ui.Insets.all(12.0), shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.5 })
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let lit = v.style(ui.Style { color: .Some(l.on_accent), clip_children: true })
+    let field = field_spec(mut v, l)
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let wanted = std.text.lower(fycore.text.trimmed(q.find))
+    let some = [n.clone() for n in q.names if wanted.is_empty() || std.text.lower(n).contains(wanted)]
+    let line = ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }
+    v.stack("fonts", ui.Box { w: .Fill, h: .Fill, style: cover }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .FontPage(.Close))
+        v.key(.Enter, ui.Mods {}, .FontPage(.Done))
+        v.rect("rest", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(ui.Color.clear()) }) })
+        v.on_input { move e => match e.kind { .Down { .. } | .Wheel { .. } => .Take, _ => .Pass } }
+        v.col("place", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.col("panel", ui.Box { w: .Fixed { pt: 460.0 }, h: .Fixed { pt: 480.0 }, gap: 8.0, style: panel }) { mut v =>
+                v.text_box("title", l.say("Select Font"), .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(c.text), text_align: .Some(.Center) }))
+                v.row("find", line) { mut v => v.field("text", l.say("Filter"), q.find, field) { move x => Msg.FontPage(.Find(x)) } }
+                v.col("list", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(2.0), style: v.style(l.frame(false)) }) { mut v => v.scroll("names", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                    for i in 0..std.num.min(some.len(), 600) {
+                        let on = some[i] == q.family
+                        v.row_ix(i, ui.Box { w: .Fixed { pt: 414.0 }, h: .Fixed { pt: 24.0 }, align: .Center, pad: ui.Insets.xy(6.0, 0.0), style: v.style(if on { ui.Style { bg: .Some(c.accent), radius: 4.0 } } else { ui.Style { hover_bg: .Some(ui.Color.over_srgb(c.bg, c.accent, 0.13)), radius: 4.0 } }) }) { mut v => v.text_box("name", some[i], .Fill, .Fixed { pt: 20.0 }, if on { lit } else { text }) }
+                        v.on_click(.FontPage(.Family(some[i].clone())))
+                    }
+                } }
+                v.row("size", line) { mut v =>
+                    v.text("label", "${l.say("Size")}:", text)
+                    button(mut v, l, "less", "−", small, .FontPage(.Size(q.size - 1)))
+                    v.text("now", "${q.size} pt", text)
+                    button(mut v, l, "more", "+", small, .FontPage(.Size(q.size + 1)))
+                }
+                let face = face_in(p.free.families, q.family, 400, 0u8)
+                v.col("sample", ui.Box { w: .Fill, h: .Fixed { pt: 60.0 }, align: .Center, justify: .Center, style: v.style(l.frame(false)) }) { mut v => v.text("text", "AaBbYyZz 0123", v.style(ui.Style { color: .Some(c.text), font: ui.Font.sized(std.num.clamp(q.size.to_f32() * DRAWN / POINTS.to_f32(), 8.0, 40.0), face) })) }
+                v.row("done", line) { mut v =>
+                    v.space()
+                    button(mut v, l, "ok", l.say("OK"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: q.family.is_empty() }, .FontPage(.Done))
+                    button(mut v, l, "cancel", l.say("Cancel"), small, .FontPage(.Close))
+                }
+            }
+        }
+    }
+}

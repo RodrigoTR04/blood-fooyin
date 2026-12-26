@@ -1,0 +1,308 @@
+/// The guide to radio stations: ready-made choices, kinds of music and countries.
+namespace fooyin
+
+priv const GUIDE_ROW: f32 = 24.0
+
+pub enum GuideMsg {
+    Toggle
+    /// Opens or closes a heading, or asks for what's in a row.
+    Choose(u64)
+    Scroll(f32)
+    /// Takes away what's said about the directory.
+    Dismiss
+}
+
+pub struct GuideRow {
+    pub title: str
+    /// What it asks for, such as `tag jazz`, or empty for a heading.
+    pub what: str = ""
+    /// How many stations there are, if that's known.
+    pub count: u64 = 0
+    pub icon: str = ""
+}
+
+pub struct Guide {
+    pub open: bool = true
+    pub unfolded: Set<str> = first_headings()
+    pub countries: Vec<fyonline.Country> = []
+    priv asked: bool = false
+    /// What was asked for last.
+    pub chosen: str = ""
+    pub view: ui.VList = rows_view(0, 0.0)
+    /// Its sections, whether countries are left out, and whether it's used what's there at the start.
+    pub sections: Vec<GuideSection> = read_guide("")
+    pub no_countries: bool = false
+    pub started: bool = false
+    /// The window with its settings, and what's marked there.
+    pub editing: bool = false
+    pub picked: (u64, Option<u64>) = nothing_picked()
+    /// Why something isn't there, over the rows.
+    pub failed: str = ""
+}
+
+priv fn nothing_picked() -> (u64, Option<u64>) { (0, .None) }
+
+priv const COUNTRIES: str = "Countries"
+/// The user's own stations and searches.
+priv const OWN_STATIONS: str = "Library"
+
+/// The headings that are open at first.
+priv fn first_headings() -> Set<str> {
+    let out: Set<str> = Set.new()
+    let _ = out.insert("Selections")
+    let _ = out.insert(OWN_STATIONS.clone())
+    out
+}
+
+/// What's always there first.
+priv const SELECTIONS: [(str, str); 5] = [("Popular", "popular"), ("Trending", "order clicktrend"), ("Now Listening", "order clicktimestamp"), ("Newest", "order changetimestamp"), ("Random", "order random")]
+
+/// What's drawn before the ready-made choices.
+priv const GUIDE_ICONS: [(str, str); 7] = [("Popular", "favorite-favorited"), ("Trending", "rss-symbolic"), ("Now Listening", "view-process-users"), ("Newest", "media-playlist-play"), ("Random", "media-playlist-shuffle"), ("My Stations", "user-bookmarks"), ("Latest Search", "edit-find")]
+priv fn guide_icon(title: str) -> str {
+    for x in GUIDE_ICONS { if x.0 == title { return x.1.clone() } }
+    ""
+}
+
+/// Everything that can be seen, headings included.
+pub fn RadioPage.guide_rows(r: RadioPage) -> Vec<GuideRow> {
+    let out: Vec<GuideRow> = []
+    out.push(GuideRow { title: "Selections" })
+    if r.guide.unfolded.contains("Selections") { for x in SELECTIONS { out.push(GuideRow { title: x.0.clone(), what: x.1.clone(), icon: guide_icon(x.0) }) } }
+    out.push(GuideRow { title: OWN_STATIONS })
+    if r.guide.unfolded.contains(OWN_STATIONS) {
+        out.push(GuideRow { title: "My Stations", what: "saved", icon: guide_icon("My Stations") })
+        out.push(GuideRow { title: "Latest Search", what: "latest", icon: guide_icon("Latest Search") })
+        for s in r.searches { let (name, text) = kept_search(s); out.push(GuideRow { title: name, what: "search $text", icon: "favorite" }) }
+    }
+    for s in r.guide.sections {
+        out.push(GuideRow { title: s.name.clone() })
+        if r.guide.unfolded.contains(s.name) { for t in s.tags { out.push(GuideRow { title: t.0.clone(), what: "tag ${t.1}" }) } }
+    }
+    if r.guide.no_countries { return out }
+    out.push(GuideRow { title: COUNTRIES, count: r.guide.countries.len() })
+    if r.guide.unfolded.contains(COUNTRIES) { for c in r.guide.countries { out.push(GuideRow { title: c.name.clone(), what: "country ${c.code}", count: c.stations }) } }
+    out
+}
+
+pub fn Player.has_guide(p: Player, width: f32) -> bool {
+    (p.tab is .Radio) && p.radio.guide.open && !p.enlarged && (if p.has_panel(width) { width - PANEL_WIDTH - PANEL_GAP } else { width }) >= BROWSE_WIDTH + PANEL_GAP + BROWSE_NEEDS
+}
+
+/// Fits the guide to the window and to what's in it.
+pub fn Player.fit_guide(mut p: Player, list_height: f32) {
+    let height = std.num.max(list_height + ROW_HEIGHT + 8.0, GUIDE_ROW)
+    let count = p.radio.guide_rows().len()
+    if p.radio.guide.view.view == ui.engine.height_units(height) && p.radio.guide.view.rows.len() == count { return }
+    let offset = p.radio.guide.view.offset()
+    let units = ui.engine.height_units(GUIDE_ROW)
+    p.radio.guide.view = ui.VList.from(count, 0, [units for _ in 0..count], [false for _ in 0..count], height, GUIDE_ROW * 4.0)
+    let _ = p.radio.guide.view.scroll_to(offset)
+}
+
+pub fn Player.update_guide(mut p: Player, msg: GuideMsg, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+    match msg {
+        .Toggle => { p.radio.guide.open = !p.radio.guide.open }
+        .Scroll(dy) => { let _ = p.radio.guide.view.scroll_by(dy) }
+        .Dismiss => { p.radio.guide.failed = "" }
+        .Choose(at) => {
+            let rows = p.radio.guide_rows()
+            if at >= rows.len() { return }
+            let row = rows[at].clone()
+            if row.what.is_empty() {
+                if !p.radio.guide.unfolded.remove(row.title) { let _ = p.radio.guide.unfolded.insert(row.title.clone()) }
+                if row.title == COUNTRIES && p.radio.guide.countries.is_empty() && !p.radio.guide.asked {
+                    p.radio.guide.asked = true
+                    p.message = p.look.say("Asking the directory…")
+                    p.radio.to_ask.push(RadioRequest { turn: 0, query: .None, category: "country" })
+                }
+                return
+            }
+            if row.what == "saved" {
+                if !p.radio.showing_saved { p.update_radio(.ShowSaved, mut out) }
+                return
+            }
+            if row.what == "latest" {
+                if !p.radio.latest.is_empty() { p.update_radio(.Again(p.radio.latest.clone()), mut out) }
+                p.radio.guide.chosen = "latest"
+                return
+            }
+            p.radio.guide.chosen = row.what.clone()
+            // What's typed is about something else now.
+            p.radio.searched = ""
+            p.radio.text = ""
+            p.radio.want = StationWant {}
+            if row.what == "popular" { ask_for(mut p, .Popular) } else if row.what.starts_with("order ") { ask_for(mut p, .Ordered { by: row.what[6..].clone() }) } else if row.what.starts_with("tag ") { ask_for(mut p, .Tagged { tag: row.what[4..].clone() }) } else if row.what.starts_with("country ") { ask_for(mut p, .From { country: row.what[8..].clone() }) } else {
+                p.update_radio(.Again(row.what[7..].clone()), mut out)
+            }
+            p.radio.guide.chosen = row.what.clone()
+        }
+    }
+}
+
+/// Takes in the countries that have stations. Without any, they can be asked for again.
+pub fn Player.countries_found(mut p: Player, all: Vec<fyonline.Country>) {
+    p.radio.guide.countries = all.clone()
+    p.radio.guide.asked = false
+    p.message = if all.is_empty() { p.look.say("The station directory can't be reached") } else { "" }
+    if all.is_empty() { let _ = p.radio.guide.unfolded.remove(COUNTRIES) }
+}
+
+pub fn draw_guide(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let g = p.radio.guide
+    let theme = p.look.colours.clone()
+    let bare = ui.Style { radius: 5.0, border_w: 1.0, border: .Some(ui.Color.clear()), clip_children: true, pad: ui.Insets { left: 5.0, top: 0.0, right: 4.0, bottom: 0.0 } }
+    let plain = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(theme.bg, theme.accent, 0.13)), ..bare })
+    let chosen = v.style(ui.Style { bg: .Some(p.look.chosen_dim), ..bare })
+    let text = v.style(ui.Style { color: .Some(theme.text), clip_children: true })
+    let strong = v.style(ui.Style { color: .Some(theme.text), font: ui.Font { face: ui.FACE_SEMIBOLD }, clip_children: true })
+    let quiet = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(.Center), clip_children: true })
+    let rows = p.radio.guide_rows()
+    let at = g.view.shown()
+    v.col("guide", ui.Box { w: .Fixed { pt: width }, h: .Fill, style: v.style(ui.Style { bg: .Some(theme.bg), clip_children: true }) }) { mut v =>
+        if !g.failed.is_empty() { v.row("failed", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center, style: v.style(ui.Style { bg: .Some(ui.Color.over_srgb(theme.bg, ui.Color.from_rgb(0xDA4453, 1.0), 0.25)), border: .Some(ui.Color.from_rgb(0xDA4453, 1.0)), border_w: 1.0, radius: 5.0, pad: ui.Insets.xy(12.0, 8.0) }) }) { mut v =>
+            v.text_box("why", g.failed, .Fill, .Hug, v.style(ui.Style { color: .Some(theme.text), text_align: .Some(.Center) }))
+            sign_button(p, mut v, "dismiss", "window-close", p.look.say("Dismiss"), false, .Radio(.Guide(.Dismiss)))
+        } }
+        v.list("guide-rows", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>
+            for i in at.first..std.num.min(at.end, rows.len()) {
+                let row = rows[i].clone()
+                let heading = row.what.is_empty()
+                let last = i + 1 >= rows.len() || rows[i + 1].what.is_empty()
+                let more = i + 1 < rows.len() && heading && rows[rows.len() - 1].title != row.title
+                // Which of the levels go on below this row.
+                let after: u64 = (if row.title == COUNTRIES || (!heading && !more && p.radio.in_countries(rows, i)) { 0u64 } else { 1u64 }) | (if !heading && !last { 2u64 } else { 0u64 })
+                let on = if p.radio.showing_saved { row.what == "saved" } else { !heading && row.what == g.chosen }
+                v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: GUIDE_ROW }, align: .Center }) { mut v =>
+                    v.on_click(.Radio(.Guide(.Choose(i))))
+                    draw_branches(p, mut v, if heading { 0 } else { 1 }, after, heading && (row.title != COUNTRIES || row.count > 0), g.unfolded.contains(row.title), GUIDE_ROW)
+                    v.row("item", ui.Box { w: .Fill, h: .Fill, gap: 6.0, align: .Center, style: if on { chosen } else { plain } }) { mut v =>
+                        if !row.icon.is_empty() { sign(p, mut v, "icon", row.icon, SMALL_SIGN, false) }
+                        v.text_box("title", if heading { p.look.say(row.title) } else if row.icon.is_empty() || row.what.starts_with("search ") { row.title } else { p.look.say(row.title) }, .Fill, .Fixed { pt: 20.0 }, if heading { strong } else { text })
+                        if row.count > 0 { v.text_box("count", "${row.count}", .Fixed { pt: 44.0 }, .Fixed { pt: 20.0 }, quiet) }
+                    }
+                }
+            }
+        }
+        v.on_input { move e =>
+            match e.kind {
+                .Wheel { dy, .. } => ui.Reply.Send(Msg.Radio(.Guide(.Scroll(dy))))
+                .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Guide, x: e.rect.x + e.x, y: e.rect.y + e.y }))
+                _ => .Pass
+            }
+        }
+    }
+}
+
+/// A picture to get for a station.
+pub struct IconRequest {
+    /// What's told apart by.
+    pub key: str
+    pub address: str
+    /// The most pixels it can be wide or high.
+    pub room: u64
+    /// Whether it's for the artwork panel and not for the list.
+    pub large: bool = false
+}
+
+priv const ICON_SIDE: f32 = 20.0
+
+/// Where a station's picture is, if it has one and they're wanted.
+pub fn Player.station_picture(p: Player, t: fycore.Track) -> str {
+    if !p.radio.pictures || !is_remote(t) { return "" }
+    let all = t.extra_tag(fyonline.STATION_PICTURE)
+    if all.is_empty() || !(all[0].starts_with("http://") || all[0].starts_with("https://")) { "" } else { all[0].clone() }
+}
+
+/// The pictures to get for the stations that can be seen.
+pub fn Player.wanted_icons(mut p: Player, scale: f32) -> Vec<IconRequest> {
+    let out: Vec<IconRequest> = []
+    if !(p.tab is .Radio) || !p.radio.pictures || p.shown.is_empty() { return out }
+    p.thumb_turn += 1
+    let large = p.shows_stations_large()
+    let side = if large { p.station_side() } else { ICON_SIDE }
+    let room = (side * std.num.max(scale, 1.0)).to_u64()
+    let at = p.view.shown()
+    let (first, end) = (at.first, at.end)
+    if large {
+        let rows = p.radio.grid.shown()
+        let each = std.num.max((p.shown.len() + p.radio.grid.rows.len() - 1) / std.num.max(p.radio.grid.rows.len(), 1), 1)
+        first = rows.first * each
+        end = rows.end * each
+    }
+    for i in first..std.num.min(end, p.shown.len()) {
+        let address = p.station_picture(p.row_track(p.shown[i]))
+        if address.is_empty() { continue }
+        let key = if large { "station ${side.to_u64()} $address" } else { "station $address" }
+        if p.thumbs.remove(key) is .Some(old) {
+            p.thumbs.insert(key, Thumb { used: p.thumb_turn, ..old })
+            continue
+        }
+        p.thumbs.insert(key.clone(), Thumb { used: p.thumb_turn })
+        out.push(IconRequest { key, address, room })
+    }
+    out
+}
+
+/// Up to two letters that stand for a station.
+pub fn station_initials(name: str) -> str {
+    let out = ""
+    let count: u64 = 0
+    let in_word = false
+    for c in name.chars() {
+        let x = fycore.text.scalar(c)
+        let letter = (x >= '0' && x <= '9') || (x >= 'a' && x <= 'z') || (x >= 'A' && x <= 'Z') || (x >= 0xc0 && !(x >= 0x2000 && x < 0x2e80) && !(x >= 0x3000 && x < 0x3040) && x < 0xe000)
+        if letter && !in_word && count < 2 {
+            out.push_char(c)
+            count += 1
+        }
+        in_word = letter
+    }
+    if out.is_empty() { "R" } else { fycore.text.upper(out) }
+}
+
+/// A colour of its own for each address, as strong as the others.
+pub fn station_colour(address: str) -> u32 {
+    let n: u32 = 0
+    for b in std.bytes.of_str(address) { n = (n * 31 + b.to_u32()) % 1_000_003 }
+    // Addresses that are nearly the same shouldn't look the same.
+    let hue = (n * 137 % 360).to_f64() / 60.0
+    let out: u32 = 0
+    for shift in [5.0f64, 3.0, 1.0] {
+        let k = hue + shift
+        if k >= 6.0 { k -= 6.0 }
+        let part = std.num.clamp(std.num.min(k, 4.0 - k), 0.0, 1.0)
+        out = out << 8 | (220.0 * (1.0 - 180.0 / 255.0 * part)).to_u32()
+    }
+    out
+}
+
+/// A station's picture, or its initials.
+priv fn draw_icon(p: Player, mut v: ui.View<Msg>, t: fycore.Track) {
+    if !p.flag("RadioBrowser/ShowIcons") { return }
+    let address = p.station_picture(t)
+    let art: Option<Artwork> = if address.is_empty() { .None } else if p.thumbs.lookup("station $address") is .Some(thumb) { thumb.art } else { .None }
+    let box_style = if art is .None { v.style(ui.Style { bg: .Some(ui.Color.from_rgb(station_colour(t.path), 1.0)), radius: 3.0 }) } else { v.style(ui.Style {}) }
+    v.col("icon", ui.Box { w: .Fixed { pt: ICON_SIDE }, h: .Fixed { pt: ICON_SIDE }, align: .Center, justify: .Center, style: box_style }) { mut v =>
+        if art is .Some(a) {
+            let part = ICON_SIDE / std.num.max(a.width, a.height).to_f32()
+            v.image("picture", ui.Size { w: a.width.to_f32() * part, h: a.height.to_f32() * part }, a.image)
+        } else {
+            v.text_box("initials", station_initials(t.title), .Fixed { pt: ICON_SIDE }, .Fixed { pt: 14.0 }, v.style(ui.Style { color: .Some(ui.Color.from_rgb(0x111111, 1.0)), font: ui.Font.aligned(10.0, ui.FACE_SEMIBOLD, .Center) }))
+        }
+    }
+    v.spacer("icon-gap", .Fixed { pt: 8.0 }, .Fixed { pt: 1.0 })
+}
+
+/// Gets pictures for `requests` until that closes, along with others that do the same. `busy` is above 0 meanwhile.
+pub fn get_icons(requests: std.sync.Channel<IconRequest>, small: std.sync.Channel<fylibrary.CoverFound>, large: std.sync.Channel<fylibrary.CoverFound>, busy: Atomic<u64>) needs { http.Client, fyaudio.Ffmpeg, std.Unsafe } {
+    while (try requests.recv()).ok() is .Some(r) {
+        if requests.is_closed() { return }
+        let _ = busy.fetch_add(1, .AcqRel)
+        let image = fyaudio.decode_icon(fyonline.fetch_icon(r.address), r.room)
+        let tint: Option<u32> = if r.large { if image is .Some(i) { fyaudio.tint_of(i) } else { .None } } else { .None }
+        let answer = fylibrary.CoverFound { key: r.key.clone(), image, tint }
+        let _ = if r.large { large.send(answer) } else { small.send(answer) }
+        let _ = busy.fetch_sub(1, .AcqRel)
+    }
+}

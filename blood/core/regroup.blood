@@ -1,0 +1,218 @@
+/// Which tracks share their statistics. Usually those that are the same song by their tags do, and a script can say otherwise.
+/// This works out what becomes of ratings and plays when that changes.
+namespace fycore.regroup
+
+/// What tracks have by themselves when they come together, or whether that's forgotten.
+@derive(Copy, Eq)
+pub enum Plays { Most, Added, Forgotten }
+@derive(Copy, Eq)
+pub enum Ratings { Highest, Lowest, Forgotten }
+@derive(Copy, Eq)
+pub enum Loves { Any, All, Forgotten }
+
+pub struct Rules {
+    /// Tracks for which it gives the same share their statistics. It's empty for the usual way.
+    pub script: str = ""
+    pub plays: Plays = .Most
+    pub ratings: Ratings = .Highest
+    pub loves: Loves = .Any
+    pub forget_first: bool = false
+    pub forget_last: bool = false
+    /// Whether tracks that shared their plays until now start over once they don't.
+    pub forget_split: bool = false
+}
+
+/// The usual way written as a script, which is where the C++ version starts from.
+pub const USUAL_SCRIPT: str = "$$meta_sep(artist,\",\")%album%%disc%%track%$$if2($$meta(title),%directory%%filename%)%subsong%"
+
+priv fn number_of(v: std.json.Value, name: str) -> u64 {
+    let .Some(x) = (try v.get(name)).ok() else { return 0 }
+    std.num.min(fycore.leading_number(std.json.encode(x)), 2)
+}
+priv fn is_on(v: std.json.Value, name: str) -> bool { if (try v.get(name)).ok() is .Some(x) { std.json.encode(x) == "true" } else { false } }
+
+/// The rules as the C++ version keeps them, and back.
+pub fn Rules.text(r: Rules) -> str {
+    let plays: u64 = match r.plays { .Most => 0, .Added => 1, .Forgotten => 2 }
+    let ratings: u64 = match r.ratings { .Highest => 0, .Lowest => 1, .Forgotten => 2 }
+    let loves: u64 = match r.loves { .Any => 0, .All => 1, .Forgotten => 2 }
+    "{\"clearFirstPlayed\":${r.forget_first},\"clearLastPlayed\":${r.forget_last},\"clearSplitHistory\":${r.forget_split},\"loved\":$loves,\"playcount\":$plays,\"rating\":$ratings,\"script\":${std.json.encode(r.script)}}"
+}
+
+pub fn read_rules(text: str) -> Rules {
+    let .Some(v) = (try std.json.decode<std.json.Value>(text)).ok() else { return Rules {} }
+    let script = if (try v.get("script")).ok() is .Some(x) { (try std.json.decode<str>(std.json.encode(x))).ok() ?? "" } else { "" }
+    Rules {
+        script
+        plays: match number_of(v, "playcount") { 1 => .Added, 2 => .Forgotten, _ => .Most }
+        ratings: match number_of(v, "rating") { 1 => .Lowest, 2 => .Forgotten, _ => .Highest }
+        loves: match number_of(v, "loved") { 1 => .All, 2 => .Forgotten, _ => .Any }
+        forget_first: is_on(v, "clearFirstPlayed")
+        forget_last: is_on(v, "clearLastPlayed")
+        forget_split: is_on(v, "clearSplitHistory")
+    }
+}
+
+/// Statistics themselves, which change when they're counted.
+priv const COUNTED: [str; 16] = ["PLAYCOUNT", "FIRSTPLAYED", "LASTPLAYED", "ADDEDTIME", "RATING", "RATING_NORMALIZED", "STARS", "RATING_STARS", "RATING_STARS_PADDED", "RATING_EDITOR", "LOVED", "LOVE_EDITOR", "FIRST_PLAYED", "LAST_PLAYED", "PLAY_COUNT", "ADDED"]
+priv const CHANGING: [str; 2] = ["rand", "random"]
+/// Functions whose first argument is the name of a tag.
+priv const BY_NAME: [str; 5] = ["meta", "meta_sep", "meta_num", "meta_test", "info"]
+
+/// Whether a variable is only about the file and its tags.
+priv fn is_lasting(name: str) -> bool {
+    let wanted = "%${std.text.lower(name)}%"
+    for c in COUNTED { if c == std.text.upper(name) { return false } }
+    // While a file plays its bitrate changes, and where it is can depend on the library.
+    if wanted == "%bitrate%" || wanted == "%relativepath%" { return false }
+    for r in fycore.script.REFERENCE { if r.0 == wanted { return r.1 == "Metadata" || wanted == "%_fooyin_version%" } }
+    // Anything else is a tag.
+    true
+}
+
+/// The text of something that's always the same, or none.
+priv fn fixed_text(e: fycore.script.Expr) -> Option<str> {
+    if e.kind is .Literal || e.kind is .QuotedLiteral { return .Some(e.text.clone()) }
+    if e.kind.has_text() || e.kind is .Function { return .None }
+    let out = ""
+    for x in e.args { out.push(fixed_text(x)?) }
+    .Some(out)
+}
+
+priv fn is_fine(e: fycore.script.Expr) -> bool {
+    // Comparisons and orders are for searches.
+    match e.kind {
+        .Null | .Literal | .QuotedLiteral | .Variable | .VariableList | .VariableRaw | .Function | .FunctionArg | .Conditional => {}
+        _ => return false
+    }
+    if e.kind is .Variable || e.kind is .VariableList || e.kind is .VariableRaw { return is_lasting(e.text) }
+    for x in e.args { if !is_fine(x) { return false } }
+    if !(e.kind is .Function) { return true }
+    let name = std.text.lower(e.text)
+    for c in CHANGING { if c == name { return false } }
+    for b in BY_NAME {
+        if b != name { continue }
+        let count = if name == "meta_test" { e.args.len() } else { std.num.min(e.args.len(), 1) }
+        if count == 0 { return false }
+        for i in 0..count { if fixed_text(e.args[i]) is .Some(tag) { if !is_lasting(tag) { return false } } else { return false } }
+    }
+    true
+}
+
+/// What's wrong with a script for this, or nothing.
+pub fn problem_with(script: str) -> str needs { std.sys.Clock } {
+    if script.is_empty() { return "" }
+    let s = fycore.script.parse(script, .Preserve)
+    if !s.errors.is_empty() { return s.errors[0].message.clone() }
+    for e in s.exprs { if !is_fine(e) { return "It can only use what's in the files and their tags, since anything else changes" } }
+    ""
+}
+
+/// Tells which statistics a track has. `script` is that of the rules, and isn't there for the usual way.
+pub fn key_of(script: Option<fycore.script.Script>, t: fycore.Track, cx: fycore.script.Context) -> (str, bool) {
+    let .Some(s) = script else { return (t.hash(), false) }
+    let text = s.evaluate(t, cx)
+    // Nothing would put all tracks without that together.
+    if text.is_empty() { (t.hash(), true) } else { (fycore.md5.hex(text), false) }
+}
+
+/// What's counted about a track. Times are in milliseconds, and 0 if there's none.
+@derive(Copy, Eq, Show)
+pub struct Counted {
+    pub added: i64 = 0
+    pub first: i64 = 0
+    pub last: i64 = 0
+    pub plays: i64 = 0
+    /// Up to 1, or 0 without one.
+    pub rating: f64 = 0.0
+    pub loved: bool = false
+    /// How it's passed over, from never to always, and whether it overlaps others.
+    pub skip: u64 = 0
+    pub alone: bool = false
+}
+
+priv fn earlier(a: i64, b: i64) -> i64 { if a == 0 { b } else if b == 0 { a } else { std.num.min(a, b) } }
+
+/// What some tracks have once they share it.
+pub fn Rules.combine(r: Rules, all: Vec<Counted>) -> Counted {
+    let out = Counted { loved: r.loves == .All }
+    for c in all {
+        out.added = earlier(out.added, c.added)
+        out.first = earlier(out.first, c.first)
+        out.last = std.num.max(out.last, c.last)
+        match r.plays { .Added => { out.plays += std.num.max(c.plays, 0) }, .Most => { out.plays = std.num.max(out.plays, c.plays) }, .Forgotten => {} }
+        if r.ratings != .Forgotten && c.rating > 0.0 { out.rating = if out.rating == 0.0 { c.rating } else if r.ratings == .Highest { std.num.max(out.rating, c.rating) } else { std.num.min(out.rating, c.rating) } }
+        match r.loves { .Any => { out.loved = out.loved || c.loved }, .All => { out.loved = out.loved && c.loved }, .Forgotten => {} }
+        out.skip = std.num.max(out.skip, c.skip)
+        out.alone = out.alone || c.alone
+    }
+    if r.forget_first { out.first = 0 }
+    if r.forget_last { out.last = 0 }
+    out
+}
+
+/// A track before the change, and the statistics it goes to.
+pub struct Before {
+    pub old: str
+    pub new: str
+    /// Whether the script gave nothing for it.
+    pub fell_back: bool = false
+    pub counted: Counted
+}
+
+/// What a change does.
+pub struct Outcome {
+    /// Tracks with other statistics than before, or that share them with others.
+    pub tracks: u64 = 0
+    pub groups: u64 = 0
+    pub merged: u64 = 0
+    pub split: u64 = 0
+    pub fell_back: u64 = 0
+    /// What each of the new ones is.
+    pub now: Map<str, Counted> = Map.new()
+}
+
+pub fn Rules.outcome(r: Rules, all: Vec<Before>) -> Outcome {
+    let out = Outcome {}
+    let targets: Map<str, Set<str>> = Map.new()
+    // Each old one counts once, even if many files share it.
+    let sources: Map<str, Vec<(str, Counted)>> = Map.new()
+    let order: Vec<str> = []
+    for b in all {
+        if b.fell_back { out.fell_back += 1 }
+        let some = targets.remove(b.old) ?? Set.new()
+        let _ = some.insert(b.new.clone())
+        targets.insert(b.old.clone(), some)
+        let from = sources.remove(b.new) ?? []
+        if from.is_empty() { order.push(b.new.clone()) }
+        let there = false
+        for x in from { if x.0 == b.old { there = true } }
+        if !there { from.push((b.old.clone(), b.counted)) }
+        sources.insert(b.new.clone(), from)
+    }
+    for t in targets.values_view() { if t.len() > 1 { out.split += 1 } }
+    for new in order {
+        let from = sources.lookup(new) ?? []
+        if from.len() > 1 { out.merged += 1 }
+        let some: Vec<Counted> = []
+        for x in from {
+            let c = x.1
+            if r.forget_split && (if targets.lookup(x.0) is .Some(t) { t.len() > 1 } else { false }) {
+                c.plays = 0
+                c.first = 0
+                c.last = 0
+            }
+            some.push(c)
+        }
+        out.now.insert(new.clone(), r.combine(some))
+    }
+    out.groups = order.len()
+    for b in all {
+        let now = out.now.lookup(b.new) ?? Counted {}
+        if b.new != b.old || !is_same(b.counted, now) { out.tracks += 1 }
+    }
+    out
+}
+
+/// When something was added isn't counted, since it's about the file here.
+priv fn is_same(a: Counted, b: Counted) -> bool { Counted { added: 0, ..a } == Counted { added: 0, ..b } }

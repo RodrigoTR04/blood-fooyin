@@ -1,0 +1,78 @@
+namespace fycore.playlist
+
+priv fn listed(p: Playlist) -> str { std.text.join([e.track.title.clone() for e in p.entries], "") }
+
+priv fn letters(text: str) -> Playlist {
+    let p = Playlist.new(1, "")
+    p.append([fycore.Track { path: "/$c", title: c.clone(), album: if c == "a" || c == "b" { "one" } else if c == "c" || c == "d" { "two" } else { "three" } } for c in text.split(" ")])
+    p
+}
+
+test "playlists can be put in another order, whole or in part" {
+    let p = letters("a b c d e f")
+    let none: Set<u64> = Set.new()
+    p.reverse(none)
+    assert listed(p) == "fedcba"
+    let some: Set<u64> = Set.new()
+    for i in [0u64, 2, 5] { let _ = some.insert(p.entries[i].id) }
+    p.reverse(some)
+    assert listed(p) == "aedcbf"
+    let random = Random { state: 7 }
+    p.mix(some, mut random)
+    assert p.entries[1].track.title == "e" && p.entries[3].track.title == "c" && p.entries[4].track.title == "b"
+    p.mix(none, mut random)
+    let mixed = listed(p)
+    provide { std.sys.Clock.Fixed } { p.sort_some(none, fycore.script.parse("%title%", .IgnoreLayout), fycore.script.Context {}) }
+    assert mixed != "abcdef" && listed(p) == "abcdef"
+    p.append([p.entries[2].track.clone(), p.entries[0].track.clone()])
+    assert p.repeats() == [p.entries[6].id, p.entries[7].id]
+    let before = p.entries.clone()
+    p.remove(p.repeats())
+    p.restore(before, .None)
+    assert listed(p) == "abcdefca"
+}
+
+test "jumps go to the start of albums" {
+    let p = letters("a b c d e f")
+    let random = Random { state: 7 }
+    p.current = .Some(p.entries[3].id)
+    let mode = Mode {}
+    let next = p.jump(.NextAlbum, mode, mut random)
+    let before = p.jump(.PreviousAlbum, mode, mut random)
+    assert next == .Some(p.entries[4].id) && before == .Some(p.entries[0].id)
+    p.current = .Some(p.entries[5].id)
+    let over = p.jump(.NextAlbum, mode, mut random)
+    let round = p.jump(.NextAlbum, Mode { repeat_playlist: true }, mut random)
+    assert over is .None && round == .Some(p.entries[0].id)
+    for _ in 0..20 {
+        let album = p.jump(.AnyAlbum, mode, mut random)
+        assert album == .Some(p.entries[0].id) || album == .Some(p.entries[2].id)
+        assert p.jump(.AnyTrack, mode, mut random) != .Some(p.entries[5].id)
+    }
+}
+
+test "tracks that don't come up by themselves are passed over" {
+    let p = letters("a b c d")
+    p.entries[1].track.stats.skip = .Always
+    p.entries[2].track.stats.skip = .Shuffled
+    let random = Random { state: 3 }
+    let mode = Mode {}
+    p.current = .Some(p.entries[0].id)
+    assert p.next(true, mode, mut random) == .Some(p.entries[2].id)
+    p.current = .Some(p.entries[2].id)
+    assert p.next(false, mode, mut random) == .Some(p.entries[0].id)
+    // Going round it stops where only those are left.
+    p.entries[3].track.stats.skip = .Always
+    assert p.next(true, mode, mut random) is .None
+    assert p.next(true, Mode { repeat_playlist: true }, mut random) == .Some(p.entries[0].id)
+    for _ in 0..30 { assert p.next(true, Mode { random: true }, mut random) == .Some(p.entries[0].id) }
+    p.current = .Some(p.entries[1].id)
+    assert p.next(true, Mode { repeat_track: true }, mut random) == .Some(p.entries[1].id)
+    let q = Queue.new()
+    q.set_keeps(true)
+    q.current = .Some(q.fill([e.track.clone() for e in p.entries], 0))
+    assert q.next(true, Mode { shuffle_tracks: true }, mut random) is .None
+    // What the user put there plays.
+    let own = q.put_next([p.entries[1].track.clone()])
+    assert q.next(true, mode, mut random) == .Some(own)
+}

@@ -1,0 +1,131 @@
+namespace fycore.playlist
+
+/// One place in a playlist. The same track can be in a playlist more than once, so each place has its own `id`.
+pub struct Entry {
+    pub id: u64
+    pub track: fycore.Track
+}
+
+pub struct Playlist {
+    pub id: u64
+    pub name: str
+    pub entries: Vec<Entry> = []
+    /// The entry that's playing or played last, where playback continues from.
+    pub current: Option<u64> = .None
+    /// The search it fills itself with, for an autoplaylist.
+    pub auto: Option<Auto> = .None
+    /// Whether its tracks stay as they are.
+    pub locked: bool = false
+    /// The group it's in, or empty. One inside another has a `/` in between.
+    pub group: str = ""
+    /// Columns of its own as they're written, or empty for the usual ones.
+    pub columns: str = ""
+    priv order: Order = Order {}
+    priv last_id: u64 = 0
+}
+
+pub fn Playlist.new(id: u64, name: str) -> Playlist { Playlist { id, name: name.clone() } }
+
+/// The index of the entry `id`.
+pub fn Playlist.index_of(p: Playlist, id: u64) -> Option<u64> {
+    for i in 0..p.entries.len() { if p.entries[i].id == id { return .Some(i) } }
+    .None
+}
+
+priv fn new_entry(mut p: Playlist, t: fycore.Track) -> Entry {
+    p.last_id += 1
+    Entry { id: p.last_id, track: t.clone() }
+}
+
+/// Puts tracks at the end.
+pub fn Playlist.append(mut p: Playlist, tracks: Vec<fycore.Track>) {
+    for t in tracks {
+        let e = new_entry(mut p, t)
+        p.entries.push(move e)
+    }
+    p.order.reset()
+}
+
+/// Replaces every track. An entry whose track is still there keeps its `id`, so playback can go on from it. If the current
+/// one isn't there any more, it goes on from what came before it.
+pub fn Playlist.replace(mut p: Playlist, tracks: Vec<fycore.Track>) {
+    let order: Vec<u64> = [e.id for e in p.entries]
+    let ids: Map<str, u64> = Map.new()
+    for e in p.entries { if !ids.contains(e.track.key()) { ids.insert(e.track.key(), e.id) } }
+    let entries: Vec<Entry> = []
+    for t in tracks {
+        if ids.remove(t.key()) is .Some(id) {
+            entries.push(Entry { id, track: t.clone() })
+        } else {
+            entries.push(new_entry(mut p, t))
+        }
+    }
+    p.entries = entries
+    p.order.reset()
+    if p.current is .Some(current) {
+        let there: Set<u64> = Set.new()
+        for e in p.entries { let _ = there.insert(e.id) }
+        let kept: Option<u64> = .None
+        for id in order {
+            if there.contains(id) { kept = .Some(id) }
+            if id == current { break }
+        }
+        p.current = kept
+    }
+}
+
+/// Updates the tracks whose files have changed.
+pub fn Playlist.update(mut p: Playlist, changed: Map<str, fycore.Track>) {
+    for e in mut p.entries {
+        if changed.lookup(e.track.key()) is .Some(t) { e.track = t }
+    }
+    p.order.reset()
+}
+
+pub fn Playlist.remove(mut p: Playlist, ids: Vec<u64>) {
+    // Playback goes on from whatever comes before the current track if that's removed.
+    if p.current is .Some(current) {
+        if ids.contains(current) {
+            let kept: Option<u64> = .None
+            for e in p.entries {
+                if e.id == current { break }
+                if !ids.contains(e.id) { kept = .Some(e.id) }
+            }
+            p.current = kept
+        }
+    }
+    p.entries.retain({ e => !ids.contains(e.id) })
+    p.order.reset()
+}
+
+/// Moves the entries `ids` one place up or down together, stopping at the ends.
+pub fn Playlist.shift(mut p: Playlist, ids: Vec<u64>, down: bool) {
+    let count = p.entries.len()
+    for n in 0..count {
+        let i = if down { count - 1 - n } else { n }
+        if !ids.contains(p.entries[i].id) { continue }
+        let to = if down { i + 1 } else if i > 0 { i - 1 } else { count }
+        if to < count { if !ids.contains(p.entries[to].id) { p.entries.swap(i, to) } }
+    }
+    p.order.reset()
+}
+
+/// The entry that plays after the current one, or before it if `forward` is false.
+pub fn Playlist.next(mut p: Playlist, forward: bool, mode: Mode, mut random: Random) -> Option<u64> {
+    let at = if p.current is .Some(id) { p.index_of(id) } else { Option<u64>.None }
+    let next = p.order.next(p.entries, at, forward, mode, mut random)?
+    .Some(p.entries[next].id)
+}
+
+/// Has albums be what the scripts say, or as usual.
+pub fn Playlist.group_by(mut p: Playlist, by: Option<Grouping>) {
+    p.order.grouping = by.clone()
+    p.order.reset()
+}
+
+/// Puts the tracks in the order `script` gives, keeping equal ones as they are.
+pub fn Playlist.sort(mut p: Playlist, script: fycore.script.Script, descending: bool, cx: fycore.script.Context) {
+    let tracks: Vec<fycore.Track> = [e.track.clone() for e in p.entries]
+    p.entries = [p.entries[at].clone() for at in fycore.script.sorted(script, tracks, descending, cx)]
+    p.order.reset()
+}

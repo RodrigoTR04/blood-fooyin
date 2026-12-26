@@ -1,0 +1,270 @@
+namespace fylibrary
+
+test "only playable files are music" {
+    assert is_music("A.FLAC")
+    assert is_music("b.opus")
+    assert !is_music("cover.jpg")
+    assert !is_music("flac")
+    assert !is_music("/m/.fooyin-1-0.mp3")
+}
+
+/// Runs the library over `folder` and returns the titles found, then what a second start finds.
+priv fn titles(db: str, folder: Option<str>) -> Vec<str> needs { std.sys.Clock, std.sys.Fs, std.sys.Random, std.tasks.Tasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+    let jobs = std.sync.Channel.new<Job>(0)
+    let found = std.sync.Channel.new<Found>(0)
+    if folder is .Some(path) { let _ = jobs.send(.Open { path: path.clone() }) }
+    // Items sent before the channel closes are still received.
+    let out: Vec<str> = []
+    scope {
+        let worker = fork { run(db, jobs, found) }
+        let finishes: u64 = if folder is .Some(_) { 2 } else { 1 }
+        while finishes > 0 {
+            let Some(event) = (try found.recv()).ok() else { break }
+            match event {
+                .Tracks { tracks } => { for t in tracks { out.push(t.display_title()) } }
+                .Finished { .. } => { finishes -= 1 }
+                .Failed { message } => { out.push(message.clone()); break }
+                _ => {}
+            }
+        }
+        jobs.close()
+        worker.join_ok()
+    }
+    std.sync.Channel.release(move jobs)
+    std.sync.Channel.release(move found)
+    out.sort()
+    out
+}
+
+test "library finds music and remembers it" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        let db = std.path.join(dir.path(), "library.db")
+        let first = titles(db, .Some("../tests/data/audio"))
+        let second = titles(db, .None)
+        std.r#test.TempDir.close(move dir)?
+        assert first.len() == 9
+        assert first.contains("FLAC Test")
+        assert second == first
+    }
+}
+
+/// Starts the library on `jobs`, stops it once they're done and returns what it sent.
+priv fn events(db: str, move jobs: Vec<Job>) -> Vec<Found> needs { std.sys.Clock, std.sys.Fs, std.sys.Random, std.tasks.Tasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+    let todo = std.sync.Channel.new<Job>(0)
+    let found = std.sync.Channel.new<Found>(0)
+    // Closing the channel stops a scan, so this waits for the answer to a last job, one that isn't done during scans.
+    let reports: u64 = 1
+    for job in move jobs {
+        if job is .Plan { .. } { reports += 1 }
+        let _ = todo.send(move job)
+    }
+    let _ = todo.send(.Plan { organising: Organising { operation: .Move, tracks: [], folder: "", pattern: "" } })
+    let out: Vec<Found> = []
+    scope {
+        let worker = fork { run(db, todo, found) }
+        while reports > 0 {
+            let Some(event) = (try found.recv()).ok() else { break }
+            if event is .Planned { .. } { reports -= 1 }
+            // A folder that can't be read isn't the end.
+            let failed = if event is .Failed { message } { !message.starts_with("Can't read") } else { false }
+            if reports > 0 { out.push(move event) }
+            if failed { break }
+        }
+        todo.close()
+        worker.join_ok()
+    }
+    std.sync.Channel.release(move todo)
+    std.sync.Channel.release(move found)
+    out
+}
+
+priv fn opened(events: Vec<Found>) -> str {
+    for e in events {
+        if e is .Opened { name, tracks } { return "$name: ${std.text.join([t.display_title() for t in tracks], ", ")}" }
+    }
+    ""
+}
+
+test "playlist files open, export and are remembered" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let audio = std.sys.Fs.resolve("../tests/data/audio")?
+        let list = std.path.join(dir.path(), "mix.m3u8")
+        std.sys.Fs.write(std.path.join(dir.path(), "plain.mp3"), [1, 2, 3])?
+        std.sys.write_text(list, "#EXTM3U\n$audio\\audiotest.mp3\n#EXTINF:1,Someone - Named\nplain.mp3\nmissing.mp3\nhttp://example.org/live\n")?
+        let first = opened(events(db, [.Open { path: list.clone() }]))
+
+        let tracks: Vec<fycore.Track> = [fyaudio.read_tags("$audio/audiotest.ogg"), fyaudio.read_tags("$audio/audiotest.flac")]
+        let copy = std.path.join(dir.path(), "copy.pls")
+        let saved = StoredPlaylist { name: "Kept", paths: [tracks[1].path.clone()] }
+        let queue: Vec<str> = [tracks[0].path.clone()]
+        let _ = events(db, [.Export { path: copy.clone(), tracks }, .SavePlaylists { playlists: [saved], queue, remote: [] }])
+        let later = events(db, [.Open { path: copy.clone() }])
+
+        assert first == "mix: MP3 Test, Named, http://example.org/live"
+        assert opened(later) == "copy: OGG Test, FLAC Test"
+        let remembered = false
+        for e in later {
+            if e is .Playlists { playlists, queue } {
+                remembered = playlists.len() == 1 && playlists[0].name == "Kept" && playlists[0].tracks[0].title == "FLAC Test" && queue[0].title == "OGG Test"
+            }
+        }
+        assert remembered
+    }
+}
+
+test "autoplaylists come back, in databases from before them too" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = std.path.join(dir.path(), "library.db")
+        std.sys.Fs.write(path, [])?
+        let db = bsqlite.Database.open_rw(path)?
+        errdefer bsqlite.Database.close(move db)
+        let _ = db.exec("CREATE TABLE Playlists (PlaylistIndex INTEGER PRIMARY KEY, Name TEXT)")?
+        let _ = db.exec("INSERT INTO Playlists VALUES (0, 'Old')")?
+        bsqlite.Database.close(move db)
+        let seen: Vec<str> = []
+        for _ in 0..2 {
+            for e in events(path, [.SavePlaylists { playlists: [StoredPlaylist { name: "Plain", locked: true, group: "Mine", columns: "A = %title%" }, StoredPlaylist { name: "Auto", auto: .Some(fycore.playlist.Auto { query: "ALL", sort: "SORT BY %title%", sorted: true }) }], queue: [], remote: [] }]) {
+                if e is .Playlists { playlists, .. } { for p in playlists { seen.push(if p.auto is .Some(a) { "${p.name} ${a.query} ${a.sort} ${a.sorted}" } else { "${p.name}${if p.locked { " locked" } else { "" }} ${p.group}${p.columns}" }) } }
+            }
+        }
+        assert seen == ["Old ", "Plain locked MineA = %title%", "Auto ALL SORT BY %title% true"]
+    }
+}
+
+test "stations and addresses in playlists come back" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let station = fycore.Track { path: "http://one.example/live", title: "One", artists: ["France"], album: "jazz", comment: "MP3", bitrate: 128 }
+        let other = fycore.Track { path: "http://two.example/live", title: "Two" }
+        let listed: Vec<fycore.Track> = [other.clone(), station.clone()]
+        let paths: Vec<str> = [other.path.clone()]
+        let _ = events(db, [.SaveStations { stations: [station.clone()] }, .SavePlaylists { playlists: [StoredPlaylist { name: "Net", paths }], queue: [station.path.clone()], remote: listed }])
+        let seen: Vec<str> = []
+        for e in events(db, [.SaveStations { stations: [] }]) {
+            match e {
+                .Stations { stations } => { for t in stations { seen.push("${t.title} ${t.artists[0]} ${t.album} ${t.comment} ${t.bitrate}") } }
+                .Playlists { playlists, queue } => seen.push("${playlists[0].tracks[0].title} ${queue[0].title}")
+                _ => {}
+            }
+        }
+        assert seen == ["One France jazz MP3 128", "Two One"]
+        // It's still in the queue, but no longer saved.
+        for e in events(db, []) {
+            if e is .Stations { stations } { assert stations.is_empty() }
+            if e is .Playlists { queue, .. } { assert queue[0].title == "One" }
+        }
+    }
+}
+
+test "tracks of a CD in playlists come back with what they were called" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let c = fycore.disc.Contents { first: 1, last: 2, leadout: 30_000, tracks: [fycore.disc.Span { number: 1, start: 0, end: 10_000 }, fycore.disc.Span { number: 2, start: 10_000, end: 30_000 }] }
+        let tracks = c.track_list(fycore.disc.Text { whole: fycore.disc.Words { title: "Album", performer: "Them" } })
+        tracks[1].title = "Old"
+        let _ = events(db, [.SavePlaylists { playlists: [StoredPlaylist { name: "CD", paths: [t.key() for t in tracks] }], queue: [], remote: tracks.clone() }])
+        // Another name takes the old one's place.
+        tracks[1].title = "New"
+        tracks[1].genres = ["Rock", "Pop"]
+        tracks[1].date = "1999"
+        tracks[1].extra.push(fycore.Tag { name: "MOOD", values: ["Calm"] })
+        let _ = events(db, [.SavePlaylists { playlists: [StoredPlaylist { name: "CD", paths: [t.key() for t in tracks] }], queue: [], remote: tracks.clone() }])
+        let seen = false
+        for e in events(db, []) {
+            if e is .Playlists { playlists, .. } {
+                seen = true
+                assert playlists[0].tracks.len() == 2
+                for i in 0..2 {
+                    let a = playlists[0].tracks[i]
+                    let b = tracks[i]
+                    assert a.key() == b.key() && a.title == b.title && a.artists == b.artists && a.album == b.album && a.album_artists == b.album_artists && a.genres == b.genres && a.date == b.date
+                    assert a.cue_end == b.cue_end && a.cue_number == b.cue_number && a.duration_ms == b.duration_ms && a.track_number == b.track_number && a.codec == "CDDA" && a.tag("MOOD") == b.tag("MOOD")
+                }
+            }
+        }
+        assert seen
+    }
+}
+
+test "tags are read again though nothing seems to have changed" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        std.sys.Fs.make_dir_all(music)?
+        let file = std.path.join(music, "a.mp3")
+        std.sys.Fs.write(file, std.sys.Fs.read("../tests/data/audio/audiotest.mp3")?)?
+        let times: Vec<u64> = [0, 0]
+        let known = fyaudio.read_tags(file)
+        known.path = file.clone()
+        let _ = events(db, [.Open { path: music.clone() }])
+        for n in 0..2 {
+            let jobs: Vec<Job> = if n == 0 { [.ReadAgain { tracks: [known.clone()] }, .Tidy] } else { [.ReadAgain { tracks: [] }] }
+            for e in events(db, jobs) { if e is .Tracks { tracks } { for t in tracks { if t.title == "MP3 Test" { times[n] += 1 } } } }
+        }
+        // Once as it's remembered and once again.
+        assert times == [2, 2]
+    }
+}
+
+test "raw sound is music if it can be that" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let music = std.path.join(dir.path(), "music")
+        std.sys.Fs.make_dir_all(music)?
+        // Half a second of a CD, and something else with that name.
+        std.sys.Fs.write("$music/disc.bin", [(i * 7 % 256).to_u8() for i in 0..88200])?
+        std.sys.Fs.write("$music/game.bin", [1u8 for _ in 0..2001])?
+        let found = found_tracks(events(std.path.join(dir.path(), "library.db"), [.Open { path: music.clone() }]))
+        assert found.len() == 1 && found[0].file_name() == "disc.bin"
+        assert found[0].duration_ms == 500 && found[0].sample_rate == 44100 && found[0].channels == 2 && found[0].codec == "PCM"
+    }
+}
+
+test "saving goes on after the database was in use" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        std.sys.Fs.make_dir_all(music)?
+        std.sys.Fs.write("$music/a.flac", song("flac"))?
+        let hash = found_tracks(events(path, [.Open { path: music.clone() }]))[0].hash()
+        let other = bsqlite.Database.open_rw(path)?
+        errdefer bsqlite.Database.close(move other)
+        // The library may still be writing something when it's asked.
+        other.set_busy_timeout(std.time.seconds(3))
+        let locked = false
+        let jobs = std.sync.Channel.new<Job>(0)
+        let found = std.sync.Channel.new<Found>(0)
+        let said = ""
+        scope {
+            let worker = fork { run(path, jobs, found) }
+            let _ = wait_for(found, "finished")
+            locked = (try other.exec("BEGIN EXCLUSIVE")).is_ok()
+            let _ = jobs.send(.Rate { hashes: [hash.clone()], rating: 0.2 })
+            said = wait_for_start(found, "failed Something couldn't be saved")
+            let _ = (try other.exec("COMMIT")).is_ok()
+            let _ = jobs.send(.Rate { hashes: [hash.clone()], rating: 0.8 })
+            jobs.close()
+            worker.join_ok()
+        }
+        std.sync.Channel.release(move jobs)
+        std.sync.Channel.release(move found)
+        bsqlite.Database.close(move other)
+        assert locked && !said.contains("never told")
+        assert found_tracks(events(path, []))[0].stats.rating == 0.8
+    }
+}

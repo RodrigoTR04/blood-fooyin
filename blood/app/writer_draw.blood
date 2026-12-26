@@ -1,0 +1,243 @@
+/// The part of the window that text is written in.
+namespace fooyin
+
+priv const WRITER_LINE: f32 = 20.0
+priv const OFFER_LINE: f32 = 22.0
+priv const MOST_OFFERS: u64 = 7
+
+priv fn writes(top: u64, move does: WriterMsg) -> Msg { Msg.Scripts(.Write { top, does: move does }) }
+
+/// What a key does. It's nothing for those that the rest of the window can have.
+priv fn writer_key(key: ui.KeyIn, mods: ui.Mods, offers: bool, hints: bool, lines: Vec<WriterLine>, w: Writer, page: u64) -> Option<WriterMsg> {
+    let on = line_with(lines, w.caret)
+    let l = lines[on]
+    let last = lines[lines.len() - 1].to
+    if offers {
+        match key {
+            .Enter | .Tab => return .Some(.Take)
+            .Escape => return .Some(.Dismiss)
+            .Up => return .Some(.Next(-1))
+            .Down => return .Some(.Next(1))
+            _ => {}
+        }
+    }
+    let extend = mods.shift
+    match key {
+        .Enter => return if mods.ctrl { .None } else { .Some(.Break) }
+        .Escape => return if hints { .Some(.Dismiss) } else { .None }
+        .Tab => return .None
+        // The others come as text.
+        .Space => if !mods.ctrl && !mods.opt && !mods.cmd { return .Some(.Put(" ")) }
+        .Up | .Down | .PageUp | .PageDown => {
+            let by: i64 = match key { .Up => -1, .Down => 1, .PageUp => 0 - page.to_i64(), _ => page.to_i64() }
+            let goal = w.goal ?? l.x_of(w.caret)
+            let to = on.to_i64() + by
+            // Past the first or last line it's the start or the end.
+            if to < 0 { return .Some(.Over { at: 0, goal, extend }) }
+            if to >= lines.len().to_i64() { return .Some(.Over { at: last, goal, extend }) }
+            return .Some(.Over { at: lines[to.to_u64()].at_x(goal), goal, extend })
+        }
+        .Home => return .Some(.Place { at: if mods.ctrl { 0 } else { l.from }, extend })
+        .End => {
+            // The end of a long line that goes on is where the next begins.
+            let goes_on = on + 1 < lines.len() && lines[on + 1].number == 0
+            return .Some(.Place { at: if mods.ctrl { last } else if goes_on && l.stops.len() > 1 { l.stops[l.stops.len() - 2].0 } else { l.to }, extend })
+        }
+        _ => {}
+    }
+    match ui.edit_key(key, mods) {
+        ui.EditKey.Move { unit, right, extend } => .Some(.Go { unit, right, extend })
+        ui.EditKey.Delete { unit, right } => .Some(.Drop { unit, right })
+        ui.EditKey.SelectAll => .Some(.All)
+        ui.EditKey.Copy => .Some(.Copy)
+        ui.EditKey.Cut => .Some(.Cut)
+        ui.EditKey.Paste => .Some(.Paste)
+        ui.EditKey.Undo => .Some(.Undo)
+        ui.EditKey.Redo => .Some(.Redo)
+        _ => .None
+    }
+}
+
+/// Where a place in the text area is, by bytes.
+priv fn writer_place(lines: Vec<WriterLine>, top: u64, before: f32, x: f32, y: f32, tall: f32) -> u64 {
+    let n = std.num.clamp(top.to_i64() + (y / tall).floor().to_i64(), 0, lines.len().to_i64() - 1).to_u64()
+    lines[n].at_x(x - before)
+}
+
+fn draw_writer(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
+    let s = p.scripts
+    let w = s.writer
+    let l = p.look
+    let c = l.colours.clone()
+    let spaces = p.flag("Interface/ScriptEditor/ShowWhitespace")
+    let numbers = p.flag("Interface/ScriptEditor/ShowLineNumbers")
+    let own = p.font_of("Interface/ScriptEditor/Font")
+    let font = ui.Font.sized(own.size, own.face)
+    let tall = std.num.max(std.f32.ceil(own.size * 1.5), WRITER_LINE)
+    let count: u64 = 1
+    for b in std.bytes.of_str(s.script) { if b == '\n' { count += 1 } }
+    let gutter = if numbers { 8.0 + v.measure_text("9", font) * "$count".len().to_f32() } else { 0.0 }
+    let before = gutter + 4.0
+    let caret = std.num.min(w.caret, s.script.len())
+    // What's being composed is shown where it'll be.
+    let shown = if w.composing.is_empty() { s.script.clone() } else { "${s.script[..caret]}${w.composing}${s.script[caret..]}" }
+    let at = caret + w.composing.len()
+    let lines = writer_lines(shown, p.flag("Interface/ScriptEditor/WordWrap"), spaces, width - before - SCROLLBAR - 4.0) { t => v.measure_text(t, font) }
+    let page = std.num.max((height / tall).floor().to_u64(), 1)
+    let on = line_with(lines, at)
+    // The caret is always seen after it was moved, and the end of the text doesn't leave the bottom.
+    let top = std.num.min(w.top, lines.len() - std.num.min(page, lines.len()))
+    if !w.free { if on < top { top = on } else if on >= top + page { top = on + 1 - page } }
+    let some = if w.offers && w.focused && p.flag("Interface/ScriptEditor/Autocomplete") { names_for(s.script, caret) } else { [] }
+    let inside = if p.flag("Interface/ScriptEditor/FunctionHints") && w.focused { function_at(s.script, caret) } else { Option<(u64, str, u64)>.None }
+    let hint: Option<(str, str, str, str)> = .None
+    if inside is .Some(f) { if w.dismissed != .Some(f.0) { hint = function_hint(f.1, f.2) } }
+    let offers = !some.is_empty()
+    let hints = !(hint is .None)
+    let accent = c.accent
+    let marks: Vec<u64> = []
+    if p.flag("Interface/ScriptEditor/HighlightBrackets") { if bracket_pair(s.script, caret) is .Some(b) { marks = [b.0, b.1] } }
+    let lit = v.style(ui.Style { bg: .Some(ui.Color.over_srgb(c.bg, accent, 0.47)) })
+    let chosen = v.style(ui.Style { bg: .Some(ui.Color.over_srgb(c.bg, accent, 0.6)) })
+    let here = v.style(ui.Style { bg: .Some(ui.Color.over_srgb(c.bg, accent, 0.118)) })
+    let quiet = v.style(ui.Style { color: .Some(c.muted), text_align: .Some(.Right), font })
+    let bar = v.style(ui.Style { bg: .Some(c.text) })
+    let base = v.style(ui.Style { clip_children: true })
+    v.stack("writer", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, style: base }) { mut v =>
+        if numbers { v.rect("gutter", ui.Box { w: .Fixed { pt: gutter }, h: .Fixed { pt: height }, style: v.style(ui.Style { bg: .Some(l.other) }) }) }
+        v.col("lines", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height } }) { mut v =>
+            for i in top..std.num.min(top + page + 1, lines.len()) {
+                let line = lines[i]
+                let is_here = i == on && p.flag("Interface/ScriptEditor/HighlightCurrentLine")
+                v.stack("line-$i", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: tall } }) { mut v =>
+                    if is_here { v.row("here", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                        v.spacer("before", .Fixed { pt: gutter }, .Fixed { pt: 1.0 })
+                        v.rect("back", ui.Box { w: .Fixed { pt: width - gutter }, h: .Fill, style: here })
+                    } }
+                    let parts: Vec<(f32, f32, ui.StyleId)> = []
+                    for m in marks { if m >= line.from && m < line.to { parts.push((line.x_of(m), line.x_of(m + 1), lit)) } }
+                    let from = std.num.max(w.first(), line.from)
+                    let to = std.num.min(w.last(), line.to)
+                    // An end of a line that's selected is seen as a bit more.
+                    let more: f32 = if w.last() > line.to && w.first() <= line.to { 5.0 } else { 0.0 }
+                    if w.composing.is_empty() && (from < to || (more > 0.0 && w.first() < w.last())) { parts.push((line.x_of(from), line.x_of(std.num.max(from, to)) + more, chosen)) }
+                    for n in 0..parts.len() { v.row("part-$n", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                        v.spacer("before", .Fixed { pt: before + parts[n].0 }, .Fixed { pt: 1.0 })
+                        v.rect("back", ui.Box { w: .Fixed { pt: std.num.max(parts[n].1 - parts[n].0, 0.0) }, h: .Fill, style: parts[n].2 })
+                    } }
+                    v.row("text", ui.Box { w: .Fill, h: .Fill, align: .Center }) { mut v =>
+                        if numbers { v.text_box("number", if line.number > 0 { "${line.number}" } else { "" }, .Fixed { pt: gutter - 4.0 }, .Fixed { pt: tall }, quiet) }
+                        v.spacer("before", .Fixed { pt: if numbers { 8.0 } else { before } }, .Fixed { pt: 1.0 })
+                        for n in 0..line.pieces.len() {
+                            let x = line.pieces[n]
+                            v.text_box("piece-$n", seen_text(shown[x.0..x.1].clone(), spaces), .Fixed { pt: x.4 }, .Hug, v.style(ui.Style { color: .Some(p.script_ink(x.2)), font }))
+                        }
+                    }
+                    if i == on && w.focused { v.row("caret", ui.Box { w: .Fill, h: .Fill, align: .Center }) { mut v =>
+                        v.spacer("before", .Fixed { pt: before + line.x_of(at) }, .Fixed { pt: 1.0 })
+                        v.rect("bar", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fixed { pt: 16.0 }, style: bar })
+                    } }
+                }
+            }
+        }
+        if lines.len() > page {
+            let part = page.to_f32() / lines.len().to_f32()
+            v.col("bar", ui.Box { w: .Fill, h: .Fill, align: .End }) { mut v =>
+                v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: height * top.to_f32() / lines.len().to_f32() })
+                v.rect("thumb", ui.Box { w: .Fixed { pt: 6.0 }, h: .Fixed { pt: std.num.max(height * part, 16.0) }, style: v.style(ui.Style { bg: .Some(c.text.with_alpha(0.3)), radius: 3.0 }) })
+            }
+        }
+        let below = (on.to_i64() - top.to_i64() + 1).to_f32() * tall
+        let x = before + if on < lines.len() { lines[on].x_of(at) } else { 0.0 }
+        let card = ui.Style { bg: .Some(l.other), border: .Some(l.line), border_w: 1.0, radius: 3.0, clip_children: true }
+        if offers {
+            let first = if w.chosen >= MOST_OFFERS { w.chosen + 1 - MOST_OFFERS } else { 0 }
+            let seen = std.num.min(some.len(), MOST_OFFERS)
+            let high = seen.to_f32() * OFFER_LINE + 2.0
+            let wide: f32 = 120.0
+            for i in first..std.num.min(first + seen, some.len()) { wide = std.num.max(wide, v.measure_text(fycore.script.REFERENCE[some[i]].0, font) + 18.0) }
+            let wide = std.num.min(wide, width)
+            let y = if below + high <= height { below } else { std.num.max(below - tall - high, 0.0) }
+            v.col("offers", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: y })
+                v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+                    v.spacer("before", .Fixed { pt: std.num.max(std.num.min(x, width - wide), 0.0) }, .Fixed { pt: 1.0 })
+                    v.col("list", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: high }, pad: ui.Insets.all(1.0), style: v.style(card) }) { mut v =>
+                        for i in first..std.num.min(first + seen, some.len()) {
+                            let is_it = i == std.num.min(w.chosen, some.len() - 1)
+                            v.row("offer-$i", ui.Box { w: .Fill, h: .Fixed { pt: OFFER_LINE }, align: .Center, pad: ui.Insets.xy(6.0, 0.0), style: v.style(if is_it { ui.Style { bg: .Some(accent) } } else { ui.Style { hover_bg: .Some(accent.with_alpha(0.2)) } }) }) { mut v => v.text("name", fycore.script.REFERENCE[some[i]].0, v.style(ui.Style { color: .Some(if is_it { l.on_accent } else { c.text }), font })) }
+                            v.on_input { move e => match e.kind { .Down { button, .. } if button is .Left => ui.Reply.Send(writes(top, .Offer(some[i]))), _ => .Pass } }
+                        }
+                    }
+                }
+            }
+        } else if hint is .Some(h) {
+            let ink = v.style(ui.Style { color: .Some(c.text), font })
+            let strong = v.style(ui.Style { color: .Some(c.text), font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD) })
+            let wide = std.num.min(std.num.max(v.measure_text(h.0, font) + v.measure_text(h.1, ui.Font.sized(13.0, ui.FACE_SEMIBOLD)) + v.measure_text(h.2, font), v.measure_text(p.look.say(h.3), font)) + 16.0, std.num.min(width, 520.0))
+            let high: f32 = 50.0
+            let above = below - tall - high - 4.0
+            let y = if above >= 0.0 { above } else { std.num.min(below + 4.0, std.num.max(height - high, 0.0)) }
+            v.col("hint", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: y })
+                v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+                    v.spacer("before", .Fixed { pt: std.num.max(std.num.min(x, width - wide), 0.0) }, .Fixed { pt: 1.0 })
+                    v.col("card", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: high }, pad: ui.Insets.xy(7.0, 5.0), style: v.style(card) }) { mut v =>
+                        v.row("use", ui.Box { w: .Fill, h: .Fixed { pt: 20.0 }, align: .Center }) { mut v =>
+                            v.text("before", h.0, ink)
+                            v.text("now", h.1, strong)
+                            v.text("after", h.2, ink)
+                        }
+                        v.text_box("what", p.look.say(h.3), .Fixed { pt: wide - 14.0 }, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(c.text), font, clip_children: true }))
+                    }
+                }
+            }
+        }
+    }
+    v.on_input { move e =>
+        match e.kind {
+            .Down { button, clicks } => {
+                let to = writer_place(lines, top, before, e.x, e.y, tall)
+                if button is .Right { return ui.Reply.Send(Msg.Menu(.Open { about: .Writer, x: e.rect.x + e.x, y: e.rect.y + e.y })) }
+                if !(button is .Left) { return .Pass }
+                if clicks == 2 {
+                    let (from, end) = ui.edit_run(std.bytes.of_str(s.script), 0, s.script.len(), to)
+                    return ui.Reply.Send(writes(top, .Mark { from, to: end }))
+                }
+                if clicks > 2 {
+                    let n = line_with(lines, to)
+                    let first = n
+                    while lines[first].number == 0 && first > 0 { first -= 1 }
+                    while n + 1 < lines.len() && lines[n + 1].number == 0 { n += 1 }
+                    return ui.Reply.Send(writes(top, .Mark { from: lines[first].from, to: lines[n].to }))
+                }
+                ui.Reply.Send(writes(top, .Press { at: to, extend: e.mods.shift }))
+            }
+            .Move => if w.held { ui.Reply.Send(writes(top, .Place { at: writer_place(lines, top, before, e.x, e.y, tall), extend: true })) } else { .Pass }
+            .Up { .. } | .Cancel => if w.held { ui.Reply.Send(writes(top, .Release)) } else { .Pass }
+            .Wheel { dy, precise, .. } => ui.Reply.Send(writes(top, .Wheel(if precise { (dy / tall).round().to_i64() } else if dy > 0.0 { 3 } else { -3 })))
+            .Focus => ui.Reply.Send(writes(top, .Focus(true)))
+            .Blur => ui.Reply.Send(writes(top, .Focus(false)))
+            .Text { text } => ui.Reply.Send(writes(top, .Put(text.clone())))
+            .Composing { text, .. } => ui.Reply.Send(writes(top, .Composing(text.clone())))
+            .Key { key, .. } => {
+                if move writer_key(key, e.mods, offers, hints, lines, w, page) is .Some(m) { return ui.Reply.Send(writes(top, move m)) }
+                // What's typed isn't a shortcut of the window.
+                if !e.mods.ctrl && !e.mods.opt && !e.mods.cmd && (key is .Char { .. } || key is .Space) { .Take } else { .Pass }
+            }
+            _ => .Pass
+        }
+    }
+}
+
+/// What the right button offers in the text.
+fn writer_items(p: Player) -> Vec<MenuItem> {
+    let w = p.scripts.writer
+    let top = w.top
+    let none = w.first() == w.last()
+    [
+        worded(p, "Undo", writes(top, .Undo)).off_if(w.back.is_empty()), worded(p, "Redo", writes(top, .Redo)).off_if(w.forward.is_empty()), line()
+        worded(p, "Cut", writes(top, .Cut)).off_if(none), worded(p, "Copy", writes(top, .Copy)).off_if(none), worded(p, "Paste", writes(top, .Paste)), worded(p, "Delete", writes(top, .Drop { unit: .Grapheme, right: true })).off_if(none), line()
+        worded(p, "Select All", writes(top, .All)).off_if(p.scripts.script.is_empty())
+    ]
+}

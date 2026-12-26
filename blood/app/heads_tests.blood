@@ -1,0 +1,64 @@
+namespace fooyin
+
+priv fn on_disc(name: str, album: str, number: str, disc: str, discs: str) -> fycore.Track {
+    let t = song(name, "A", number)
+    t.album = album.clone()
+    t.album_artists = ["A"]
+    t.disc_number = disc.clone()
+    t.disc_total = discs.clone()
+    t
+}
+
+priv fn with_discs() -> Player {
+    let p = provide { std.sys.Clock.Fixed } { Player.new(1) }
+    let out: Vec<fyaudio.Command> = []
+    let all: Vec<fycore.Track> = [on_disc("a", "Two", "1", "1", "2"), on_disc("b", "Two", "2", "1", "2"), on_disc("c", "Two", "1", "2", "2"), on_disc("d", "Zero", "1", "1", "1")]
+    provide { std.sys.Clock.Fixed } { p.library([.Tracks { tracks: all.clone() }], mut out) }
+    p.show_albums = true
+    let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+    p.resize_list(400.0)
+    p
+}
+
+test "headers go by scripts" {
+    let p = with_discs()
+    let _ = doing(mut p, .Heads(.Use(0)))
+    assert p.albums[0].count == 3 && !p.has_head(2) && p.albums[3].count == 1
+    // An album with one disc doesn't say which that is.
+    assert p.sub_heads[0].len() == 1 && p.sub_heads[0][0].count == 2 && p.sub_heads[2].len() == 1 && p.sub_heads[2][0].count == 1 && p.sub_heads[3].is_empty()
+    assert p.head_height(1) == 0.0 && p.head_height(0) > p.head_height(3) && p.head_height(2) > 0.0 && p.head_height(3) > 60.0
+    assert p.view.rows.total() == ui.engine.height_units(p.row_height(0)) + ui.engine.height_units(p.row_height(1)) + ui.engine.height_units(p.row_height(2)) + ui.engine.height_units(p.row_height(3))
+    let _ = doing(mut p, .SelectRun { at: 0, count: 2, toggle: false })
+    assert p.selected.len() == 2
+    // Each disc by itself, and without covers.
+    let _ = doing(mut p, .Heads(.Use(1)))
+    assert p.albums[0].count == 2 && p.albums[2].count == 1
+    let _ = doing(mut p, .Heads(.Use(2)))
+    assert p.wanted_thumbs(1.0).is_empty() && p.albums[0].count == 3
+    // Nothing to say is no header.
+    let _ = doing(mut p, .Heads(.Text("")))
+    assert p.head_height(0) == 0.0
+    let _ = doing(mut p, .Heads(.Usual))
+    assert p.head_height(0) == ALBUM_HEAD && p.sub_heads.is_empty()
+}
+
+test "styles of headers are kept" {
+    for s in list_styles() {
+        let own = s.1.clone()
+        assert (read_list_style(own.text()) ?? ListStyle {}) == own
+    }
+    assert read_list_style("") is .None && read_list_style("cover\t0\ta") is .None
+    let p = with_discs()
+    let _ = doing(mut p, .Heads(.Use(0)))
+    let _ = doing(mut p, .Heads(.AddSub))
+    let _ = doing(mut p, .Heads(.SubGroup { at: 1, text: "%title%" }))
+    let _ = doing(mut p, .Heads(.Height(100)))
+    let _ = doing(mut p, .Presets(.Name("Mine")))
+    let _ = doing(mut p, .Presets(.Save(.Heads)))
+    let q = with_discs()
+    q.restore(read_session(p.session(900.0, 600.0).text()))
+    assert q.list_style == p.list_style && (q.list_style ?? ListStyle {}).subs.len() == 2
+    let _ = doing(mut q, .Heads(.Usual))
+    let _ = doing(mut q, .Presets(.Use(0)))
+    assert q.list_style == p.list_style && q.head_height(0) >= 100.0
+}

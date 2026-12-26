@@ -1,0 +1,353 @@
+/// Keeps what's been listened to until each service has it, over restarts and while there's no internet.
+namespace fyonline
+
+/// What's waiting for one user of a service.
+@derive(std.Json)
+priv struct Waiting {
+    service: str
+    user: str
+    items: Vec<Scrobble> = []
+    loves: Vec<Love> = []
+}
+
+@derive(std.Json)
+priv struct Kept {
+    accounts: Vec<Account> = []
+    waiting: Vec<Waiting> = []
+}
+
+pub enum ScrobbleJob {
+    /// Uses these accounts from now on.
+    Use { accounts: Vec<Account> }
+    Playing { scrobble: Scrobble }
+    Heard { scrobble: Scrobble }
+    /// A track is loved or not any more.
+    Love { love: Love }
+    /// Asks what the services know of a track, whose key is `key`.
+    Ask { key: str, love: Love }
+    /// Finds out where there's a picture for others to see. That's here since this thread has time.
+    Picture { addresses: Vec<str> }
+    /// Puts a picture where anyone with its address can see it for some hours, since the user wants that.
+    Upload { key: str, data: Vec<u8>, hours: u64 }
+    /// How long a track that was heard waits before it's sent, in seconds.
+    Wait { seconds: u64 }
+    /// Opens the page of a service where the user can allow the player in, and later sees whether they did.
+    Login { service: str }
+    /// Finds out whose a ListenBrainz token is, and uses it if it's anyone's.
+    Check { account: Account }
+    /// Finds out whether a server knows the user, and then uses it instead of the service `was` if it's to be saved.
+    Test { account: Account, was: str, save: bool }
+}
+
+pub enum ScrobbleFound {
+    /// What's used now, and how many tracks are waiting to be sent.
+    Accounts { accounts: Vec<Account>, waiting: u64 }
+    /// The user has to go here.
+    Open { url: str, service: str }
+    Note { message: str }
+    /// Whether a server knows the user, and whether it's used now.
+    Tested { good: bool, message: str, saved: bool }
+    /// What the services know of a track, all of them together.
+    Knows { key: str, known: Known }
+    /// The first of `addresses` that has a picture, or empty.
+    Picture { addresses: Vec<str>, address: str }
+}
+
+/// How a service is doing.
+priv struct Health {
+    failures: u64 = 0
+    /// When it can be asked again, in milliseconds.
+    after: i64 = 0
+    /// What was sent last had something wrong in it.
+    token: str = ""
+    /// When to look next whether the user has allowed the player in, and until when.
+    looks: i64 = 0
+    until: i64 = 0
+}
+
+/// How often that's looked at, and for how long, in milliseconds.
+priv const LOOK_EVERY: i64 = 3000
+priv const LOOK_FOR: i64 = 600_000
+
+pub fn service_name(service: str) -> str { if service == "lastfm" { "Last.fm" } else if service == "librefm" { "Libre.fm" } else if service.starts_with(OWN_SERVICE) { service[OWN_SERVICE.len()..].clone() } else { "ListenBrainz" } }
+
+/// How long to leave a service alone after it has failed this many times in a row, in seconds.
+pub fn patience(failures: u64) -> u64 { std.num.min(30 << (std.num.clamp(failures, 1, 8) - 1), 3600) }
+
+priv fn save(k: Kept, path: str) needs { std.sys.Fs } {
+    // Only the user can read it, since it has the keys to their accounts.
+    let ok = try {
+        let f = std.sys.AtomicFile.create(path, 0o600)?
+        try { f.write_all(std.bytes.of_str(std.json.encode(k)).view_of())? } catch {
+            e => {
+                std.sys.AtomicFile.abort(move f)
+                fail e
+            }
+        }
+        std.sys.AtomicFile.commit(move f)?
+        true
+    } catch { std.sys.IoError { .. } => false }
+    let _ = ok
+}
+
+priv fn waiting_of(mut k: Kept, a: Account) -> u64 {
+    for i in 0..k.waiting.len() { if k.waiting[i].service == a.service && k.waiting[i].user == a.user { return i } }
+    k.waiting.push(Waiting { service: a.service.clone(), user: a.user.clone() })
+    k.waiting.len() - 1
+}
+
+priv fn tell(k: Kept, found: std.sync.Channel<ScrobbleFound>) {
+    let waiting: u64 = 0
+    for w in k.waiting { for a in k.accounts { if a.service == w.service && a.user == w.user { waiting += w.items.len() + w.loves.len() } } }
+    let _ = found.send(.Accounts { accounts: k.accounts.clone(), waiting })
+}
+
+/// Keeps a love until it's sent. The last word on a track is what counts.
+priv fn keep_love(mut all: Vec<Love>, l: Love) {
+    all = [x.clone() for x in all if !(fycore.text.folded(x.artist) == fycore.text.folded(l.artist) && fycore.text.folded(x.title) == fycore.text.folded(l.title))]
+    all.push(l.clone())
+}
+
+/// The same as `send_some` for what's loved, one at a time.
+priv fn send_one_love(mut k: Kept, mut h: Health, at: u64, now: i64) -> bool needs { http.Client } {
+    let a = k.accounts[at].clone()
+    let w = waiting_of(mut k, a)
+    if k.waiting[w].loves.is_empty() || !a.on || a.key.is_empty() || now < h.after { return false }
+    let wait: u64 = 0
+    match send_love(a, k.waiting[w].loves[0]) {
+        .Taken { .. } | .Refused { .. } => {
+            k.waiting[w].loves = [k.waiting[w].loves[i].clone() for i in 1..k.waiting[w].loves.len()]
+            h.failures = 0
+            h.after = 0
+            return true
+        }
+        .Later { wait_s, .. } => { wait = wait_s }
+        .LoggedOut => {
+            k.accounts[at].key = ""
+            return true
+        }
+    }
+    h.failures += 1
+    h.after = now + std.num.max(patience(h.failures), wait).to_i64() * 1000
+    true
+}
+
+/// Sends some of what's waiting for the account at `at`. Gives whether anything has changed.
+priv fn send_some(mut k: Kept, mut h: Health, at: u64, now: i64, found: std.sync.Channel<ScrobbleFound>) -> bool needs { http.Client } {
+    let a = k.accounts[at].clone()
+    let w = waiting_of(mut k, a)
+    if k.waiting[w].items.is_empty() || !a.on || a.key.is_empty() || now < h.after { return false }
+    let some: Vec<Scrobble> = []
+    for s in k.waiting[w].items {
+        if s.doubted && !some.is_empty() { break }
+        some.push(s.clone())
+        if s.doubted || some.len() >= most_at_once(a.service) { break }
+    }
+    let wait: u64 = 0
+    match send_scrobbles(a, some) {
+        .Taken { kept, wait_s } => {
+            let rest: Vec<Scrobble> = [some[i].clone() for i in kept]
+            for i in some.len()..k.waiting[w].items.len() { rest.push(k.waiting[w].items[i].clone()) }
+            k.waiting[w].items = rest
+            if kept.is_empty() {
+                h.failures = 0
+                h.after = 0
+                return true
+            }
+            wait = wait_s
+        }
+        .Refused { why } => {
+            if some.len() == 1 && some[0].doubted {
+                // It has been refused twice, the second time by itself.
+                k.waiting[w].items = [k.waiting[w].items[i].clone() for i in 1..k.waiting[w].items.len()]
+                let _ = found.send(.Note { message: "${service_name(a.service)} doesn't take “${some[0].title}”: $why" })
+                h.failures = 0
+                return true
+            }
+            for i in 0..some.len() { k.waiting[w].items[i].doubted = true }
+        }
+        .Later { wait_s, .. } => { wait = wait_s }
+        .LoggedOut => {
+            k.accounts[at].key = ""
+            let _ = found.send(.Note { message: "${service_name(a.service)} wants you to log in again" })
+            return true
+        }
+    }
+    h.failures += 1
+    h.after = now + std.num.max(patience(h.failures), wait).to_i64() * 1000
+    true
+}
+
+/// Does each of `jobs` until that closes, and sends what's waiting whenever it can. `path` is where that's kept. `busy` is
+/// above 0 while a service is being asked.
+pub fn run_scrobbler(jobs: std.sync.Channel<ScrobbleJob>, found: std.sync.Channel<ScrobbleFound>, path: str, busy: Atomic<u64>) needs { std.sys.Clock, std.sys.Fs, http.Client } {
+    let k = Kept {}
+    if (try std.sys.Fs.read_text(path)).ok() is .Some(text) { if (try std.json.decode<Kept>(text)).ok() is .Some(old) { k = old } }
+    let health: Map<str, Health> = Map.new()
+    tell(k, found)
+    let open = true
+    let delay: i64 = 0
+    // When the tracks that were heard can be sent.
+    let ready: i64 = 0
+    while open {
+        // Waits for something to do, or until a service can be asked again.
+        let now = fycore.date.now_ms()
+        let next: Option<i64> = .None
+        for a in k.accounts {
+            if !a.on || a.key.is_empty() { continue }
+            for w in k.waiting {
+                if w.service != a.service || w.user != a.user || (w.items.is_empty() && w.loves.is_empty()) { continue }
+                let after = if health.lookup(a.service) is .Some(h) { h.after } else { 0 }
+                if w.loves.is_empty() { after = std.num.max(after, ready) }
+                next = .Some(if next is .Some(n) { std.num.min(n, after) } else { after })
+            }
+        }
+        for h in health.values_view() { if h.looks > 0 { next = .Some(if next is .Some(n) { std.num.min(n, h.looks) } else { h.looks }) } }
+        let job: Option<ScrobbleJob> = .None
+        if next is .Some(at) {
+            match move jobs.recv_timeout(std.num.clamp(at - now, 1, 60_000).to_u64() * 1_000_000) {
+                .Ok(j) => { job = .Some(move j) }
+                .Err(e) => { if !(e is .Timeout) { open = false } }
+            }
+        } else {
+            match move (try jobs.recv()).ok() {
+                .Some(j) => { job = .Some(move j) }
+                .None => { open = false }
+            }
+        }
+        // What's still in there is only written down then.
+        let quitting = jobs.is_closed()
+        let changed = false
+        let _ = busy.fetch_add(1, .Release)
+        if move job is .Some(j) {
+            match j {
+                .Use { accounts } => {
+                    k.accounts = accounts.clone()
+                    changed = true
+                }
+                .Playing { scrobble } => { if !quitting { for a in k.accounts { if a.on && !a.key.is_empty() { send_playing(a, scrobble) } } } }
+                .Picture { addresses } => { if !quitting { let _ = found.send(.Picture { addresses: addresses.clone(), address: first_picture(addresses) ?? "" }) } }
+                .Upload { key, data, hours } => { if !quitting { let _ = found.send(.Picture { addresses: [key.clone()], address: put_picture(data, hours) }) } }
+                .Wait { seconds } => {
+                    delay = std.num.min(seconds, 600).to_i64() * 1000
+                    ready = std.num.min(ready, now + delay)
+                }
+                .Ask { key, love } => {
+                    let all = Known {}
+                    let any = false
+                    if !quitting {
+                        for a in k.accounts {
+                            if !a.on || !a.asks || a.key.is_empty() { continue }
+                            if known_of(a, love) is .Some(one) {
+                                any = true
+                                all.plays = std.num.max(all.plays, one.plays)
+                                all.loved = all.loved || one.loved
+                            }
+                        }
+                        // A love that's waiting to be sent is newer than what they know.
+                        for w in k.waiting { for l in w.loves { if fycore.text.folded(l.artist) == fycore.text.folded(love.artist) && fycore.text.folded(l.title) == fycore.text.folded(love.title) { all.loved = false } } }
+                    }
+                    if any { let _ = found.send(.Knows { key: key.clone(), known: all }) }
+                }
+                .Heard { scrobble } => {
+                    ready = fycore.date.now_ms() + delay
+                    for a in k.accounts.clone() {
+                        // It's kept for someone who's logged out, but not for one who has turned it off.
+                        if !a.on || a.user.is_empty() { continue }
+                        let w = waiting_of(mut k, a)
+                        k.waiting[w].items.push(scrobble.clone())
+                        changed = true
+                    }
+                    // This is kept before anything is sent, in case that takes long.
+                    if changed { save(k, path) }
+                }
+                .Love { love } => {
+                    for a in k.accounts.clone() {
+                        if !a.on || a.user.is_empty() || !a.loves || !takes_loves(a.service) { continue }
+                        let w = waiting_of(mut k, a)
+                        keep_love(mut k.waiting[w].loves, love)
+                        changed = true
+                    }
+                    if changed { save(k, path) }
+                }
+                .Login { service } => {
+                    if start_login(service, server_of(k, service)) is .Some(both) {
+                        let h = health.lookup(service) ?? Health {}
+                        h.token = both.0.clone()
+                        h.looks = fycore.date.now_ms() + LOOK_EVERY
+                        h.until = h.looks + LOOK_FOR
+                        health.insert(service.clone(), h)
+                        let _ = found.send(.Open { url: both.1.clone(), service: service.clone() })
+                    } else { let _ = found.send(.Note { message: "${service_name(service)} can't be reached" }) }
+                }
+                .Test { account, was, save: saves } => {
+                    let who = token_owner(account)
+                    let good = if who is .Some(user) { !user.is_empty() } else { false }
+                    if good && saves {
+                        let a = account.clone()
+                        a.user = if who is .Some(user) { user.clone() } else { "" }
+                        // What's waiting goes along with another name.
+                        for w in mut k.waiting { if w.service == was && !was.is_empty() { w.service = a.service.clone(); w.user = a.user.clone() } }
+                        k.accounts = [x.clone() for x in k.accounts if x.service != was]
+                        put_account(mut k, a)
+                        health.insert(a.service.clone(), Health {})
+                        changed = true
+                    }
+                    let _ = found.send(.Tested { good, message: if good { "Token authenticated successfully" } else if who is .None { "${service_name(account.service)} can't be reached" } else { "The server doesn't know this token" }, saved: good && saves })
+                }
+                .Check { account } => {
+                    match token_owner(account) {
+                        .None => { let _ = found.send(.Note { message: "${service_name(account.service)} can't be reached" }) }
+                        .Some(user) => {
+                            if user.is_empty() { let _ = found.send(.Note { message: "ListenBrainz doesn't know this token" }) } else {
+                                let a = account.clone()
+                                a.user = user.clone()
+                                put_account(mut k, a)
+                                health.insert(a.service.clone(), Health {})
+                                let _ = found.send(.Note { message: "Connected to ListenBrainz as $user" })
+                                changed = true
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Whoever logs in only has to allow it on the page.
+        if open && !quitting { for service in ["lastfm", "librefm"] {
+            let h = health.lookup(service) ?? Health {}
+            if h.looks == 0 || fycore.date.now_ms() < h.looks { continue }
+            h.looks = if fycore.date.now_ms() < h.until { fycore.date.now_ms() + LOOK_EVERY } else { 0 }
+            if finish_login(service, server_of(k, service), h.token) is .Some(a) {
+                put_account(mut k, a)
+                h = Health {}
+                let _ = found.send(.Note { message: "Logged in to ${service_name(service)} as ${a.user}" })
+                changed = true
+            }
+            health.insert(service.clone(), h)
+        } }
+        if open && !quitting {
+            for at in 0..k.accounts.len() {
+                let service = k.accounts[at].service.clone()
+                let h = health.lookup(service) ?? Health {}
+                if fycore.date.now_ms() >= ready && send_some(mut k, mut h, at, fycore.date.now_ms(), found) { changed = true }
+                if send_one_love(mut k, mut h, at, fycore.date.now_ms()) { changed = true }
+                health.insert(service, h)
+            }
+        }
+        let _ = busy.fetch_sub(1, .Release)
+        if changed {
+            save(k, path)
+            tell(k, found)
+        }
+    }
+}
+
+priv fn server_of(k: Kept, service: str) -> str {
+    for a in k.accounts { if a.service == service { return a.url.clone() } }
+    ""
+}
+
+priv fn put_account(mut k: Kept, a: Account) {
+    k.accounts = [x.clone() for x in k.accounts if x.service != a.service]
+    k.accounts.push(a.clone())
+}

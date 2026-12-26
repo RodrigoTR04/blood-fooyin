@@ -1,0 +1,173 @@
+/// Fills the shapes of the C++ version's icons, and keeps the pictures of them that the window has.
+namespace fooyin
+
+/// How many lines each row of dots is worked out from.
+priv const FINE_ROWS: i64 = 5
+
+/// One of the icons `side` dots wide in one colour, as rows of red, green, blue and alpha.
+pub fn paint_shapes(text: str, side: u64, ink: u32) -> Vec<u8> {
+    let part = side.to_f64() / 960.0
+    let cover: Vec<f64> = [0.0 for _ in 0..side * side]
+    for layer in text.split("/") {
+        let odd = layer.starts_with("e")
+        let edges: Vec<(f64, f64, f64, f64, i64)> = []
+        for outline in layer[1..].clone().split(";") {
+            let all: Vec<(f64, f64)> = []
+            for dot in outline.split(" ") {
+                let halves = dot.split(",")
+                if halves.len() == 2 { all.push(((fycore.number.to_double(halves[0]) ?? 0.0) * part, (fycore.number.to_double(halves[1]) ?? 0.0) * part)) }
+            }
+            for i in 0..all.len() {
+                let a = all[i]
+                let b = all[(i + 1) % all.len()]
+                if a.1 < b.1 { edges.push((a.1, b.1, a.0, (b.0 - a.0) / (b.1 - a.1), 1)) } else if a.1 > b.1 { edges.push((b.1, a.1, b.0, (a.0 - b.0) / (a.1 - b.1), -1)) }
+            }
+        }
+        let rows = side.to_i64() * FINE_ROWS
+        for row in 0..rows {
+            let y = (row.to_f64() + 0.5) / FINE_ROWS.to_f64()
+            let hits: Vec<(f64, i64)> = []
+            for e in edges { if e.0 <= y && y < e.1 { hits.push((e.2 + (y - e.0) * e.3, e.4)) } }
+            hits.sort_by { a, b => (a.0 * 4096.0).to_i64().cmp((b.0 * 4096.0).to_i64()) }
+            let turns: i64 = 0
+            let line = (row / FINE_ROWS).to_u64() * side
+            for i in 0..hits.len() {
+                turns += hits[i].1
+                if i + 1 == hits.len() || (if odd { i % 2 == 1 } else { turns == 0 }) { continue }
+                let from = std.num.clamp(hits[i].0, 0.0, side.to_f64())
+                let to = std.num.clamp(hits[i + 1].0, 0.0, side.to_f64())
+                let x = from.to_u64()
+                while x < side && x.to_f64() < to {
+                    cover[line + x] += (std.num.min(to, x.to_f64() + 1.0) - std.num.max(from, x.to_f64())) / FINE_ROWS.to_f64()
+                    x += 1
+                }
+            }
+        }
+    }
+    let out: Vec<u8> = []
+    for c in cover {
+        for shift in [16u32, 8, 0] { out.push((ink >> shift & 0xff).to_u8()) }
+        out.push((std.num.clamp(c, 0.0, 1.0) * 255.0 + 0.5).to_u8())
+    }
+    out
+}
+
+/// The icons that the window has, by their names and sizes.
+pub struct Signs {
+    pub pictures: Map<str, ui.ImageId> = Map.new()
+    /// The colours and scale that they were made for.
+    pub made_for: str = ""
+    /// What was last asked for from the desktop's theme, and for the program's own icon.
+    priv themed: str = ""
+    priv own: str = ""
+}
+
+/// What the C++ version's icons are drawn with on dark and light backgrounds.
+priv const ON_DARK: u32 = 0xbebebe
+priv const ON_LIGHT: u32 = 0x464546
+/// Buttons have larger ones than menus, and the picture for missing covers is as large as those.
+pub const SMALL_SIGN: f32 = 16.0
+pub const TOOL_SIGN: f32 = 18.0
+priv const COVER_SIGN: f32 = 256.0
+
+/// The colour of icons, which goes by the theme unless it's chosen.
+fn Player.sign_ink(p: Player) -> u32 { match p.opt("Theme/IconTheme") { "2" => ON_LIGHT, "3" => ON_DARK, _ => if p.look.light { ON_LIGHT } else { ON_DARK } } }
+
+/// The icons to make for this theme and scale, with how large and in which colour. `lit` ones are on what's selected.
+pub fn Player.missing_signs(p: Player, scale: f32) -> Vec<(str, str, u64, u32)> {
+    let ink = p.sign_ink()
+    let now = "$ink ${p.look.raw.on_accent} $scale ${p.opt("Theme/IconTheme")}"
+    let out: Vec<(str, str, u64, u32)> = []
+    if p.signs.made_for == now { return out }
+    let sharp = std.num.max(scale, 1.0)
+    for one in ICON_SHAPES {
+        if one.0 == "nocover" {
+            out.push(("nocover", one.1.clone(), (COVER_SIGN * sharp).to_u64(), ink))
+            continue
+        }
+        out.push(("${one.0}:16", one.1.clone(), (SMALL_SIGN * sharp + 0.5).to_u64(), ink))
+        if one.0.starts_with("media") || one.0.starts_with("audio") { out.push(("${one.0}:18", one.1.clone(), (TOOL_SIGN * sharp + 0.5).to_u64(), ink)) }
+        if one.0.starts_with("media-playback") { out.push(("lit:${one.0}", one.1.clone(), (TOOL_SIGN * sharp + 0.5).to_u64(), p.look.raw.on_accent)) }
+    }
+    out
+}
+
+/// What they're made for, once they are.
+pub fn Player.signs_are(mut p: Player, scale: f32, move all: Map<str, ui.ImageId>) {
+    let ink = p.sign_ink()
+    p.signs = Signs { pictures: move all, made_for: "$ink ${p.look.raw.on_accent} $scale ${p.opt("Theme/IconTheme")}" }
+}
+
+/// The icons to look for in the desktop's theme if those are wanted, and the program's own while that's shown.
+fn Player.wanted_theme_icons(mut p: Player, scale: f32) -> Vec<fylibrary.IconsWanted> {
+    let out: Vec<fylibrary.IconsWanted> = []
+    let sharp = std.num.max(scale, 1.0)
+    if p.opt("Theme/IconTheme") == "1" && !p.signs.made_for.is_empty() && p.signs.themed != p.signs.made_for {
+        p.signs.themed = p.signs.made_for.clone()
+        let icons: Vec<(str, u64)> = []
+        for one in ICON_SHAPES {
+            if one.0 == "nocover" || one.0 == "fooyin" { continue }
+            icons.push((one.0.clone(), (SMALL_SIGN * sharp + 0.5).to_u64()))
+            if one.0.starts_with("media") || one.0.starts_with("audio") { icons.push((one.0.clone(), (TOOL_SIGN * sharp + 0.5).to_u64())) }
+        }
+        out.push(fylibrary.IconsWanted { key: p.signs.made_for.clone(), icons })
+    }
+    let about = if p.ask is .Some(a) { a.what == .About } else { false }
+    let own = "program ${p.opt("Interface/ApplicationIcon")} ${p.opt("Interface/CustomApplicationIcon")} ${p.signs.made_for}"
+    if about && p.signs.own != own {
+        p.signs.own = own.clone()
+        let which = p.opt("Interface/ApplicationIcon")
+        out.push(fylibrary.IconsWanted { key: own, file: if which == "2" { fycore.text.trimmed(p.opt("Interface/CustomApplicationIcon")) } else { "" }, bytes: if which == "2" { [] } else { fycore.inflate.from_base64(if which == "0" { TYPOGRAPHIC } else { DRAGON }) }, room: 256 })
+    }
+    out
+}
+
+/// What those are called here, if they're still wanted.
+fn Player.theme_sign(p: Player, key: str, name: str, side: u64, scale: f32) -> str {
+    if key == p.signs.own { return "app:icon" }
+    if key != p.signs.made_for { return "" }
+    "$name:${if side == (TOOL_SIGN * std.num.max(scale, 1.0) + 0.5).to_u64() { "18" } else { "16" }}"
+}
+
+/// Draws one, or leaves the room for it.
+pub fn sign(p: Player, mut v: ui.View<Msg>, key: str, name: str, size: f32, off: bool) {
+    let which = if name.contains(":") || name == "nocover" { name.clone() } else { "$name:${size.to_u64()}" }
+    if p.signs.pictures.lookup(which) is .Some(id) { v.image_styled(key, ui.Size { w: size, h: size }, id, v.style(ui.Style { opacity: if off { 0.4 } else { 1.0 } })) } else { v.spacer(key, .Fixed { pt: size }, .Fixed { pt: size }) }
+}
+
+/// A button with nothing but an icon, as in the C++ version's toolbars.
+pub fn tool(p: Player, mut v: ui.View<Msg>, key: str, icon: str, label: str, width: f32, height: f32, off: bool, move msg: Msg) {
+    let t = p.look.colours
+    let clear = ui.Color.clear()
+    v.stack(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height } }) { mut v =>
+        if off {
+            let _ = move msg
+            v.col("middle", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => sign(p, mut v, "icon", icon, TOOL_SIGN, off) }
+            return
+        }
+        let id = v.scope_id().child("press")
+        // Raised ones look like other buttons.
+        let raised = p.num("Interface/ToolButtonStyle") & 1 == 1
+        v.button_box("press", label, .Fill, .Fill, v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(if raised { t.surface } else { clear }), hover_bg: .Some(ui.Color.over_srgb(p.look.window, t.accent, 0.2)), pressed_bg: .Some(ui.Color.over_srgb(p.look.window, t.accent, 0.35)), border_w: 1.0, border: .Some(if raised { p.look.head_line } else { clear }), hover_border: .Some(ui.Color.over_srgb(p.look.window, t.accent, 0.7)), radius: 5.0, pad: ui.Insets.zero(), focus_for: id }), move msg)
+        v.col("middle", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.decorative()
+            sign(p, mut v, "icon", icon, TOOL_SIGN, off)
+        }
+    }
+}
+
+/// A button with an icon that looks like one, such as for going back.
+pub fn sign_button(p: Player, mut v: ui.View<Msg>, key: str, icon: str, label: str, off: bool, move msg: Msg) {
+    let t = p.look.colours
+    let looks = p.look.wide_style(off)
+    v.stack(key, ui.Box { w: .Fixed { pt: BUTTON_HEIGHT }, h: .Fixed { pt: BUTTON_HEIGHT }, style: v.style(ui.Style { opacity: if off { 0.6 } else { 1.0 }, bg: looks.bg, border: looks.border, border_w: looks.border_w, radius: looks.radius }) }) { mut v =>
+        if off { let _ = move msg } else {
+            let id = v.scope_id().child("press")
+            v.button_box("press", label, .Fill, .Fill, v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), hover_bg: if p.look.dresses("pushButton") { looks.hover_bg } else { .None }, pressed_bg: looks.pressed_bg, border_w: std.num.max(looks.border_w, 1.0), border: .Some(ui.Color.clear()), hover_border: looks.hover_border, radius: looks.radius, pad: ui.Insets.zero(), focus_for: id }), move msg)
+        }
+        v.col("middle", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.decorative()
+            sign(p, mut v, "icon", icon, SMALL_SIGN, false)
+        }
+    }
+}

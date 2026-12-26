@@ -1,0 +1,41 @@
+namespace fooyin
+
+test "layouts are changed on their page" {
+    let p = with_songs()
+    let _ = doing(mut p, .Free(.Use(0)))
+    let ready = p.free.name.clone()
+    let _ = doing(mut p, .Prefs(.Go("Interface/Layout")))
+    assert p.shown_layout() == ready && p.pref("LayoutPage/ShowInMenu") == .Some("true") && !p.owns_layout(ready)
+    // A copy is one's own, which can be renamed.
+    let _ = doing(mut p, .Ask(.Open(.LayoutCopy)))
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.shown_layout() == "$ready Copy" && p.free.kept.len() == 1
+    let _ = doing(mut p, .Ask(.Open(.LayoutRename)))
+    let _ = doing(mut p, .Ask(.Type("Mine")))
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.free.kept[0].name == "Mine" && p.pref("LayoutPage/Name") == .Some("Mine")
+    preferring(mut p, "LayoutPage/ShowInMenu", "false")
+    preferring(mut p, "LayoutPage/ApplyTheme", "true")
+    assert !p.free.kept[0].option("ShowInMenu", true) && p.free.kept[0].option("ApplyTheme", false) && !(p.free.kept[0].rest_of("Theme") is .None)
+    // Space around a part only for the one in use.
+    let all = p.all_layouts()
+    for i in 0..all.len() { if all[i].name == "Mine" { let _ = doing(mut p, .Free(.Use(i))) } }
+    let _ = p.fit_free(1000.0, 700.0)
+    let .Some(l) = p.free.layout.clone() else { assert false; return }
+    let row: u64 = 0
+    let order = l.all()
+    for i in 0..order.len() { if l.nodes[order[i]].widget == "Playlist" { row = i } }
+    let before = p.free.places[order[row]].w
+    p.prefs.view = 0
+    p.prefs.row = .Some(row)
+    preferring(mut p, "LayoutPage/Margins", "true")
+    p.prefs.row = .Some(row)
+    preferring(mut p, "LayoutPage/Left", "20")
+    let _ = p.fit_free(1000.0, 700.0)
+    assert p.free.places[order[row]].w == before - 20
+    let .Some(now) = p.free.layout.clone() else { assert false; return }
+    assert now.nodes[order[row]].margins() == .Some((20, 0, 0, 0)) && now.text().contains("\"Margins\":{\"Left\":20")
+    let _ = doing(mut p, .Ask(.Open(.LayoutDelete)))
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.free.kept.is_empty()
+}

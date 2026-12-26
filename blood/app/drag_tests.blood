@@ -1,0 +1,116 @@
+namespace fooyin
+
+/// Drags the selected tracks from a row to somewhere.
+priv fn dragging(mut p: Player, from: u64, to: Option<DropAt>) {
+    let _ = doing(mut p, .Press { at: from, toggle: false, extend: false, x: 50.0, y: 200.0 })
+    let _ = doing(mut p, .Drag(.Move { x: 52.0, y: 201.0 }))
+    assert !p.drag.on
+    let _ = doing(mut p, .Drag(.Move { x: 52.0, y: 230.0 }))
+    assert p.drag.on && p.drag.lets_go
+    let _ = doing(mut p, .Drag(.Over { at: to, x: 52.0, y: 240.0 }))
+    let _ = doing(mut p, .Drag(.Drop))
+    assert !p.drag.on
+}
+
+test "tracks are dragged in lists and to others" {
+    let p = with_songs()
+    setting(mut p, "Interface/DragOnlyAfterSelect", "false")
+    let _ = doing(mut p, .SelectAll)
+    let _ = doing(mut p, .Send(.ToNamed))
+    let id = p.lists[1].id
+    assert titles(p) == "One Two Ten"
+    dragging(mut p, 0, .Some(DropAt.Row { id: p.lists[1].entries[1].id, after: true }))
+    assert titles(p) == "Two One Ten" && p.selected.len() == 1
+    dragging(mut p, 0, .Some(DropAt.End))
+    assert titles(p) == "One Ten Two"
+    let _ = doing(mut p, .Arrange(.Undo))
+    assert titles(p) == "Two One Ten"
+    // Several stay selected while they're dragged, and a click without that selects one.
+    let _ = doing(mut p, .SelectAll)
+    let _ = doing(mut p, .Press { at: 1, toggle: false, extend: false, x: 5.0, y: 5.0 })
+    assert p.selected.len() == 3
+    let _ = doing(mut p, .Drag(.Release))
+    assert p.selected.len() == 1
+    // The library stays in its order, but its tracks go to lists, the queue and new lists.
+    let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+    let before = titles(p)
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    dragging(mut p, 0, .Some(DropAt.End))
+    assert titles(p) == before && p.message.contains("can't be changed")
+    dragging(mut p, 0, .Some(DropAt.List(id)))
+    dragging(mut p, 1, .Some(DropAt.Queue))
+    assert p.lists[1].entries.len() == 4 && p.queue.items.len() == 1
+    dragging(mut p, 1, .None)
+    let _ = doing(mut p, .Enqueue)
+    let _ = doing(mut p, .Show(.Queue))
+    dragging(mut p, 1, .Some(DropAt.Row { id: p.queue.items[0].id, after: false }))
+    assert p.queue.items.len() == 2
+    // Escape leaves everything as it was.
+    let _ = doing(mut p, .Press { at: 0, toggle: false, extend: false, x: 5.0, y: 5.0 })
+    let _ = doing(mut p, .Drag(.Move { x: 5.0, y: 50.0 }))
+    let _ = doing(mut p, .Back)
+    assert !p.drag.on
+}
+
+priv fn drop_files(mut p: Player, at: Option<DropAt>) -> str needs { std.sys.Clock } {
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    p.update(.Drag(.Files(true)), mut out, mut jobs)
+    p.update(.Drag(.Over { at, x: 5.0, y: 5.0 }), mut out, mut jobs)
+    p.update(.Drag(.Files(false)), mut out, mut jobs)
+    p.update(.Drag(.Dropped(["/m/a"])), mut out, mut jobs)
+    let said = ""
+    for job in jobs { if job is .Gather { into, .. } {
+        p.gathered([song("New", "", "")], into, mut out)
+        said = "yes"
+    } }
+    said
+}
+
+test "files of other programs are dropped where they're let go" {
+    provide { std.sys.Clock.Fixed } {
+    let p = with_songs()
+    let _ = doing(mut p, .SelectAll)
+    let _ = doing(mut p, .Send(.ToNamed))
+    let id = p.lists[1].id
+    let first = p.lists[1].entries[0].id
+    assert drop_files(mut p, .Some(DropAt.Row { id: first, after: true })) == "yes" && titles(p) == "One New Two Ten"
+    assert drop_files(mut p, .Some(DropAt.End)) == "yes" && titles(p) == "One New Two Ten New"
+    assert drop_files(mut p, .Some(DropAt.Queue)) == "yes" && p.queue.items.len() == 1
+    assert drop_files(mut p, .Some(DropAt.NewList)) == "yes" && p.lists.len() == 3 && p.lists[2].name == "a"
+    assert drop_files(mut p, .Some(DropAt.List(id))) == "yes" && p.lists[1].entries.len() == 6
+    assert drop_files(mut p, .None) == ""
+    let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+    assert drop_files(mut p, .Some(DropAt.End)) == ""
+}
+}
+
+test "tracks are dragged from the tree and filters to a playlist" {
+    let p = with_songs()
+    p.free.apart = true
+    p.browse.open = true
+    p.browse.stale = true
+    provide { std.sys.Clock.Fixed } { p.update_tree() }
+    let id = add_list(mut p, "Mine", [song("Other", "Z", "1"), song("Last", "Z", "2")])
+    open_tab(mut p, .List { id })
+    let first = p.lists[1].entries[0].id
+    let _ = doing(mut p, .Drag(.TakeBranch { row: 2, x: 5.0, y: 5.0 }))
+    let _ = doing(mut p, .Drag(.Move { x: 50.0, y: 5.0 }))
+    let _ = doing(mut p, .Drag(.Release))
+    assert p.drag.on && p.drag.brought.len() == 2 && p.dragged_tracks().len() == 2
+    let _ = doing(mut p, .Drag(.Over { at: .Some(.Row { id: first, after: true }), x: 60.0, y: 5.0 }))
+    let _ = doing(mut p, .Drag(.Drop))
+    assert titles(p) == "Other Two Ten Last" && !p.drag.on && p.drag.brought.is_empty()
+    // A click alone only chooses it.
+    let _ = doing(mut p, .Drag(.TakeBranch { row: 1, x: 5.0, y: 5.0 }))
+    let _ = doing(mut p, .Drag(.Release))
+    assert titles(p) == "Other Two Ten Last" && !p.drag.on
+    let _ = doing(mut p, .Filter(.Toggle))
+    p.free.apart = true
+    open_tab(mut p, .List { id })
+    let _ = doing(mut p, .Drag(.TakeValue { filter: 0, row: 0, toggle: false, extend: false, x: 5.0, y: 5.0 }))
+    let _ = doing(mut p, .Drag(.Move { x: 50.0, y: 5.0 }))
+    let _ = doing(mut p, .Drag(.Over { at: .Some(.NewList), x: 60.0, y: 5.0 }))
+    let _ = doing(mut p, .Drag(.Drop))
+    assert p.lists.len() == 3 && p.lists[2].entries.len() > 0
+}

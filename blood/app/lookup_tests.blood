@@ -1,0 +1,87 @@
+namespace fooyin
+
+priv fn editor_of(p: Player) -> Editor { p.seeker.clone() ?? Editor.new([song("none", "", "")]) }
+
+test "an album fills in the tags of the tracks on it" {
+    let p = with_songs()
+    for e in p.lists[0].entries { let _ = p.selected.insert(e.id) }
+    let _ = doing(mut p, .Lookup(.Toggle))
+    // It searches at once if it knows for what.
+    p.to_look_up = []
+    p.lookup_turn = 0
+    let _ = doing(mut p, .Lookup(.Album("Counting")))
+    let _ = doing(mut p, .Lookup(.Artist("A")))
+    let _ = doing(mut p, .Lookup(.Search))
+    assert p.to_look_up.len() == 1 && (if p.to_look_up[0] is .Search { artist, album, .. } { artist == "A" && album == "Counting" } else { false })
+    let two = fyonline.ReleaseTrack { title: "Two", number: "2", position: 2, total: 2, disc: 1, length_ms: .Some(10_000), artists: [fyonline.Credit { name: "B" }] }
+    let one = fyonline.ReleaseTrack { title: "One!", number: "1", position: 1, total: 2, disc: 1, length_ms: .Some(10_000), artists: [fyonline.Credit { name: "A" }] }
+    let r = fyonline.Release { id: "x", title: "Counting", date: "1999", discs: 1, tracks: [one, two] }
+    // An answer to something else doesn't count.
+    p.looked_up([.Opened { release: r.clone(), turn: 0 }])
+    assert editor_of(p).lookup.release is .None
+    p.looked_up([.Releases { all: [r.clone()], turn: 1 }])
+    assert p.to_look_up.len() == 2 && p.to_look_up[1] is .Open { id, .. } && id == "x"
+    p.looked_up([.Opened { release: r, turn: 2 }])
+    let e = editor_of(p)
+    assert e.lookup.matches[0].at == .Some(0) && e.lookup.matches[1].at == .Some(1) && e.lookup.matches[2].at is .None && !e.lookup.used[2]
+    let edits = e.edits()
+    assert edits[0].track.title == "One!" && edits[0].track.album == "Counting" && edits[1].track.album == "Counting" && edits.len() == 2 && e.fields[0].text.is_empty()
+    // Leaving one out puts it back as it was.
+    let _ = doing(mut p, .Lookup(.Use(0)))
+    let after = editor_of(p).edits()
+    assert after.len() == 1 && after[0].track.title == "Two" && after[0].track.date == "1999"
+    let _ = doing(mut p, .Lookup(.Use(0)))
+    let _ = doing(mut p, .Lookup(.Policy(0)))
+    let kept = editor_of(p).edits()
+    assert kept[0].track.title == "One" && kept[0].track.album == "Counting"
+    // One of the three isn't on it, so nothing is saved until that's allowed.
+    let _ = doing(mut p, .Lookup(.Update))
+    assert p.looks_up() && p.waiting.is_empty()
+    let _ = doing(mut p, .Lookup(.Unresolved))
+    let _ = doing(mut p, .Lookup(.Policy(2)))
+    let _ = doing(mut p, .Lookup(.Update))
+    assert p.looks_up() && !(p.ask is .None)
+    let _ = doing(mut p, .Ask(.Done))
+    p.settle_options()
+    assert !p.looks_up() && p.num("MetadataLookup/ExistingMetadataPolicy") == 2
+}
+
+test "what an album would change is listed, as it's wanted" {
+    let a = song("One", "A", "1")
+    a.set_tag("MOOD", ["Calm"])
+    let e = Editor.new([a])
+    let track = fyonline.ReleaseTrack { title: "One", number: "1", position: 1, total: 1, disc: 1, genres: ["Pop"], recording: "r", artists: [fyonline.Credit { name: "A" }] }
+    e.lookup.release = .Some(fyonline.Release { id: "x", title: "New", date: "2001", original_date: "1990", discs: 1, tracks: [track] })
+    e.lookup.matches = [fyonline.Match { at: .Some(0), score: 100 }]
+    e.lookup.used = [true]
+    e.take_album()
+    let names = [c.1.clone() for c in e.changes()]
+    assert names.contains("ALBUM") && names.contains("GENRE") && names.contains("MUSICBRAINZ_ALBUMID") && !names.contains("TITLE") && !names.contains("MOOD")
+    e.lookup.genres = false
+    e.lookup.ids = false
+    e.lookup.original = true
+    e.take_album()
+    let less = e.changes()
+    let fewer = [c.1.clone() for c in less]
+    assert !fewer.contains("GENRE") && !fewer.contains("MUSICBRAINZ_ALBUMID")
+    for c in less { if c.1 == "DATE" { assert c.3 == "1990" } }
+}
+
+test "tracks can be matched by hand, and albums opened by number" {
+    let track = fyonline.ReleaseTrack { title: "x" }
+    let l = Lookup { release: .Some(fyonline.Release { tracks: [track.clone(), track.clone(), track] }), matches: [fyonline.Match { at: .Some(0) }, fyonline.Match { at: .Some(1) }, fyonline.Match {}], used: [true, true, false] }
+    l.shift(0, 1)
+    assert l.matches[0].at == .Some(1) && l.matches[1].at == .Some(0)
+    l.shift(2, -1)
+    assert l.matches[2].at == .Some(2) && l.used[2]
+    l.shift(2, 1)
+    assert l.matches[2].at == .Some(2)
+    l.matches[0] = fyonline.Match {}
+    l.shift(0, 1)
+    assert l.matches[0].at == .Some(0) && l.matches[1].at is .None && !l.used[1]
+    let id = "1b0d1c2e-0000-4000-8000-0123456789ab"
+    assert fyonline.release_number(" https://musicbrainz.org/release/$id?x=1 ") == id && fyonline.release_number(id) == id && fyonline.release_number("Album") == ""
+    let a = song("One", "A", "1")
+    a.set_tag("MUSICBRAINZ_ALBUMID", [id.clone()])
+    assert lookup_for([a.clone(), a.clone()]).number == id && lookup_for([a, song("Two", "B", "2")]).number == ""
+}

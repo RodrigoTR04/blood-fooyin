@@ -1,0 +1,13 @@
+namespace fyaudio
+
+priv fn kind_of_test(name: str) -> str needs { std.sys.Fs, TagLib, Libarchive, Songs, std.Unsafe } {
+    let t = read_tags("../tests/data/audio/audiotest.$name")
+    "${t.codec} ${t.bit_depth} ${t.encoding}"
+}
+
+test "files say what format they're in" {
+    provide { std.sys.Host, TagLib, Libarchive, Songs, std.Unsafe } {
+        let all = [kind_of_test(x) for x in ["flac", "mp3", "m4a", "ogg", "opus", "wav", "aiff", "tta"]]
+        assert std.text.join(all, "|") == "FLAC 16 Lossless|MP3 0 Lossy|AAC 16 Lossy|Vorbis 0 Lossy|Opus 0 Lossy|PCM 16 Lossless|AIFF 16 Lossless| 8 Lossless"
+    }
+}

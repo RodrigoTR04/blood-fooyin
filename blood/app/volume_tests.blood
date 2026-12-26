@@ -1,0 +1,39 @@
+namespace fooyin
+
+test "the volume follows its curve" {
+    for curve in 0..5 {
+        assert volume_at_place(0.0, curve) == 0.0 && volume_to_place(0.0, curve) == 0.0
+        for i in 1..101 {
+            let x = i.to_f64() / 100.0
+            assert std.f64.abs(volume_to_place(volume_at_place(x, curve), curve) - x) < 0.000001
+        }
+        assert std.f64.abs(volume_at_place(1.0, curve) - 1.0) < 0.000001
+    }
+    let half: Vec<f64> = [0.1, 0.5, 0.25, 0.125, 0.316228]
+    for curve in 0..5 { assert std.f64.abs(volume_at_place(0.5, curve) - half[curve]) < 0.00001 }
+    let p = with_songs()
+    let _ = doing(mut p, .Volume(0.5))
+    assert std.f32.abs(p.volume - 0.316228) < 0.0001 && std.f32.abs(p.volume_place() - 0.5) < 0.0001
+    // Without a volume to change it's always the full one.
+    let r = with_songs()
+    let _ = doing(mut r, .Setting(.Habits(Habits { fixed_volume: true, unit: 2 })))
+    let _ = doing(mut r, .Volume(0.1))
+    assert r.volume == 1.0 && read_habits(r.habits.text()) == r.habits
+    // Very soft ones aren't lost when it's kept.
+    let _ = doing(mut p, .Volume(0.02))
+    let q = with_songs()
+    q.restore(read_session(p.session(900.0, 600.0).text()))
+    assert std.f32.abs(q.volume - p.volume) < 0.000002 && q.volume > 0.0
+}
+
+test "the volume comes beside its icon and goes again" {
+    let p = with_songs()
+    let _ = doing(mut p, .VolumePopup(.Over { x: 100.0, y: 10.0, w: 30.0, h: 30.0 }))
+    assert p.volume_popup.shown && popup_place(p.volume_popup, 900.0, 600.0) == (140.0, 0.0)
+    assert popup_place(p.volume_popup, 150.0, 600.0) == (50.0, 0.0)
+    p.end_volume_popup(5_000_000_000_000)
+    assert p.volume_popup.shown
+    let _ = doing(mut p, .VolumePopup(.Leave))
+    p.end_volume_popup(5_000_000_000_000)
+    assert !p.volume_popup.shown
+}

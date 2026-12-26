@@ -1,0 +1,235 @@
+namespace fyaudio
+
+pub shareable extern service TagLib {
+    fn open(path: std.ffi.CStr) -> u64 = "taglib_file_new";
+    fn is_valid(file: u64) -> i32 = "taglib_file_is_valid";
+    fn free(file: u64) = "taglib_file_free";
+    fn properties(file: u64, name: std.ffi.CStr) -> u64 = "taglib_property_get";
+    fn property_names(file: u64) -> u64 = "taglib_property_keys";
+    fn free_properties(values: u64) = "taglib_property_free";
+    /// `nothing` is a null pointer, which removes the property.
+    fn clear_property(file: u64, name: std.ffi.CStr, nothing: u64) = "taglib_property_set";
+    fn add_property(file: u64, name: std.ffi.CStr, value: std.ffi.CStr) = "taglib_property_set_append";
+    fn save(file: u64) -> i32 = "taglib_file_save";
+    // The rest of these are C++ functions that only take plain numbers and pointers.
+    fn file_of(file: u64) -> u64 = "_ZNK6TagLib7FileRef4fileEv";
+    fn find_symbol(library: u64, name: std.ffi.CStr) -> u64 = "dlsym";
+    fn as_kind(object: u64, base: u64, wanted: u64, hint: i64) -> u64 = "__dynamic_cast";
+    fn mpeg_tag(object: u64, create: i32) -> u64 = "_ZN6TagLib4MPEG4File8ID3v2TagEb";
+    fn has_mpeg_tag(object: u64) -> u8 = "_ZNK6TagLib4MPEG4File11hasID3v2TagEv";
+    fn has_short_tag(object: u64) -> u8 = "_ZNK6TagLib4MPEG4File11hasID3v1TagEv";
+    fn has_ape_tag(object: u64) -> u8 = "_ZNK6TagLib4MPEG4File9hasAPETagEv";
+    fn save_mpeg(object: u64, kinds: i32, strip: i32, version: i32, duplicate: i32) -> u8 = "_ZN6TagLib4MPEG4File4saveEiNS_4File9StripTagsENS_5ID3v27VersionENS2_13DuplicateTagsE";
+    fn aiff_tag(object: u64) -> u64 = "_ZNK6TagLib4RIFF4AIFF4File3tagEv";
+    fn wav_tag(object: u64) -> u64 = "_ZNK6TagLib4RIFF3WAV4File8ID3v2TagEv";
+    fn dsf_tag(object: u64) -> u64 = "_ZNK6TagLib3DSF4File3tagEv";
+    fn tag_header(tag: u64) -> u64 = "_ZNK6TagLib5ID3v23Tag6headerEv";
+    fn tag_version(header: u64) -> u32 = "_ZNK6TagLib5ID3v26Header12majorVersionEv";
+    fn pictures(file: u64, name: std.ffi.CStr) -> u64 = "taglib_complex_property_get";
+    fn free_pictures(pictures: u64) = "taglib_complex_property_free";
+    /// These take a null-terminated list of pointers to a picture's attributes, or nothing to remove every picture.
+    fn set_pictures(file: u64, name: std.ffi.CStr, attributes: u64) -> i32 = "taglib_complex_property_set";
+    fn add_picture(file: u64, name: std.ffi.CStr, attributes: u64) -> i32 = "taglib_complex_property_set_append";
+    fn allocate(size: u64) -> u64 = "malloc";
+    fn release(block: u64) = "free";
+    fn copy_in(to: u64, @ptr from: [u8], count: u64) -> u64 = "memcpy";
+    fn copy_out(@ptr mut to: [u8], from: u64, count: u64) -> u64 = "memcpy";
+    // Turning text from one encoding into another.
+    fn start_text(to: std.ffi.CStr, from: std.ffi.CStr) -> u64 = "iconv_open";
+    fn turn_text(how: u64, mut from: u64, mut from_left: u64, mut to: u64, mut to_left: u64) -> u64 = "iconv";
+    fn end_turning(how: u64) -> i32 = "iconv_close";
+    // Text and attributes in WMA files. Each is made in memory that's allocated here, and ended before that's released.
+    fn wma_tag(object: u64) -> u64 = "_ZNK6TagLib3ASF4File3tagEv";
+    fn make_text(at: u64, text: std.ffi.CStr, kind: i32) = "_ZN6TagLib6StringC1EPKcNS0_4TypeE";
+    fn end_text(at: u64) = "_ZN6TagLib6StringD1Ev";
+    fn make_text_item(at: u64, text: u64) = "_ZN6TagLib3ASF9AttributeC1ERKNS_6StringE";
+    fn make_number_item(at: u64, value: u32) = "_ZN6TagLib3ASF9AttributeC1Ej";
+    fn end_item(at: u64) = "_ZN6TagLib3ASF9AttributeD1Ev";
+    fn remove_item(tag: u64, name: u64) = "_ZN6TagLib3ASF3Tag10removeItemERKNS_6StringE";
+    fn add_item(tag: u64, name: u64, item: u64) = "_ZN6TagLib3ASF3Tag12addAttributeERKNS_6StringERKNS0_9AttributeE";
+    // Which kinds of tags a file has.
+    fn first_frame(object: u64) -> i64 = "_ZN6TagLib4MPEG4File16firstFrameOffsetEv";
+    fn mpeg_ape(object: u64, create: i32) -> u64 = "_ZN6TagLib4MPEG4File6APETagEb";
+    fn ape_ape(object: u64, create: i32) -> u64 = "_ZN6TagLib3APE4File6APETagEb";
+    fn mpc_ape(object: u64, create: i32) -> u64 = "_ZN6TagLib3MPC4File6APETagEb";
+    fn ape_footer(tag: u64) -> u64 = "_ZNK6TagLib3APE3Tag6footerEv";
+    fn ape_version(footer: u64) -> u32 = "_ZNK6TagLib3APE6Footer7versionEv";
+    fn ape_has_ape(object: u64) -> u8 = "_ZNK6TagLib3APE4File9hasAPETagEv";
+    fn ape_has_short(object: u64) -> u8 = "_ZNK6TagLib3APE4File11hasID3v1TagEv";
+    fn mpc_has_ape(object: u64) -> u8 = "_ZNK6TagLib3MPC4File9hasAPETagEv";
+    fn mpc_has_short(object: u64) -> u8 = "_ZNK6TagLib3MPC4File11hasID3v1TagEv";
+    fn flac_has_xiph(object: u64) -> u8 = "_ZNK6TagLib4FLAC4File14hasXiphCommentEv";
+    fn aiff_has_tag(object: u64) -> u8 = "_ZNK6TagLib4RIFF4AIFF4File11hasID3v2TagEv";
+    fn wav_has_tag(object: u64) -> u8 = "_ZNK6TagLib4RIFF3WAV4File11hasID3v2TagEv";
+    // What they know about their format, by the kind of properties.
+    fn flac_bits(audio: u64) -> i32 = "_ZNK6TagLib4FLAC10Properties13bitsPerSampleEv";
+    fn mp4_bits(audio: u64) -> i32 = "_ZNK6TagLib3MP410Properties13bitsPerSampleEv";
+    fn mp4_codec(audio: u64) -> i32 = "_ZNK6TagLib3MP410Properties5codecEv";
+    fn pack_bits(audio: u64) -> i32 = "_ZNK6TagLib7WavPack10Properties13bitsPerSampleEv";
+    fn pack_is_lossless(audio: u64) -> u8 = "_ZNK6TagLib7WavPack10Properties10isLosslessEv";
+    fn wma_bits(audio: u64) -> i32 = "_ZNK6TagLib3ASF10Properties13bitsPerSampleEv";
+    fn wma_codec(audio: u64) -> i32 = "_ZNK6TagLib3ASF10Properties5codecEv";
+    fn ape_bits(audio: u64) -> i32 = "_ZNK6TagLib3APE10Properties13bitsPerSampleEv";
+    fn wav_bits(audio: u64) -> i32 = "_ZNK6TagLib4RIFF3WAV10Properties13bitsPerSampleEv";
+    fn aiff_bits(audio: u64) -> i32 = "_ZNK6TagLib4RIFF4AIFF10Properties13bitsPerSampleEv";
+    fn tta_bits(audio: u64) -> i32 = "_ZNK6TagLib9TrueAudio10Properties13bitsPerSampleEv";
+    fn dsf_bits(audio: u64) -> i32 = "_ZNK6TagLib3DSF10Properties13bitsPerSampleEv";
+    fn audio(file: u64) -> u64 = "taglib_file_audioproperties";
+    fn length(audio: u64) -> i32 = "taglib_audioproperties_length";
+    fn bitrate(audio: u64) -> i32 = "taglib_audioproperties_bitrate";
+    fn sample_rate(audio: u64) -> i32 = "taglib_audioproperties_samplerate";
+    fn channels(audio: u64) -> i32 = "taglib_audioproperties_channels";
+}
+
+/// Copies the C string at `addr`.
+priv fn string_at(addr: u64) -> str needs { std.Unsafe } {
+    let p = std.ffi.Ptr.from_raw<u8>(addr)
+    let bytes: Vec<u8> = []
+    let i: u64 = 0
+    while true {
+        let c = p.read_at(i)
+        if c == 0 { break }
+        bytes.push(c)
+        i += 1
+    }
+    std.text.from_utf8_lossy(bytes)
+}
+
+/// Copies a list of C strings that ends with a null pointer, and frees it.
+priv fn take_strings(list: u64) -> Vec<str> needs { TagLib, std.Unsafe } {
+    let out: Vec<str> = []
+    if list == 0 { return out }
+    let p = std.ffi.Ptr.from_raw<u64>(list)
+    let i: u64 = 0
+    while true {
+        let addr = p.read_at(i)
+        if addr == 0 { break }
+        out.push(string_at(addr))
+        i += 1
+    }
+    TagLib.free_properties(list)
+    out
+}
+
+/// Every value of the tag `name`.
+priv fn values(file: u64, name: std.ffi.CStr) -> Vec<str> needs { TagLib, std.Unsafe } { take_strings(TagLib.properties(file, name)) }
+
+/// Whether the tag `name` is kept in a field of its own.
+priv fn has_field(name: str) -> bool {
+    match name {
+        "TITLE" | "ARTIST" | "ALBUM" | "ALBUMARTIST" | "GENRE" | "DATE" | "COMPOSER" | "PERFORMER" | "COMMENT" => true
+        "TRACKNUMBER" | "TRACKTOTAL" | "TOTALTRACKS" | "DISCNUMBER" | "DISCTOTAL" | "TOTALDISCS" => true
+        _ => false
+    }
+}
+
+priv fn other_tags(file: u64) -> Vec<fycore.Tag> needs { TagLib, std.Unsafe } {
+    let out: Vec<fycore.Tag> = []
+    for name in take_strings(TagLib.property_names(file)) {
+        if has_field(name) { continue }
+        let found = provide { std.mem.Arena } {
+            try { values(file, std.ffi.CStr.from_str(name)?) } catch { std.Malformed { .. } => [] }
+        }
+        out.push(fycore.Tag { name: fycore.text.upper(name), values: found })
+    }
+    out
+}
+
+priv fn first(file: u64, name: std.ffi.CStr) -> str needs { TagLib, std.Unsafe } {
+    let all = values(file, name)
+    if all.is_empty() { "" } else { all[0].clone() }
+}
+
+/// Adds the tags of a WMA file that TagLib leaves out.
+priv fn add_asf_tags(mut t: fycore.Track, path: str) needs { std.sys.Fs } {
+    for x in together(asf_tags(path)) {
+        match x.name {
+            "TOTALTRACKS" => { if t.track_total.is_empty() { t.track_total = x.values[0].clone() } }
+            "TOTALDISCS" => { if t.disc_total.is_empty() { t.disc_total = x.values[0].clone() } }
+            _ => if t.tag(x.name).is_empty() { t.set_tag(x.name, x.values) }
+        }
+    }
+}
+
+priv fn read_open(file: u64, path: str, how: ReadStyle) -> fycore.Track needs { TagLib, std.Unsafe, std.sys.Fs } {
+    let audio = TagLib.audio(file)
+    let t = fycore.Track {
+        path: path.clone()
+        title: first(file, c"TITLE")
+        artists: values(file, c"ARTIST")
+        album: first(file, c"ALBUM")
+        album_artists: values(file, c"ALBUMARTIST")
+        genres: values(file, c"GENRE")
+        date: first(file, c"DATE")
+        composers: values(file, c"COMPOSER")
+        performers: values(file, c"PERFORMER")
+        comment: first(file, c"COMMENT")
+        track_total: first(file, c"TRACKTOTAL")
+        disc_total: first(file, c"DISCTOTAL")
+        extra: other_tags(file)
+        duration_ms: if audio == 0 { 0 } else { std.num.max(TagLib.length(audio), 0).to_u64() * 1000 }
+        bitrate: if audio == 0 { 0 } else { std.num.max(TagLib.bitrate(audio), 0).to_u64() }
+        sample_rate: if audio == 0 { 0 } else { std.num.max(TagLib.sample_rate(audio), 0).to_u64() }
+        channels: if audio == 0 { 0 } else { std.num.max(TagLib.channels(audio), 0).to_u64() }
+    }
+    read_kind(mut t, audio)
+    read_origin(mut t, file, path)
+    if t.track_total.is_empty() { t.track_total = first(file, c"TOTALTRACKS") }
+    if t.disc_total.is_empty() { t.disc_total = first(file, c"TOTALDISCS") }
+    t.set_number(first(file, c"TRACKNUMBER"))
+    t.set_disc(first(file, c"DISCNUMBER"))
+    if ends_with_any(path, [".mp1", ".mp2", ".mp3", ".aif", ".aiff", ".wav", ".dsf"]) { put_right_latin(mut t, how) }
+    if how.splits && is_older_id3(file) {
+        t.artists = split_older("ARTIST", t.artists)
+        t.genres = split_older("GENRE", t.genres)
+        t.composers = split_older("COMPOSER", t.composers)
+        t.performers = split_older("PERFORMER", t.performers)
+        t.extra = [fycore.Tag { name: e.name.clone(), values: [v.clone() for v in split_older(e.name, e.values) if !v.is_empty()] } for e in t.extra]
+        t.extra = [e.clone() for e in t.extra if !e.values.is_empty()]
+    }
+    if asf_object(file) != 0 { add_asf_tags(mut t, path) }
+    t
+}
+
+/// How tags and other text are read.
+@derive(Eq)
+pub struct ReadStyle {
+    /// Whether several values in ID3v2.3, which has no way to say where one ends, are taken apart where there's a semicolon.
+    pub splits: bool = true
+    /// Whether text that could be Latin or Cyrillic is Cyrillic.
+    pub cyrillic: bool = false
+    /// What reads files, and whose chapters are looked for, by their endings.
+    pub by: fycore.loaders.Loaders = fycore.loaders.Loaders {}
+    pub chapters: str = USUAL_CHAPTERS
+}
+
+pub const USUAL_CHAPTERS: str = "m4a;m4b;mp4;mka;mkv"
+
+/// `split any 0 0 0 m4a;m4b`, and back.
+pub fn ReadStyle.text(r: ReadStyle) -> str { "${if r.splits { "split" } else { "whole" }} ${if r.cyrillic { "cyrillic" } else { "any" }} ${r.by.text()} ${r.chapters.replace(" ", "")}" }
+
+pub fn read_style(text: str) -> ReadStyle {
+    let a = text.split(" ")
+    let out = ReadStyle { splits: a[0] != "whole", cyrillic: a.len() > 1 && a[1] == "cyrillic" }
+    if a.len() > 5 {
+        out.by = fycore.loaders.read_loaders("${a[2]} ${a[3]} ${a[4]}")
+        out.chapters = a[5].clone()
+    }
+    out
+}
+
+/// Reads a file's tags. A file TagLib can't read gives a track with only its path.
+pub fn read_tags(path: str, how: ReadStyle = ReadStyle {}) -> fycore.Track needs { TagLib, std.Unsafe, std.sys.Fs } {
+    if is_tak(path) { return read_tak(path) }
+    let file = provide { std.mem.Arena } {
+        try { TagLib.open(std.ffi.CStr.from_str(path)?) } catch { std.Malformed { .. } => 0 }
+    }
+    if file == 0 { return fycore.Track { path: path.clone() } }
+    let track = if TagLib.is_valid(file) != 0 { read_open(file, path, how) } else { fycore.Track { path: path.clone() } }
+    TagLib.free(file)
+    let rate = read_mp4_rate(path)
+    if !rate.is_empty() { track.set_tag("RATE", [rate]) }
+    let popm = ["${x.owner}|${x.value}|${x.plays}" for x in read_popms(path) if x.value > 0 || x.plays > 0]
+    if !popm.is_empty() { track.extra.push(fycore.Tag { name: "POPM", values: popm }) }
+    track
+}

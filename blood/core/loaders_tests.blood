@@ -1,0 +1,25 @@
+namespace fycore.loaders
+
+test "decoders are switched off and ordered" {
+    let all = read_order("", false)
+    assert all.len() == 10 && all[0].name == "Vorbis" && all[9].name == "FFmpeg" && all[3].on
+    let some = read_order("FFmpeg;-FLAC;Nothing;-FLAC", false)
+    assert some.len() == 10 && some[0].name == "Vorbis" && order_text(read_order(order_text(some), false)) == order_text(some)
+    let l = loaders_of(read_order("-FLAC", false), false, false)
+    // FFmpeg still plays those.
+    assert l.takes("/a.flac", false) && l.off == 4
+    let l = loaders_of(read_order("-FLAC;-FFmpeg", false), false, false)
+    assert !l.takes("/a.FLAC", false) && l.takes("/a.mp3", false) && !l.takes("/a.m4a", false) && !l.takes("/a.unknown", false) && !l.takes("https://x/y.mp3", false) && l.takes("/a.xm", false)
+    let l = loaders_of(read_order("-OpenMpt", false), false, false)
+    assert !l.takes("/a.xm", false) && !l.plain_song("/a.xm")
+    let l = loaders_of(read_order("-OpenMpt", false), false, true)
+    assert l.takes("/a.xm", false) && l.plain_song("/a.xm") && !l.plain_song("/a.spc")
+    assert read_loaders(l.text()) == l && read_loaders("") == Loaders {}
+}
+
+test "FFmpeg can come first" {
+    let all = read_order("", true)
+    let last = all.pop() ?? Loader { name: "" }
+    let order = "FFmpeg;${order_text(all)}"
+    assert last.name == "FFmpeg" && loaders_of(read_order(order, true), true, false).plain_first && !loaders_of(read_order("", true), true, false).plain_first
+}

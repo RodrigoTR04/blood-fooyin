@@ -1,0 +1,57 @@
+namespace fyonline
+
+test "requests to the relay" {
+    let who = "Proxy-Authorization: Basic ${std.enc.base64_str(std.bytes.of_str("fooyin:k"), .Standard)}\r\n"
+    let page = relay_way("GET http://a.example:8000/live?x=1 HTTP/1.1\r\nHost: a.example:8000\r\n${who}Connection: keep-alive\r\nIcy-MetaData: 1\r\n\r\n", "k")
+    assert page.1 && page.0 == .Some(RelayWay { host: "a.example", port: 8000, first: "GET /live?x=1 HTTP/1.1\r\nHost: a.example:8000\r\nIcy-MetaData: 1\r\nConnection: close\r\n\r\n" })
+    assert relay_way("CONNECT [::1]:443 HTTP/1.1\r\n$who\r\n", "k") == (.Some(RelayWay { host: "::1", port: 443 }), true)
+    assert relay_way("GET http://a.example HTTP/1.1\r\n\r\n", "k").0 == .Some(RelayWay { host: "a.example", port: 80, first: "GET / HTTP/1.1\r\nConnection: close\r\n\r\n" })
+    assert !relay_way("CONNECT a:1 HTTP/1.1\r\n\r\n", "k").1 && !relay_way("CONNECT a:1 HTTP/1.1\r\n$who\r\n", "other").1
+    assert relay_way("GET /a HTTP/1.1\r\n$who\r\n", "k") == (.None, true)
+    assert relay_address(5, "k") == "http://fooyin:k@127.0.0.1:5" && relay_address(0, "k").is_empty()
+}
+
+/// Asks the relay for a page behind a proxy over SOCKS5. Gives the page, and what the proxy was asked.
+priv fn ask_relay() -> (str, str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Dns, std.sys.Random, std.tasks.Tasks } fails { std.sys.IoError } {
+    let listener = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {})?
+    defer std.sys.Net.close_quiet(move listener)
+    let port = std.sys.Net.local_port(listener)?
+    let detours = std.sync.Shared.new_mutex(Detours { proxy: .Some(Proxy { socks: true, host: "127.0.0.1", port, user: "u", password: "p" }) })
+    defer std.sync.Shared.release_mutex(move detours)
+    let wishes = std.sync.Channel.new<bool>(0)
+    let at = Atomic.new<u64>(0)
+    let key = relay_key()
+    let out = ("", "")
+    provide { http.DnsLookup } { provide { LookupElsewhere(detours), NetElsewhere(detours) } {
+        scope {
+            let relay = fork { run_relay(wishes, key, at) }
+            let other = fork { (try play_proxy(listener, true)).ok() ?? "nothing" }
+            let _ = wishes.send(true)
+            for _ in 0..200 { if at.load(.Acquire) == 0 { std.sys.Clock.sleep(std.time.millis(5)) } }
+            let page = (try ask_page(at.load(.Acquire).to_u16(), key)).ok() ?? "no page"
+            out = (page, other.join_ok())
+            wishes.close()
+            relay.join_ok()
+        }
+    } }
+    std.sync.Channel.release(move wishes)
+    out
+}
+
+priv fn ask_page(port: u16, key: str) -> str needs { std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
+    let fd = std.sys.Net.connect(std.sys.SocketAddr.localhost(port), .None)?
+    defer std.sys.Net.close_quiet(move fd)
+    std.sys.Net.send(fd, std.bytes.of_str("GET http://made.up/a HTTP/1.1\r\nHost: made.up\r\nProxy-Authorization: Basic ${std.enc.base64_str(std.bytes.of_str("fooyin:$key"), .Standard)}\r\n\r\n"))?
+    let said = std.bytes.Bytes.new()
+    while std.sys.Net.recv_upto(fd, mut said, 4096)? > 0 {}
+    let text = std.text.from_utf8_lossy(said.view_of())
+    text[(try text.find("\r\n\r\n")).ok() ?? 0..].clone()
+}
+
+test "FFmpeg's requests reach servers behind SOCKS5" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let one = (try ask_relay()).ok() ?? ("", "")
+        assert one.0 == "\r\n\r\nhello"
+        assert one.1 == "made.up"
+    }
+}

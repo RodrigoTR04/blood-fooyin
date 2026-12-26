@@ -1,0 +1,142 @@
+/// What pressing something twice or with the middle button does with its tracks. The numbers are the C++ version's, and those
+/// from 12 on are only here.
+namespace fooyin
+
+/// The tracks that are sent somewhere: those that are selected. From the library they can have an order of their own.
+fn Player.sent_tracks(p: Player) -> Vec<fycore.Track> {
+    let tracks = selected_tracks(p)
+    let order = p.opt("Library/LibraryViewPlaylistSortScript")
+    if order.is_empty() || p.tab != (Tab.List { id: LIBRARY }) { return tracks }
+    let .Some(s) = p.options.scripts.lookup(order) else { return tracks }
+    [tracks[i].clone() for i in fycore.script.sorted(s, tracks, false, p.context())]
+}
+
+/// The playlist that's shown or else plays, if it can be changed.
+fn Player.current_own(p: Player) -> Option<u64> {
+    for id in [if p.tab is .List { id } { id } else { LIBRARY }, p.last_own, p.active] { if id != LIBRARY && !p.is_fixed(id) && !(p.list_at(id) is .None) { return .Some(id) } }
+    .None
+}
+
+/// Puts tracks in the playlist with a name, in place of what's there. While that plays it can stay under another name.
+fn Player.fill_named(mut p: Player, name: str, tracks: Vec<fycore.Track>, keeps_playing: bool) -> u64 {
+    let wanted = if fycore.text.trimmed(name).is_empty() { "Library Selection" } else { fycore.text.trimmed(name) }
+    let found: Option<u64> = .None
+    for i in 0..p.lists.len() { if found is .None && p.lists[i].name == wanted && !p.is_fixed(p.lists[i].id) && p.lists[i].id != LIBRARY { found = .Some(i) } }
+    if found is .Some(at) {
+        if keeps_playing && p.lists[at].id == p.active && !(p.playing is .None) {
+            let other = "$wanted (${p.look.say("Playback")})"
+            for i in 0..p.lists.len() { if p.lists[i].name == other && p.lists[i].id != p.active {
+                let _ = (try p.lists.remove(i)).is_ok()
+                break
+            } }
+            for list in mut p.lists { if list.id == p.active { list.name = other.clone() } }
+            found = .None
+        }
+    }
+    p.unsaved = true
+    if found is .None { return add_list(mut p, wanted, tracks) }
+    let at = found ?? 0
+    p.lists[at].remove([e.id for e in p.lists[at].entries])
+    p.lists[at].append(tracks)
+    p.lists[at].id
+}
+
+/// Plays a playlist from its start.
+fn Player.play_list(mut p: Player, id: u64, mut out: Vec<fyaudio.Command>) {
+    let .Some(at) = p.list_at(id) else { return }
+    if p.lists[at].entries.is_empty() { return }
+    let entry = p.lists[at].current ?? p.lists[at].entries[0].id
+    if p.lists[at].index_of(entry) is .None { entry = p.lists[at].entries[0].id }
+    start(mut p, .Entry { list: id, entry }, mut out)
+}
+
+/// Puts tracks where one of those numbers says. `plays` is whether playing starts where that's a choice, `named` what a
+/// playlist of them is called and `results` what the one for results is.
+fn Player.place_tracks(mut p: Player, tracks: Vec<fycore.Track>, does: i64, plays: bool, named: str, results: str, mut out: Vec<fyaudio.Command>) {
+    if tracks.is_empty() { return }
+    let stopped_now = p.playing is .None
+    match does {
+        1 | 2 | 3 | 9 => {
+            let own: Option<u64> = if does == 2 { if p.active == LIBRARY || p.is_fixed(p.active) { .None } else { .Some(p.active) } } else { p.current_own() }
+            if own is .None && does == 2 {
+                p.message = p.look.say("What's playing can't be added to")
+                return
+            }
+            let id = if own is .Some(x) { x } else { add_list(mut p, "Default", []) }
+            let .Some(at) = p.list_at(id) else { return }
+            p.remember_list(at)
+            if does == 3 { p.lists[at].remove([e.id for e in p.lists[at].entries]) }
+            let first = p.lists[at].entries.len()
+            p.lists[at].append(p.new_ones(at, tracks))
+            p.message = p.look.fill("Added %1 to %2", ["${tracks.len()}", "${p.lists[at].name}"])
+            edited(mut p, mut out)
+            if (does == 3 && plays) || (does == 9 && stopped_now) { if first < p.lists[at].entries.len() { start(mut p, .Entry { list: id, entry: p.lists[at].entries[first].id }, mut out) } }
+        }
+        4 | 5 | 10 | 11 => {
+            let results_wanted = does == 10 || does == 11
+            let id = p.fill_named(if results_wanted { results.clone() } else if !named.is_empty() { named.clone() } else if common_name(tracks).is_empty() { new_name(p) } else { common_name(tracks) }, tracks, results_wanted)
+            open_tab(mut p, .List { id })
+            edited(mut p, mut out)
+            if does == 10 || does == 5 || plays { p.play_list(id, mut out) }
+        }
+        6 | 7 | 8 => {
+            if does == 7 { p.queue.remove([e.id for e in p.queue.items]) }
+            if does == 8 { let _ = p.queue.put_next(tracks) } else { p.queue.add(tracks) }
+            p.upcoming = .None
+            p.message = p.look.fill("Added %1 to the queue", [if tracks.len() == 1 { p.look.say("1 track") } else { p.look.fill("%1 tracks", ["${tracks.len()}"]) }])
+            edited(mut p, mut out)
+            if plays && does != 6 && !p.queue.items.is_empty() { start(mut p, .Queued { item: p.queue.items[0].id }, mut out) }
+        }
+        _ => {}
+    }
+}
+
+/// Does one of those things with the selected tracks.
+fn Player.do_with(mut p: Player, does: i64, plays: bool, results: str, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    if p.selected.len() == 0 && p.picked.is_empty() { return }
+    match does {
+        5 => { let _ = play_selected(mut p, mut out) }
+        12 => p.update(.EditTags, mut out, mut jobs)
+        13 => p.update(.Details(.Open), mut out, mut jobs)
+        _ => {
+            let tracks = p.sent_tracks()
+            p.place_tracks(tracks, does, plays, common_name(tracks), results, mut out)
+        }
+    }
+}
+
+/// Does what's wanted when the row `at` of the list is pressed twice, or with the middle button.
+fn Player.press_row(mut p: Player, at: u64, twice: bool, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    if p.tab is .Radio {
+        match p.num(if twice { "RadioBrowser/DoubleClickAction" } else { "RadioBrowser/MiddleClickAction" }) {
+            0 => {}
+            5 => p.update(.PlayAt(at), mut out, mut jobs)
+            100 => {
+                p.update(.Select { at, toggle: false, extend: false }, mut out, mut jobs)
+                p.update(.Radio(.Save), mut out, mut jobs)
+            }
+            n => {
+                p.update(.Select { at, toggle: false, extend: false }, mut out, mut jobs)
+                p.do_with(n, p.flag("RadioBrowser/PlaybackOnSend"), "", mut out, mut jobs)
+            }
+        }
+        return
+    }
+    let does = p.num(if twice { "PlaylistWidget/DoubleClickBehaviour" } else { "PlaylistWidget/MiddleClickBehaviour" })
+    if does == 0 { return }
+    if does == 5 {
+        p.update(.PlayAt(at), mut out, mut jobs)
+        return
+    }
+    p.update(.Select { at, toggle: false, extend: false }, mut out, mut jobs)
+    p.do_with(does, p.flag("PlaylistWidget/StartPlaybackOnSend"), p.opt("PlaylistWidget/ResultsName"), mut out, mut jobs)
+}
+
+/// The same for a playlist's tab or its row among the playlists.
+fn Player.press_list(mut p: Player, id: u64, key: str, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    match p.num(key) {
+        1 => { if id != LIBRARY { p.update(.Ask(.Open(.Rename(id))), mut out, mut jobs) } }
+        2 => p.play_list(id, mut out)
+        _ => {}
+    }
+}

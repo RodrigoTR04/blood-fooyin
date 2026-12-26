@@ -1,0 +1,77 @@
+/// Names from the library for finishing what's typed in the tag editor.
+namespace fooyin
+
+/// What's offered below which field.
+pub struct Offered {
+    pub at: u64 = 0
+    pub names: Vec<str> = []
+}
+
+/// The tags that have names worth offering, and whether they can have several, with `;` in between.
+priv const COMPLETED: [(str, bool); 6] = [("ARTIST", true), ("ALBUMARTIST", true), ("ALBUM", false), ("GENRE", true), ("COMPOSER", true), ("PERFORMER", true)]
+priv const MOST_OFFERED: u64 = 6
+
+/// Where the name that's being typed starts.
+priv fn last_name_at(text: str, several: bool) -> u64 { if several { if (try text.rfind(";")).ok() is .Some(at) { at + 1 } else { 0 } } else { 0 } }
+
+/// The names that start like the last one in `text`, those that are used most first.
+pub fn completions(entries: Vec<fycore.playlist.Entry>, name: str, text: str) -> Vec<str> {
+    let several: Option<bool> = .None
+    for c in COMPLETED { if c.0 == name { several = .Some(c.1) } }
+    let many = several ?? return []
+    let typed = fycore.text.folded(fycore.text.trimmed(text[last_name_at(text, many)..]))
+    if typed.is_empty() { return [] }
+    let counts: Map<str, u64> = Map.new()
+    for e in entries { for v in e.track.tag(name) { if !v.is_empty() { counts.insert(v.clone(), (counts.lookup(v) ?? 0) + 1) } } }
+    let found: Vec<(str, u64)> = []
+    for v in counts.keys_view() {
+        let folded = fycore.text.folded(v)
+        if folded.starts_with(typed) { found.push((v.clone(), counts.lookup(v) ?? 0)) }
+    }
+    // It's all there already.
+    if found.len() == 1 && found[0].0 == fycore.text.trimmed(text[last_name_at(text, many)..]) { return [] }
+    found.sort_by { a, b => if a.1 != b.1 { b.1.cmp(a.1) } else { a.0.cmp(b.0) } }
+    [found[i].0.clone() for i in 0..std.num.min(found.len(), MOST_OFFERED)]
+}
+
+/// The names of tags of the user's own that start like that.
+fn tag_names(entries: Vec<fycore.playlist.Entry>, text: str) -> Vec<str> {
+    let typed = fycore.text.upper(fycore.text.trimmed(text))
+    if typed.is_empty() { return [] }
+    let met: Set<str> = Set.new()
+    for x in entries { for t in x.track.extra { if t.name.starts_with(typed) && t.name != typed { let _ = met.insert(t.name.clone()) } } }
+    let out = [x.clone() for x in met.items_view()]
+    out.sort()
+    [out[i].clone() for i in 0..std.num.min(out.len(), MOST_OFFERED)]
+}
+
+/// The text with the name that's being typed as `value`.
+pub fn completed(name: str, text: str, value: str) -> str {
+    let many = false
+    for c in COMPLETED { if c.0 == name { many = c.1 } }
+    let at = last_name_at(text, many)
+    if at == 0 { value.clone() } else { "${text[..at]} $value" }
+}
+
+/// Works out what to offer for the field that was typed in last.
+pub fn Player.offer_names(mut p: Player, at: u64) {
+    if move std.mem.take(mut p.editor) is .Some(e) {
+        e.offered = if at < e.fields.len() { Offered { at, names: completions(p.lists[0].entries, e.fields[at].name, e.fields[at].text) } } else { Offered {} }
+        p.editor = .Some(move e)
+    }
+}
+
+/// Uses one of the names.
+pub fn Editor.take_name(mut e: Editor, n: u64) {
+    let at = e.offered.at
+    if n >= e.offered.names.len() { return }
+    if at == e.fields.len() {
+        e.new_name = e.offered.names[n].clone()
+        e.offered = Offered {}
+    }
+    if at >= e.fields.len() { return }
+    e.fields[at].text = completed(e.fields[at].name, e.fields[at].text, e.offered.names[n])
+    e.fields[at].touched = true
+    e.fields[at].own = []
+    e.offered = Offered {}
+}

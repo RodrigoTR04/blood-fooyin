@@ -1,0 +1,105 @@
+namespace fooyin
+
+priv fn obeying(mut p: Player, move ask: fydesktop.Ask) -> str {
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } { p.obey(ask, mut out, mut jobs) }
+    show_commands(out)
+}
+
+test "the desktop controls playback" {
+    let p = with_songs()
+    assert obeying(mut p, .Pause) == ""
+    assert obeying(mut p, .Play).starts_with("load /One")
+    assert obeying(mut p, .Play) == ""
+    assert obeying(mut p, .Pause) == "pause"
+    assert obeying(mut p, .Pause) == ""
+    assert obeying(mut p, .PlayPause) == "resume"
+    assert obeying(mut p, .Next).starts_with("load /Two")
+    let _ = obeying(mut p, .Loop { status: "Track" })
+    assert p.mode.repeat_track
+    let _ = obeying(mut p, .Loop { status: "None" })
+    assert !p.mode.repeat_track
+    let _ = obeying(mut p, .Shuffle { on: true })
+    assert p.mode.shuffle_tracks
+    let _ = obeying(mut p, .Shuffle { on: false })
+    assert !p.mode.shuffle_tracks
+    assert obeying(mut p, .Stop) == "stop"
+}
+
+test "the desktop jumps in the track" {
+    let p = with_songs()
+    let _ = obeying(mut p, .SeekTo { ms: 3000 })
+    assert p.position_ms == 0
+    let _ = obeying(mut p, .Play)
+    let _ = obeying(mut p, .SeekTo { ms: 3000 })
+    assert hearing(mut p, on(1)) == "seek 3000"
+    assert p.jumps == 1
+    let _ = obeying(mut p, .SeekBy { ms: -9000 })
+    assert p.position_ms == 0
+    // Beyond the end is the next track.
+    assert obeying(mut p, .SeekBy { ms: 90_000 }).starts_with("load /Two")
+}
+
+test "news is only told once" {
+    let p = with_songs()
+    let Some(first) = p.news() else { fail std.NotFound {} }
+    assert first.status == "Stopped"
+    assert first.can_play
+    assert !first.can_next
+    assert p.news() is .None
+    let _ = obeying(mut p, .Play)
+    let Some(second) = p.news() else { fail std.NotFound {} }
+    assert second.status == "Playing"
+    assert second.can_next
+    if second.track is .Some(t) { assert t.title == "One" } else { assert false }
+    assert p.news() is .None
+    let _ = obeying(mut p, .Volume { level: 0.5 })
+    if p.news() is .Some(third) { assert third.volume == 0.5 } else { assert false }
+}
+
+test "closing hides the window only while there's a tray" {
+    let p = with_songs()
+    let _ = doing(mut p, .Setting(.Tray))
+    let .Some(s) = p.tray_news() else { assert false; return }
+    assert s.wanted && !s.playing && p.tray_news() is .None
+    p.tray_is(true)
+    let _ = doing(mut p, .CloseWindow)
+    assert p.hidden && !p.quitting
+    // The tray went away, so the window has to come back.
+    p.tray_is(false)
+    assert !p.hidden
+    let _ = doing(mut p, .CloseWindow)
+    assert p.quitting && read_session(p.session(900.0, 600.0).text()).tray
+}
+
+test "the desktop can have the window fill the screen" {
+    let p = with_songs()
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Host } {
+        p.obey(.FullScreen { on: false }, mut out, mut jobs)
+        assert !p.keys.wants_full_screen
+        p.obey(.FullScreen { on: true }, mut out, mut jobs)
+        assert p.keys.wants_full_screen
+        // It's told once that's done.
+        let _ = p.news()
+        assert p.news() is .None
+        p.full_screen = true
+        assert p.news() is .Some(s) && s.full_screen
+    }
+}
+
+test "what plays fades out before the player closes" {
+    let p = with_songs()
+    p.quitting = true
+    let out: Vec<fyaudio.Command> = []
+    provide { std.sys.Clock.Fixed } {
+        assert p.may_quit((900.0, 600.0), mut out) && out.is_empty()
+        p.state = fyaudio.PLAYING
+        p.sound.effects.stop = fyaudio.Fade { out_ms: 300 }
+        assert !p.may_quit((900.0, 600.0), mut out) && out.len() == 1 && !p.farewell.is_empty() && !p.may_quit((900.0, 600.0), mut out)
+        p.farewell_at = 1
+    }
+    provide { std.sys.Host } { assert p.may_quit((900.0, 600.0), mut out) && out.len() == 1 }
+}

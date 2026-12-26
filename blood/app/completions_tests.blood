@@ -1,0 +1,23 @@
+namespace fooyin
+
+test "names from the library finish what's typed" {
+    let p = with_songs()
+    let a = song("x", "Björk", "1")
+    let b = song("y", "Björk", "2")
+    let c = song("z", "Blur", "3")
+    c.genres = ["Rock", "Britpop"]
+    let all: Vec<fycore.Track> = [a, b, c]
+    let out: Vec<fyaudio.Command> = []
+    provide { std.sys.Clock.Fixed } { p.library([.Tracks { tracks: all.clone() }], mut out) }
+    let entries = p.lists[0].entries.clone()
+    assert completions(entries, "ARTIST", "b") == ["B", "Björk", "Blur"] && completions(entries, "ARTIST", "bjo") == ["Björk"]
+    assert completions(entries, "ARTIST", "Blur; bl") == ["Blur"] && completions(entries, "ALBUM", "b").is_empty() && completions(entries, "TITLE", "x").is_empty()
+    assert completions(entries, "ARTIST", "Blur").is_empty() && completions(entries, "ARTIST", " ").is_empty()
+    assert completed("ARTIST", "Blur;bj", "Björk") == "Blur; Björk" && completed("ALBUM", "a; b", "Album") == "Album"
+    let _ = doing(mut p, .PlayAt(0))
+    p.start_editing()
+    let _ = doing(mut p, .EditField { at: 0, text: "Blur; bj" })
+    assert p.editor is .Some(e) && e.offered.at == 0 && e.offered.names == ["Björk"]
+    let _ = doing(mut p, .TakeName(0))
+    assert p.editor is .Some(after) && after.fields[0].text == "Blur; Björk" && after.offered.names.is_empty()
+}

@@ -1,0 +1,489 @@
+/// The parts that move with the music. Each has its own settings, and as many as there are move at once.
+namespace fooyin
+
+@derive(Copy, Eq)
+pub enum VisualKind { Off, Spectrum, Loudness, Peaks, Shape, Whole, Scrolling, Scenes }
+
+priv const KINDS: [(str, str, VisualKind); 8] = [("off", "Nothing", .Off), ("spectrum", "Spectrum", .Spectrum), ("loudness", "Loudness", .Loudness), ("peaks", "Peak levels", .Peaks), ("shape", "Oscilloscope", .Shape), ("whole", "Spectrogram of the track", .Whole), ("scrolling", "Moving spectrogram", .Scrolling), ("projectm", "projectM", .Scenes)]
+
+/// How high the strip can be.
+pub const VISUAL_HEIGHTS: [f32; 3] = [84.0, 140.0, 220.0]
+/// What's between two parts of the window.
+priv const VISUAL_GAP: f32 = 8.0
+/// How often projectM's scenes move, in milliseconds.
+const VISUAL_PACE: i64 = 33
+/// Stands for projectM over everything, in place of a part's place in the layout.
+const WHOLE_WINDOW: u64 = 1_000_000
+/// How much sound the levels are of.
+priv const LEVEL_MS: u64 = 40
+
+/// A text next to a picture, in a box that's `w` wide.
+pub struct VisualWord {
+    pub text: str
+    pub x: f32
+    pub y: f32
+    pub w: f32
+    pub side: ui.TextAlign = .Center
+}
+
+pub enum VisualMsg {
+    /// The pointer is over the one at a place in the layout, and how far along it is.
+    Point { at: Option<u64>, x: f32, y: f32 }
+    Leave
+    /// Has the spectrum always be of as many samples.
+    Samples { at: Option<u64>, count: str }
+}
+
+/// One of them.
+pub struct Show {
+    /// Where it is in the layout, unless it's the strip of a window without one, or in a window of its own.
+    pub at: Option<u64> = .None
+    pub kind: VisualKind = .Off
+    pub w: f32 = 0.0
+    pub h: f32 = 0.0
+    priv analyser: Option<fyaudio.Analyser> = .None
+    pub bars: fyaudio.Bars = no_bars()
+    pub meters: fyaudio.Meters = fyaudio.Meters.new()
+    pub roll: fyaudio.Roll = no_roll()
+    /// Which play the spectrogram is of.
+    priv roll_serial: u64 = 0
+    priv last_ms: i64 = 0
+    /// What was drawn last, so that nothing's done while nothing moves.
+    priv drawn: str = ""
+    pub picture: ui.ImageId = no_picture()
+    /// What's written next to it, the size of that, and the part of it that's the picture itself.
+    pub words: Vec<VisualWord> = []
+    pub font: f32 = 13.0
+    pub plot: (f32, f32, f32, f32) = no_plot()
+    /// Where the pointer is.
+    pub pointer: Option<(f32, f32)> = .None
+}
+
+pub struct Visual {
+    /// The strip's in a window without a layout, or else the first one's.
+    pub kind: VisualKind = .Off
+    pub heard: fyaudio.Listener = fyaudio.Listener.new()
+    /// Which of `VISUAL_HEIGHTS` it has.
+    pub tall: u64 = 0
+    /// How high it is in a layout, or 0.
+    pub room: f32 = 0.0
+    pub shows: Vec<Show> = []
+    pub to_release: Vec<ui.ImageId> = []
+    /// The spectrogram of a whole track, or that's being worked out.
+    priv whole: Option<fyaudio.Spectrogram> = .None
+    priv whole_key: str = ""
+    pub whole_turn: u64 = 0
+}
+
+priv fn no_bars() -> fyaudio.Bars { fyaudio.Bars.new(fyaudio.SpectrumStyle { bands: 1 }) }
+priv fn no_roll() -> fyaudio.Roll { fyaudio.Roll.new(fyaudio.GramStyle {}) }
+priv fn no_plot() -> (f32, f32, f32, f32) { (0.0, 0.0, 0.0, 0.0) }
+pub fn Visual.height(v: Visual) -> f32 { if v.room > 0.0 { return v.room }; VISUAL_HEIGHTS[std.num.min(v.tall, 2)] }
+priv fn no_picture() -> ui.ImageId { ui.ImageId.none() }
+
+pub fn visual_names() -> Vec<str> { [k.1.clone() for k in KINDS] }
+pub fn VisualKind.name(kind: VisualKind) -> str {
+    for k in KINDS { if k.2 == kind { return k.0.clone() } }
+    "off"
+}
+pub fn read_visual(name: str) -> VisualKind {
+    for k in KINDS { if k.0 == name { return k.2 } }
+    .Off
+}
+pub fn visual_at(n: u64) -> VisualKind { KINDS[std.num.min(n, KINDS.len() - 1)].2 }
+
+/// The settings that are for a kind.
+pub fn VisualKind.group(kind: VisualKind) -> str { match kind { .Spectrum => "Spectrum", .Loudness => "VUMeter", .Peaks => "PeakMeter", .Shape => "Oscilloscope", .Whole | .Scrolling => "Spectrogram", .Scenes => "ProjectM", .Off => "" } }
+
+/// How much less room there is for everything else.
+pub fn Player.visual_space(p: Player) -> f32 { if p.visual.kind == .Off || !(p.free.layout is .None) { 0.0 } else { p.visual.height() + VISUAL_GAP } }
+
+/// What a part shows: the spectrogram has one of a whole track among its styles.
+fn Player.shows_as(p: Player, at: Option<u64>, kind: VisualKind) -> VisualKind { if kind == .Scrolling && p.num_at(at, "Spectrogram/PresentationMode") == 2 { .Whole } else { kind } }
+
+/// Has one ready for each part that can be seen, in a window whose strip would be `width` wide.
+pub fn Player.arrange_shows(mut p: Player, width: f32) {
+    let wanted: Vec<(Option<u64>, VisualKind, f32, f32)> = []
+    if p.scenes.whole { wanted.push((.Some(WHOLE_WINDOW), .Scenes, p.free.window.0, p.free.window.1)) }
+    if p.free.layout is .Some(l) {
+        for at in l.all() {
+            let kind = visual_of(l.nodes[at].widget)
+            if kind == .Off || at >= p.free.places.len() || !p.free.places[at].shown { continue }
+            let kind = p.shows_as(.Some(at), kind)
+            // There's one projectM.
+            if kind == .Scenes { let there = p.scenes.whole || visual_of(p.free.floating) == .Scenes; for x in wanted { if x.1 == .Scenes { there = true } }; if there { continue } }
+            wanted.push((.Some(at), kind, p.free.places[at].w.to_f32(), p.free.places[at].h.to_f32()))
+        }
+        if visual_of(p.free.floating) != .Off { wanted.push((.None, p.shows_as(.None, visual_of(p.free.floating)), FLOAT_WIDTH, FLOAT_HEIGHT)) }
+    } else if visual_of(p.free.floating) != .Off {
+        wanted.push((.None, p.shows_as(.None, visual_of(p.free.floating)), FLOAT_WIDTH, FLOAT_HEIGHT))
+    } else if p.visual.kind != .Off {
+        wanted.push((.None, p.visual.kind, width, p.visual.height()))
+    }
+    let same = wanted.len() == p.visual.shows.len()
+    if same { for i in 0..wanted.len() { if p.visual.shows[i].at != wanted[i].0 || p.visual.shows[i].kind != wanted[i].1 { same = false } } }
+    if !same {
+        let old = std.mem.take(mut p.visual.shows)
+        let next: Vec<Show> = []
+        for x in wanted {
+            let found: Option<u64> = .None
+            for i in 0..old.len() { if old[i].at == x.0 && old[i].kind == x.1 { found = .Some(i) } }
+            if found is .Some(i) { if move (try old.remove(i)).ok() is .Some(s) { next.push(move s) } } else { next.push(Show { at: x.0, kind: x.1 }) }
+        }
+        for s in old { if !s.picture.is_none() { p.visual.to_release.push(s.picture) } }
+        p.visual.shows = move next
+    }
+    for i in 0..wanted.len() {
+        p.visual.shows[i].w = wanted[i].2
+        p.visual.shows[i].h = wanted[i].3
+    }
+}
+
+pub fn Player.show_of(p: Player, at: Option<u64>) -> Option<u64> {
+    for i in 0..p.visual.shows.len() { if p.visual.shows[i].at == at { return .Some(i) } }
+    .None
+}
+/// Where projectM's pictures go.
+pub fn Player.scene_show(p: Player) -> Option<u64> {
+    for i in 0..p.visual.shows.len() { if p.visual.shows[i].kind == .Scenes { return .Some(i) } }
+    .None
+}
+
+/// Whether one's empty as soon as playing is paused.
+priv fn Player.clears(p: Player, s: Show) -> bool { if s.kind == .Spectrum || s.kind == .Loudness || s.kind == .Peaks || s.kind == .Shape { p.flag_at(s.at, "${s.kind.group()}/ClearWhenPaused") } else { false } }
+
+priv fn Player.show_moves(p: Player, s: Show) -> bool {
+    if s.kind == .Whole { return false }
+    if p.state == fyaudio.PLAYING { return true }
+    if s.kind == .Scrolling || s.kind == .Scenes || s.kind == .Shape { return false }
+    (p.state == fyaudio.STOPPED || p.clears(s)) && !(if s.kind == .Spectrum { s.bars.is_empty() } else { s.meters.is_empty() })
+}
+
+/// How long until the next picture of one, in milliseconds.
+priv fn Player.show_pace(p: Player, s: Show) -> i64 { if s.kind == .Scenes { 1000 / std.num.max(p.scenes.settings.fps, 1).to_i64() } else if s.kind == .Scrolling || s.kind == .Whole { 16 } else { 1000 / std.num.max(p.num_at(s.at, "${s.kind.group()}/UpdateFps"), 1) } }
+
+/// Whether any of them is moving, or still has to come to rest.
+pub fn Player.visual_moves(p: Player) -> bool {
+    for s in p.visual.shows { if p.show_moves(s) { return true } }
+    false
+}
+
+/// How often to look after them.
+fn Player.visual_pace(p: Player) -> i64 {
+    let least: i64 = 100
+    for s in p.visual.shows { if p.show_moves(s) { least = std.num.min(least, p.show_pace(s)) } }
+    std.num.max(least, 4)
+}
+
+/// Whether what's heard is needed.
+pub fn Player.visual_listens(p: Player) -> bool {
+    for s in p.visual.shows { if s.kind != .Whole { return true } }
+    false
+}
+
+/// The track whose spectrogram is shown.
+fn Player.whole_track(p: Player) -> Option<fycore.Track> {
+    for s in p.visual.shows { if s.kind == .Whole { return p.track_for(p.num_at(s.at, "Spectrogram/TrackPreference")) } }
+    .None
+}
+
+/// Asks for the spectrogram of a track, if that's shown and it's something else than before.
+pub fn Player.next_spectrogram(mut p: Player) -> Option<fylibrary.WaveRequest> {
+    let first: Option<u64> = .None
+    for i in 0..p.visual.shows.len() { if first is .None && p.visual.shows[i].kind == .Whole { first = .Some(i) } }
+    let style = if first is .Some(i) { p.gram_style(p.visual.shows[i].at) } else { fyaudio.GramStyle {} }
+    // These only change how it's drawn.
+    style.still = false
+    style.fresh = false
+    style.apart = 0
+    let track = p.whole_track()
+    if track is .Some(t) { if is_remote(t) { track = .None } }
+    let key = if track is .Some(t) { "${t.key()} ${t.modified.ms} ${style.text()}" } else { "" }
+    if key == p.visual.whole_key { return .None }
+    p.visual.whole_key = key.clone()
+    p.visual.whole = .None
+    p.visual.whole_turn += 1
+    .Some(fylibrary.WaveRequest { key, track: track?, songs: p.songs, gram: style, turn: p.visual.whole_turn })
+}
+
+pub fn Player.spectrogram_found(mut p: Player, f: fylibrary.SpectrumFound) { if f.key == p.visual.whole_key { p.visual.whole = f.spectrogram.clone() } }
+
+pub fn Player.update_visual(mut p: Player, msg: VisualMsg) needs { std.sys.Clock } {
+    if msg is .Samples { at, count } {
+        p.update_options(.Set { at, key: "Spectrum/FftSizingMode", value: "0" })
+        p.update_options(.Set { at, key: "Spectrum/FftSize", value: count.clone() })
+        return
+    }
+    for i in 0..p.visual.shows.len() { p.visual.shows[i].pointer = .None }
+    if msg is .Point { at, x, y } { if p.show_of(at) is .Some(i) { p.visual.shows[i].pointer = .Some((x, y)) } }
+}
+
+/// The colours that all have as long as there are no others.
+priv struct VisualInks {
+    window: u32
+    text: u32
+    accent: u32
+    on_accent: u32
+    line: u32
+    peak: u32
+    legend: u32
+}
+
+priv fn Player.visual_inks(p: Player) -> VisualInks {
+    let text = (p.look.role("Text") ?? 0)
+    VisualInks { window: fyaudio.solid((p.look.role("Window") ?? 0)), text: fyaudio.solid(text), accent: fyaudio.solid(p.wanted_look.visual_colour(0, (p.look.role("Highlight") ?? 0))), on_accent: fyaudio.solid((p.look.role("HighlightedText") ?? 0)), line: fyaudio.see_through(text, 65), peak: fyaudio.solid(p.wanted_look.visual_colour(1, 0xbe280a)), legend: fyaudio.solid((p.look.role("Text") ?? 0)) }
+}
+
+/// Another picture of the `n`th, if it's time for one. It has `scale` pixels for each point.
+pub fn Player.draw_visual(mut p: Player, n: u64, now_ms: i64, scale: f32) -> Option<fyaudio.Canvas> {
+    let kind = p.visual.shows[n].kind
+    if kind == .Off || kind == .Scenes { return .None }
+    let s = move std.mem.replace(mut p.visual.shows[n], Show {})
+    let c = p.paint_show(mut s, now_ms, std.num.max(scale, 1.0))
+    p.visual.shows[n] = move s
+    c
+}
+
+priv fn Player.paint_show(p: Player, mut s: Show, now_ms: i64, sharp: f32) -> Option<fyaudio.Canvas> {
+    let group = s.kind.group()
+    let inks = p.visual_inks()
+    let playing = p.state == fyaudio.PLAYING && p.visual.heard.rate > 0
+    let look = "${s.w} ${s.h} $sharp ${inks.window} ${inks.text} ${inks.accent} ${p.visual.heard.channels} ${p.options.turn} ${p.state == fyaudio.STOPPED} ${if s.kind == .Whole { "${p.visual.whole_key} ${p.visual.whole is .None}" } else { "" }}"
+    let passed = now_ms - s.last_ms
+    let moves = p.show_moves(s) && passed >= p.show_pace(s) - 5
+    if !moves && look == s.drawn { return .None }
+    s.drawn = look
+    s.last_ms = now_ms
+    let ms = std.num.clamp(passed, 0, 1000).to_f32()
+    let c = fyaudio.Canvas.new(std.num.clamp((s.w * sharp).to_u64(), 1, 6000), std.num.clamp((s.h * sharp).to_u64(), 1, 4000))
+    let whole = c.area()
+    let lies = p.lies(s.at, group, s.w, s.h)
+    let ground = p.blend_at(s.at, if s.kind == .Whole || s.kind == .Scrolling { "Spectrogram/Gradient" } else { "$group/BackgroundColour" })
+    // Colours that are partly seen through come out right only on what's known to be behind them.
+    if !p.shows_behind(s.at) { c.ink(0, 0, c.width, c.height, inks.window) }
+    if s.kind != .Whole && s.kind != .Scrolling { if ground is .Some(b) { c.wash(0, 0, c.width, c.height, whole, b.along(whole, lies), b.goes_right(lies)) } }
+    let heard = p.visual.heard
+    let rate = heard.rate
+    let falls = p.state == fyaudio.STOPPED || (p.state == fyaudio.PAUSED && p.clears(s))
+    s.words = []
+    match s.kind {
+        .Off | .Scenes => {}
+        .Spectrum => {
+            let style = p.spectrum_style(s.at)
+            if s.bars.style != style { s.bars = fyaudio.Bars.new(style) }
+            if p.state != fyaudio.PAUSED || falls { s.bars.fall(ms, falls) }
+            if playing {
+                let size = if style.counted { style.samples } else { fyaudio.transform_size(std.num.max(style.ms * rate / 1000, 32)) }
+                let fits = if s.analyser is .Some(a) { a.size == size && a.kind == style.window } else { false }
+                if !fits { s.analyser = .Some(fyaudio.Analyser.with_window(size, style.window)) }
+                if heard.window(now_ms, size, true) is .Some(some) { if s.analyser is .Some(a) { s.bars.show(a.magnitudes(some, heard.channels), rate) } }
+            }
+            let font = read_qt_font(p.opt_at(s.at, "Spectrum/AxisFont")).1
+            s.font = if font > 0 { font.to_f32() * DRAWN / POINTS.to_f32() } else { DRAWN * 0.7 }
+            let plan = plan_spectrum(style, s.w, s.h, s.font, sharp)
+            s.words = plan.words.clone()
+            s.plot = (plan.plot.x.to_f32() / sharp, plan.plot.y.to_f32() / sharp, plan.plot.w.to_f32() / sharp, plan.plot.h.to_f32() / sharp)
+            let light = fyaudio.solid(p.look.role("Light") ?? 0)
+            let dark = fyaudio.solid(p.look.role("Dark") ?? 0)
+            let usual = fyaudio.Blend { stops: [(0.0, fyaudio.mix(inks.accent, inks.on_accent, 0.25)), (0.5, inks.accent), (1.0, fyaudio.mix(inks.accent, inks.window, 0.55))] }
+            let bar = p.blend_at(s.at, "Spectrum/BarGradient") ?? usual
+            // The control goes the way that's chosen for the colours.
+            style.level = bar.goes_right(style.level)
+            s.bars.style.level = style.level
+            let colours = fyaudio.SpectrumColours { bar, peak: p.ink_at(s.at, "Spectrum/PeaksColour", inks.peak), grid: p.ink_at(s.at, "Spectrum/HorizontalGridColour", inks.line), upright: p.ink_at(s.at, "Spectrum/VerticalGridColour", inks.line), octaves: p.ink_at(s.at, "Spectrum/OctaveGridColour", inks.line), white: p.ink_at(s.at, "Spectrum/WhiteKeyColour", fyaudio.mix(inks.window, light, 0.75)), black: p.ink_at(s.at, "Spectrum/BlackKeyColour", fyaudio.mix(inks.window, dark, 0.75)), between: fyaudio.mix(0xff000000, inks.window, 100.0 / 130.0) }
+            style.draw_behind(mut c, plan.plot, plan.uprights, colours, sharp)
+            s.bars.draw(mut c, plan.plot, colours, sharp)
+            s.bars.style = p.spectrum_style(s.at)
+        }
+        .Loudness | .Peaks => {
+            let style = p.meter_style(s.at, group)
+            if p.state != fyaudio.PAUSED || falls { s.meters.fall(ms, style) }
+            if playing { if heard.window(now_ms, LEVEL_MS * rate / 1000, false) is .Some(some) { s.meters.show(some, heard.channels, s.kind == .Loudness, style) } }
+            let channels = std.num.max(s.meters.levels.len(), 1)
+            s.font = DRAWN
+            let on = [p.flag_at(s.at, "$group/Show${x}Labels") for x in ["Top", "Bottom", "Left", "Right"]]
+            let plan = plan_meters(on, p.flag_at(s.at, "$group/RightAlignScaleLabels"), channels, lies, style.gap.to_f32(), s.w, s.h, s.font, sharp)
+            s.words = plan.words.clone()
+            for x in plan.uprights { if lies { c.ink(x, plan.plot.y, 1, plan.plot.h, p.ink_at(s.at, "$group/GridlinesColour", inks.line)) } else { c.ink(plan.plot.x, x, plan.plot.w, 1, p.ink_at(s.at, "$group/GridlinesColour", inks.line)) } }
+            let usual = fyaudio.Blend { stops: [(0.0, 0xff414141u32), (1.0, inks.accent)] }
+            s.meters.draw(mut c, plan.plot, lies, p.blend_at(s.at, "$group/BarGradient") ?? usual, p.ink_at(s.at, "$group/PeakColour", inks.peak), style, sharp)
+        }
+        .Whole => {
+            let style = p.gram_style(s.at)
+            let colours = ground ?? fyaudio.gram_blend()
+            s.font = DRAWN
+            let on = [p.flag_at(s.at, "Spectrogram/Show${x}Labels") for x in ["Top", "Bottom", "Left", "Right"]]
+            // It's not among the others while it's drawn.
+            let of = p.track_for(p.num_at(s.at, "Spectrogram/TrackPreference"))
+            let long: i64 = if of is .Some(t) { t.duration_ms.to_i64() } else { 0 }
+            let parts = if p.visual.whole is .Some(w) { w.parts } else { 1 }
+            let plan = plan_gram(style, on, if of is .Some(t) { t.sample_rate } else { 0 }, parts, long, s.w, s.h, s.font, sharp)
+            s.words = plan.words.clone()
+            for x in plan.ticks { c.ink(x.x, x.y, x.w, x.h, inks.text) }
+            s.plot = (plan.plot.x.to_f32() / sharp, plan.plot.y.to_f32() / sharp, plan.plot.w.to_f32() / sharp, plan.plot.h.to_f32() / sharp)
+            c.ink(plan.plot.x, plan.plot.y, plan.plot.w, plan.plot.h, colours.at(0.0))
+            if p.visual.whole is .Some(w) { w.draw(mut c, plan.plot, colours, style, sharp) }
+        }
+        .Scrolling => {
+            let style = p.gram_style(s.at)
+            let old = s.roll.style
+            s.roll.style = style
+            if (fyaudio.GramStyle { still: old.still, fresh: old.fresh, columns: old.columns, ..style }) != old { s.roll.clear() }
+            s.roll.fit(c.width, c.height)
+            let serial = if p.playing is .Some(play) { play.serial } else { 0 }
+            if serial != 0 && serial != s.roll_serial {
+                if style.fresh { s.roll.clear() }
+                s.roll_serial = serial
+            }
+            if playing { let _ = s.roll.follow(heard, now_ms, sharp) }
+            s.roll.draw(mut c, ground ?? fyaudio.gram_blend())
+        }
+        .Shape => {
+            let style = p.shape_style(s.at)
+            let line = p.blend_at(s.at, "Oscilloscope/WaveformColour") ?? fyaudio.one_colour(inks.text)
+            let some: Vec<f32> = if p.state == fyaudio.STOPPED || falls { [] } else { heard.window(now_ms, style.ms * rate / 1000, false) ?? [] }
+            // What was there stays while it's paused.
+            if p.state == fyaudio.PAUSED && !falls && some.is_empty() { return .None }
+            fyaudio.draw_shape(some, heard.channels, mut c, lies, line, p.ink_at(s.at, "Oscilloscope/ZeroLineColour", line.at(0.0) & 0xffffff | 96u32 << 24), style, sharp)
+        }
+    }
+    .Some(c)
+}
+
+/// Whether there's a picture behind one, or behind everything.
+fn Player.shows_behind(p: Player, at: Option<u64>) -> bool { p.wanted_look.behind > 0 || !(p.backdrop_key_of(p.window_backdrop()) is .None) || (if at is .Some(n) { !(p.backdrop_key_of(p.part_backdrop(n)) is .None) } else { false }) }
+
+/// The one at a place in the layout, or the strip.
+priv fn draw_strip(p: Player, mut v: ui.View<Msg>, at: Option<u64>) {
+    let .Some(n) = p.show_of(at) else { return }
+    let s = p.visual.shows[n]
+    draw_show(p, mut v, s)
+    opens_menu(mut v, .Visual { at })
+}
+
+priv fn draw_show(p: Player, mut v: ui.View<Msg>, s: Show) {
+    let at = s.at
+    v.stack("visual", ui.Box { w: .Fixed { pt: s.w }, h: .Fixed { pt: s.h }, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+        if s.kind == .Scenes {
+            if p.scenes.problem.is_empty() && !s.picture.is_none() { v.image("picture", ui.Size { w: s.w, h: s.h }, s.picture) }
+            draw_scene_words(p, mut v)
+            return
+        }
+        if !s.picture.is_none() { v.image("picture", ui.Size { w: s.w, h: s.h }, s.picture) }
+        draw_visual_words(p, mut v, s)
+        if s.kind == .Whole { draw_whole(p, mut v, s) }
+        if s.kind == .Spectrum && p.flag_at(at, "Spectrum/ShowTooltip") { draw_spectrum_tip(p, mut v, s) }
+    }
+}
+
+/// The labels next to a picture.
+priv fn draw_visual_words(p: Player, mut v: ui.View<Msg>, s: Show) {
+    if s.words.is_empty() { return }
+    let group = s.kind.group()
+    let own = if s.kind == .Spectrum { p.opt_at(s.at, "Spectrum/TextColour") } else if s.kind == .Whole { "" } else { p.opt_at(s.at, "$group/LegendColour") }
+    let colour = as_colour(own) ?? p.look.colours.text
+    let font = ui.Font.sized(s.font, 0u8)
+    let high = line_of(s.font)
+    for i in 0..s.words.len() {
+        let w = s.words[i]
+        let style = v.style(ui.Style { color: .Some(colour), font, text_align: .Some(w.side) })
+        v.col("word-$i", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: std.num.max(w.x, 0.0), top: std.num.max(w.y, 0.0), right: 0.0, bottom: 0.0 } }) { mut v => v.text_box("text", w.text, .Fixed { pt: w.w }, .Fixed { pt: high }, style) }
+    }
+}
+
+/// The spectrogram of a whole track, with a line where the track is. Pressing it goes there.
+priv fn draw_whole(p: Player, mut v: ui.View<Msg>, s: Show) {
+    let plays = if p.playing is .Some(play) { if p.whole_track() is .Some(t) { t.key() == play.track.key() } else { false } } else { false }
+    let ratio = if p.duration_ms() == 0 { 0.0 } else { std.num.min((p.position_ms.to_f64() / p.duration_ms().to_f64()).to_f32(), 1.0) }
+    let nothing = v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() })
+    let wide = s.plot.2
+    let line = v.style(ui.Style { bg: .Some(as_colour(p.opt_at(s.at, "Spectrogram/CursorColour")) ?? p.look.colours.accent) })
+    v.col("plot-place", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: s.plot.0, top: s.plot.1, right: 0.0, bottom: 0.0 } }) { mut v => v.stack("plot", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: s.plot.3 }, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+        if !plays { return }
+        v.button_box("action", p.look.say("Position"), .Fill, .Fill, nothing, Msg.Seek(ratio))
+        v.describe_u64(0u8, (ratio * 100.0).to_u64())
+        aims_seek(mut v)
+        draw_aim(p, mut v, wide, s.plot.3, .Some(as_colour(p.opt_at(s.at, "Spectrogram/SeekingCursorColour")) ?? rgb(blend(p.look.role("Highlight") ?? 0, 0, 33))), p.num_at(s.at, "Spectrogram/CursorWidth").to_f32())
+        let done = std.f32.round(wide * ratio)
+        v.row("cover-row", ui.Box.fill()) { mut v =>
+            v.decorative()
+            if as_colour(p.opt_at(s.at, "Spectrogram/PlayedOverlayColour")) is .Some(c) { v.rect("played", ui.Box { w: .Fixed { pt: done }, h: .Fill, style: v.style(ui.Style { bg: .Some(c) }) }) } else { v.spacer("played", .Fixed { pt: done }, .Fixed { pt: 1.0 }) }
+            if as_colour(p.opt_at(s.at, "Spectrogram/UnplayedOverlayColour")) is .Some(c) { v.rect("unplayed", ui.Box { w: .Fixed { pt: std.num.max(wide - done, 0.0) }, h: .Fill, style: v.style(ui.Style { bg: .Some(c) }) }) }
+        }
+        if !p.flag_at(s.at, "Spectrogram/ShowCursor") || p.state == fyaudio.STOPPED { return }
+        let thick = p.num_at(s.at, "Spectrogram/CursorWidth").to_f32()
+        v.row("cursor-row", ui.Box.fill()) { mut v =>
+            v.decorative()
+            v.spacer("before", .Fixed { pt: std.num.max(done - std.f32.floor(thick / 2.0), 0.0) }, .Fixed { pt: 1.0 })
+            v.rect("cursor", ui.Box { w: .Fixed { pt: thick }, h: .Fill, style: line })
+        }
+    } }
+}
+
+/// An entry that turns a setting of a part on or off, and one with everything a setting can be.
+fn option_flag(p: Player, at: Option<u64>, name: str, key: str) -> MenuItem {
+    let on = p.flag_at(at, key)
+    worded(p, name, set_here(at, key, if on { "false" } else { "true" })).boxed(on)
+}
+fn option_choices(p: Player, at: Option<u64>, name: str, key: str) -> MenuItem {
+    let .Some(r) = p.options.row(key) else { return worded_group(p, name, []) }
+    let now = p.opt_at(at, key)
+    let own = r.2.starts_with("word ")
+    let words = r.2[5..].clone().split("|")
+    worded_group(p, name, [worded(p, if own { words[i].split(":")[1].clone() } else { words[i].clone() }, set_here(at, key, if own { words[i].split(":")[0].clone() } else { "$i" })).rounded(now == (if own { words[i].split(":")[0].clone() } else { "$i" })) for i in 0..words.len()])
+}
+fn configure_at(p: Player, group: str, at: Option<u64>) -> MenuItem { worded(p, "Configure…", .Option(.Open { group: group.clone(), at })) }
+
+priv fn side_choices(p: Player, at: Option<u64>, g: str) -> MenuItem { worded_group(p, "Labels", [option_flag(p, at, x, "$g/Show${x}Labels") for x in ["Top", "Bottom", "Left", "Right"]]) }
+
+/// The menu of a part that moves with the music.
+fn visual_items(p: Player, at: Option<u64>) -> Vec<MenuItem> {
+    let .Some(n) = p.show_of(at) else { return [] }
+    let kind = p.visual.shows[n].kind
+    let g = kind.group()
+    match kind {
+        .Spectrum => {
+            let notes = p.num_at(at, "Spectrum/LabelMode") == 1
+            let sizes = option_choices(p, at, "FFT window", "Spectrum/FftSize")
+            let timed = p.num_at(at, "Spectrum/FftSizingMode") == 1
+            for m in mut sizes.more { if timed { m.on = false }; let old = m.msg.clone(); if old is .Some(.Option(.Set { value, .. })) { m.msg = .Some(Msg.Visual(.Samples { at, count: value.clone() })) } }
+            let lasting = entry(p.look.fill("Sample rate based (%1 ms)", ["${p.num_at(at, "Spectrum/FftDurationMs")}"]), set_here(at, "Spectrum/FftSizingMode", "1")).rounded(timed)
+            let all: Vec<MenuItem> = [lasting, line()]
+            for m in sizes.more { all.push(m.clone()) }
+            sizes.more = all
+            [
+                option_flag(p, at, "Show peaks", "Spectrum/PeaksEnabled"), option_flag(p, at, "Fill spectrum", "Spectrum/FillSpectrum"), option_flag(p, at, "Show tooltip", "Spectrum/ShowTooltip"), line(), side_choices(p, at, g)
+                worded_group(p, "Gridlines", [option_flag(p, at, "Horizontal", "Spectrum/ShowHorizontalGrid"), option_flag(p, at, "Vertical", "Spectrum/ShowVerticalGrid"), line(), option_flag(p, at, "White keys", "Spectrum/ShowWhiteKeys").off_if(!notes), option_flag(p, at, "Black keys", "Spectrum/ShowBlackKeys").off_if(!notes)])
+                line(), option_choices(p, at, "Style", "Spectrum/DrawStyle"), option_choices(p, at, "Axis", "Spectrum/LabelMode"), sizes, line(), configure_at(p, g, at)
+            ]
+        }
+        .Loudness | .Peaks => {
+            let sides = side_choices(p, at, g)
+            sides.more.push(line())
+            sides.more.push(option_flag(p, at, "Right-align scale labels", "$g/RightAlignScaleLabels"))
+            [option_flag(p, at, "Show peaks", "$g/ShowPeaks"), sides, option_choices(p, at, "Orientation", "$g/Orientation"), line(), configure_at(p, g, at)]
+        }
+        .Shape => {
+            let times: [i64; 8] = [100, 200, 300, 400, 500, 600, 700, 800]
+            let zooms: [i64; 9] = [50, 75, 100, 150, 200, 300, 400, 600, 800]
+            let (time, zoom) = (p.num_at(at, "Oscilloscope/CurveDurationMs"), p.num_at(at, "Oscilloscope/ZoomPercent"))
+            [
+                option_flag(p, at, "Show zero line", "Oscilloscope/ShowZeroLine"), option_choices(p, at, "Downmix mode", "Oscilloscope/DownmixMode")
+                worded_group(p, "Curve duration", [entry("$x ms", set_here(at, "Oscilloscope/CurveDurationMs", "$x")).rounded(x == time) for x in times])
+                worded_group(p, "Zoom", [entry("$x%", set_here(at, "Oscilloscope/ZoomPercent", "$x")).rounded(x == zoom) for x in zooms])
+                option_choices(p, at, "Orientation", "Oscilloscope/Orientation"), line(), configure_at(p, g, at)
+            ]
+        }
+        .Whole | .Scrolling => {
+            let out: Vec<MenuItem> = [option_flag(p, at, "Use logarithmic frequency scale", "Spectrogram/LogFrequency")]
+            if kind == .Whole {
+                out.push(option_flag(p, at, "Show cursor", "Spectrogram/ShowCursor"))
+                out.push(side_choices(p, at, g))
+            } else { out.push(option_flag(p, at, "Clear on track change", "Spectrogram/ClearOnTrackChange")) }
+            for m in [line(), option_choices(p, at, "Channels", "Spectrogram/ChannelMode"), option_choices(p, at, "Style", "Spectrogram/PresentationMode"), option_choices(p, at, "FFT size", "Spectrogram/FftSize"), line(), configure_at(p, g, at)] { out.push(m.clone()) }
+            out
+        }
+        .Scenes => [worded(p, "Next Preset", .Scenes(.Next)), worded(p, "Previous Preset", .Scenes(.Previous)), worded(p, "Random Preset", .Scenes(.Random)), line(), worded(p, "Lock Current Preset", with_scenes(SceneSettings { locked: !p.scenes.settings.locked, ..p.scenes.settings.clone() })).boxed(p.scenes.settings.locked), worded(p, "Full screen", .FullScenes).boxed(p.scenes.whole), line(), worded(p, "Configure…", .Scenes(.Open))]
+        .Off => []
+    }
+}

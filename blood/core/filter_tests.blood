@@ -1,0 +1,44 @@
+namespace fycore.filter
+
+priv fn entry(id: u64, genres: Vec<str>, album: str) -> fycore.playlist.Entry {
+    fycore.playlist.Entry { id, track: fycore.Track { path: "/m/$id.mp3", title: "$id", genres: genres.clone(), album: album.clone() } }
+}
+
+priv fn shown(rows: Vec<Row>) -> str { std.text.join(["${std.text.join(r.columns, "/")}:${std.text.join(["$t" for t in r.tracks], ",")}" for r in rows], " ") }
+
+test "each filter narrows the next" {
+    provide { std.sys.Clock.Fixed } {
+        let library: Vec<fycore.playlist.Entry> = [entry(0, ["Rock", "Jazz"], "b"), entry(1, ["rock"], "a"), entry(2, [], "b"), entry(3, ["Jazz"], "")]
+        let cx = fycore.script.Context {}
+        let by_genre = Scripts.new([Part { show: "%<genre>%" }])
+        let by_album = Scripts.new([Part { show: "%album%" }])
+        let genres = values_of(by_genre, library, cx)
+        let albums = values_of(by_album, library, cx)
+        let all: Vec<u64> = [0, 1, 2, 3]
+        let first = rows_of(genres, all, 0, false, by_genre, library, cx)
+        assert shown(first) == "?:2 Jazz:0,3 rock:1 Rock:0"
+        assert shown(rows_of(genres, all, 0, true, by_genre, library, cx)) == "Rock:0 rock:1 Jazz:0,3 ?:2"
+        let chosen: Set<str> = Set.new()
+        assert narrowed(first, all, mut chosen) == all
+        let _ = chosen.insert("Jazz")
+        let _ = chosen.insert("Gone")
+        let left = narrowed(first, all, mut chosen)
+        assert left == [0, 3] && chosen.len() == 1
+        assert shown(rows_of(albums, left, 0, false, by_album, library, cx)) == "?:3 b:0"
+        let gone: Set<str> = Set.new()
+        let _ = gone.insert("Gone")
+        assert narrowed(first, all, mut gone) == all && gone.len() == 0
+    }
+}
+
+test "a row can say how many tracks it has, and be ordered by that" {
+    provide { std.sys.Clock.Fixed } {
+        let library: Vec<fycore.playlist.Entry> = [entry(0, ["Rock", "Jazz"], "b"), entry(1, ["Rock"], "a"), entry(2, ["Pop"], "b"), entry(3, ["Rock"], "c")]
+        let cx = fycore.script.Context {}
+        let s = Scripts.new([Part { show: "%<genre>%", sort: "$$num(%trackcount%,3)" }, Part { show: "%trackcount%" }])
+        let values = values_of(s, library, cx)
+        assert shown(rows_of(values, [0, 1, 2, 3], 0, true, s, library, cx)) == "Rock/3:0,1,3 Jazz/1:0 Pop/1:2"
+        // Only those that are left from the filter before count.
+        assert shown(rows_of(values, [1, 2], 0, false, s, library, cx)) == "Rock/1:1 Pop/1:2"
+    }
+}

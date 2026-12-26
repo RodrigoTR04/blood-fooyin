@@ -1,0 +1,62 @@
+namespace fyaudio
+
+test "a waveform has the highest, lowest and mean of each piece" {
+    let m = WaveMeter.new(2, 5, 2)
+    let samples: Vec<f32> = [0.5, -1.0, -0.5, 1.0, 0.25, 0.0, 0.0, 0.5, -0.75, 0.5]
+    assert !m.take(samples, 5)
+    let c = m.wave.channels.clone()
+    // Pieces are as even as they can be, with the longer ones first.
+    assert c[0].max == [0.5, 0.0] && c[0].min == [-0.5, -0.75]
+    assert c[1].max == [1.0, 0.5] && c[1].min == [-1.0, 0.5]
+    assert c[1].rms[1] == 0.5
+    let one = m.wave.fit(1, false)
+    assert one.channels[0].max == [0.5] && one.channels[0].min == [-0.75]
+    let wide = m.wave.fit(4, false)
+    assert wide.channels[0].max == [0.5, 0.5, 0.0, 0.0]
+}
+
+test "waveforms are kept, and drawn" {
+    provide { std.sys.Host, Ffmpeg, Libarchive, Songs, std.Unsafe } {
+        let turn = Atomic.new<u64>(1)
+        let .Some(w) = read_waveform("../tests/data/audio/audiotest.flac", Part {}, 0, turn, 1) else { assert false; return }
+        assert w.channels.len() == 2 && w.channels[0].max.len() == WAVE_PIECES
+        assert read_waveform("../tests/data/audio/audiotest.flac", Part {}, 0, turn, 2) is .None
+        assert read_waveform("../tests/data/audio/nothing.flac", Part {}, 0, turn, 1) is .None
+        let half = read_waveform("../tests/data/audio/audiotest.flac", Part { start: 0, end: 30 }, 0, turn, 1)
+        assert !(half is .None)
+        let .Some(back) = read_wave_bytes(w.bytes()) else { assert false; return }
+        assert back.bytes().len() == w.bytes().len()
+        for i in 0..WAVE_PIECES { assert std.f32.abs(back.channels[1].min[i] - w.channels[1].min[i]) < 0.0001 }
+        assert read_wave_bytes([1, 2, 3]) is .None && read_wave_bytes([]) is .None
+        let canvas = Canvas.new(10, 8)
+        w.draw(mut canvas, two_colours(), WaveStyle { part: 1.0, silence: true }, 1.0)
+        let picture = canvas.pixels.clone()
+        assert picture.len() == 320
+        // Silence is a line, so every column has something.
+        for x in 0..10 {
+            let lit = false
+            for y in 0..8 { if picture[(y * 10 + x) * 4 + 3] == 255 { lit = true } }
+            assert lit
+        }
+    }
+}
+
+test "the shape can be mixed, filled, in decibels and in bars" {
+    let w = Waveform { channels: [WaveChannel { max: [0.5, 0.1], min: [-0.1, -0.1], rms: [0.3, 0.0] }, WaveChannel { max: [0.2, 0.05], min: [-0.4, 0.0], rms: [0.4, 0.0] }] }
+    let m = w.styled(2, WaveStyle { mixed: true })
+    assert m.channels.len() == 1 && m.channels[0].max == [0.5, 0.1] && m.channels[0].min == [-0.4, -0.1] && std.f32.abs(m.channels[0].rms[0] - 0.35355) < 0.001
+    let f = w.styled(2, WaveStyle { filled: true })
+    assert f.channels.len() == 2 && f.channels[0].max[0] == 1.0 && std.f32.abs(f.channels[1].min[0] + 0.8) < 0.001
+    let d = w.styled(2, WaveStyle { decibels: true })
+    assert std.f32.abs(d.channels[0].max[1] - 2.0 / 3.0) < 0.001 && std.f32.abs(d.channels[0].min[1] + 2.0 / 3.0) < 0.001 && d.channels[1].min[1] == 0.0
+    // Bars of 3 with 1 between them.
+    let canvas = Canvas.new(11, 4)
+    w.draw(mut canvas, two_colours(), WaveStyle { mixed: true, bar: 3, gap: 1, part: 1.0 }, 1.0)
+    let picture = canvas.pixels.clone()
+    let row = ""
+    for x in 0..11 { row.push(if picture[(2 * 11 + x) * 4 + 3] == 255 { "#" } else { "." }) }
+    // The last one is too quiet to see.
+    assert row == "###.###...."
+}
+
+priv fn two_colours() -> WaveColours { WaveColours { max: one_colour(0xff112233), min: one_colour(0xff112233), body_max: one_colour(0xff445566), body_min: one_colour(0xff445566) } }

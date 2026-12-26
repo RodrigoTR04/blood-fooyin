@@ -1,0 +1,73 @@
+/// Measuring how loud music is, with the same library as the C++ version.
+namespace fyaudio
+
+pub shareable extern service Ebur {
+    fn start(channels: u32, rate: u64, mode: i32) -> u64 = "ebur128_init";
+    fn finish(mut state: u64) = "ebur128_destroy";
+    fn add(state: u64, @ptr samples: [f32], frames: u64) -> i32 = "ebur128_add_frames_float";
+    fn loudness(state: u64, mut out: f64) -> i32 = "ebur128_loudness_global";
+    fn loudness_of_all(@ptr states: [u64], count: u64, mut out: f64) -> i32 = "ebur128_loudness_global_multiple";
+    fn true_peak(state: u64, channel: u32, mut out: f64) -> i32 = "ebur128_true_peak";
+    fn peak(state: u64, channel: u32, mut out: f64) -> i32 = "ebur128_sample_peak";
+}
+
+/// The loudness of a whole track, and its loudest sample or else the highest point between any.
+priv const MODE: i32 = 0x1 | 0x4 | 0x10
+priv const TRUE_MODE: i32 = 0x1 | 0x4 | 0x20 | 0x10
+/// What ReplayGain makes everything as loud as, in LUFS.
+priv const REFERENCE: f64 = -18.0
+
+/// A track that's been measured, by this or `scan`. Whoever measured it calls `close`, once.
+pub struct Loudness {
+    priv state: u64
+    /// How many decibels to change it by. Silence has none.
+    pub gain: Option<f64>
+    pub peak: f64
+}
+
+priv fn gain_from(result: i32, loudness: f64) -> Option<f64> { if result == 0 && std.f64.is_finite(loudness) { .Some(REFERENCE - loudness) } else { .None } }
+
+/// Measures part of a file. It's `.None` if it can't be decoded, or when `stop` is set meanwhile.
+pub fn measure(path: str, part: Part, true_peak: bool, stop: Atomic<bool>) -> Option<Loudness> needs { Ebur, Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let .Some(d) = move Decoder.open_from(path, part, 0) else { return .None }
+    defer Decoder.close(move d)
+    let at = frame_of(part.start, d.rate)
+    if at > 0 { at = d.seek(at) }
+    let end = if part.end > part.start { frame_of(part.end, d.rate) } else { std.u64.MAX }
+    let state = Ebur.start(d.channels.to_u32(), d.rate, if true_peak { TRUE_MODE } else { MODE })
+    if state == 0 { return .None }
+    let size = 4096 * d.channels
+    let samples: Vec<f32> = [0.0 for _ in 0..size]
+    let ok = true
+    while ok {
+        let frames = std.num.min(d.read(mut samples.items.slice_mut(0, size)), end - std.num.min(at, end))
+        at += frames
+        if frames == 0 { break }
+        ok = !stop.load(.Relaxed) && Ebur.add(state, samples.view_of()[0..frames * d.channels], frames) == 0
+    }
+    if !ok {
+        Ebur.finish(mut state)
+        return .None
+    }
+    let loudness: f64 = 0.0
+    let gain = gain_from(Ebur.loudness(state, mut loudness), loudness)
+    let peak: f64 = 0.0
+    for channel in 0..d.channels {
+        let one: f64 = 0.0
+        if (if true_peak { Ebur.true_peak(state, channel.to_u32(), mut one) } else { Ebur.peak(state, channel.to_u32(), mut one) }) == 0 { peak = std.num.max(peak, one) }
+    }
+    .Some(Loudness { state, gain, peak })
+}
+
+pub fn Loudness.close(l: Loudness) needs { Ebur } {
+    let state = l.state
+    // FFmpeg's scanner leaves nothing behind.
+    if state != 0 { Ebur.finish(mut state) }
+}
+
+/// The gain for several tracks as one album.
+pub fn album_gain(tracks: Vec<Loudness>) -> Option<f64> needs { Ebur } {
+    let states = [t.state for t in tracks]
+    let loudness: f64 = 0.0
+    gain_from(Ebur.loudness_of_all(states.view_of(), states.len(), mut loudness), loudness)
+}

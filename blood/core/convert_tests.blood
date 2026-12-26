@@ -1,0 +1,32 @@
+namespace fycore.convert
+
+priv fn song(title: str) -> fycore.Track { fycore.Track { path: "/m/a/source.wav", title: title.clone() } }
+
+test "new files are named as in the C++ version" {
+    provide { std.sys.Clock.Fixed } {
+        let t = song("Song One")
+        assert path_for(t, "", "%title%", "flac") == "/m/a/Song One.flac"
+        assert path_for(t, "/out/", "%title%", "wav") == "/out/Song One.wav"
+        t.artists = ["Artist Name"]
+        assert path_for(t, "", "%artist% - %title%", "flac") == "/m/a/Artist Name - Song One.flac"
+        assert path_for(song("A:B*C?D\"E<F>G|H"), "", "%title%", "wav") == "/m/a/A_B_C_D_E_F_G_H.wav"
+        let numbered = song("A/B\\C")
+        numbered.track_number = "01"
+        assert path_for(numbered, "", "%track% - %title%", "wav") == "/m/a/01 - A-B-C.wav"
+        let in_album = song("Song/Title")
+        in_album.album = "Album/Name"
+        assert path_for(in_album, "", "%album%/%title%", "flac") == "/m/a/Album-Name/Song-Title.flac"
+        assert path_for(in_album, "", "$$upper(%title%)", "flac") == "/m/a/SONG-TITLE.flac"
+        assert path_for(song(""), "", "[]", "flac") == "/m/a/source.flac"
+        assert path_for(song("Fallback/Name"), "", "[]", "flac") == "/m/a/Fallback-Name.flac"
+        assert path_for(song("../../x. . "), "", "%title%", "flac") == "/m/a/..-..-x.flac"
+        assert path_for(song("x"), "", "../y/./%title%", "flac") == "/m/a/y/x.flac"
+        assert path_for(song("Name.FLAC"), "", "%title%", "flac") == "/m/a/Name.FLAC"
+    }
+}
+
+test "values go in steps" {
+    let r = Range { least: 32.0, most: 320.0, step: 16.0 }
+    assert r.at(0.0) == 32.0 && r.at(1.0) == 320.0 && r.at(r.ratio(192.0)) == 192.0
+    for f in formats() { assert f.usual.format == f.id && f.rates.contains(f.usual.rate) }
+}

@@ -1,0 +1,1806 @@
+namespace fooyin
+
+@derive(Copy, Eq)
+priv enum Win { Main }
+
+/// Where the program is. In an AppImage another one may have started it, which would be taken for it.
+priv fn this_program() -> str needs { std.sys.Env, std.sys.Fs } {
+    let program = (try std.sys.Fs.resolve("/proc/self/exe")).ok() ?? ""
+    if fycore.archive.last_name(program).starts_with("ld-") { if std.sys.Env.var("FOOYIN_HOME") is .Some(home) { return "$home/bin/fooyin" } }
+    program
+}
+
+/// Where everything is kept if there's a file called `PORTABLE` next to the program, as with the C++ version, and nothing if not.
+/// For an AppImage it's next to that, as what's inside can't be written.
+priv fn beside_program() -> Option<str> needs { std.sys.Env, std.sys.Fs } {
+    let program = this_program()
+    if std.sys.Env.var("APPDIR") is .Some(inside) { if !inside.is_empty() && program.starts_with("$inside/") { program = std.sys.Env.var("APPIMAGE") ?? program } }
+    let folder = (try std.path.parent(program)).ok() ?? return .None
+    if (try std.sys.Fs.exists("$folder/PORTABLE")).ok() ?? false { .Some(folder) } else { .None }
+}
+
+/// Where what can be made again is kept.
+priv fn cache_folder() -> str needs { std.sys.Env, std.sys.Fs } {
+    if beside_program() is .Some(folder) { return "$folder/cache" }
+    "${std.sys.Env.var("XDG_CACHE_HOME") ?? "${std.sys.Env.var("HOME") ?? "/tmp"}/.cache"}/fooyin-blood"
+}
+
+/// The folder for everybody's data, which the trash is in too.
+priv fn shared_folder() -> str needs { std.sys.Env } { std.sys.Env.var("XDG_DATA_HOME") ?? "${std.sys.Env.var("HOME") ?? "/tmp"}/.local/share" }
+
+/// The folder where the library and everything else is kept.
+priv fn data_folder() -> str needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    let dir = if beside_program() is .Some(folder) { "$folder/data" } else { "${shared_folder()}/fooyin-blood" }
+    std.sys.Fs.make_dir_all(dir)?
+    dir
+}
+
+priv fn hear(st: fyaudio.Status) -> Heard needs { std.sys.Clock } {
+    Heard {
+        at: fycore.date.now_ms()
+        state: st.state.load(.Acquire)
+        serial: st.serial.load(.Acquire)
+        position_ms: st.position_ms.load(.Acquire)
+        duration_ms: st.duration_ms.load(.Acquire)
+        ended: st.ended.load(.Acquire)
+        failed: st.failed.load(.Acquire)
+        lost: st.lost.load(.Acquire)
+        out_rate: st.out_rate.load(.Acquire)
+        out_channels: st.out_channels.load(.Acquire)
+        kbps: st.kbps.load(.Acquire)
+    }
+}
+
+/// Turns a leading `~/` into the user's home folder.
+priv fn full_path(path: str, home: str) -> str { if path.starts_with("~/") { "$home${path[1..]}" } else { path.clone() } }
+
+/// The same for where new files go.
+priv fn expand_paths(r: fylibrary.ConvertRequest, home: str) -> fylibrary.ConvertRequest {
+    let files = [fylibrary.Conversion { track: f.track.clone(), path: full_path(f.path, home), more: f.more.clone(), joined: f.joined } for f in r.files]
+    fylibrary.ConvertRequest { files, ..r.clone() }
+}
+
+priv fn at_home(o: fylibrary.Organising, home: str) -> fylibrary.Organising {
+    fylibrary.Organising { operation: o.operation, tracks: o.tracks.clone(), folder: full_path(o.folder, home), pattern: o.pattern.clone(), whole: o.whole, tidy: o.tidy, data: o.data.clone() }
+}
+
+priv fn expand_home(move job: fylibrary.Job, home: str) -> fylibrary.Job {
+    match move job {
+        .Open { path, outside, more } => .Open { path: full_path(path, home), outside, more }
+        .Export { path, tracks } => .Export { path: full_path(path, home), tracks }
+        .WriteTags { edits, style } => {
+            let out: Vec<fylibrary.TagEdit> = []
+            for e in edits {
+                let covers = [fylibrary.CoverEdit { cover: c.cover, picture: if c.picture is .File { path } { fylibrary.NewPicture.File { path: full_path(path, home) } } else { c.picture.clone() } } for c in e.covers]
+                out.push(fylibrary.TagEdit { track: e.track.clone(), names: e.names.clone(), covers, save: e.save })
+            }
+            .WriteTags { edits: out, style }
+        }
+        .Plan { organising } => .Plan { organising: at_home(organising, home) }
+        .Organise { organising, steps } => .Organise { organising: at_home(organising, home), steps }
+        .LeaveOut { paths } => .LeaveOut { paths: [full_path(path, home) for path in paths] }
+        .Mirror { mirror } => .Mirror { mirror: fylibrary.Mirror { folder: full_path(mirror.folder, home), ..mirror.clone() } }
+        .ExportHistory { path } => .ExportHistory { path: full_path(path, home) }
+        other => other
+    }
+}
+
+/// A picture that's been given to the window, and which request it was for.
+priv struct Uploaded {
+    key: str
+    art: Artwork
+    /// The same as a disc, if that's how it's shown.
+    disc: Option<fyaudio.Image> = .None
+}
+
+/// The file with a font's slanted letters, or its name if there's no such file.
+priv fn italic_file(name: str, strong: bool) -> str needs { std.sys.Process } {
+    let c = std.sys.command("fc-match")
+    for a in ["-f", "%{file}", "$name:italic${if strong { ":bold" } else { "" }}"] { std.sys.arg(mut c, a) }
+    c.stdout = .Capture
+    c.stderr = .Null
+    c.timeout_ns = 2_000_000_000
+    let out: Option<std.sys.Output> = try std.sys.Process.run(c)
+    let file = if out is .Some(o) { if (try std.text.from_utf8_slice(o.stdout)).ok() is .Some(t) { fycore.text.trimmed(t) } else { "" } } else { "" }
+    if file.starts_with("/") { file } else { name.clone() }
+}
+
+/// The file of a font, or of the desktop's usual one, if it's of a kind that can be read here.
+priv fn usual_font_file(family: str) -> Option<FontFile> needs { std.sys.Fs, std.sys.Process } {
+    let c = std.sys.command("fc-match")
+    for a in ["-f", "%{file}", if fycore.text.trimmed(family).is_empty() { "sans-serif" } else { family.clone() }] { std.sys.arg(mut c, a) }
+    c.stdout = .Capture
+    c.stderr = .Null
+    c.timeout_ns = 2_000_000_000
+    let out: Option<std.sys.Output> = try std.sys.Process.run(c)
+    let .Some(o) = out else { return .None }
+    let path = fycore.text.trimmed(std.text.from_utf8_lossy(o.stdout))
+    if !path.starts_with("/") { return .None }
+    let .Some(data) = (try std.sys.Fs.read(path)).ok() else { return .None }
+    read_font_file(move data)
+}
+
+/// The colours of the desktop, from KDE's settings.
+priv fn desktop_colours(home: str) -> Option<Colours> needs { std.sys.Fs, std.sys.Env } {
+    let folder = std.sys.Env.var("XDG_CONFIG_HOME") ?? "$home/.config"
+    let text = ""
+    for name in ["kdedefaults/kdeglobals", "kdeglobals"] { if (try std.sys.Fs.read_text("$folder/$name")).ok() is .Some(x) { text = "$text\n$x" } }
+    read_desktop_colours(text)
+}
+
+/// Gives the window the icons for its colours and scale.
+/// The desktop's theme for icons, as its settings have it.
+priv fn usual_icon_theme() -> str needs { std.sys.Process } {
+    let c = std.sys.command("gsettings")
+    for a in ["get", "org.gnome.desktop.interface", "icon-theme"] { std.sys.arg(mut c, a) }
+    c.stdout = .Capture
+    c.stderr = .Null
+    c.timeout_ns = 2_000_000_000
+    let out: Option<std.sys.Output> = try std.sys.Process.run(c)
+    if out is .Some(o) { if (try std.text.from_utf8_slice(o.stdout)).ok() is .Some(t) { return fycore.text.trimmed(t).replace("'", "") } }
+    ""
+}
+
+/// Takes a picture of the layout that's shown before another one is used, and lets go of it once that has gone away.
+priv fn picture_layout(mut r: ui.app.Runner<Win, Msg>, mut p: Player) -> Option<u64> needs { ui.WindowHost, std.sys.Clock } {
+    if !p.flag("Interface/LayoutTransitionEnabled") || r.window(.Main) is .None { return .None }
+    let size = ui.PixelSize { w: 0u32, h: 0u32 }
+    // The first time this asks, frames begin to be kept.
+    let _ = r.with_window(.Main) { mut sh => size = sh.pixel_size() }
+    p.free.can_picture = size.w > 0
+    if p.free.switches is .None {
+        if p.free.old_picture is .Some(old) { if p.free.switched > 0 && fycore.date.now_ms() > p.free.switched + p.num("Interface/LayoutTransitionDuration") + 100 {
+            let _ = r.with_window(.Main) { mut sh => sh.release_image(old.0) }
+            p.free.old_picture = .None
+        } }
+        return .None
+    }
+    p.free.pictured_after += 1
+    if p.free.pictured_after < 3 {
+        r.invalidate(.Main)
+        return .None
+    }
+    let Some(info) = r.window(.Main) else { return p.free.switches }
+    if size.w > 0 && info.w > 0.0 {
+        let (w, h) = (size.w.to_u64(), size.h.to_u64())
+        let all: Vec<u8> = [0 for _ in 0..w * h * 4]
+        let got: u64 = 0
+        let _ = r.with_window(.Main) { mut sh => got = sh.read_pixels(mut all.items.slice_mut(0, w * h * 4)) }
+        // The menu bar stays.
+        let skip = (p.bar_space() * w.to_f32() / info.w).to_u64()
+        if got == w * h * 4 && skip < h {
+            let rgba: Vec<u8> = [0 for _ in 0..w * (h - skip) * 4]
+            let from = skip * w * 4
+            for i in 0..w * (h - skip) {
+                rgba[i * 4] = all[from + i * 4 + 2]
+                rgba[i * 4 + 1] = all[from + i * 4 + 1]
+                rgba[i * 4 + 2] = all[from + i * 4]
+                rgba[i * 4 + 3] = 255
+            }
+            let id = ui.ImageId.none()
+            let _ = r.with_window(.Main) { mut sh => id = sh.upload_image(rgba.view_of(), w, h - skip) }
+            if p.free.old_picture is .Some(old) { let _ = r.with_window(.Main) { mut sh => sh.release_image(old.0) } }
+            p.free.old_picture = if id.is_none() { .None } else { .Some((id, info.w, (h - skip).to_f32() * info.w / w.to_f32())) }
+        }
+    }
+    p.free.switches
+}
+
+priv fn show_signs(mut r: ui.app.Runner<Win, Msg>, mut p: Player, asks: std.sync.Channel<fylibrary.IconsWanted>, found: std.sync.Channel<fylibrary.IconsFound>) needs { ui.WindowHost } {
+    let Some(info) = r.window(.Main) else { return }
+    for w in p.wanted_theme_icons(info.scale) { let _ = asks.send(w.clone()) }
+    let new: Vec<fylibrary.IconsFound> = []
+    if found.drain(mut new) > 0 {
+        for f in new { for x in f.icons {
+            let name = p.theme_sign(f.key, x.0, x.1, info.scale)
+            if name.is_empty() { continue }
+            let id = ui.ImageId.none()
+            let _ = r.with_window(.Main) { mut sh => id = sh.upload_image(x.2.rgba.view_of(), x.2.width, x.2.height) }
+            if id.is_none() { continue }
+            if p.signs.pictures.remove(name) is .Some(old) { let _ = r.with_window(.Main) { mut sh => sh.release_image(old) } }
+            p.signs.pictures.insert(name, id)
+        } }
+        r.invalidate(.Main)
+    }
+    let wanted = p.missing_signs(info.scale)
+    if wanted.is_empty() {
+        let sharp = std.num.max(info.scale, 1.0)
+        for x in p.missing_turned() {
+            let .Some(f) = p.font_file else { return }
+            let t = f.turned(x.0, 13.3 * sharp.to_f64(), p.look.raw.text, x.1)
+            let id = ui.ImageId.none()
+            let _ = r.with_window(.Main) { mut sh => id = sh.upload_image(t.rgba.view_of(), t.width, t.height) }
+            if id.is_none() { return }
+            p.turned_sizes.insert(turned_key(x.0, x.1), (t.width.to_f32() / sharp, t.height.to_f32() / sharp))
+            p.signs.pictures.insert(turned_key(x.0, x.1), id)
+            r.invalidate(.Main)
+        }
+        return
+    }
+    let all: Map<str, ui.ImageId> = Map.new()
+    for id in p.signs.pictures.values_view() { let _ = r.with_window(.Main) { mut sh => sh.release_image(id) } }
+    for w in wanted {
+        let picture = paint_shapes(w.1, w.2, w.3)
+        let id = ui.ImageId.none()
+        let _ = r.with_window(.Main) { mut sh => id = sh.upload_image(picture.view_of(), w.2, w.2) }
+        if !id.is_none() { all.insert(w.0.clone(), id) }
+    }
+    p.signs_are(info.scale, move all)
+    r.invalidate(.Main)
+}
+
+/// How many pictures are kept for going back to.
+priv const KEPT_PICTURES: u64 = 16
+
+/// Keeps the artwork up to date, from the pictures there are already or else by asking for it.
+priv fn show_artwork(
+    mut r: ui.app.Runner<Win, Msg>,
+    mut p: Player,
+    mut kept: Vec<Uploaded>,
+    requests: std.sync.Channel<fylibrary.CoverRequest>,
+    covers: std.sync.Channel<fylibrary.CoverFound>,
+    icons: std.sync.Channel<IconRequest>,
+) needs { ui.WindowHost } {
+    let Some(info) = r.window(.Main) else { return }
+    if p.next_cover(info.w, info.h, info.scale) is .Some(request) {
+        let ready: Option<Artwork> = .None
+        let disc: Option<fyaudio.Image> = .None
+        for u in kept { if u.key == request.key {
+            ready = .Some(u.art)
+            disc = u.disc.clone()
+        } }
+        if ready is .None {
+            let address = p.station_picture(request.track)
+            if address.is_empty() { let _ = requests.send(request) } else { let _ = icons.send(IconRequest { key: request.key.clone(), address, room: request.room, large: true }) }
+        } else {
+            p.show_cover(request.key, ready)
+            p.show_disc(disc)
+        }
+        r.invalidate(.Main)
+    }
+    let loaded: Vec<fylibrary.CoverFound> = []
+    let _ = covers.drain(mut loaded)
+    for c in loaded {
+        let art: Option<Artwork> = .None
+        if c.image is .Some(image) {
+            let id = ui.ImageId.none()
+            let _ = r.with_window(.Main) { mut sh => id = sh.upload_image(image.rgba.view_of(), image.width, image.height) }
+            if !id.is_none() {
+                let soft = ui.ImageId.none()
+                let small = softened(image.rgba, image.width, image.height)
+                if !small.is_empty() { let _ = r.with_window(.Main) { mut sh => soft = sh.upload_image(small.view_of(), SOFT_SIDE, SOFT_SIDE) } }
+                let ready = Artwork { image: id, width: image.width, height: image.height, tint: c.tint, light: c.light, soft }
+                kept.push(Uploaded { key: c.key.clone(), art: ready, disc: c.square.clone() })
+                art = .Some(ready)
+            }
+        }
+        if c.key == p.art_key { p.show_disc(c.square) }
+        p.show_cover(c.key, art)
+        r.invalidate(.Main)
+    }
+    while kept.len() > KEPT_PICTURES {
+        // The one that's showing stays, however old it is.
+        let showing = if p.art is .Some(art) { art.image } else { ui.ImageId.none() }
+        let at: u64 = if kept[0].art.image == showing { 1 } else { 0 }
+        let old = kept[at].art.image
+        let soft = kept[at].art.soft
+        let _ = r.with_window(.Main) { mut sh =>
+            sh.release_image(old)
+            if !soft.is_none() { sh.release_image(soft) }
+        }
+        kept.retain({ u => u.art.image != old })
+    }
+}
+
+/// Draws the covers of a filter that's a flow.
+priv fn draw_covers_flow(mut r: ui.app.Runner<Win, Msg>, mut p: Player) needs { ui.WindowHost, std.sys.Clock } {
+    let .Some(info) = r.window(.Main) else { return }
+    let Some(m) = p.draw_flow(fycore.date.now_ms(), info.scale) else { return }
+    let id = p.flow.picture
+    let _ = r.with_window(.Main) { mut sh => id = sh.replace_image(id, m.rgba.view_of(), m.width, m.height) }
+    p.flow.picture = id
+    r.invalidate(.Main)
+}
+
+/// Turns the artwork if it's a disc.
+priv fn turn_disc(mut r: ui.app.Runner<Win, Msg>, mut p: Player) needs { ui.WindowHost, std.sys.Clock } {
+    let .Some(info) = r.window(.Main) else { return }
+    let Some(m) = p.draw_disc(fycore.date.now_ms(), info.w - MARGIN * 2.0) else { return }
+    let id = p.disc.picture
+    let _ = r.with_window(.Main) { mut sh => id = sh.replace_image(id, m.rgba.view_of(), m.width, m.height) }
+    p.disc.picture = id
+    r.invalidate(.Main)
+}
+
+/// Keeps the small covers in the list up to date.
+priv fn show_thumbs(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: std.sync.Channel<fylibrary.CoverRequest>, found: std.sync.Channel<fylibrary.CoverFound>, icons: std.sync.Channel<IconRequest>) needs { ui.WindowHost, std.sys.Clock } {
+    let .Some(info) = r.window(.Main) else { return }
+    for request in p.wanted_thumbs(info.scale) { let _ = requests.send(request.clone()) }
+    for request in p.wanted_list_pictures(info.scale) { let _ = requests.send(request.clone()) }
+    for request in p.wanted_icons(info.scale) { let _ = icons.send(request.clone()) }
+    let all: Vec<fylibrary.CoverFound> = []
+    if found.drain(mut all) > 0 {
+        for f in all {
+            if p.flow_found(f) { continue }
+            let .Some(image) = f.image else { continue }
+            let .Some(old) = p.thumbs.remove(f.key) else { continue }
+            let id = ui.ImageId.none()
+            let _ = r.with_window(.Main) { mut sh => id = sh.upload_image(image.rgba.view_of(), image.width, image.height) }
+            let mirror = ui.ImageId.none()
+            if !id.is_none() && p.flag("PlaylistWidget/ArtworkReflection") {
+                let below = mirrored_image(image, p.size("PlaylistWidget/ArtworkReflectionHeight") / 100.0, p.size("PlaylistWidget/ArtworkReflectionOpacity") / 100.0)
+                let _ = r.with_window(.Main) { mut sh => mirror = sh.upload_image(below.rgba.view_of(), below.width, below.height) }
+            }
+            p.note_tint(f.key, f.tint)
+            if f.key.starts_with("stats ") { p.review.images.insert(f.key.clone(), image.clone()) }
+            p.thumbs.insert(f.key.clone(), Thumb { mirror, art: if id.is_none() { .None } else { .Some(Artwork { image: id, width: image.width, height: image.height }) }, used: old.used })
+        }
+        r.invalidate(.Main)
+    }
+    for id in p.old_thumbs() { let _ = r.with_window(.Main) { mut sh => sh.release_image(id) } }
+}
+
+/// Gets the pictures of stations, a few at a time. Their addresses come from strangers, so this has a client of its own that
+/// doesn't talk to anything in the user's own network.
+priv fn run_icons(requests: std.sync.Channel<IconRequest>, small: std.sync.Channel<fylibrary.CoverFound>, large: std.sync.Channel<fylibrary.CoverFound>, busy: Atomic<u64>) needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, fyaudio.Ffmpeg, std.Unsafe } {
+    provide { http.Client.Reactor(http.ClientReactorConfig { allow_http: true, allow_private_ips: false }) } {
+        scope {
+            let one = fork { get_icons(requests, small, large, busy) }
+            let two = fork { get_icons(requests, small, large, busy) }
+            let three = fork { get_icons(requests, small, large, busy) }
+            let four = fork { get_icons(requests, small, large, busy) }
+            one.join_ok()
+            two.join_ok()
+            three.join_ok()
+            four.join_ok()
+        }
+    }
+}
+
+/// Opens a page in the user's browser.
+priv fn open_page(url: str) needs { std.sys.Process } {
+    let c = std.sys.command("xdg-open")
+    std.sys.arg(mut c, url)
+    c.stdout = .Null
+    c.stderr = .Null
+    c.timeout_ns = 10_000_000_000
+    let _: Option<std.sys.Output> = try std.sys.Process.run(c)
+}
+
+/// Where a program is, if there is one with that name.
+priv fn find_program(name: str, folders: str) -> bool needs { std.sys.Fs } {
+    if name.contains("/") { return (try std.sys.Fs.exists(name)).ok() ?? false }
+    for dir in folders.split(":") { if !dir.is_empty() && ((try std.sys.Fs.exists(std.path.join(dir, name))).ok() ?? false) { return true } }
+    false
+}
+
+/// Whether it's an address of any kind, such as `https:` or `spotify:`.
+pub fn has_scheme(text: str) -> bool {
+    let .Some(colon) = (try text.find(":")).ok() else { return false }
+    if colon < 2 { return false }
+    for c in text[..colon].clone().chars() { if !(c >= 'a' && c <= 'z') && !(c >= 'A' && c <= 'Z') && !(c >= '0' && c <= '9') && c != '+' && c != '-' && c != '.' { return false } }
+    let first = text.byte(0)
+    first >= 65 && (first <= 90 || first >= 97)
+}
+
+/// Opens what the user's services came to: a file or address with the desktop's program for it, or else a program of its own.
+/// Gives what's wrong, or nothing.
+priv fn launch(command: str, folders: str) -> str needs { std.sys.Fs, std.sys.Process } {
+    let parts = split_command(command)
+    if parts.is_empty() { return "" }
+    for one in [command.clone(), if parts.len() == 1 { parts[0].clone() } else { "" }] {
+        if one.starts_with("/") && ((try std.sys.Fs.exists(one)).ok() ?? false) {
+            open_page(one)
+            return ""
+        }
+    }
+    if parts.len() == 1 && has_scheme(parts[0]) {
+        open_page(parts[0])
+        return ""
+    }
+    if !find_program(parts[0], folders) { return "There's no program ${parts[0]}" }
+    // This lets it go on by itself, also after the player closes.
+    let c = std.sys.command("setsid")
+    std.sys.arg(mut c, "--fork")
+    for part in parts { std.sys.arg(mut c, part) }
+    c.stdout = .Null
+    c.stderr = .Null
+    c.timeout_ns = 10_000_000_000
+    let done: Option<std.sys.Output> = try std.sys.Process.run(c)
+    if done is .None { "${parts[0]} can't be started" } else { "" }
+}
+
+priv fn run_launches(commands: std.sync.Channel<str>, said: std.sync.Channel<str>, folders: str) needs { std.sys.Fs, std.sys.Process } {
+    while move (try commands.recv()).ok() is .Some(command) {
+        let problem = launch(command, folders)
+        if !problem.is_empty() { let _ = said.send(problem) }
+    }
+}
+
+/// Which devices the sound server and ALSA have.
+priv fn find_devices() -> Vec<Device> needs { std.sys.Process, fyaudio.Speaker, std.Unsafe } {
+    let c = std.sys.command("pactl")
+    for a in ["-f", "json", "list", "sinks"] { std.sys.arg(mut c, a) }
+    c.stdout = .Capture
+    c.stderr = .Null
+    c.timeout_ns = 2_000_000_000
+    let out: Option<std.sys.Output> = try std.sys.Process.run(c)
+    let all: Vec<Device> = if out is .Some(o) { read_devices(o.stdout) } else { [] }
+    // The settings have words between spaces.
+    for d in fyaudio.alsa_devices() { if !d.0.contains(" ") { all.push(Device { name: "${fyaudio.ALSA}${d.0}", title: d.1.clone() }) } }
+    all
+}
+
+/// Passes on what the scrobbler finds to the window, and opens the pages it wants the user to see.
+priv fn follow_scrobbler(said: std.sync.Channel<fyonline.ScrobbleFound>, found: std.sync.Channel<fyonline.ScrobbleFound>) needs { std.sys.Process } {
+    while move (try said.recv()).ok() is .Some(f) {
+        let url = if f is .Open { url, .. } { url.clone() } else { "" }
+        let _ = found.send(move f)
+        if !url.is_empty() { open_page(url) }
+    }
+}
+
+/// Keeps the shape in the seek bar up to date.
+priv fn show_wave(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: std.sync.Channel<fylibrary.WaveRequest>, turn: Atomic<u64>, found: std.sync.Channel<fylibrary.WaveFound>) needs { ui.WindowHost } {
+    if p.next_wave() is .Some(request) { let _ = requests.send(request) }
+    turn.store(p.wave.turn, .Relaxed)
+    let ready: Vec<fylibrary.WaveFound> = []
+    let _ = found.drain(mut ready)
+    for f in ready { p.wave_found(f) }
+    let Some(info) = r.window(.Main) else { return }
+    let .Some(d) = p.draw_wave(if p.shown_part("SeekBar") is .Some(x) { x.1.w.to_f32() - 2.0 } else { seek_width(info.w - MARGIN * 2.0) }, info.scale) else { return }
+    let old = p.wave.pictures
+    p.wave.pictures = .None
+    let played = ui.ImageId.none()
+    let unplayed = ui.ImageId.none()
+    let _ = r.with_window(.Main) { mut sh =>
+        if old is .Some(both) {
+            sh.release_image(both.played)
+            sh.release_image(both.unplayed)
+        }
+        if d.width > 0 {
+            played = sh.upload_image(d.played.view_of(), d.width, d.height)
+            unplayed = sh.upload_image(d.unplayed.view_of(), d.width, d.height)
+        }
+    }
+    if !played.is_none() && !unplayed.is_none() { p.wave.pictures = .Some(WavePictures { played, unplayed }) }
+    r.invalidate(.Main)
+}
+
+/// Passes on searches for pictures, and gets what was found ready to be shown.
+priv fn follow_covers(mut r: ui.app.Runner<Win, Msg>, mut p: Player, asks: std.sync.Channel<CoverAsk>, found: std.sync.Channel<CoverAnswer>) needs { ui.WindowHost } {
+    for ask in move std.mem.take(mut p.covers.to_ask) { let _ = asks.send(ask) }
+    for id in move std.mem.take(mut p.covers.to_release) { let _ = r.with_window(.Main) { mut sh => sh.release_image(id) } }
+    let all: Vec<CoverAnswer> = []
+    if found.drain(mut all) == 0 { return }
+    for a in all {
+        if a.turn == BY_ITSELF {
+            p.cover_came(a.data, a.done)
+            continue
+        }
+        if !p.covers.wants(a) { continue }
+        if a.done {
+            p.covers.busy = false
+            if !a.failed.is_empty() && p.covers.wants(a) { p.message = p.look.fill("%1 can't be reached", ["${std.text.join(a.failed, " and ")}"]) }
+        }
+        let .Some(image) = a.image else { continue }
+        let id = ui.ImageId.none()
+        let _ = r.with_window(.Main) { mut sh => id = sh.upload_image(image.rgba.view_of(), image.width, image.height) }
+        if !id.is_none() { p.covers.found.push(FoundCover { place: a.place.clone(), data: a.data.clone(), shown: Artwork { image: id, width: image.width, height: image.height }, width: a.width, height: a.height }) }
+    }
+    r.invalidate(.Main)
+}
+
+/// Draws the strip that moves with the music.
+priv fn show_visual(
+    mut r: ui.app.Runner<Win, Msg>, mut p: Player, heard: std.sync.Channel<fyaudio.HeardPiece>, st: fyaudio.Status, requests: std.sync.Channel<fylibrary.WaveRequest>, turn: Atomic<u64>, found: std.sync.Channel<fylibrary.SpectrumFound>,
+) needs { ui.WindowHost, std.sys.Clock } {
+    if p.next_spectrogram() is .Some(request) { let _ = requests.send(request) }
+    turn.store(p.visual.whole_turn, .Relaxed)
+    let ready: Vec<fylibrary.SpectrumFound> = []
+    let _ = found.drain(mut ready)
+    for f in ready { p.spectrogram_found(f) }
+    for id in std.mem.take(mut p.visual.to_release) { let _ = r.with_window(.Main) { mut sh => sh.release_image(id) } }
+    st.watched.store(p.visual_listens(), .Relaxed)
+    let pieces: Vec<fyaudio.HeardPiece> = []
+    let _ = heard.drain(mut pieces)
+    for piece in pieces { p.visual.heard.take(piece) }
+    let Some(info) = r.window(.Main) else { return }
+    p.arrange_shows(info.w - MARGIN * 2.0)
+    for i in 0..p.visual.shows.len() {
+        let .Some(c) = p.draw_visual(i, fycore.date.now_ms(), info.scale) else { continue }
+        let id = p.visual.shows[i].picture
+        let _ = r.with_window(.Main) { mut sh => id = sh.replace_image(id, c.pixels.view_of(), c.width, c.height) }
+        p.visual.shows[i].picture = id
+        r.invalidate(.Main)
+    }
+}
+
+/// Asks for projectM's scenes and shows those that have come.
+priv fn show_scenes(mut r: ui.app.Runner<Win, Msg>, mut p: Player, asks: std.sync.Channel<SceneAsk>, found: std.sync.Channel<SceneFound>) needs { ui.WindowHost, std.sys.Clock } {
+    let ready: Vec<SceneFound> = []
+    let _ = found.drain(mut ready)
+    for one in move ready {
+        match move one {
+            .Picture { width, height, count, at, path, bytes, from } => {
+                let .Some(n) = p.scene_show() else { continue }
+                if !p.scenes.running { continue }
+                p.scenes.shown(count, at, path)
+                let id = p.visual.shows[n].picture
+                let _ = r.with_window(.Main) { mut sh => id = sh.replace_image(id, bytes.view_range(from, from + width * height * 4), width, height) }
+                p.visual.shows[n].picture = id
+            }
+            .All { paths } => p.scenes.take_all(paths)
+            .Problem(problem) => p.scenes.failed(problem)
+        }
+        r.invalidate(.Main)
+    }
+    let Some(info) = r.window(.Main) else { return }
+    let sharp = std.num.max(info.scale, 1.0).to_f64()
+    let wants = p.next_scene_asks(fycore.date.now_ms(), (if p.scene_show() is .Some(n) { p.visual.shows[n].w } else { 0.0 }).to_f64() * sharp, (if p.scene_show() is .Some(n) { p.visual.shows[n].h } else { 0.0 }).to_f64() * sharp)
+    for ask in move wants { let _ = asks.send(move ask) }
+}
+
+/// Where projectM's scenes usually are, if they're there.
+priv fn usual_scenes(home: str) -> str needs { std.sys.Fs } {
+    for folder in ["$home/.local/share/projectM/presets", "$home/.projectM/presets", "/usr/local/share/projectM/presets", "/usr/share/projectM/presets"] { if (try std.sys.Fs.exists(folder)).ok() ?? false { return folder.clone() } }
+    ""
+}
+
+/// Gives the window another size, in points.
+priv fn resize_window(mut r: ui.app.Runner<Win, Msg>, width: f32, height: f32) needs { ui.WindowHost } {
+    let _ = r.with_window(.Main) { mut sh => sh.set_logical_size(std.num.max(std.f32.round(width), 200.0).to_u32(), std.num.max(std.f32.round(height), 150.0).to_u32()) }
+    r.invalidate(.Main)
+}
+
+/// Finds out which fonts there are, for the window to choose one.
+priv fn list_fonts(mut p: Player) -> bool needs { std.sys.Process } {
+    if !p.font_page.wants_names { return false }
+    p.font_page.wants_names = false
+    let c = std.sys.command("fc-list")
+    for a in [":", "family"] { std.sys.arg(mut c, a) }
+    c.stdout = .Capture
+    c.stderr = .Null
+    c.timeout_ns = 4_000_000_000
+    let out: Option<std.sys.Output> = try std.sys.Process.run(c)
+    if out is .Some(o) { p.font_page.names = font_names(std.text.from_utf8_lossy(o.stdout)) }
+    true
+}
+
+/// Has the window use the fonts that are chosen.
+priv fn set_fonts(mut r: ui.app.Runner<Win, Msg>, mut p: Player) needs { std.sys.Process, ui.WindowHost } {
+    let font = fycore.text.trimmed(p.wanted_look.font)
+    let words = fycore.text.trimmed(p.wanted_look.lyrics_font)
+    // Those of a layout's parts have slots of their own.
+    if p.free.families != p.free.families_set && !(r.window(.Main) is .None) {
+        for i in 0..p.free.families.len() {
+            for strong in 0..2 {
+                let slot = (FIRST_FACE + i * 2 + strong).to_u8()
+                let weight = (strong * 2).to_u8()
+                let name = p.free.families[i].clone()
+                let there = false
+                let _ = r.with_window(.Main) { mut sh => there = sh.font(slot, name, weight) }
+                // One that isn't there is the usual one.
+                let usual = if font.is_empty() { "?" } else { font.clone() }
+                if !there { let _ = r.with_window(.Main) { mut sh => let _ = sh.font(slot, usual, weight) } }
+                r.font(slot, if there { name } else { usual }, weight)
+            }
+        }
+        p.free.families_set = p.free.families.clone()
+        r.invalidate(.Main)
+    }
+    if p.scale_set != p.wanted_look.scale && !(r.window(.Main) is .None) {
+        let milli = p.wanted_look.scale * 10
+        let _ = r.with_window(.Main) { mut sh => let _ = sh.set_ui_scale(milli) }
+        // The window would grow or shrink with it. When it opens that's right, as its size was remembered without the scale.
+        if p.scale_known { if r.window(.Main) is .Some(info) {
+            let part = p.scale_set.to_f32() / p.wanted_look.scale.to_f32()
+            resize_window(mut r, info.w * part, info.h * part)
+        } }
+        p.scale_set = p.wanted_look.scale
+        p.lyrics.measure_again()
+        r.invalidate(.Main)
+    }
+    p.scale_known = true
+    if p.fonts.0 == font && p.fonts.1 == words && p.free.slanted { return }
+    if r.window(.Main) is .None { return }
+    let found = true
+    if p.fonts.0 != font || !p.free.slanted {
+        p.free.slanted = true
+        for weight in 0u8..4u8 {
+            // The desktop's own comes back if there's none by that name, which nothing is called.
+            let name = if font.is_empty() { "?" } else { font.clone() }
+            let _ = r.with_window(.Main) { mut sh => if !sh.font(weight, name, weight) { found = false } }
+            r.font(weight, name, weight)
+        }
+        p.no_font = !found && !font.is_empty()
+        for strong in 0u8..2u8 {
+            let slot = ITALIC_FACE + strong
+            for name in [italic_file(if font.is_empty() { "Noto Sans" } else { font }, strong == 1), if font.is_empty() { "?" } else { font.clone() }] {
+                let there = false
+                let _ = r.with_window(.Main) { mut sh => there = sh.font(slot, name, strong * 3) }
+                r.font(slot, name, strong * 3)
+                if there { break }
+            }
+        }
+    }
+    if p.fonts.1 != words {
+        let there = false
+        if !words.is_empty() {
+            let _ = r.with_window(.Main) { mut sh => there = sh.font(LYRICS_FACE, words, 2) }
+            r.font(LYRICS_FACE, words, 2)
+        }
+        p.no_lyrics_font = !there && !words.is_empty()
+    }
+    p.fonts = (font, words)
+    p.lyrics.measure_again()
+    r.invalidate(.Main)
+}
+
+/// Keeps the lyrics up to date with what's playing and the size of the window.
+priv fn show_lyrics_of(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: std.sync.Channel<fylibrary.LyricsRequest>, found: std.sync.Channel<fylibrary.LyricsFound>, searches: std.sync.Channel<fylibrary.LyricsRequest>) needs { ui.WindowHost, std.sys.Clock } {
+    if p.next_lyrics() is .Some(request) { let _ = requests.send(request) }
+    let ready: Vec<fylibrary.LyricsFound> = []
+    let _ = found.drain(mut ready)
+    for f in ready {
+        p.lyrics_found(f)
+        r.invalidate(.Main)
+    }
+    if move std.mem.take(mut p.lyrics.to_search) is .Some(request) { let _ = searches.send(move request) }
+    if !p.sees_lyrics() { return }
+    let Some(info) = r.window(.Main) else { return }
+    p.follow_words()
+    for i in 0..p.again.words.len() {
+        let at = p.again.words[i].0
+        let looks = p.again.words[i].1.looks.fonts[0]
+        let some = p.again.words[i].1.unmeasured()
+        let wide: Vec<f32> = []
+        let _ = r.with_window(.Main) { mut sh => for text in some { wide.push(sh.measure_text(text, looks.size, looks.face, "")) } }
+        if wide.len() == some.len() && !some.is_empty() { p.again.words[i].1.measure(wide) }
+        let place = p.free.places[at]
+        if p.again.words[i].1.fit(place.w.to_f32(), place.h.to_f32()) {
+            let _ = p.again.words[i].1.follow(p.position_ms, fycore.date.now_ms())
+            r.invalidate(.Main)
+        }
+    }
+    let texts = p.lyrics.unmeasured()
+    let widths: Vec<f32> = []
+    let _ = r.with_window(.Main) { mut sh => for text in texts { widths.push(sh.measure_text(text, p.lyrics.looks.fonts[0].size, p.lyrics.looks.fonts[0].face, "")) } }
+    if widths.len() == texts.len() && !texts.is_empty() { p.lyrics.measure(widths) }
+    let part = p.first_part("Lyrics")
+    let room: (f32, f32) = if part is .Some(at) { (p.free.places[at].w.to_f32(), p.free.places[at].h.to_f32()) } else { (p.list_width(info.w - MARGIN * 2.0), list_space(p, info.h) + ROW_HEIGHT) }
+    if p.lyrics.fit(room.0, room.1) {
+        let _ = p.lyrics.follow(p.position_ms, fycore.date.now_ms())
+        r.invalidate(.Main)
+    }
+}
+
+/// Sends commands to the engine. One that ends what's playing doesn't wait for a station that's gone quiet.
+priv fn send_commands(move out: Vec<fyaudio.Command>, commands: std.sync.Channel<fyaudio.Command>, st: fyaudio.Status) needs { std.Unsafe } {
+    for c in move out {
+        if c is .Load { .. } || c is .Stop || c is .Pause || c is .Quit { st.interrupt() }
+        let _ = commands.send(c)
+    }
+}
+
+/// Keeps the radio up to date with the directory and what's playing.
+priv fn follow_radio(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: std.sync.Channel<RadioRequest>, found: std.sync.Channel<RadioFound>, news: std.sync.Channel<fyaudio.StreamNews>) needs { ui.WindowHost } {
+    for request in move std.mem.take(mut p.radio.to_ask) { let _ = requests.send(request) }
+    let answers: Vec<RadioFound> = []
+    if found.drain(mut answers) > 0 { r.invalidate(.Main) }
+    for f in answers { p.radio_found(f) }
+    let said: Vec<fyaudio.StreamNews> = []
+    if news.drain(mut said) > 0 { r.invalidate(.Main) }
+    for n in said { p.station_says(n) }
+}
+
+/// The one thing about a window that any thread may do. In C, it holds on to the window, takes its lock and writes to a
+/// pipe, and it does nothing for a window that's closed.
+pub shareable extern service Waker { fn post(window: u64, kind: u64, mods: u64, a: i64, b: i64) -> u64 = "blood_ui_post_event"; }
+
+/// Gives the window the mouse buttons it isn't told about by itself, as events that it knows.
+priv fn pass_on_buttons(mut r: ui.app.Runner<Win, Msg>, mut p: Player, jobs: std.sync.Channel<fylibrary.Job>, commands: std.sync.Channel<fyaudio.Command>, st: fyaudio.Status) needs { Waker, fydesktop.Pointer, std.sys.Clock, std.Unsafe, ui.WindowHost } {
+    let width = if r.window(.Main) is .Some(info) { info.w } else { 0.0 }
+    while true {
+        let x: i32 = 0
+        let y: i32 = 0
+        let button = fydesktop.Pointer.take(width, mut x, mut y)
+        if button == 0 { break }
+        if button == 1 {
+            if !p.drag.on { continue }
+            let out: Vec<fyaudio.Command> = []
+            let work: Vec<fylibrary.Job> = []
+            p.update(.Drag(.Drop), mut out, mut work)
+            for job in move work { let _ = jobs.send(move job) }
+            send_commands(move out, commands, st)
+            r.invalidate(.Main)
+            continue
+        }
+        if button > 3 {
+            let out: Vec<fyaudio.Command> = []
+            let work: Vec<fylibrary.Job> = []
+            p.update(if button == 8 { .Previous } else { .Next }, mut out, mut work)
+            for job in move work { let _ = jobs.send(move job) }
+            send_commands(move out, commands, st)
+            r.invalidate(.Main)
+            continue
+        }
+        let which: u64 = if button == 3 { 1 << 16 } else { 2 << 16 }
+        let handle = r.window_handle(.Main)
+        let _ = Waker.post(handle, PRESSED, which, x.to_i64(), y.to_i64())
+        let _ = Waker.post(handle, LET_GO, which, x.to_i64(), y.to_i64())
+    }
+    // While the button is held, a window tells only the row that it was pressed on. What's under the pointer matters here.
+    if p.drag.lets_go {
+        p.drag.lets_go = false
+        let _ = Waker.post(r.window_handle(.Main), LET_GO, 0, (p.drag.place.0 * 16.0).to_i64(), (p.drag.place.1 * 16.0).to_i64())
+    }
+}
+
+/// Puts a picture on the clipboard, or takes the one that's there, and gets the pictures that the properties show.
+priv fn follow_pictures(mut r: ui.app.Runner<Win, Msg>, mut p: Player, jobs: std.sync.Channel<fylibrary.Job>) needs { fydesktop.Pointer, ui.WindowHost, std.sys.Clock } {
+    let Some(info) = r.window(.Main) else { return }
+    if p.want_pictures(info.scale) is .Some(job) { let _ = jobs.send(job) }
+    if p.pictures.images.is_empty() && !p.pictures.kinds.is_empty() {
+        for id in std.mem.take(mut p.pictures.shown) { let _ = r.with_window(.Main) { mut sh => sh.release_image(id) } }
+        for k in p.pictures.kinds {
+            let id = ui.ImageId.none()
+            if k.small is .Some(i) { let _ = r.with_window(.Main) { mut sh => id = sh.upload_image(i.rgba.view_of(), i.width, i.height) } }
+            p.pictures.images.push(id)
+            if !id.is_none() { p.pictures.shown.push(id) }
+        }
+        r.invalidate(.Main)
+    }
+    if move std.mem.take(mut p.pictures.to_copy) is .Some(x) {
+        let done = fydesktop.Pointer.copy(x.0.view_of(), x.0.len(), x.1.view_of(), x.1.len()) != 0
+        p.message = p.look.say(if done { "Copied the picture" } else { "The clipboard can't be used" })
+        r.invalidate(.Main)
+    }
+    if p.pictures.wants_paste {
+        p.pictures.wants_paste = false
+        fydesktop.Pointer.paste()
+    }
+    if p.pictures.pastes is .None { return }
+    let nothing: Vec<u8> = []
+    let len = fydesktop.Pointer.pasted(mut nothing, 0)
+    if len == 0 { return }
+    let data: Vec<u8> = if len > 0 { [0 for _ in 0..len.to_u64()] } else { [] }
+    if len > 0 { let _ = fydesktop.Pointer.pasted(mut data, len.to_u64()) }
+    let work: Vec<fylibrary.Job> = []
+    p.pasted_picture(data, mut work)
+    for job in move work { let _ = jobs.send(move job) }
+    r.invalidate(.Main)
+}
+
+/// Has keys work everywhere on X, and gives what those that were pressed are for.
+priv fn keys_everywhere(mut p: Player) -> Vec<fydesktop.Ask> needs { fydesktop.Pointer } {
+    let text = fydesktop.keys_text(p.keys.for_desktop())
+    if text != p.keys.told_x {
+        // It's not known before the window is there, and elsewhere this costs nothing.
+        p.keys.on_x = fydesktop.Pointer.keys(std.bytes.of_str(text), text.len()) != 0
+        if p.keys.on_x { p.keys.told_x = text.clone() }
+    }
+    if !p.keys.on_x { return [] }
+    let nothing: Vec<u8> = []
+    let len = fydesktop.Pointer.keys_said(mut nothing, 0)
+    if len <= 0 { return [] }
+    let room: Vec<u8> = [0 for _ in 0..len.to_u64()]
+    let _ = fydesktop.Pointer.keys_said(mut room, len.to_u64())
+    fydesktop.heard_keys(std.text.from_utf8_lossy(room), mut p.keys.had_x.0, mut p.keys.had_x.1)
+}
+
+/// Takes files that are dragged here from other programs, and has the tracks that are dragged out of the window go to those.
+priv fn pass_on_files(mut r: ui.app.Runner<Win, Msg>, mut p: Player, jobs: std.sync.Channel<fylibrary.Job>, commands: std.sync.Channel<fyaudio.Command>, st: fyaudio.Status) needs { fydesktop.Pointer, std.sys.Clock, std.Unsafe, ui.WindowHost } {
+    let .Some(info) = r.window(.Main) else { return }
+    let over = fydesktop.Pointer.over()
+    let msgs: Vec<DragMsg> = []
+    let nothing: Vec<u8> = []
+    let len = fydesktop.Pointer.dropped(mut nothing, 0)
+    if (over == 1) != p.drag.files { msgs.push(.Files(over == 1)) }
+    if len > 0 {
+        let room: Vec<u8> = []
+        for _ in 0..len { room.push(0) }
+        let _ = fydesktop.Pointer.dropped(mut room, len.to_u64())
+        if p.drag.carried { msgs.push(.Drop) } else {
+            let paths: Vec<str> = []
+            for line in std.text.from_utf8_lossy(room).split("\n") {
+                let path = fydesktop.path_of(line.trim())
+                if !path.is_empty() { paths.push(move path) }
+            }
+            msgs.push(.Dropped(paths))
+        }
+    } else if p.drag.on && !p.drag.files && over == 0 && fydesktop.Pointer.outside(info.w, info.h) != 0 {
+        let text = ""
+        for t in p.dragged_tracks() { if !t.path.contains("://") { text.push(fydesktop.file_address(t.path)); text.push("\r\n") } }
+        if text.is_empty() || fydesktop.Pointer.carry(std.bytes.of_str(text), text.len()) == 0 { return }
+        msgs.push(.Carried)
+    } else if p.drag.carried && over != 3 - (if p.drag.on { 1 } else { 0 }) {
+        msgs.push(.Back(over))
+    }
+    if msgs.is_empty() { return }
+    let out: Vec<fyaudio.Command> = []
+    let work: Vec<fylibrary.Job> = []
+    for m in move msgs { p.update(.Drag(move m), mut out, mut work) }
+    for job in move work { let _ = jobs.send(move job) }
+    send_commands(move out, commands, st)
+    r.invalidate(.Main)
+}
+
+/// What the window calls a mouse button that's been pressed and let go.
+priv const PRESSED: u64 = 4
+priv const LET_GO: u64 = 5
+
+/// Reads or writes a file with presets of the converter.
+priv fn use_converter_file(mut p: Player) needs { std.sys.Fs } {
+    let (path, writes) = p.converter_file.clone()
+    p.converter_file = no_converter_file()
+    if writes {
+        p.message = if (try std.sys.Fs.write(path, std.bytes.of_str(converter_file_text([p.marked_preset()])))).is_ok() { p.look.fill("Saved in %1", [path]) } else { p.look.say("The preset file could not be written.") }
+        return
+    }
+    let size = if (try std.sys.Fs.stat(path)).ok() is .Some(s) { s.len } else { 0 }
+    let text = if size > 0 && size < 4_000_000 { (try std.sys.Fs.read_text(path)).ok() ?? "" } else { "" }
+    if text.is_empty() { p.message = p.look.say("The preset file could not be opened.") } else { p.take_converter_file(text) }
+}
+
+
+/// Draws a page of a year, or all of the charts, in a window that isn't shown, and saves that. The screen's own window
+/// can't be read from everywhere.
+priv fn paint_page(mut p: Player, path: str, whole: bool) -> bool needs { std.sys.Process, ui.WindowHost } {
+    let size: (f32, f32) = if whole { (1200.0, p.charts_high(1200.0)) } else { p.review_size() }
+    if size.1 <= 0.0 { return false }
+    // It has pictures and fonts of its own.
+    let signs = p.signs.clone()
+    p.signs = Signs {}
+    let fonts = p.fonts.clone()
+    let families = p.free.families_set.clone()
+    let scale = p.scale_set
+    let art: Map<str, Option<Artwork>> = Map.new()
+    p.fonts = ("\u{1}", "\u{1}")
+    p.free.families_set = []
+    p.free.slanted = false
+    p.scale_known = false
+    let worked = false
+    let turn: u64 = 0
+    let no_asks = std.sync.Channel.new<fylibrary.IconsWanted>(0)
+    let no_icons = std.sync.Channel.new<fylibrary.IconsFound>(0)
+    defer {
+        std.sync.Channel.release(move no_asks)
+        std.sync.Channel.release(move no_icons)
+    }
+    let r = ui.app.Runner.open_headless<Win, Msg>(if whole { .Scale1x } else { .Retina2x })
+    defer r.close()
+    while r.next(
+        mut p,
+        { _p, mut sh => sh.window_with(.Main, "", ui.app.WindowSpec.standard(size.0, size.1)) },
+        { _, p, mut v => if whole { draw_charts_whole(p, mut v, size.0, size.1) } else { draw_review_alone(p, mut v) } },
+        { mut _p, move _msg, mut _cmds => },
+    ) {
+        turn += 1
+        if turn == 1 {
+            for key in [k.clone() for k in p.review.images.keys_view()] {
+                let image = p.review.images.lookup(key) ?? continue
+                let id = ui.ImageId.none()
+                let _ = r.with_window(.Main) { mut sh => id = sh.upload_image(image.rgba.view_of(), image.width, image.height) }
+                if p.thumbs.remove(key) is .Some(t) {
+                    art.insert(key.clone(), t.art)
+                    p.thumbs.insert(key.clone(), Thumb { art: .Some(Artwork { image: id, width: image.width, height: image.height }), ..t })
+                }
+            }
+        }
+        set_fonts(mut r, mut p)
+        show_signs(mut r, mut p, no_asks, no_icons)
+        r.invalidate(.Main)
+        if turn == 6 { let _ = r.with_window(.Main) { mut sh => worked = sh.screenshot(path) } }
+        if turn >= 6 { r.request_quit() }
+        if turn > 9 { break }
+    }
+    for key in [k.clone() for k in art.keys_view()] { if p.thumbs.remove(key) is .Some(t) { p.thumbs.insert(key.clone(), Thumb { art: art.lookup(key) ?? .None, ..t }) } }
+    p.signs = signs
+    p.fonts = fonts
+    p.free.families_set = families
+    p.free.slanted = true
+    p.scale_set = scale
+    p.scale_known = true
+    worked
+}
+
+/// Saves pictures of the charts, and of a year's pages one after another.
+priv fn save_pages(mut r: ui.app.Runner<Win, Msg>, mut p: Player) needs { std.sys.Process, ui.WindowHost } {
+    if !p.charts_file.is_empty() {
+        let path = std.mem.take(mut p.charts_file)
+        let worked = paint_page(mut p, path, true)
+        p.message = if worked { p.look.fill("Saved in %1", [path]) } else { p.look.fill("%1 can't be written", [path]) }
+        r.invalidate(.Main)
+        return
+    }
+    while p.review_file() is .Some(path) {
+        let worked = paint_page(mut p, path, false)
+        p.review_saved(worked)
+        r.invalidate(.Main)
+    }
+}
+
+/// Passes on what the desktop wants, and wakes the window each time so that it's done at once.
+priv fn pass_on(asks: std.sync.Channel<fydesktop.Ask>, orders: std.sync.Channel<fydesktop.Ask>, window: Atomic<u64>) needs { Waker } {
+    while (try asks.recv()).ok() is .Some(ask) {
+        let _ = orders.send(ask)
+        let handle = window.load(.Acquire)
+        if handle != 0 { let _ = Waker.post(handle, WAKE_EVENT, 0, 0, 0) }
+    }
+}
+
+/// A kind of event that means nothing to the window, so it only wakes it.
+priv const WAKE_EVENT: u64 = 0x4f01
+
+/// The translations next to the program and in the player's own folder. The user's own come first.
+priv fn find_languages(own: str) -> Vec<Language> needs { std.sys.Env, std.sys.Fs } {
+    let program = this_program()
+    let beside = (try std.path.parent(program)).ok() ?? ""
+    let out: Vec<Language> = []
+    let installed = "${(try std.path.parent(beside)).ok() ?? ""}/share/fooyin-blood/translations"
+    for folder in [std.path.join(own, "translations"), std.path.join(beside, "translations"), installed] {
+        for e in (try std.sys.Fs.list(folder)).ok() ?? [] {
+            let code = language_code(e.name) ?? continue
+            let known = false
+            for l in out { if l.code == code { known = true } }
+            if !known { out.push(Language { code, path: std.path.join(folder, e.name) }) }
+        }
+    }
+    out.sort_by { a, b => if a.code < b.code { .Less } else { .Greater } }
+    out
+}
+
+/// Reads the language that was chosen, if that's wanted.
+priv fn do_language_wish(mut p: Player) -> bool needs { std.sys.Fs } {
+    if !p.wants_language { return false }
+    p.wants_language = false
+    let words = fycore.translation.none()
+    for l in p.languages {
+        if l.code != (if p.language.is_empty() { p.system_language.clone() } else { p.language.clone() }) { continue }
+        let size = if (try std.sys.Fs.stat(l.path)).ok() is .Some(st) { st.len } else { 0 }
+        let text: Option<str> = if size > MOST_TRANSLATION_BYTES { .None } else { (try std.sys.Fs.read_text(l.path)).ok() }
+        if text is .Some(some) { words = fycore.translation.read(some, l.code) } else { p.message = p.look.fill("%1 can't be read", [l.path.clone()]) }
+    }
+    p.speak(move words)
+    true
+}
+
+/// Reads or writes all settings, if that's wanted.
+priv fn do_settings_wish(mut p: Player, home: str, now: str, mut out: Vec<fyaudio.Command>) needs { std.sys.Fs, std.sys.Clock } {
+    let .Some(wish) = move std.mem.take(mut p.settings_wish) else { return }
+    match wish {
+        .Open { path, sure } => {
+            let place = full_path(path, home)
+            let size = if (try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(place))).ok() is .Some(st) { st.len } else { 0 }
+            let text: Option<str> = if size > MOST_SETTINGS_BYTES { .None } else { (try std.sys.Fs.read_text(place)).ok() }
+            let Some(some) = text else {
+                p.message = p.look.fill("%1 can't be read", [path.clone()])
+                return
+            }
+            let Some(new) = with_settings(now, some) else {
+                p.message = p.look.fill("%1 isn't a fooyin settings file. Your settings haven't been changed.", [path.clone()])
+                return
+            }
+            if sure { p.use_settings(new, mut out) } else { p.ask = .Some(Ask { what: .UseSettings, text: path.clone() }) }
+        }
+        .Save(path) => {
+            let place = full_path(path, home)
+            // Another file of settings can go, but nothing else.
+            let before = (try std.sys.Fs.read_text(place)).ok() ?? ""
+            if ((try std.sys.Fs.exists(place)).ok() ?? false) && with_settings("", before) is .None {
+                p.message = p.look.fill("%1 is there already", ["${path}"])
+                return
+            }
+            p.message = if (try std.sys.Fs.write(place, std.bytes.of_str(settings_text(now)))).is_ok() { p.look.fill("Your settings were exported to %1.\n\nImport this file into fooyin on another computer, or here later, to use them again.", [path.clone()]).replace("\n\n", " ") } else { p.look.fill("Could not write %1.", [path.clone()]) }
+        }
+    }
+}
+
+/// Reads or writes a theme file, if that's wanted.
+priv fn do_theme_wish(mut p: Player, home: str) needs { std.sys.Fs } {
+    let .Some(wish) = move std.mem.take(mut p.theme_wish) else { return }
+    match wish {
+        .Open(path) => {
+            let place = full_path(path, home)
+            let size = if (try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(place))).ok() is .Some(st) { st.len } else { 0 }
+            let text: Option<str> = if size > MOST_THEME_BYTES { .None } else { (try std.sys.Fs.read_text(place)).ok() }
+            p.message = if text is .Some(some) { p.take_theme(some) } else if size > MOST_THEME_BYTES { p.look.say("That file is too large for a theme") } else { p.look.fill("%1 can't be read", ["${path}"]) }
+        }
+        .Save(path) => {
+            let place = full_path(path, home)
+            if (try std.sys.Fs.exists(place)).ok() ?? false {
+                p.message = p.look.fill("%1 is there already", ["${path}"])
+                return
+            }
+            let text = theme_file_text(p.wanted_look.look().raw, p.wanted_look.font, p.wanted_look.lyrics_font, p.look.skin)
+            p.message = if (try std.sys.Fs.write(place, std.bytes.of_str(text))).is_ok() { p.look.fill("Saved the theme in %1", ["${path}"]) } else { p.look.fill("%1 can't be written", ["${path}"]) }
+        }
+    }
+}
+
+/// Reads or writes a file with the equaliser's bands. Says whether there are other ones now.
+priv fn do_bands_wish(mut p: Player) -> bool needs { std.sys.Fs } {
+    let .Some(wish) = std.mem.take(mut p.bands_wish) else { return false }
+    if wish.1 {
+        // The desktop has asked already if there's one.
+        p.message = if (try std.sys.Fs.write(wish.0, std.bytes.of_str(p.equaliser.bands_text()))).is_ok() { p.look.fill("Saved the equaliser in %1", [wish.0.clone()]) } else { p.look.fill("%1 can't be written", [wish.0.clone()]) }
+        return false
+    }
+    let size = if (try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(wish.0))).ok() is .Some(st) { st.len } else { 0 }
+    let text = if size > 65_536 { "" } else { (try std.sys.Fs.read_text(wish.0)).ok() ?? "" }
+    p.message = p.take_bands(text)
+    true
+}
+
+/// Reads or writes a layout file, if that's wanted.
+priv fn do_layout_wish(mut p: Player, home: str) needs { std.sys.Fs, std.sys.Clock } {
+    let .Some(wish) = move std.mem.take(mut p.free.wish) else { return }
+    match wish {
+        .Open(path) => {
+            let place = full_path(path, home)
+            let size = if (try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(place))).ok() is .Some(st) { st.len } else { 0 }
+            let text: Option<str> = if size > MOST_LAYOUT_BYTES { .None } else { (try std.sys.Fs.read_text(place)).ok() }
+            p.message = if text is .Some(some) { p.take_layout(some) } else if size > MOST_LAYOUT_BYTES { p.look.say("That file is too large for a layout") } else { p.look.fill("%1 can't be read", ["${path}"]) }
+        }
+        .Peek(path) => {
+            let place = full_path(path, home)
+            let size = if (try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(place))).ok() is .Some(st) { st.len } else { MOST_LAYOUT_BYTES + 1 }
+            p.peeked(if size > MOST_LAYOUT_BYTES { .None } else { (try std.sys.Fs.read_text(place)).ok() })
+        }
+        .SaveAs { path, text } => {
+            // Whoever chose that file was asked about one that's there already.
+            p.message = if (try std.sys.Fs.write_atomic(full_path(path, home), std.bytes.of_str("$text\n"))).is_ok() { p.look.fill("Saved the layout in %1", ["${path}"]) } else { p.look.say("Failed to export layout") }
+        }
+        .Save(path) => {
+            let place = full_path(path, home)
+            if (try std.sys.Fs.exists(place)).ok() ?? false {
+                p.message = p.look.fill("%1 is there already", ["${path}"])
+                return
+            }
+            let .Some(l) = p.free.layout else { return }
+            p.message = if (try std.sys.Fs.write(place, std.bytes.of_str("${l.text()}\n"))).is_ok() { p.look.fill("Saved the layout in %1", ["${path}"]) } else { p.look.fill("%1 can't be written", ["${path}"]) }
+        }
+    }
+}
+
+/// Nothing is lost if this doesn't work, apart from how the window was.
+priv fn save_session(path: str, text: str, mode: u32 = 0o600) needs { std.sys.Fs } {
+    let Some(f) = move (try std.sys.AtomicFile.create(path, mode)).ok() else { return }
+    if (try f.write_all(std.bytes.of_str(text).view_of())).is_err() {
+        std.sys.AtomicFile.abort(move f)
+        return
+    }
+    let _ = (try std.sys.AtomicFile.commit(move f)).is_ok()
+}
+
+/// Writes what's playing in the user's file.
+priv fn write_now(w: Writing, home: str) needs { std.sys.Fs } {
+    let path = full_path(w.path, home)
+    if !path.starts_with("/") { return }
+    let before = if w.append { (try std.sys.Fs.read_text(path)).ok() ?? "" } else { "" }
+    save_session(path, if w.append { with_line(before, w.text, w.most) } else { w.text.clone() }, 0o644)
+}
+
+/// Runs the window until it's closed.
+priv fn show(
+    commands: std.sync.Channel<fyaudio.Command>,
+    st: fyaudio.Status,
+    jobs: std.sync.Channel<fylibrary.Job>,
+    found: std.sync.Channel<fylibrary.Found>,
+    requests: std.sync.Channel<fylibrary.CoverRequest>,
+    covers: std.sync.Channel<fylibrary.CoverFound>,
+    measuring: std.sync.Channel<fylibrary.GainRequest>,
+    measured: std.sync.Channel<fylibrary.GainFound>,
+    stop: Atomic<bool>,
+    lyrics: std.sync.Channel<fylibrary.LyricsRequest>,
+    lyrics_found: std.sync.Channel<fylibrary.LyricsFound>,
+    searches: std.sync.Channel<fylibrary.LyricsRequest>,
+    states: std.sync.Channel<fydesktop.State>,
+    shared: fydesktop.Shared,
+    asks: std.sync.Channel<fydesktop.Ask>,
+    window: Atomic<u64>,
+    home: str,
+    session_path: str,
+    radio: std.sync.Channel<RadioRequest>,
+    radio_found: std.sync.Channel<RadioFound>,
+    news: std.sync.Channel<fyaudio.StreamNews>,
+    heard: std.sync.Channel<fyaudio.HeardPiece>,
+    converting: std.sync.Channel<fylibrary.ConvertRequest>,
+    converted: std.sync.Channel<fylibrary.ConvertFound>,
+    stop_converting: Atomic<bool>,
+    checking: std.sync.Channel<Vec<fycore.Track>>,
+    checked: std.sync.Channel<fylibrary.CheckFound>,
+    stop_checking: Atomic<bool>,
+    rips: std.sync.Channel<RipAsk>,
+    ripped: std.sync.Channel<RipFound>,
+    stop_ripping: Atomic<bool>,
+    lookups: std.sync.Channel<fyonline.LookupRequest>,
+    looked_up: std.sync.Channel<fyonline.LookupFound>,
+    thumbs: std.sync.Channel<fylibrary.CoverRequest>,
+    thumbs_found: std.sync.Channel<fylibrary.CoverFound>,
+    icons: std.sync.Channel<IconRequest>,
+    theme_asks: std.sync.Channel<fylibrary.IconsWanted>,
+    theme_icons: std.sync.Channel<fylibrary.IconsFound>,
+    presences: std.sync.Channel<fydesktop.Presence>,
+    trays: std.sync.Channel<fydesktop.TrayState>,
+    tray_there: Atomic<bool>,
+    cover_asks: std.sync.Channel<CoverAsk>,
+    cover_answers: std.sync.Channel<CoverAnswer>,
+    waves: std.sync.Channel<fylibrary.WaveRequest>,
+    waves_found: std.sync.Channel<fylibrary.WaveFound>,
+    wave_turn: Atomic<u64>,
+    wave_chores: std.sync.Channel<fylibrary.WaveChore>,
+    wave_stops: Atomic<u64>,
+    waves_said: std.sync.Channel<fylibrary.WaveChoreSaid>,
+    spectra: std.sync.Channel<fylibrary.WaveRequest>,
+    spectra_found: std.sync.Channel<fylibrary.SpectrumFound>,
+    spectra_turn: Atomic<u64>,
+    scene_asks: std.sync.Channel<SceneAsk>,
+    scenes_found: std.sync.Channel<SceneFound>,
+    cd_asks: std.sync.Channel<CdAsk>,
+    cds_found: std.sync.Channel<CdFound>,
+    scrobbles: std.sync.Channel<fyonline.ScrobbleJob>,
+    scrobbler_said: std.sync.Channel<fyonline.ScrobbleFound>,
+    launches: std.sync.Channel<str>,
+    launch_said: std.sync.Channel<str>,
+    curious: std.sync.Channel<fycore.Track>,
+    facts: std.sync.Channel<(str, fyaudio.Facts)>,
+    wanted_places: std.sync.Channel<(str, bool)>,
+    places: std.sync.Channel<fylibrary.Listing>,
+    detours: std.sync.Shared<std.sync.Mutex<fyonline.Detours>>,
+    relay_wishes: std.sync.Channel<bool>,
+    relay_at: Atomic<u64>,
+    relay_key: str,
+) -> u64 needs { Waker, fyaudio.Speaker, fyaudio.Ffmpeg, fydesktop.Pointer, ui.WindowHost, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process, std.Unsafe } {
+    let p = Player.new(std.sys.Clock.wall().ns.to_u64())
+    let ticks: i64 = 0
+    let saved = (try std.sys.Fs.read_text(session_path)).ok() ?? ""
+    let session = read_session(saved)
+    let saved_at: i64 = 0
+    let saved_rest = ""
+    let now_size: (f32, f32) = (session.width, session.height)
+    p.wanted_look.system = desktop_colours(home)
+    p.restore(session)
+    p.wanted_look.system = desktop_colours(home)
+    p.dress()
+    // If there turns out to be no tray, the window comes after all.
+    p.hidden = p.shared("Interface/StartupBehaviour") == "2" && p.tray
+    // The size from last time is only used if it's to be remembered.
+    if p.shared("Interface/StartupBehaviour") == "0" { now_size = (1280.0, 800.0) }
+    if p.shared("Interface/StartupBehaviour") == "1" { fydesktop.Pointer.maximise() }
+    p.places_page.home = home.clone()
+    p.proxy_around = fyonline.proxy_around()
+    p.font_file = usual_font_file(p.wanted_look.font)
+    p.cache = cache_folder()
+    p.organise.data = shared_folder()
+    p.folder = (try std.path.parent(session_path)).ok() ?? ""
+    if p.filters.open && !p.use_filters(session.filters).is_empty() { p.filters.open = false }
+    p.free.apart = true
+    p.restore_layout(session)
+    if p.free.layout is .None { if fycore.layout.read_layout(READY_LAYOUTS[SIMPLE]) is .Ok(l) { p.use_layout(.Some(l)) } }
+    // The first time, how it looks is chosen first, as in the C++ version.
+    if saved.is_empty() && !p.hidden { p.free.quick = true }
+    p.scenes.usual = usual_scenes(home)
+    p.languages = find_languages((try std.path.parent(session_path)).ok() ?? "")
+    for x in ["LANG", "LC_TIME", "LC_ALL"] { if std.sys.Env.var(x) is .Some(said) { if !said.is_empty() { p.american = said.starts_with("en_US") } } }
+    p.system_language = system_language([std.sys.Env.var(x) ?? "" for x in ["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"]], p.languages)
+    p.wants_language = true
+    let _ = do_language_wish(mut p)
+    let _ = commands.send(.SetEqualiser { curve: p.equaliser.curve() })
+    let _ = commands.send(.SetEffects { effects: p.sound.effects.clone() })
+    let _ = commands.send(.SetDevice { name: p.sound.device.clone(), bits: p.sound.bits_now() })
+    let kept: Vec<Uploaded> = []
+    // When it started, as the window doesn't wait for the library for ever.
+    let opened = fycore.date.now_ms()
+    let opens_at = now_size
+    let r = ui.app.Runner.open<Win, Msg>()
+    defer r.close()
+    while r.next(
+        mut p,
+        { p, mut sh =>
+            let spec = ui.app.WindowSpec.standard(opens_at.0, opens_at.1)
+            spec.kind = .Standard { initial_size: ui.app.Size { w: opens_at.0, h: opens_at.1 }, visible: !p.hidden && (p.has_lists || fycore.date.now_ms() - opened > 4000 || !p.flag("Interface/WaitForTracks")) }
+            if p.look.light { spec.theme = .Light }
+            sh.window_with(.Main, p.texts.title_now, spec)
+            sh.on_close(.CloseWindow)
+            sh.every("tick", std.time.millis(if p.flow_moves(fycore.date.now_ms()) { std.num.min(p.pace(), 16) } else { p.pace() }), .Tick)
+        },
+        { _, p, mut v => draw(p, mut v) },
+        { mut p, move msg, mut cmds =>
+            let out: Vec<fyaudio.Command> = []
+            let work: Vec<fylibrary.Job> = []
+            if msg is .Tick {
+                let events: Vec<fylibrary.Found> = []
+                let _ = found.drain(mut events)
+                p.library(move events, mut out)
+                p.heard(hear(st), mut out, mut work)
+                let gains: Vec<fylibrary.GainFound> = []
+                let _ = measured.drain(mut gains)
+                p.gains_found(move gains)
+                let files: Vec<fylibrary.ConvertFound> = []
+                let _ = converted.drain(mut files)
+                p.converted(files)
+                let checks: Vec<fylibrary.CheckFound> = []
+                let _ = checked.drain(mut checks)
+                p.checked(checks)
+                let rip_news: Vec<RipFound> = []
+                let _ = ripped.drain(mut rip_news)
+                p.ripped(rip_news)
+                // Saves about once a second at most, so moving many tracks doesn't write each step.
+                let second = fycore.date.now_ms() / 1000
+                let is_new = second != ticks
+                ticks = second
+                if is_new {
+                    p.now = fylibrary.moment(fycore.date.now_ms()).text
+                    p.time_jobs(second)
+                }
+                if is_new { if move p.take_unsaved() is .Some(job) { work.push(move job) } }
+                if is_new { if move p.take_mirror(second, false) is .Some(job) { work.push(move job) } }
+                if is_new { if move p.take_stations() is .Some(job) { work.push(move job) } }
+            }
+            p.update(msg, mut out, mut work)
+            if p.keys.wants_search {
+                p.keys.wants_search = false
+                let id = ui.Id.root().child("window")
+                for key in p.search_path() { id = id.child(key) }
+                cmds.focus(id)
+            }
+            if p.focus_list {
+                p.focus_list = false
+                cmds.focus(ui.Id.root().child("window"))
+            }
+            if p.focus_found {
+                p.focus_found = false
+                let body = ui.Id.root().child("window").child("dialog").child("across").child("panel").child("all").child("body")
+                cmds.focus((if p.bars.open is .Quick { body.child("bar") } else { body.child("typed") }).child("edit").child("typed").child("text"))
+            }
+            if p.focus_tag {
+                p.focus_tag = false
+                let id = ui.Id.root().child("window")
+                if p.editor_here { if p.shown_part("TagEditor") is .Some(x) { for key in p.path_to(x.0) { id = id.child(key) } }; id = id.child("part") } else { id = id.child("dialog").child("across").child("panel").child("all").child("body").child("with-scope").child("tabbed").child("tab-body") }
+                if p.editor is .Some(e) { if p.details.row < e.fields.len() { cmds.focus(id.child("rows-frame").child("rows").child("tag-${e.fields[p.details.row].name}").child(if p.details.renames is .None { "cell" } else { "name" }).child(if p.details.renames is .None { "value" } else { "naming" })) } }
+            }
+            if p.focus_below {
+                p.focus_below = false
+                let path = p.search_path()
+                if p.shown_part("Playlist") is .Some(x) { path = p.path_to(x.0) }
+                let id = ui.Id.root().child("window")
+                for key in path { id = id.child(key) }
+                cmds.focus(id.child("part").child("below").child("typed").child("text"))
+            }
+            if p.focus_ask {
+                p.focus_ask = false
+                let window = ui.Id.root().child("window")
+                cmds.focus(if p.command_picker is .Some(_) { window.child("command-picker").child("place").child("panel").child("head").child("find").child("text") } else { window.child("ask").child("place").child("panel").child("text") })
+            }
+            if p.focus_cell {
+                p.focus_cell = false
+                if p.cell is .Some(c) { for i in 0..p.shown.len() { if p.row_id(p.shown[i]) == c.row {
+                    let list = ui.Id.root().child("window")
+                    for key in p.list_path() { list = list.child(key) }
+                    cmds.focus(list.index(i).child("track").child("editing").child("cell"))
+                } } }
+            }
+            // It can only have it once it's been drawn.
+            if p.scripts.open && p.scripts.writer.wants_focus > 0 {
+                p.scripts.writer.wants_focus -= 1
+                cmds.focus(ui.Id.root().child("window").child("dialog").child("across").child("panel").child("all").child("body").child("scripts").child("document").child("coloured").child("writer"))
+            }
+            if p.words.wants_focus {
+                p.words.wants_focus = false
+                cmds.focus(ui.Id.root().child("window").child("page").child("body").child("words").child("word-${p.words.at}").child("text"))
+            }
+            if move std.mem.take(mut p.texts.to_write) is .Some(w) { write_now(w, home) }
+            if p.may_quit(now_size, mut out) { cmds.quit() }
+            if move std.mem.take(mut p.to_measure) is .Some(request) { let _ = measuring.send(move request) }
+            if p.gain_page.stopping { stop.store(true, .Relaxed) }
+            if move std.mem.take(mut p.convert_page.to_convert) is .Some(request) { let _ = converting.send(expand_paths(request, home)) }
+            if move std.mem.take(mut p.check_page.to_check) is .Some(tracks) { let _ = checking.send(move tracks) }
+            if p.check_page.stopping { stop_checking.store(true, .Relaxed) }
+            if move std.mem.take(mut p.check_page.rip.to_do) is .Some(tracks) { let _ = rips.send(RipAsk { drive: p.style_for(tracks), tracks }) } else if p.check_page.stopping { stop_ripping.store(true, .Relaxed) }
+            if p.convert_page.stopping { stop_converting.store(true, .Relaxed) }
+            for job in move work { let _ = jobs.send(expand_home(move job, home)) }
+            st.volume.store((p.volume * fyaudio.FULL_VOLUME.to_f32()).to_u32(), .Relaxed)
+            send_commands(move out, commands, st)
+        },
+    ) {
+        let height = if r.window(.Main) is .Some(info) { info.h } else { HEIGHT }
+        if r.window(.Main) is .Some(info) {
+            // The size it opens with stays as it is, so the one to remember is kept apart.
+            now_size = (info.w, info.h)
+            let second = fycore.date.now_ms() / 1000
+            if p.may_quit(now_size, mut Vec.new<fyaudio.Command>()) && p.farewell_at > 0 { r.request_quit() }
+            let now = p.session(info.w, info.h)
+            let text = now.text()
+            // The place in a track is always moving, so for that alone it's not worth writing more than now and then.
+            if move std.mem.take(mut now.playing) is .Some(r) {
+                r.position_ms = 0
+                now.playing = .Some(move r)
+            }
+            let rest = "${now.text()}${p.jumps}"
+            if p.farewell.is_empty() && text != saved && ((rest != saved_rest && second != saved_at) || second - saved_at >= 10) {
+                saved_rest = rest
+                saved_at = second
+                saved = text
+                save_session(session_path, saved)
+            }
+        }
+        if !(p.settings_wish is .None) {
+            let out: Vec<fyaudio.Command> = []
+            let text = p.session(now_size.0, now_size.1).text()
+            do_settings_wish(mut p, home, text, mut out)
+            send_commands(move out, commands, st)
+            st.volume.store((p.volume * fyaudio.FULL_VOLUME.to_f32()).to_u32(), .Relaxed)
+            r.invalidate(.Main)
+        }
+        do_theme_wish(mut p, home)
+        if do_bands_wish(mut p) { send_commands([fyaudio.Command.SetEqualiser { curve: p.equaliser.curve() }], commands, st) }
+        if do_language_wish(mut p) { r.invalidate(.Main) }
+        do_layout_wish(mut p, home)
+        if move std.mem.take(mut p.free.wants_size) is .Some(s) { resize_window(mut r, s.0, s.1) }
+        if list_fonts(mut p) { r.invalidate(.Main) }
+        set_fonts(mut r, mut p)
+        if p.menu_in_strip() {
+            let wide: f32 = 0.0
+            let _ = r.with_window(.Main) { mut sh => for name in BAR_NAMES { wide += std.f32.ceil(sh.measure_text(p.look.say(name), 13.0, 0u8, "")) + BAR_PAD * 2.0 } }
+            p.free.menu_width = wide
+        }
+        let is_free = p.fit_free(if r.window(.Main) is .Some(info) { info.w } else { WIDTH }, height)
+        if is_free { p.fit_again() }
+        if !is_free {
+            p.resize_list(list_space(p, height) - p.filter_height(height))
+            p.fit_filters(height)
+        }
+        p.fit_words(height)
+        let to_clipboard = std.mem.take(mut p.arrange.to_clipboard)
+        if !to_clipboard.is_empty() { let _ = r.with_window(.Main) { mut sh => let _ = sh.clipboard_write(to_clipboard) } }
+        if !p.converter_file.0.is_empty() {
+            use_converter_file(mut p)
+            r.invalidate(.Main)
+        }
+        save_pages(mut r, mut p)
+        if p.scripts.writer.wants_paste {
+            p.scripts.writer.wants_paste = false
+            if ui.engine.host_clipboard_read(r.window_handle(.Main)) is .Some(text) { p.update_scripts(.Write { top: p.scripts.writer.top, does: .Put(text) }) }
+            r.invalidate(.Main)
+        }
+        if p.words.wants_paste {
+            p.words.wants_paste = false
+            if ui.engine.host_clipboard_read(r.window_handle(.Main)) is .Some(text) { p.paste_words(text) }
+            r.invalidate(.Main)
+        }
+        if is_free { p.fit_again() }
+        if !is_free {
+            p.fit_browser(list_space(p, height))
+            p.fit_guide(list_space(p, height))
+            let width = (if r.window(.Main) is .Some(info) { info.w } else { 1000.0 }) - MARGIN * 2.0
+            p.fit_stations(width - (if p.has_guide(width) { BROWSE_WIDTH + PANEL_GAP } else { 0.0 }) - (if p.has_panel(width) { PANEL_WIDTH + PANEL_GAP } else { 0.0 }), list_space(p, height))
+        }
+        p.radio.broken = !p.flag("RadioBrowser/HideBroken")
+        if p.wants_proxy {
+            p.wants_proxy = false
+            fyaudio.limit_pictures(p.num("Interface/ImageAllocationLimit").to_u64())
+            let proxy = p.proxy_now()
+            detours.with_mutex { mut d => d.proxy = proxy.clone() }
+            // FFmpeg can't use one over SOCKS5, so it goes through this program, which can.
+            if p.relay.is_empty() { if proxy is .Some(x) { if x.socks {
+                let _ = relay_wishes.send(true)
+                for _ in 0..100 { if relay_at.load(.Acquire) == 0 { std.sys.Clock.sleep(std.time.millis(2)) } }
+                p.relay = fyonline.relay_address(relay_at.load(.Acquire), relay_key)
+                if !p.relay.is_empty() { p.options_changed() }
+            } } }
+        }
+        window.store(r.window_handle(.Main), .Release)
+        fydesktop.Pointer.follow(r.window_handle(.Main))
+        pass_on_buttons(mut r, mut p, jobs, commands, st)
+        pass_on_files(mut r, mut p, jobs, commands, st)
+        follow_pictures(mut r, mut p, jobs)
+        let wanted: Vec<fydesktop.Ask> = keys_everywhere(mut p)
+        let _ = asks.drain(mut wanted)
+        if wanted.len() > 0 || (p.has_lists && !p.waiting_orders.is_empty()) {
+            let out: Vec<fyaudio.Command> = []
+            let work: Vec<fylibrary.Job> = []
+            p.do_waiting(mut out, mut work)
+            for ask in wanted { p.obey(ask, mut out, mut work) }
+            for job in move work { let _ = jobs.send(move job) }
+            st.volume.store((p.volume * fyaudio.FULL_VOLUME.to_f32()).to_u32(), .Relaxed)
+            let quits = p.may_quit(now_size, mut out)
+            send_commands(move out, commands, st)
+            if quits { r.request_quit() }
+            r.invalidate(.Main)
+        }
+        if p.keys.wants_full_screen {
+            p.keys.wants_full_screen = false
+            p.full_screen = !p.full_screen
+            let _ = r.with_window(.Main) { mut sh => sh.fullscreen() }
+            r.invalidate(.Main)
+        }
+        shared.position_ms.store(p.position_ms, .Release)
+        shared.jumps.store(p.jumps, .Release)
+        if move p.news() is .Some(state) { let _ = states.send(move state) }
+        p.tray_is(tray_there.load(.Acquire))
+        if move p.tray_news() is .Some(tray) { let _ = trays.send(move tray) }
+        if move p.presence(fycore.date.now_ms()) is .Some(presence) { let _ = presences.send(move presence) }
+        if picture_layout(mut r, mut p) is .Some(n) {
+            let out: Vec<fyaudio.Command> = []
+            let work: Vec<fylibrary.Job> = []
+            p.update(.Free(.Use(n)), mut out, mut work)
+            for job in move work { let _ = jobs.send(move job) }
+            send_commands(move out, commands, st)
+            r.invalidate(.Main)
+        }
+        show_signs(mut r, mut p, theme_asks, theme_icons)
+        show_artwork(mut r, mut p, mut kept, requests, covers, icons)
+        turn_disc(mut r, mut p)
+        show_thumbs(mut r, mut p, thumbs, thumbs_found, icons)
+        draw_covers_flow(mut r, mut p)
+        for job in move std.mem.take(mut p.scrobble.to_do) { let _ = scrobbles.send(move job) }
+        let said: Vec<fyonline.ScrobbleFound> = []
+        for command in move std.mem.take(mut p.quick.to_run) { let _ = launches.send(command) }
+        if move std.mem.take(mut p.details.to_ask) is .Some(t) { let _ = curious.send(move t) }
+        for w in move p.places_wanted() { let _ = wanted_places.send(move w) }
+        let seen: Vec<fylibrary.Listing> = []
+        if places.drain(mut seen) > 0 {
+            for l in seen { p.looked_in_any(l) }
+            r.invalidate(.Main)
+        }
+        let told: Vec<(str, fyaudio.Facts)> = []
+        if facts.drain(mut told) > 0 {
+            for f in told { p.take_facts(f.0, f.1) }
+            r.invalidate(.Main)
+        }
+        let problems: Vec<str> = []
+        if launch_said.drain(mut problems) > 0 {
+            p.message = problems[0].clone()
+            r.invalidate(.Main)
+        }
+        if scrobbler_said.drain(mut said) > 0 {
+            p.scrobbler_said(said)
+            for job in move std.mem.take(mut p.learned) { let _ = jobs.send(move job) }
+            r.invalidate(.Main)
+        }
+        for request in move std.mem.take(mut p.to_look_up) { let _ = lookups.send(request) }
+        let answers: Vec<fyonline.LookupFound> = []
+        if looked_up.drain(mut answers) > 0 {
+            p.looked_up(answers)
+            r.invalidate(.Main)
+        }
+        if p.wants_devices {
+            p.wants_devices = false
+            p.devices = find_devices()
+            r.invalidate(.Main)
+        }
+        show_wave(mut r, mut p, waves, wave_turn, waves_found)
+        wave_stops.store(p.wave.stops, .Relaxed)
+        for chore in move std.mem.take(mut p.wave.chores) { let _ = wave_chores.send(move chore) }
+        let shaped: Vec<fylibrary.WaveChoreSaid> = []
+        if waves_said.drain(mut shaped) > 0 {
+            for s in shaped { p.wave_chore_said(s) }
+            r.invalidate(.Main)
+        }
+        follow_covers(mut r, mut p, cover_asks, cover_answers)
+        show_visual(mut r, mut p, heard, st, spectra, spectra_turn, spectra_found)
+        show_scenes(mut r, mut p, scene_asks, scenes_found)
+        for ask in move std.mem.take(mut p.cds.to_ask) { let _ = cd_asks.send(move ask) }
+        let discs: Vec<CdFound> = []
+        if cds_found.drain(mut discs) > 0 {
+            p.cd_found(discs)
+            r.invalidate(.Main)
+        }
+        show_lyrics_of(mut r, mut p, lyrics, lyrics_found, searches)
+        if move std.mem.take(mut p.lyrics.to_save) is .Some(job) { let _ = jobs.send(move job) }
+        follow_radio(mut r, mut p, radio, radio_found, news)
+    }
+    let last = if p.farewell.is_empty() { p.session(now_size.0, now_size.1).text() } else { p.farewell.clone() }
+    if last != saved { save_session(session_path, last) }
+    if move p.take_unsaved() is .Some(job) { let _ = jobs.send(move job) }
+    if move p.take_mirror(0, true) is .Some(job) { let _ = jobs.send(expand_home(move job, home)) }
+    if move p.take_stations() is .Some(job) { let _ = jobs.send(move job) }
+    let rest: Vec<fylibrary.Job> = []
+    p.finish_listening(mut rest)
+    for job in move rest { let _ = jobs.send(move job) }
+    if move p.take_edits(true) is .Some(job) {
+        // The file that's playing is changed now, so there's no waiting for it to fade.
+        let _ = jobs.send(move job)
+        return 0
+    }
+    if p.state != fyaudio.PLAYING || p.sound.effects.stop.out_ms == 0 { return 0 }
+    let _ = commands.send(.Stop)
+    p.sound.effects.stop.out_ms
+}
+
+/// Opens the player, or passes what's wanted on to the one that's running. A folder is added to the library, and a playlist
+/// or music file is opened.
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide {
+        std.sys.Host,
+        std.tasks.PoolTasks,
+        std.Unsafe,
+        ui.WindowHost,
+        fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs,
+        fyaudio.Speaker,
+        fyaudio.TagLib,
+        fylibrary.Inotify,
+        fyaudio.Ebur,
+        fydesktop.Dbus,
+        fydesktop.Socket,
+        Waker,
+        fydesktop.Pointer,
+        http.DnsLookup,
+    } {
+        let detours = std.sync.Shared.new_mutex(fyonline.Detours {})
+        defer std.sync.Shared.release_mutex(move detours)
+        provide { fyonline.LookupElsewhere(detours), fyonline.NetElsewhere(detours) } {
+            // Radio stations and one's own servers often have no https. The services are only ever asked with it.
+            provide { http.Client.Reactor(http.ClientReactorConfig { allow_http: true, allow_private_ips: true }) } {
+                let wishes = read_wishes([a.clone() for a in std.os.args()])
+                let files: Vec<str> = []
+                for f in wishes.files {
+                    if fycore.playlist.is_remote(f) { files.push(f.clone()) } else if (try std.sys.Fs.resolve(f)).ok() is .Some(path) { files.push(path) } else if wishes.wrong.is_empty() { wishes.wrong = "There's no file or address $f" }
+                }
+                wishes.files = files
+                if !wishes.wrong.is_empty() {
+                    std.sys.Stdio.eprintln("fooyin: ${wishes.wrong}")
+                    return 2
+                }
+                if wishes.help || wishes.version {
+                    std.sys.Stdio.write_out(if wishes.help { usage() } else { "fooyin $VERSION\n" })?
+                    return 0
+                }
+                let folder = data_folder()?
+                let door = door_path(folder, std.sys.Env.var("XDG_RUNTIME_DIR") ?? "")
+                if !wishes.another && knock(door, wishes.text()) { return 0 }
+                let closing = Atomic.new<bool>(false)
+                let db = "$folder/library.db"
+                let commands = std.sync.Channel.new<fyaudio.Command>(0)
+                let jobs = std.sync.Channel.new<fylibrary.Job>(0)
+                let found = std.sync.Channel.new<fylibrary.Found>(0)
+                let requests = std.sync.Channel.new<fylibrary.CoverRequest>(0)
+                let covers = std.sync.Channel.new<fylibrary.CoverFound>(0)
+                let measuring = std.sync.Channel.new<fylibrary.GainRequest>(0)
+                let measured = std.sync.Channel.new<fylibrary.GainFound>(0)
+                let stop = Atomic.new<bool>(false)
+                let lyrics = std.sync.Channel.new<fylibrary.LyricsRequest>(0)
+                let lyrics_found = std.sync.Channel.new<fylibrary.LyricsFound>(0)
+                let searches = std.sync.Channel.new<fylibrary.LyricsRequest>(0)
+                let searching = Atomic.new<bool>(false)
+                let radio = std.sync.Channel.new<RadioRequest>(0)
+                let radio_found = std.sync.Channel.new<RadioFound>(0)
+                let news = std.sync.Channel.new<fyaudio.StreamNews>(0)
+                let heard = std.sync.Channel.new<fyaudio.HeardPiece>(0)
+                let converting = std.sync.Channel.new<fylibrary.ConvertRequest>(0)
+                let converted = std.sync.Channel.new<fylibrary.ConvertFound>(0)
+                let scrobbles = std.sync.Channel.new<fyonline.ScrobbleJob>(0)
+                let scrobbler_says = std.sync.Channel.new<fyonline.ScrobbleFound>(0)
+                let scrobbler_said = std.sync.Channel.new<fyonline.ScrobbleFound>(0)
+                let launches = std.sync.Channel.new<str>(0)
+                // Where programs are.
+                let programs = std.sys.Env.var("PATH") ?? ""
+                let launch_said = std.sync.Channel.new<str>(0)
+                let curious = std.sync.Channel.new<fycore.Track>(0)
+                let facts = std.sync.Channel.new<(str, fyaudio.Facts)>(0)
+                let wanted_places = std.sync.Channel.new<(str, bool)>(0)
+                let places = std.sync.Channel.new<fylibrary.Listing>(0)
+                let scrobbling = Atomic.new<u64>(0)
+                let waves = std.sync.Channel.new<fylibrary.WaveRequest>(0)
+                let waves_found = std.sync.Channel.new<fylibrary.WaveFound>(0)
+                let wave_turn = Atomic.new<u64>(0)
+                let wave_chores = std.sync.Channel.new<fylibrary.WaveChore>(0)
+                let wave_stops = Atomic.new<u64>(0)
+                let waves_said = std.sync.Channel.new<fylibrary.WaveChoreSaid>(0)
+                let spectra = std.sync.Channel.new<fylibrary.WaveRequest>(0)
+                let spectra_found = std.sync.Channel.new<fylibrary.SpectrumFound>(0)
+                let spectra_turn = Atomic.new<u64>(0)
+                let scene_asks = std.sync.Channel.new<SceneAsk>(0)
+                let scenes_found = std.sync.Channel.new<SceneFound>(0)
+                let cd_asks = std.sync.Channel.new<CdAsk>(0)
+                let cds_found = std.sync.Channel.new<CdFound>(0)
+                let program = this_program()
+                let scene_program = std.path.join((try std.path.parent(program)).ok() ?? "", "fooyin-projectm")
+                let checking = std.sync.Channel.new<Vec<fycore.Track>>(0)
+                let checked = std.sync.Channel.new<fylibrary.CheckFound>(0)
+                let stop_checking = Atomic.new<bool>(false)
+                let rips = std.sync.Channel.new<RipAsk>(0)
+                let ripped = std.sync.Channel.new<RipFound>(0)
+                let stop_ripping = Atomic.new<bool>(false)
+                let lookups = std.sync.Channel.new<fyonline.LookupRequest>(0)
+                let looked_up = std.sync.Channel.new<fyonline.LookupFound>(0)
+                let trays = std.sync.Channel.new<fydesktop.TrayState>(0)
+                let tray_there = Atomic.new<bool>(false)
+                let thumbs = std.sync.Channel.new<fylibrary.CoverRequest>(0)
+                let thumbs_found = std.sync.Channel.new<fylibrary.CoverFound>(0)
+                let icons = std.sync.Channel.new<IconRequest>(0)
+                let theme_asks = std.sync.Channel.new<fylibrary.IconsWanted>(0)
+                let theme_icons = std.sync.Channel.new<fylibrary.IconsFound>(0)
+                let fetching = Atomic.new<u64>(0)
+                let presences = std.sync.Channel.new<fydesktop.Presence>(0)
+                let cover_asks = std.sync.Channel.new<CoverAsk>(0)
+                let cover_answers = std.sync.Channel.new<CoverAnswer>(0)
+                let looking = Atomic.new<u64>(0)
+                let stop_converting = Atomic.new<bool>(false)
+                let asking = Atomic.new<u64>(0)
+                let states = std.sync.Channel.new<fydesktop.State>(0)
+                let asks = std.sync.Channel.new<fydesktop.Ask>(0)
+                let shared = fydesktop.Shared.new()
+                let orders = std.sync.Channel.new<fydesktop.Ask>(0)
+                let window = Atomic.new<u64>(0)
+                let cache = cache_folder()
+                let temporary: Vec<str> = [std.sys.Env.var(name) ?? "" for name in ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"]]
+                let st = fyaudio.Status.new()
+                if !wishes.files.is_empty() || !wishes.orders.is_empty() { let _ = orders.send(.Wishes { text: wishes.text() }) }
+                let desk_config = std.sys.Env.var("XDG_CONFIG_HOME") ?? "${std.sys.Env.var("HOME") ?? "/tmp"}/.config"
+                let icon_places: Vec<str> = ["${shared_folder()}/icons"]
+                for place in (std.sys.Env.var("XDG_DATA_DIRS") ?? "/usr/local/share:/usr/share").split(":") { if !place.is_empty() { icon_places.push("$place/icons") } }
+                let relay_wishes = std.sync.Channel.new<bool>(0)
+                let relay_at = Atomic.new<u64>(0)
+                let relay_key = fyonline.relay_key()
+                scope {
+                    let relay = fork { fyonline.run_relay(relay_wishes, relay_key, relay_at) }
+                    let engine = fork { fyaudio.run(commands, st, news, heard) }
+                    let library = fork { fylibrary.run(db, jobs, found) }
+                    let artwork = fork { fylibrary.run_covers(requests, covers) }
+                    let small = fork { fylibrary.run_thumbs(thumbs, thumbs_found, "$cache/thumbnails") }
+                    let gains = fork { fylibrary.run_gains(measuring, stop, measured) }
+                    let nearby = fork { fylibrary.run_lyrics(lyrics, lyrics_found) }
+                    let online = fork { search_lyrics(searches, lyrics_found, searching, "$folder/lyrics-unavailable") }
+                    let conversions = fork { fylibrary.run_conversions(converting, stop_converting, converted) }
+                    let checks = fork { fylibrary.run_checks(checking, stop_checking, checked) }
+                    let comparisons = fork { run_rips(rips, stop_ripping, looking, ripped) }
+                    let shapes = fork { fylibrary.run_waves(waves, wave_turn, waves_found, "$cache/waves") }
+                    let shaper = fork { fylibrary.run_wave_chores(wave_chores, wave_stops, waves_said, "$cache/waves") }
+                    let spectrograms = fork { fylibrary.run_spectrograms(spectra, spectra_turn, spectra_found) }
+                    let scenes = fork { run_scenes(scene_asks, scenes_found, scene_program) }
+                    let discs = fork { run_cds(cd_asks, looking, cds_found) }
+                    let scrobbler = fork { fyonline.run_scrobbler(scrobbles, scrobbler_says, "$folder/scrobbles", scrobbling) }
+                    let launcher = fork { run_launches(launches, launch_said, programs) }
+                    let guide = fork { fylibrary.run_places(wanted_places, places) }
+                    let looker = fork { fyaudio.run_facts(curious, facts) }
+                    let listener = fork { follow_scrobbler(scrobbler_says, scrobbler_said) }
+                    let pictures = fork { run_cover_search(cover_asks, cover_answers, looking) }
+                    let albums = fork { fyonline.run_lookups(lookups, looked_up, looking) }
+                    let theme = fork { fylibrary.run_theme_icons(theme_asks, theme_icons, desk_config, icon_places, usual_icon_theme()) }
+                    let faces = fork { run_icons(icons, thumbs_found, covers, fetching) }
+                    let stations = fork { find_radio(radio, radio_found, asking) }
+                    let desktop = fork { fydesktop.run(states, shared, asks, cache) }
+                    let discord = fork { fydesktop.run_discord(presences, fydesktop.Dbus.own_number(), temporary) }
+                    let icon = fork { fydesktop.run_tray(trays, tray_there, asks) }
+                    let messenger = fork { pass_on(asks, orders, window) }
+                    let porter = fork { if !wishes.another { answer_door(door, closing, asks) } }
+                    let fades = show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, theme_asks, theme_icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, wave_chores, wave_stops, waves_said, spectra, spectra_found, spectra_turn, scene_asks, scenes_found, cd_asks, cds_found, scrobbles, scrobbler_said, launches, launch_said, curious, facts, wanted_places, places, detours, relay_wishes, relay_at, relay_key)
+                    closing.store(true, .Release)
+                    // It's only noticed when somebody comes.
+                    if !wishes.another { let _ = knock(door, "") }
+                    porter.join_ok()
+                    wanted_places.close()
+                    launches.close()
+                    curious.close()
+                    // The music fades out as it does when it's stopped, with the window gone already.
+                    if fades > 0 { std.sys.Clock.sleep(std.time.millis(fades.to_i64() + 60)) }
+                    st.interrupt()
+                    let _ = commands.send(.Quit)
+                    jobs.close()
+                    requests.close()
+                    thumbs.close()
+                    icons.close()
+                    theme_asks.close()
+                    measuring.close()
+                    lyrics.close()
+                    searches.close()
+                    radio.close()
+                    states.close()
+                    presences.close()
+                    trays.close()
+                    converting.close()
+                    checking.close()
+                    rips.close()
+                    lookups.close()
+                    cover_asks.close()
+                    waves.close()
+                    wave_chores.close()
+                    let _ = wave_stops.fetch_add(1_000_000, .Relaxed)
+                    spectra.close()
+                    scene_asks.close()
+                    cd_asks.close()
+                    scrobbles.close()
+                    let _ = wave_turn.fetch_add(1_000_000, .Relaxed)
+                    let _ = spectra_turn.fetch_add(1_000_000, .Relaxed)
+                    stop.store(true, .Relaxed)
+                    stop_converting.store(true, .Relaxed)
+                    stop_checking.store(true, .Relaxed)
+                    stop_ripping.store(true, .Relaxed)
+                    engine.join_ok()
+                    relay_wishes.close()
+                    library.join_ok()
+                    artwork.join_ok()
+                    small.join_ok()
+                    gains.join_ok()
+                    conversions.join_ok()
+                    checks.join_ok()
+                    comparisons.join_ok()
+                    shapes.join_ok()
+                    shaper.join_ok()
+                    spectrograms.join_ok()
+                    scenes.join_ok()
+                    discs.join_ok()
+                    launcher.join_ok()
+                    looker.join_ok()
+                    guide.join_ok()
+                    desktop.join_ok()
+                    discord.join_ok()
+                    icon.join_ok()
+                    asks.close()
+                    messenger.join_ok()
+                    nearby.join_ok()
+                    // Everything's been saved, so there's no reason to wait for a site that doesn't answer.
+                    if searching.load(.Acquire) || asking.load(.Acquire) > 0 || scrobbling.load(.Acquire) > 0 || looking.load(.Acquire) > 0 || fetching.load(.Acquire) > 0 { std.sys.Process.exit(0) }
+                    online.join_ok()
+                    stations.join_ok()
+                    faces.join_ok()
+                    theme.join_ok()
+                    albums.join_ok()
+                    pictures.join_ok()
+                    relay.join_ok()
+                    scrobbler.join_ok()
+                    scrobbler_says.close()
+                    listener.join_ok()
+                }
+                std.sync.Channel.release(move commands)
+                std.sync.Channel.release(move relay_wishes)
+                std.sync.Channel.release(move jobs)
+                std.sync.Channel.release(move found)
+                std.sync.Channel.release(move requests)
+                std.sync.Channel.release(move covers)
+                std.sync.Channel.release(move measuring)
+                std.sync.Channel.release(move measured)
+                std.sync.Channel.release(move converting)
+                std.sync.Channel.release(move converted)
+                std.sync.Channel.release(move checking)
+                std.sync.Channel.release(move checked)
+                std.sync.Channel.release(move rips)
+                std.sync.Channel.release(move ripped)
+                std.sync.Channel.release(move lookups)
+                std.sync.Channel.release(move looked_up)
+                std.sync.Channel.release(move thumbs)
+                std.sync.Channel.release(move icons)
+                std.sync.Channel.release(move thumbs_found)
+                std.sync.Channel.release(move theme_asks)
+                std.sync.Channel.release(move theme_icons)
+                std.sync.Channel.release(move presences)
+                std.sync.Channel.release(move trays)
+                std.sync.Channel.release(move cover_asks)
+                std.sync.Channel.release(move cover_answers)
+                std.sync.Channel.release(move waves)
+                std.sync.Channel.release(move wave_chores)
+                std.sync.Channel.release(move waves_said)
+                std.sync.Channel.release(move spectra)
+                std.sync.Channel.release(move scene_asks)
+                std.sync.Channel.release(move cd_asks)
+                std.sync.Channel.release(move cds_found)
+                std.sync.Channel.release(move scenes_found)
+                std.sync.Channel.release(move spectra_found)
+                std.sync.Channel.release(move scrobbles)
+                std.sync.Channel.release(move scrobbler_says)
+                std.sync.Channel.release(move scrobbler_said)
+                std.sync.Channel.release(move launches)
+                std.sync.Channel.release(move curious)
+                std.sync.Channel.release(move wanted_places)
+                std.sync.Channel.release(move places)
+                std.sync.Channel.release(move facts)
+                std.sync.Channel.release(move launch_said)
+                std.sync.Channel.release(move waves_found)
+                std.sync.Channel.release(move lyrics)
+                std.sync.Channel.release(move lyrics_found)
+                std.sync.Channel.release(move searches)
+                std.sync.Channel.release(move radio)
+                std.sync.Channel.release(move radio_found)
+                std.sync.Channel.release(move news)
+                std.sync.Channel.release(move heard)
+                std.sync.Channel.release(move states)
+                std.sync.Channel.release(move asks)
+                std.sync.Channel.release(move orders)
+            }
+        }
+    }
+    0
+}

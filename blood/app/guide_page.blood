@@ -1,0 +1,218 @@
+/// The settings of the guide to radio stations: its sections, the choices in them, and which one is there at the start.
+namespace fooyin
+
+/// The C++ version's sections. Those without anything after the `=` are looked for by their name.
+priv const USUAL_GUIDE: str = "Genres\tBlues|Classical|Country|Dance|Disco|Easy=easy listening|Folk|Hits|Jazz|Oldies|Pop|Rap|Rock|Soul\nMore Genres\tAlternative|Ambient|Club|Electronic|Funk|Hip Hop=hiphop|House|Indie|Latino|Metal|Punk|Reggae|Salsa|World Music\nEras\t40s|50s|60s|70s|80s|90s|2000s|2010s\nTalk\tCollege Radio|Community Radio|Culture|News|Public Radio|Religion=religious|Sport=sports|Talk"
+
+@derive(Eq)
+pub struct GuideSection {
+    pub name: str
+    /// What each choice is called, and its tag.
+    pub tags: Vec<(str, str)> = []
+}
+
+pub fn read_guide(text: str) -> Vec<GuideSection> {
+    let out: Vec<GuideSection> = []
+    for line in (if text.is_empty() { USUAL_GUIDE.clone() } else { text.clone() }).split("\n") {
+        let parts = line.split("\t")
+        if parts[0].is_empty() { continue }
+        let one = GuideSection { name: parts[0].clone() }
+        if parts.len() > 1 { for x in parts[1].split("|") {
+            if x.is_empty() { continue }
+            let eq = (try x.find("=")).ok()
+            one.tags.push(if eq is .Some(at) { (x[..at].clone(), x[at + 1..].clone()) } else { (x.clone(), std.text.lower(x)) })
+        } }
+        out.push(one)
+    }
+    out
+}
+
+priv fn bare_name(x: str) -> str { x.replace("\t", " ").replace("|", " ").replace("=", " ").replace("\n", " ") }
+pub fn guide_text(all: Vec<GuideSection>) -> str {
+    let text = std.text.join(["${bare_name(s.name)}\t${std.text.join([if std.text.lower(t.0) == t.1 { bare_name(t.0) } else { "${bare_name(t.0)}=${bare_name(t.1)}" } for t in s.tags], "|")}" for s in all], "\n")
+    if text == USUAL_GUIDE { "" } else { text }
+}
+
+fn guide_options() -> Vec<(str, str, str, str, str, str)> {
+    [
+        ("RadioBrowser/GuideTags", "", "text", "", "Tags", ""), ("RadioBrowser/GuideShowCountries", "", "flag", "true", "Show Countries", "")
+        ("RadioBrowser/GuideStartupEntry", "", "text", "", "Startup selection", "")
+    ]
+}
+
+pub enum GuideEditMsg {
+    Open
+    Close
+    /// A section, or one of what's in it.
+    Pick { section: u64, tag: Option<u64> }
+    AddSection
+    AddTag
+    Remove
+    Move(i64)
+    Name(str)
+    Tag(str)
+    Countries
+    Start(str)
+    Usual
+    /// Opens or closes all headings.
+    Unfold(bool)
+}
+
+/// Has the guide be as its settings say.
+fn Player.settle_guide(mut p: Player) {
+    p.radio.guide.sections = read_guide(p.opt("RadioBrowser/GuideTags"))
+    p.radio.guide.no_countries = !p.flag("RadioBrowser/GuideShowCountries")
+}
+
+/// Uses what's chosen for the start, the first time the stations are there.
+fn Player.start_guide(mut p: Player, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+    if p.radio.guide.started || !(p.tab is .Radio) { return }
+    p.radio.guide.started = true
+    let wanted = p.opt("RadioBrowser/GuideStartupEntry")
+    if wanted.is_empty() || !p.radio.searched.is_empty() || !p.radio.guide.chosen.is_empty() { return }
+    for s in p.radio.guide.sections { for t in s.tags { if "tag ${t.1}" == wanted { let _ = p.radio.guide.unfolded.insert(s.name.clone()) } } }
+    let rows = p.radio.guide_rows()
+    for i in 0..rows.len() { if rows[i].what == wanted {
+        p.update_guide(.Choose(i), mut out)
+        return
+    } }
+}
+
+pub fn Player.update_guide_page(mut p: Player, msg: GuideEditMsg) {
+    let all = p.radio.guide.sections.clone()
+    let (s, t) = p.radio.guide.picked
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.radio.guide.editing = true
+            p.radio.guide.picked = (0, .None)
+            return
+        }
+        .Close => { p.radio.guide.editing = false; return }
+        .Pick { section, tag } => { p.radio.guide.picked = (section, tag); return }
+        .Unfold(on) => {
+            p.radio.guide.unfolded = Set.new()
+            if on { for r in p.radio.guide_rows() { if r.what.is_empty() && r.title != "Countries" { let _ = p.radio.guide.unfolded.insert(r.title.clone()) } } }
+            return
+        }
+        .AddSection => {
+            all.push(GuideSection { name: p.look.say("New Section") })
+            p.radio.guide.picked = (all.len() - 1, .None)
+        }
+        .AddTag => {
+            if s >= all.len() { return }
+            all[s].tags.push((p.look.say("New Preset"), ""))
+            p.radio.guide.picked = (s, .Some(all[s].tags.len() - 1))
+        }
+        .Remove => {
+            if s >= all.len() { return }
+            if t is .Some(n) { all[s].tags = [all[s].tags[i].clone() for i in 0..all[s].tags.len() if i != n] } else { all = [all[i].clone() for i in 0..all.len() if i != s] }
+            p.radio.guide.picked = (std.num.min(s, std.num.max(all.len(), 1) - 1), .None)
+        }
+        .Move(by) => {
+            if s >= all.len() { return }
+            if t is .Some(n) {
+                let to = n.to_i64() + by
+                if to < 0 || to >= all[s].tags.len().to_i64() || n >= all[s].tags.len() { return }
+                all[s].tags.swap(n, to.to_u64())
+                p.radio.guide.picked = (s, .Some(to.to_u64()))
+            } else {
+                let to = s.to_i64() + by
+                if to < 0 || to >= all.len().to_i64() { return }
+                all.swap(s, to.to_u64())
+                p.radio.guide.picked = (to.to_u64(), .None)
+            }
+        }
+        .Name(text) => {
+            if s >= all.len() { return }
+            if t is .Some(n) { if n < all[s].tags.len() { all[s].tags[n].0 = text.clone() } } else { all[s].name = text.clone() }
+        }
+        .Tag(text) => { if t is .Some(n) { if s < all.len() && n < all[s].tags.len() { all[s].tags[n].1 = text.clone() } } }
+        .Countries => { p.set_option("RadioBrowser/GuideShowCountries", if p.radio.guide.no_countries { "true" } else { "false" }); p.radio.guide.no_countries = !p.radio.guide.no_countries; return }
+        .Start(what) => { p.set_option("RadioBrowser/GuideStartupEntry", what); return }
+        .Usual => { all = read_guide("") }
+    }
+    p.set_option("RadioBrowser/GuideTags", guide_text(all))
+    p.radio.guide.sections = all
+}
+
+/// What the guide's own menu has.
+fn guide_items(p: Player) -> Vec<MenuItem> {
+    let out: Vec<MenuItem> = []
+    // What's about the kept search that's chosen.
+    for i in 0..p.radio.searches.len() { if p.radio.guide.chosen == "search ${kept_search(p.radio.searches[i]).1}" {
+        for m in [worded(p, "Rename saved search", .Radio(.NameSearch(i))), worded(p, "Remove saved search", .Radio(.ForgetSearch(i))), line()] { out.push(m.clone()) }
+    } }
+    for m in usual_guide_items(p) { out.push(m.clone()) }
+    out
+}
+
+priv fn usual_guide_items(p: Player) -> Vec<MenuItem> { [worded(p, "Expand all", .Radio(.GuidePage(.Unfold(true)))), worded(p, "Collapse all", .Radio(.GuidePage(.Unfold(false)))), line(), worded(p, "Configure…", .Radio(.GuidePage(.Open)))] }
+
+/// What can be there at the start.
+fn guide_start_items(p: Player) -> Vec<MenuItem> {
+    let now = p.opt("RadioBrowser/GuideStartupEntry")
+    let out: Vec<MenuItem> = [worded(p, "Restore previous selection", .Radio(.GuidePage(.Start("")))).rounded(now.is_empty()), line()]
+    for x in [("Popular", "popular"), ("Trending", "order clicktrend"), ("Now Listening", "order clicktimestamp"), ("Newest", "order changetimestamp"), ("Random", "order random"), ("My Stations", "saved")] { out.push(worded(p, x.0, .Radio(.GuidePage(.Start(x.1.clone())))).rounded(now == x.1)) }
+    for s in p.radio.guide.sections { out.push(worded_group(p, s.name, [entry(p.look.say(t.0), .Radio(.GuidePage(.Start("tag ${t.1}")))).rounded(now == "tag ${t.1}") for t in s.tags])) }
+    out
+}
+
+fn draw_guide_page(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let l = p.look
+    let g = p.radio.guide
+    let c = l.colours.clone()
+    let field = field_spec(mut v, l)
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let lit = v.style(ui.Style { color: .Some(l.on_accent), clip_children: true })
+    let strong = v.style(ui.Style { color: .Some(c.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let line = ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }
+    v.col("general", group_frame(p, mut v, width, 98.0)) { mut v =>
+        group_title(p, mut v, "General")
+        tick_box(p, mut v, "countries", l.say("Show Countries"), !g.no_countries, .Radio(.GuidePage(.Countries)))
+        v.row("start", line) { mut v =>
+            v.text("name", "${l.say("Startup selection")}:", text)
+            let now = p.opt("RadioBrowser/GuideStartupEntry")
+            let said = l.say("Restore previous selection")
+            for x in [("Popular", "popular"), ("Trending", "order clicktrend"), ("Now Listening", "order clicktimestamp"), ("Newest", "order changetimestamp"), ("Random", "order random"), ("My Stations", "saved")] { if x.1 == now { said = l.say(x.0) } }
+            for s in g.sections { for t in s.tags { if "tag ${t.1}" == now { said = l.say(t.0) } } }
+            choice_button(p, mut v, "box", said, .GuideStart, 260.0, BUTTON_HEIGHT)
+        }
+    }
+    v.text_box("tags", l.say("Tags"), .Fill, .Fixed { pt: 20.0 }, strong)
+    v.col("table", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(2.0), style: v.style(l.frame(false)) }) { mut v =>
+        draw_heads_row(p, mut v, [HeadCell { name: l.say("Name"), width: width * 0.5 }, HeadCell { name: l.say("Tag"), width: width * 0.5 - 4.0 }]) { _ => Option<Msg>.None }
+        v.scroll("rows", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            for s in 0..g.sections.len() {
+                for n in 0..g.sections[s].tags.len() + 1 {
+                    let tag: Option<u64> = if n == 0 { .None } else { .Some(n - 1) }
+                    let now = g.picked == (s, tag)
+                    let said: (str, str) = if n == 0 { (g.sections[s].name.clone(), "") } else { g.sections[s].tags[n - 1].clone() }
+                    v.row("row-$s-$n", ui.Box { w: .Fill, h: .Fixed { pt: GUIDE_ROW }, align: .Center, style: v.style(ui.Style { bg: .Some(if now { c.accent } else { ui.Color.clear() }) }) }) { mut v =>
+                        v.spacer("before", .Fixed { pt: if n == 0 { 6.0 } else { 26.0 } }, .Fixed { pt: 1.0 })
+                        v.text_box("name", l.say(said.0), .Fixed { pt: width * 0.5 - if n == 0 { 6.0 } else { 26.0 } }, .Fixed { pt: 20.0 }, if now { lit } else if n == 0 { strong } else { text })
+                        v.text_box("tag", said.1, .Fill, .Fixed { pt: 20.0 }, if now { lit } else { text })
+                    }
+                    v.on_click(.Radio(.GuidePage(.Pick { section: s, tag })))
+                }
+            }
+        }
+    }
+    let (s, t) = g.picked
+    let said: (str, str) = if s >= g.sections.len() { ("", "") } else if t is .Some(n) { if n < g.sections[s].tags.len() { g.sections[s].tags[n].clone() } else { ("", "") } } else { (g.sections[s].name.clone(), "") }
+    v.row("edit", line) { mut v =>
+        v.col("name", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("text", l.say("Name"), said.0, field) { move x => Msg.Radio(.GuidePage(.Name(x))) } }
+        if t is .Some(_) { v.col("tag", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("text", l.say("Tag"), said.1, field) { move x => Msg.Radio(.GuidePage(.Tag(x))) } } }
+    }
+    v.row("below", line) { mut v =>
+        let small = ui.kit.ButtonStyle { size: .Sm }
+        button(mut v, l, "section", l.say("Add Section"), small, .Radio(.GuidePage(.AddSection)))
+        button(mut v, l, "preset", l.say("Add Preset"), small, .Radio(.GuidePage(.AddTag)))
+        button(mut v, l, "remove", l.say("Remove"), small, .Radio(.GuidePage(.Remove)))
+        button(mut v, l, "up", l.say("Move Up"), small, .Radio(.GuidePage(.Move(-1))))
+        button(mut v, l, "down", l.say("Move Down"), small, .Radio(.GuidePage(.Move(1))))
+        v.space()
+        button(mut v, l, "usual", l.say("Reset"), small, .Radio(.GuidePage(.Usual)))
+        button(mut v, l, "close", l.say("Close"), small, .Radio(.GuidePage(.Close)))
+    }
+}

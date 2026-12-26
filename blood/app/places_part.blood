@@ -1,0 +1,164 @@
+/// The rows of the folders that are looked around in, with those inside the ones that are open, and how they're drawn.
+namespace fooyin
+
+/// A row: a folder or a file, and how deep it is.
+pub struct PlaceRow {
+    pub path: str
+    pub place: fylibrary.Place
+    pub level: u64 = 0
+}
+
+/// What rows can be put in the order of.
+priv const PLACE_ORDERS: [str; 4] = ["Name", "Size", "Type", "Date modified"]
+
+priv const PLACE_ROW: f32 = 24.0
+
+priv fn name_ending(name: str) -> str { if (try name.rfind(".")).ok() is .Some(dot) { std.text.lower(name[dot + 1..].clone()) } else { "" } }
+priv fn place_type(x: fylibrary.Place) -> str { if x.is_folder { "" } else { name_ending(x.name) } }
+
+/// The places in an order, with folders first.
+priv fn placed(all: Vec<fylibrary.Place>, by: u64, down: bool) -> Vec<fylibrary.Place> {
+    let out = [x.clone() for x in all]
+    if by == 0 && !down { return out }
+    let keys: Map<str, Vec<u8>> = Map.new()
+    for x in all { keys.insert(x.name.clone(), fycore.text.sort_key(if by == 2 { "${place_type(x)} ${x.name}" } else { x.name })) }
+    out.sort_by { a, b =>
+        if a.is_folder != b.is_folder { return if a.is_folder { .Less } else { .Greater } }
+        let order = match by { 1 => a.bytes.cmp(b.bytes), 3 => a.changed.cmp(b.changed), _ => fycore.text.compare_keys(keys.lookup(a.name) ?? [], keys.lookup(b.name) ?? []) }
+        if down { match order { .Less => .Greater, .Greater => .Less, .Equal => .Equal } } else { order }
+    }
+    out
+}
+
+/// All rows that are shown.
+pub fn Player.place_rows(p: Player) -> Vec<PlaceRow> { p.place_rows_of(p.places_page, reading(if p.shown_part("DirectoryBrowser") is .Some(x) { .Some(x.0) } else { .None })) }
+
+priv fn Player.place_rows_of(p: Player, q: PlacesPage, r: Reading) -> Vec<PlaceRow> {
+    let out: Vec<PlaceRow> = []
+    p.add_places(mut out, q, r, q.folder, q.places, 0)
+    out
+}
+
+priv fn Player.add_places(p: Player, mut out: Vec<PlaceRow>, q: PlacesPage, r: Reading, folder: str, places: Vec<fylibrary.Place>, level: u64) {
+    let links = r.on(p, "DirectoryBrowser/SymLinks")
+    let tree = r.number(p, "DirectoryBrowser/Mode") == 0
+    for x in placed(places, q.by, q.down) {
+        if x.is_link && !links { continue }
+        if !q.find.is_empty() && !fycore.text.lower(x.name).contains(q.find) { continue }
+        if out.len() >= MOST_PLACES { return }
+        let path = std.path.join(folder, x.name)
+        out.push(PlaceRow { path: path.clone(), place: x.clone(), level })
+        if tree && x.is_folder && level < 40 && q.unfolded.contains(path) { if q.inside.lookup(path) is .Some(more) { p.add_places(mut out, q, r, path, more, level + 1) } }
+    }
+}
+
+/// Pressing a row twice, or with the middle button.
+fn Player.press_place(mut p: Player, at: u64, twice: bool, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) {
+    let rows = p.place_rows()
+    if at >= rows.len() { return }
+    let row = rows[at].clone()
+    let does = p.num(if twice { "DirectoryBrowser/DoubleClickBehaviour" } else { "DirectoryBrowser/MiddleClickBehaviour" })
+    if twice && row.place.is_folder && (does == 0 || does == 5) {
+        p.enter_place(row.path)
+        return
+    }
+    if does == 0 || does > 11 { return }
+    p.message = p.look.say("Reading…")
+    jobs.push(.Gather { paths: [row.path.clone()], into: .Does { what: does, plays: p.flag("DirectoryBrowser/StartPlaybackOnSend"), name: fycore.archive.last_name(if row.place.is_folder { row.path } else { p.places_page.folder }) } })
+}
+
+/// Goes into a folder, or shows what's inside it below it.
+fn Player.enter_place(mut p: Player, path: str) {
+    if p.num("DirectoryBrowser/Mode") != 0 {
+        p.go_to(path)
+        return
+    }
+    if p.places_page.unfolded.remove(path) { return }
+    let _ = p.places_page.unfolded.insert(path.clone())
+    p.places_page.asks.push(path.clone())
+}
+
+/// The highest folder that can be gone to.
+fn Player.places_root(p: Player) -> str { let r = fycore.text.trimmed(p.opt("DirectoryBrowser/RootPath")); if r.starts_with("/") { r } else { "/" } }
+
+/// What's drawn before a name: a folder, or a note.
+priv fn draw_place_icon(mut v: ui.View<Msg>, folder: bool, ink: ui.Color) {
+    v.canvas("icon", ui.Size { w: 20.0, h: 14.0 }) { mut c, _ =>
+        let line = ui.canvas.StrokeStyle { width: 1.4, ink }
+        let shape: Vec<(f32, f32, f32, f32)> = if folder { [(1.0, 3.0, 6.0, 3.0), (6.0, 3.0, 8.0, 5.0), (8.0, 5.0, 15.0, 5.0), (15.0, 5.0, 15.0, 13.0), (15.0, 13.0, 1.0, 13.0), (1.0, 13.0, 1.0, 3.0)] } else { [(5.0, 11.0, 5.0, 2.0), (5.0, 2.0, 12.0, 1.0), (12.0, 1.0, 12.0, 10.0), (2.0, 11.0, 5.0, 11.0), (9.0, 10.0, 12.0, 10.0)] }
+        for x in shape { c.line(ui.canvas.Pt.new(x.0, x.1), ui.canvas.Pt.new(x.2, x.3), line) }
+    }
+}
+
+/// Draws the rows with their header, `width` wide.
+pub fn draw_place_rows(p: Player, mut v: ui.View<Msg>, width: f32, q: PlacesPage, r: Reading) {
+    let c = p.look.colours.clone()
+    let f = p.part_font("DirectoryBrowser")
+    let z = f.times()
+    let strong = v.style(ui.Style { color: .Some(c.text), font: f.plain(), clip_children: true })
+    let plain = v.style(ui.Style { color: .Some(c.text), font: f.plain(), clip_children: true })
+    let own_font = !r.text(p, "DirectoryBrowser/PlayingRowFont").is_empty()
+    let heard = v.style(ui.Style { color: .Some(c.text), font: if own_font { p.font_of("DirectoryBrowser/PlayingRowFont").plain() } else { f.plain() }, clip_children: true })
+    let on_chosen = v.style(ui.Style { color: .Some(p.look.on_accent), font: f.plain(), clip_children: true })
+    let muted = v.style(ui.Style { color: .Some(c.muted), font: f.plain(), clip_children: true })
+    let right = v.style(ui.Style { color: .Some(c.muted), font: f.plain(), text_align: .Some(.Right), clip_children: true })
+    let row = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(c.bg, c.accent, 0.13)), radius: 5.0, pad: ui.Insets.xy(6.0, 0.0) })
+    let picked = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
+    let lit: Option<ui.StyleId> = if as_colour(r.text(p, "DirectoryBrowser/PlayingRowColour")) is .Some(bg) { .Some(v.style(ui.Style { bg: .Some(bg), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })) } else { .None }
+    // Narrow ones only have names.
+    let extras: Vec<u64> = [i for i in 1..4 if width > 260.0 + i.to_f32() * 100.0 && r.on(p, "DirectoryBrowser/Column${["", "Size", "Type", "Modified"][i]}")]
+    let taken: f32 = 0.0
+    for i in extras { taken += if i == 3 { 130.0 } else { 80.0 } }
+    let name = std.num.max(width - 26.0 - taken, 60.0)
+    if r.on(p, "DirectoryBrowser/ShowHeader") {
+        let cells: Vec<HeadCell> = [HeadCell { name: p.look.say("Name"), width: width - taken, order: if q.by != 0 { 0 } else if q.down { -1 } else { 1 } }]
+        for i in extras { cells.push(HeadCell { name: p.look.say(PLACE_ORDERS[i]), width: if i == 3 { 130.0 } else { 80.0 }, order: if q.by != i { 0 } else if q.down { -1 } else { 1 } }) }
+        let which: Vec<u64> = [0]
+        for i in extras { which.push(i) }
+        draw_heads_row(p, mut v, cells) { i => Option<Msg>.Some(.Places(.By(which[i]))) }
+    }
+    let rows = p.place_rows_of(q, r)
+    let playing = if p.playing is .Some(play) { play.track.path.clone() } else { "" }
+    let icons = r.on(p, "DirectoryBrowser/Icons")
+    let tree = r.number(p, "DirectoryBrowser/Mode") == 0
+    let step: f32 = if r.on(p, "DirectoryBrowser/IndentList") || tree { INDENT } else { 0.0 }
+    v.scroll("places", ui.Box { w: .Fill, h: .Fill, gap: 1.0 }) { mut v =>
+        if rows.is_empty() { v.text("nothing", if q.waiting { p.look.say("Looking…") } else { p.look.say("There's no music right in here.") }, muted) }
+        for i in 0..rows.len() {
+            let x = rows[i]
+            let one = x.place
+            let here = !playing.is_empty() && (playing == x.path || (one.is_folder && playing.starts_with("${x.path}/")))
+            v.row("place-$i", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: PLACE_ROW * z }, align: .Center, style: if q.chosen.contains(x.path) { picked } else if here { lit ?? row } else { row } }) { mut v =>
+                let inside = step * x.level.to_f32() + if step > 0.0 && tree { 14.0 } else { 0.0 }
+                if tree {
+                    v.spacer("inside", .Fixed { pt: inside - 14.0 }, .Fixed { pt: 1.0 })
+                    v.text_box("mark", if !one.is_folder { "" } else if q.unfolded.contains(x.path) { "−" } else { "+" }, .Fixed { pt: 14.0 }, .Fixed { pt: 20.0 * z }, muted)
+                }
+                if icons { draw_place_icon(mut v, one.is_folder, c.text) }
+                v.text_box("name", if one.is_folder && !icons { "${one.name}/" } else { one.name.clone() }, .Fixed { pt: std.num.max(name - inside - if icons { 20.0 } else { 0.0 }, 30.0) }, .Fixed { pt: 20.0 * z }, if q.chosen.contains(x.path) { on_chosen } else if here { heard } else if one.is_folder { strong } else { plain })
+                for k in extras { v.text_box("more-$k", match k { 1 => if one.is_folder { "" } else { fycore.script.size_text(one.bytes) }, 2 => place_type(one), _ => one.date.clone() }, .Fixed { pt: if k == 3 { 130.0 } else { 80.0 } }, .Fixed { pt: 20.0 * z }, if k == 1 { right } else { muted }) }
+            }
+            v.on_input { move e =>
+                match e.kind {
+                    .Down { button, clicks } if button is .Left => ui.Reply.Send(Msg.Places(if clicks == 2 { .Press { at: i, twice: true } } else { .Pick { at: i, toggle: e.mods.cmd || e.mods.ctrl } }))
+                    .Down { button, .. } if button is .Middle => ui.Reply.Send(Msg.Places(.Press { at: i, twice: false }))
+                    .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Placed { at: i }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
+                    _ => .Pass
+                }
+            }
+        }
+        if rows.len() >= MOST_PLACES { v.text("rest", p.look.say("There's more than can be shown."), muted) }
+    }
+}
+
+/// The menu for a row.
+priv fn placed_items(p: Player) -> Vec<MenuItem> {
+    let play: Vec<(str, i64)> = [("Play", 5), ("Append to current playlist", 1), ("Append to playing playlist", 2), ("Replace current playlist", 3), ("Create or append to named playlist", 4), ("Add to playback queue", 6), ("Queue to play next", 8), ("Replace playback queue", 7)]
+    let out: Vec<MenuItem> = []
+    for x in play { out.push(MenuItem { id: x.0.clone(), label: p.look.say(x.0), msg: .Some(.Places(.Do(x.1))) }) }
+    let mode = p.num("DirectoryBrowser/Mode")
+    let tree = worded(p, "Tree", .Option(.Set { at: .None, key: "DirectoryBrowser/Mode", value: if mode == 0 { "1" } else { "0" } }))
+    tree.on = mode == 0
+    for m in [line(), worded(p, "Go up", .Places(.Up)), worded(p, "Go back", .Places(.Back)), worded(p, "Go forwards", .Places(.Forward)), worded(p, "Set as root", .Places(.Root)), line(), tree, worded(p, "Add this folder to the library", .Places(.AddFolder)), worded(p, "Settings…", .Option(.Open { group: "DirectoryBrowser", at: if p.is_free() { if p.shown_part("DirectoryBrowser") is .Some(x) { .Some(x.0) } else { .None } } else { .None } }))] { out.push(m.clone()) }
+    out
+}

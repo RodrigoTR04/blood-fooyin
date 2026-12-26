@@ -1,0 +1,391 @@
+/// What can be done to the sound besides the equaliser: fading, skipping silence, and mixing channels. `chain.blood` puts it all
+/// together.
+namespace fyaudio
+
+@derive(Copy, Eq)
+pub enum FadeCurve { Linear, Sine, Cosine, Logarithmic, Exponential, Smooth }
+
+pub fn fade_curves() -> Vec<(str, FadeCurve)> { [("linear", .Linear), ("sine", .Sine), ("cosine", .Cosine), ("logarithmic", .Logarithmic), ("exponential", .Exponential), ("smooth", .Smooth)] }
+
+/// How loud something that fades in is, at `at` from 0 to 1.
+pub fn FadeCurve.shape(c: FadeCurve, at: f64) -> f64 {
+    let p = std.num.clamp(at, 0.0, 1.0)
+    let x = p * 1.5707963267948966
+    match c {
+        .Linear => p
+        .Sine => std.f64.sin(x)
+        .Cosine => 1.0 - std.f64.cos(x)
+        .Logarithmic => std.f64.log10(1.0 + 9.0 * p)
+        .Exponential => (std.f64.pow(10.0, p) - 1.0) / 9.0
+        .Smooth => p * p * p * (p * (p * 6.0 - 15.0) + 10.0)
+    }
+}
+
+/// How long it takes to get louder and softer, in milliseconds, and how. It's off while both are 0.
+@derive(Copy, Eq)
+pub struct Fade {
+    pub in_ms: u64 = 0
+    pub out_ms: u64 = 0
+    pub curve: FadeCurve = .Linear
+}
+
+pub fn Fade.is_on(f: Fade) -> bool { f.in_ms > 0 || f.out_ms > 0 }
+
+/// Sound on its way to being louder or softer, or staying where that ended. It can turn around anywhere.
+@derive(Copy, Eq)
+pub struct Fader {
+    from: f64 = 1.0
+    to: f64 = 1.0
+    now: f64 = 1.0
+    /// How many frames it takes, or 0 while nothing changes.
+    total: u64 = 0
+    done: u64 = 0
+    curve: FadeCurve = .Linear
+}
+
+/// One that starts out at `level`.
+pub fn Fader.at(level: f64) -> Fader { Fader { from: level, to: level, now: level } }
+
+/// Goes from where it is to `to`.
+pub fn Fader.start(mut f: Fader, to: f64, frames: u64, curve: FadeCurve) {
+    f.from = f.now
+    f.to = to
+    f.total = frames
+    f.done = 0
+    f.curve = curve
+    if frames == 0 { f.now = to }
+}
+
+pub fn Fader.is_moving(f: Fader) -> bool { f.total > 0 }
+
+pub fn Fader.left(f: Fader) -> u64 { f.total - f.done }
+
+/// How loud the frame is that comes `ahead` after the next one.
+priv fn Fader.level(f: Fader, ahead: u64) -> f64 {
+    let p = (f.done + ahead).to_f64() / f.total.to_f64()
+    // Getting softer is getting louder backwards.
+    if f.to >= f.from { f.from + (f.to - f.from) * f.curve.shape(p) } else { f.to + (f.from - f.to) * f.curve.shape(1.0 - p) }
+}
+
+/// Makes the first `frames` of `samples` as loud as they should be.
+pub fn Fader.apply(mut f: Fader, mut samples: Vec<f32>, frames: u64, channels: u64) {
+    if frames == 0 { return }
+    if f.total == 0 {
+        if f.now != 1.0 { for i in 0..frames * channels { samples[i] = (samples[i].to_f64() * f.now).to_f32() } }
+        return
+    }
+    for i in 0..frames {
+        f.now = f.level(i)
+        for c in 0..channels { samples[i * channels + c] = (samples[i * channels + c].to_f64() * f.now).to_f32() }
+    }
+    f.done += frames
+    if f.done >= f.total {
+        f.now = f.to
+        f.total = 0
+        f.done = 0
+    }
+}
+
+/// What the sound goes through, one after the other.
+@derive(Copy, Eq)
+pub enum Effect { Silence, Swap, Mono, Speed, Rate, Equaliser }
+
+/// One of them in the chain. The settings of the first of each kind are those of `Effects`, and `copy` is 0. Others have their
+/// own, which `copy` is the number of.
+@derive(Copy, Eq)
+pub struct Link {
+    pub what: Effect
+    pub copy: u64 = 0
+    /// Whether it's for what all tracks that play now sound like together, and comes after all that aren't.
+    pub master: bool = false
+}
+
+/// The order they're in unless another one is chosen.
+pub fn usual_links() -> Vec<Link> { [Link { what: w } for w in [Effect.Silence, Effect.Swap, Effect.Mono, Effect.Speed, Effect.Rate, Effect.Equaliser]] }
+
+/// How silence is left out.
+@derive(Copy, Eq)
+pub struct SilenceRule {
+    pub ms: u64 = 5000
+    pub db: f64 = -60.0
+    pub first: bool = true
+    pub middle: bool = false
+}
+
+/// The settings of an effect that's there once more.
+@derive(Eq)
+pub struct OwnEffect {
+    pub id: u64
+    pub on: bool = true
+    pub speed: f64 = 1.0
+    pub keep_pitch: bool = true
+    pub pitch: f64 = 0.0
+    pub fixed_rate: u64 = 0
+    pub precision: u64 = 20
+    pub soxr: SoxrStyle = SoxrStyle {}
+    pub kept: str = ""
+    pub only_kept: bool = false
+    pub silence: SilenceRule = SilenceRule {}
+    pub curve: Curve = Curve {}
+}
+
+/// Which way SoXR moves the echoes that sharp sounds get: before and after them, or more and more only after.
+@derive(Copy, Eq)
+pub enum Phase { Linear, Between, Least }
+
+/// The finer settings of SoXR. As long as they're all as usual it's used through FFmpeg.
+@derive(Copy, Eq)
+pub struct SoxrStyle {
+    /// How much of the sound's highs stay, in tenths of a percent. 0 is for the usual.
+    pub band: u64 = 0
+    pub phase: Phase = .Linear
+    /// Whether highs that weren't there may be added when the sample rate goes up.
+    pub images: bool = false
+}
+
+pub fn SoxrStyle.is_usual(s: SoxrStyle) -> bool { s.band == 0 && s.phase == .Linear && !s.images }
+
+/// How the sound is changed.
+@derive(Eq)
+pub struct Effects {
+    /// How a track overlaps the next one, when it ends and when another is chosen.
+    pub blend: Fade = Fade {}
+    pub change: Fade = Fade {}
+    /// How a track fades out before the next one fades in. That's only done if they don't overlap.
+    pub between: Fade = Fade {}
+    pub pause: Fade = Fade {}
+    pub stop: Fade = Fade {}
+    /// How two places overlap when one is moved to.
+    pub seek: Fade = Fade {}
+    pub links: Vec<Link> = usual_links()
+    pub own: Vec<OwnEffect> = []
+    /// How fast it plays, and whether it stays as high as it was then. 0 is for the track's own sample rate.
+    pub speed: f64 = 1.0
+    pub keep_pitch: bool = true
+    /// How many semitones higher everything is.
+    pub pitch: f64 = 0.0
+    pub fixed_rate: u64 = 0
+    /// How many bits are right when the sample rate is changed, through SoXR. 0 is for FFmpeg's own way.
+    pub precision: u64 = 20
+    pub soxr: SoxrStyle = SoxrStyle {}
+    /// Which rates aren't changed to the fixed one, or the only ones that are, as the user wrote them.
+    pub kept: str = ""
+    pub only_kept: bool = false
+    /// Whether all channels play the same.
+    pub mono: bool = false
+    /// Whether more than two channels are mixed down to two, which is done before everything else.
+    pub stereo: bool = false
+    /// Whether a single channel is made two.
+    pub widened: bool = false
+    /// Whether left and right change places.
+    pub swapped: bool = false
+    /// Whether silence of `silence_ms` or longer is left out, unless a track starts with it.
+    pub skip_silence: bool = false
+    pub silence_ms: u64 = 5000
+    /// Everything below this counts as silence.
+    pub silence_db: f64 = -60.0
+    /// Whether a track's first silence stays, and all of them after that.
+    pub silence_first: bool = true
+    pub silence_middle: bool = false
+    /// How much sound is kept ready, which is also how long a change of the volume takes to be heard.
+    pub ready_ms: u64 = 150
+    /// How full that is when more is asked for, and when it's enough, in percent. The sound server decides if both are 0.
+    pub low: u64 = 0
+    pub high: u64 = 0
+    /// How long ALSA's own buffer is, and the parts it's filled in.
+    pub alsa_buffer_ms: u64 = ALSA_BUFFER_MS
+    pub alsa_period_ms: u64 = ALSA_PERIOD_MS
+    /// The rates that the device can play, if it can't play every one. The engine finds them out.
+    pub device_rates: Vec<u64> = []
+    /// Whether tracks of others are brought to one of those here, and not by ALSA.
+    pub fits_device: bool = true
+    pub stream: StreamRules = StreamRules {}
+    /// Whether FFmpeg goes before SoXR when a track has to be fitted to another's rate.
+    pub plain_match: bool = false
+}
+
+pub fn Effects.two(e: Effects) -> Two { Two { down: e.stereo, up: e.widened } }
+
+/// The sample rates in a list with commas or spaces.
+pub fn read_rates(text: str) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let n: u64 = 0
+    for b in std.bytes.of_str("$text ") {
+        if b >= '0' && b <= '9' { n = std.num.min(n * 10 + (b - '0').to_u64(), 1_000_000) } else {
+            if n > 0 && !out.contains(n) { out.push(n) }
+            n = 0
+        }
+    }
+    out
+}
+
+/// The rate that something of `rate` is played at.
+pub fn Effects.rate_for(e: Effects, rate: u64) -> u64 {
+    let now = rate
+    for l in e.links { if l.what == .Rate { now = rate_after(e, l, now) } }
+    if e.fits_device { rate_near(e.device_rates, now) } else { now }
+}
+
+/// The one of a device's rates that loses the least: `rate` itself, or a multiple of it, or the next one above, or the best there is.
+fn rate_near(all: Vec<u64>, rate: u64) -> u64 {
+    if all.is_empty() || all.contains(rate) || rate == 0 { return rate }
+    let best: u64 = 0
+    for x in all { if x > rate && x % rate == 0 && (best == 0 || x < best) { best = x } }
+    if best > 0 { return best }
+    for x in all { if x > rate && (best == 0 || x < best) { best = x } }
+    if best > 0 { return best }
+    for x in all { best = std.num.max(best, x) }
+    best
+}
+
+/// The rate that comes out of one that changes it.
+fn rate_after(e: Effects, l: Link, rate: u64) -> u64 {
+    if l.copy == 0 { return fixed(e.fixed_rate, e.kept, e.only_kept, rate) }
+    let .Some(o) = e.own_for(l) else { return rate }
+    if o.on { fixed(o.fixed_rate, o.kept, o.only_kept, rate) } else { rate }
+}
+
+priv fn fixed(to: u64, kept: str, only: bool, rate: u64) -> u64 { if to > 0 && read_rates(kept).contains(rate) == only { to } else { rate } }
+
+pub fn Effects.own_for(e: Effects, l: Link) -> Option<OwnEffect> {
+    for o in e.own { if o.id == l.copy { return .Some(o.clone()) } }
+    .None
+}
+
+pub fn Effects.silence_rule(e: Effects) -> SilenceRule { SilenceRule { ms: e.silence_ms, db: e.silence_db, first: e.silence_first, middle: e.silence_middle } }
+
+/// Puts one more of a kind at the end of its group. Gives its number.
+pub fn Effects.add(mut e: Effects, what: Effect, master: bool) -> u64 {
+    let id: u64 = 1
+    for o in e.own { id = std.num.max(id, o.id + 1) }
+    e.own.push(OwnEffect { id })
+    e.links.push(Link { what, copy: id, master })
+    e.settle()
+    id
+}
+
+/// Takes one of those out again.
+pub fn Effects.drop(mut e: Effects, copy: u64) {
+    if copy == 0 { return }
+    e.own.retain({ o => o.id != copy })
+    e.links.retain({ l => l.copy != copy })
+}
+
+/// Has what's for all tracks together come last.
+pub fn Effects.settle(mut e: Effects) {
+    let out: Vec<Link> = []
+    for master in [false, true] { for l in e.links { if l.master == master { out.push(l) } } }
+    e.links = out
+}
+
+/// Puts the one at `at` at the end of the other group.
+pub fn Effects.regroup(mut e: Effects, at: u64) {
+    if at >= e.links.len() { return }
+    let l = e.links[at]
+    e.links = [e.links[i] for i in 0..e.links.len() if i != at]
+    e.links.push(Link { master: !l.master, ..l })
+    e.settle()
+}
+
+/// Moves the effect at `at` a place earlier or later in its group.
+pub fn Effects.move_effect(mut e: Effects, at: u64, later: bool) {
+    if at >= e.links.len() || (later && at + 1 == e.links.len()) || (!later && at == 0) { return }
+    let to = if later { at + 1 } else { at - 1 }
+    if e.links[at].master != e.links[to].master { return }
+    e.links.swap(at, to)
+}
+
+/// Has left and right change places.
+fn swap_sides(mut samples: Vec<f32>, frames: u64, channels: u64) {
+    if channels < 2 { return }
+    for f in 0..frames {
+        let left = samples[f * channels]
+        samples[f * channels] = samples[f * channels + 1]
+        samples[f * channels + 1] = left
+    }
+}
+
+/// How much of a channel goes into a single one. The one in the middle counts more, and the one for the lowest sounds not at
+/// all, by the places that channels usually have.
+priv fn mono_part(c: u64, channels: u64) -> f32 { if c == 2 && channels != 4 && channels > 2 { 0.707_106_8 } else if c == 3 && channels > 5 { 0.0 } else { 0.5 } }
+
+/// Has all channels play the same.
+fn make_mono(mut samples: Vec<f32>, frames: u64, channels: u64) {
+    let whole: f32 = 0.0
+    for c in 0..channels { whole += mono_part(c, channels) }
+    for f in 0..frames {
+        let sum: f32 = 0.0
+        for c in 0..channels { sum += samples[f * channels + c] * mono_part(c, channels) }
+        for c in 0..channels { samples[f * channels + c] = sum / whole }
+    }
+}
+
+priv const SILENCE_BLOCK: u64 = 256
+/// Once it's silent it has to get this much louder to count as sound again, in decibels.
+priv const SILENCE_MARGIN: f64 = 6.0
+
+/// Leaves out long silences. What may turn out to be one is held back until that's clear.
+pub struct SilenceSkipper {
+    priv held: Vec<f32> = []
+    priv silent: u64 = 0
+    priv dropping: bool = false
+    priv heard: bool = false
+}
+
+priv fn as_ratio(db: f64) -> f32 { std.f64.pow(10.0, db / 20.0).to_f32() }
+
+/// Puts `frames` through it and what may be played now in `out`.
+pub fn SilenceSkipper.process(mut s: SilenceSkipper, e: SilenceRule, rate: u64, channels: u64, samples: Vec<f32>, frames: u64, mut out: Vec<f32>) {
+    let least = e.ms * rate / 1000
+    let enter = as_ratio(e.db)
+    let leave = as_ratio(std.num.min(e.db + SILENCE_MARGIN, -20.0))
+    let was_silent = false
+    let at: u64 = 0
+    while at < frames {
+        let n = std.num.min(SILENCE_BLOCK, frames - at)
+        let limit = if was_silent && !(s.silent > 0 && s.dropping) { leave } else { enter }
+        let silent = true
+        for i in at * channels..(at + n) * channels { if std.f32.abs(samples[i]) > limit { silent = false; break } }
+        if silent && (if s.heard { !e.middle } else { !e.first }) {
+            if !s.dropping { for i in at * channels..(at + n) * channels { s.held.push(samples[i]) } }
+            s.silent += n
+            if !s.dropping && s.silent >= least {
+                s.dropping = true
+                s.held.clear()
+            }
+        } else {
+            if !silent {
+                s.end(mut out)
+                s.heard = true
+            }
+            for i in at * channels..(at + n) * channels { out.push(samples[i]) }
+        }
+        was_silent = silent
+        at += n
+    }
+}
+
+/// Lets go of silence that turned out short.
+priv fn SilenceSkipper.end(mut s: SilenceSkipper, mut out: Vec<f32>) {
+    if s.silent == 0 { return }
+    for x in s.held { out.push(x) }
+    s.held.clear()
+    s.silent = 0
+    s.dropping = false
+}
+
+/// The same at the end of a track. The next one starts anew.
+pub fn SilenceSkipper.finish(mut s: SilenceSkipper, mut out: Vec<f32>) {
+    s.end(mut out)
+    s.heard = false
+}
+
+pub fn SilenceSkipper.reset(mut s: SilenceSkipper) {
+    s.held.clear()
+    s.silent = 0
+    s.dropping = false
+    s.heard = false
+}
+
+/// How many frames it's holding.
+pub fn SilenceSkipper.waiting(s: SilenceSkipper, channels: u64) -> u64 { s.held.len() / std.num.max(channels, 1) }

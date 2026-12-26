@@ -1,0 +1,29 @@
+namespace fooyin
+
+test "rows in the browse panel and filters have covers if that's wanted" {
+    let p = browsing()
+    p.fit_browser(400.0)
+    assert p.wanted_list_pictures(1.0).is_empty()
+    let before = p.browse.view.shown()
+    let _ = doing(mut p, .Setting(.ListPictures))
+    let after = p.browse.view.shown()
+    // Fewer of the higher rows fit, and the first one is for everything.
+    assert after.end <= before.end && p.browse_row() == 40.0 && p.picture_space() > 0.0
+    let wanted = p.wanted_list_pictures(1.0)
+    assert !wanted.is_empty() && wanted[0].cover == .Front && p.wanted_list_pictures(1.0).is_empty()
+    assert read_session(p.session(900.0, 600.0).text()).list_pictures
+    // Other tabs have neither.
+    open_tab(mut p, .Queue)
+    p.thumbs = Map.new()
+    assert p.wanted_list_pictures(1.0).is_empty()
+}
+
+test "columns can show pictures" {
+    let p = with_songs()
+    assert p.wanted_list_pictures(1.0).is_empty()
+    provide { std.sys.Clock.Fixed } { assert use_columns(mut p, "Cover 1 = %frontcover% | Artist 1 = %ArtistPicture% | Title 8 = %title%") }
+    let wanted = p.wanted_list_pictures(1.0)
+    assert wanted.len() == 2 && wanted[0].cover == .Front && wanted[1].cover == .Artist && wanted[0].key != wanted[1].key
+    // They're only asked for once.
+    assert p.wanted_list_pictures(1.0).is_empty()
+}

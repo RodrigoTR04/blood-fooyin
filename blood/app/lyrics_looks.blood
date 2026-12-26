@@ -1,0 +1,250 @@
+/// How lyrics look and move: the settings of their part, with the C++ version's names.
+namespace fooyin
+
+/// The size of a kind of line or word, and the slot of its face.
+@derive(Copy, Eq)
+pub struct LyricsFont {
+    pub size: f32 = DRAWN
+    pub face: u8 = 0u8
+}
+
+@derive(Eq)
+pub struct LyricsLooks {
+    /// The space between two lines, and how long scrolling to the next one takes. 0 is for right away.
+    pub gap: u64 = 5
+    pub glide_ms: u64 = 500
+    /// Whether they follow the music, whether those without times do too, and whether pressing a line goes there.
+    pub follows: bool = true
+    pub follows_all: bool = false
+    pub seeks: bool = true
+    /// How much of the height fades out at each edge, in percent, and which lyrics do: none, those with times, those that move by
+    /// themselves or all.
+    pub fade: u64 = 10
+    pub fades: u64 = 0
+    /// The colours of lines after and before what's sung now, of that line, of one whose words are sung one by one, of its word,
+    /// and of lyrics without times. They're empty for the theme's.
+    pub colours: Vec<str> = ["", "", "", "", "", ""]
+    /// What's shown for a track without any, as a script.
+    pub none: str = ""
+    pub scrollbar: bool = true
+    /// Whether the first line and the last one can be in the middle too.
+    pub first_centred: bool = false
+    pub last_centred: bool = true
+    /// Where it shows how far a line is sung: 1 is in lines with a time, 2 in words with one and 3 in both.
+    pub fills: u64 = 0
+    /// The room at the left, the top, the right and the bottom.
+    pub margins: Vec<f32> = [20.0, 20.0, 20.0, 20.0]
+    /// Where lines are: in the middle, on the left or on the right.
+    pub align: u64 = 0
+    /// Of usual lines, of the one that's sung, of one with words, and of the word.
+    pub fonts: Vec<LyricsFont> = usual_lyrics_fonts()
+}
+
+/// What's sung is a little larger.
+priv fn usual_lyrics_fonts() -> Vec<LyricsFont> {
+    let large = LyricsFont { size: DRAWN * 1.2 }
+    [LyricsFont {}, large, large, large]
+}
+
+/// What stands there for a track without lyrics.
+priv const NO_LYRICS: str = "[Artist: %artist%$$crlf(2)][Album: %album%$$crlf(2)]Title: %title%"
+priv const LYRICS_COLOURS: [str; 6] = ["UnplayedLineColour", "PlayedLineColour", "CurrentLineColour", "CurrentWordLineColour", "CurrentWordColour", "UnsyncedLineColour"]
+
+fn lyrics_option_rows() -> Vec<(str, str, str, str, str, str)> {
+    [
+        ("Lyrics/Tab1", "", "tab", "", "Layout", ""), ("Lyrics/Title1", "", "title", "", "General", ""), ("Lyrics/LineSpacing", "LineSpacing", "number 0 100 1 px", "5", "Line spacing", ""), ("Lyrics/Alignment", "Alignment", "word 132:Align to centre|1:Align to left|2:Align to right", "132", "Alignment", "")
+        ("Lyrics/Title2", "", "title", "", "Margins", ""), ("Lyrics/LeftMargin", "LeftMargin", "number 0 100 1 px", "20", "Left", ""), ("Lyrics/RightMargin", "RightMargin", "number 0 100 1 px", "20", "Right", ""), ("Lyrics/TopMargin", "TopMargin", "number 0 100 1 px", "20", "Top", "")
+        ("Lyrics/BottomMargin", "BottomMargin", "number 0 100 1 px", "20", "Bottom", ""), ("Lyrics/Title3", "", "title", "", "Centring", ""), ("Lyrics/CentreFirstSyncedLine", "CentreFirstSyncedLine", "flag", "false", "Centre first line", "")
+        ("Lyrics/CentreLastSyncedLine", "CentreLastSyncedLine", "flag", "true", "Centre last line", ""), ("Lyrics/Title4", "", "title", "", "Fade", ""), ("Lyrics/EdgeFadeMode", "EdgeFadeMode", "pick Off|Synced only|Scrolling lyrics|All lyrics", "0", "Apply to", "")
+        ("Lyrics/EdgeFadeSize", "EdgeFadeSize", "number 1 50 1 %", "10", "Edge fade size", ""), ("Lyrics/Tab2", "", "tab", "", "Style", ""), ("Lyrics/Title5", "", "title", "", "Fonts", ""), ("Lyrics/BaseFont", "BaseFont", "font", "", "Line font", "")
+        ("Lyrics/CurrentLineFont", "LineFont", "font", "", "Current line font", ""), ("Lyrics/CurrentWordLineFont", "WordLineFont", "font", "", "Current line font (synced words)", ""), ("Lyrics/CurrentWordFont", "WordFont", "font", "", "Current word font", "")
+        ("Lyrics/Title6", "", "title", "", "Progress highlighting", ""), ("Lyrics/ProgressFill", "ProgressFill", "pick Off|Synced lines|Synced words|Synced lines and words", "0", "Apply to", "Controls whether playback progress is shown for line-synced lyrics, word-synced lyrics, or both.")
+        ("Lyrics/Title7", "", "title", "", "Colours", ""), ("Lyrics/BackgroundColour", "BackgroundColour", "brush", "", "Background colour", ""), ("Lyrics/UnsyncedLineColour", "UnsyncedLineColour", "colour", "", "Line colour", "")
+        ("Lyrics/UnplayedLineColour", "UnplayedLineColour", "colour", "", "Unplayed line colour", ""), ("Lyrics/PlayedLineColour", "PlayedLineColour", "colour", "", "Played line colour", ""), ("Lyrics/CurrentLineColour", "CurrentLineColour", "colour", "", "Current line colour", "")
+        ("Lyrics/CurrentWordLineColour", "CurrentWordLineColour", "colour", "", "Current line colour (synced words)", ""), ("Lyrics/CurrentWordColour", "CurrentWordColour", "colour", "", "Current word colour", ""), ("Lyrics/Tab3", "", "tab", "", "General", "")
+        ("Lyrics/SeekOnClick", "SeekOnClick", "flag", "true", "Seek on click", "This will only function with synced lyrics."), ("Lyrics/NoLyricsScript", "NoLyricsScript", "script", NO_LYRICS, "No lyrics script", "This will be displayed if lyrics for the current track can’t be found.")
+        ("Lyrics/Title8", "", "title", "", "Scrolling", ""), ("Lyrics/ScrollDuration", "ScrollDuration", "number 0 2000 50 ms", "500", "Synced scroll duration", ""), ("Lyrics/ShowScrollbar", "ShowScrollbar", "flag", "true", "Show scrollbar", "")
+        ("Lyrics/ScrollMode", "ScrollMode", "pick Manual|Synced|Automatic", "1", "Scroll Mode", "Synced lyrics will be scrolled")
+    ]
+}
+
+/// What the settings say now.
+fn Player.lyrics_looks(p: Player, r: Reading) -> LyricsLooks {
+    let base = if r.text(p, "Lyrics/BaseFont").is_empty() { let own = p.part_font("Lyrics"); LyricsFont { size: own.size, face: p.lyrics_face(own.face) } } else { p.lyrics_font(r, "Lyrics/BaseFont", LyricsFont {}) }
+    let line = p.lyrics_font(r, "Lyrics/CurrentLineFont", LyricsFont { size: base.size * 1.2, ..base })
+    let word_line = p.lyrics_font(r, "Lyrics/CurrentWordLineFont", line)
+    let mode = r.number(p, "Lyrics/ScrollMode")
+    LyricsLooks {
+        gap: r.number(p, "Lyrics/LineSpacing").to_u64()
+        glide_ms: r.number(p, "Lyrics/ScrollDuration").to_u64()
+        follows: mode > 0
+        follows_all: mode == 2
+        seeks: r.on(p, "Lyrics/SeekOnClick")
+        fade: r.number(p, "Lyrics/EdgeFadeSize").to_u64()
+        fades: r.number(p, "Lyrics/EdgeFadeMode").to_u64()
+        colours: [r.text(p, "Lyrics/$x") for x in LYRICS_COLOURS]
+        none: r.text(p, "Lyrics/NoLyricsScript")
+        scrollbar: r.on(p, "Lyrics/ShowScrollbar")
+        first_centred: r.on(p, "Lyrics/CentreFirstSyncedLine")
+        last_centred: r.on(p, "Lyrics/CentreLastSyncedLine")
+        fills: r.number(p, "Lyrics/ProgressFill").to_u64()
+        margins: [r.size(p, "Lyrics/${x}Margin") for x in ["Left", "Top", "Right", "Bottom"]]
+        align: match r.text(p, "Lyrics/Alignment") { "1" | "129" => 1, "2" | "130" => 2, _ => 0 }
+        fonts: [base, line, word_line, p.lyrics_font(r, "Lyrics/CurrentWordFont", word_line)]
+    }
+}
+
+priv fn Player.lyrics_font(p: Player, r: Reading, key: str, usual: LyricsFont) -> LyricsFont {
+    if r.text(p, key).is_empty() { return usual }
+    let own = p.font_in(r.text(p, key))
+    LyricsFont { size: own.size, face: own.face }
+}
+
+/// Has the lyrics follow the settings, and lays them out again if they're others.
+fn Player.use_lyrics_looks(mut p: Player) {
+    let now = p.lyrics_looks(reading(p.first_part("Lyrics")))
+    if now == p.lyrics.looks { return }
+    let measures = now.fonts[0] != p.lyrics.looks.fonts[0]
+    p.lyrics.looks = now
+    p.lyrics.room = 0.0
+    if measures { p.lyrics.measure_again() }
+}
+
+/// How much there is to see of a row that starts at `top` and is `height` high, in a view of `room` with `above` and `below`
+/// it that can be scrolled to.
+pub fn edge_part(top: f32, height: f32, room: f32, fade: f32, above: f32, below: f32) -> f32 {
+    let middle = top + height / 2.0
+    let upper = std.num.min(fade, above)
+    let lower = std.num.min(fade, below)
+    let part: f32 = 1.0
+    if upper > 0.0 { part = std.num.min(part, middle / upper) }
+    if lower > 0.0 { part = std.num.min(part, (room - middle) / lower) }
+    std.num.clamp(part, 0.0, 1.0)
+}
+
+/// What to say for a track without lyrics.
+priv fn no_lyrics_text(p: Player) -> str {
+    if p.playing is .None || p.lyrics.loading || p.lyrics.searching { return "" }
+    p.lyrics.none_shown.clone()
+}
+
+/// The menu of the lyrics' part.
+fn lyrics_items(p: Player) -> Vec<MenuItem> {
+    let l = p.lyrics
+    let at: Option<u64> = if p.shown_part("Lyrics") is .Some(x) { .Some(x.0) } else { .None }
+    let out: Vec<MenuItem> = []
+    if l.choices.len() > 1 { out.push(worded_group(p, "Select lyrics", [entry("${i + 1}. ${place_name(l.choices[i])}", .Lyrics(.Choice(i))).rounded(i == l.at) for i in 0..l.choices.len()])) }
+    out.push(worded(p, "Auto-search for lyrics", .Lyrics(.SearchOnline)).off_if(p.playing is .None || l.searching))
+    out.push(act_as(p, "find-lyrics", "Search for lyrics…"))
+    out.push(act_as(p, "edit-lyrics", "Edit lyrics"))
+    if l.shown() is .Some(t) { if t.place is .Online { .. } { out.push(worded(p, "Save lyrics", .Lyrics(.SaveFile))) } }
+    for m in [line(), option_flag(p, at, "Show scrollbar", "Lyrics/ShowScrollbar"), option_choices(p, at, "Text-align", "Lyrics/Alignment"), line(), worded(p, "Lyrics settings…", .Option(.Open { group: "Lyrics", at }))] { out.push(m.clone()) }
+    out
+}
+
+/// The lyrics, with what's being sung standing out.
+pub fn draw_lyrics(p: Player, mut v: ui.View<Msg>, whole: f32, at: Option<u64> = .None) {
+    for i in 0..p.again.words.len() { if at == .Some(p.again.words[i].0) { return draw_lyrics_of(p, mut v, whole, p.again.words[i].1, at) } }
+    draw_lyrics_of(p, mut v, whole, p.lyrics, at)
+}
+
+priv fn draw_lyrics_of(p: Player, mut v: ui.View<Msg>, whole: f32, l: LyricsPage, part: Option<u64>) {
+    let looks = l.looks
+    let theme = p.look.colours.clone()
+    let bar = looks.scrollbar && has_more(l.view) && !(l.shown() is .None)
+    let width = if bar { whole - SCROLLBAR } else { whole }
+    let side: ui.TextAlign = if looks.align == 1 { .Left } else if looks.align == 2 { .Right } else { .Center }
+    let justify: ui.Justify = if looks.align == 1 { .Start } else if looks.align == 2 { .End } else { .Center }
+    let faint = ui.Color.over_srgb(theme.bg, theme.text, 0.5)
+    let ground: Option<ui.Color> = if as_colour(reading(part).text(p, "Lyrics/BackgroundColour")) is .Some(c) { .Some(c) } else if part is .None || p.shows_behind(part) { .None } else { .Some(theme.bg) }
+    let own: Vec<ui.Color> = []
+    for i in 0..6 { own.push(as_colour(looks.colours[i]) ?? if i == 0 || i == 1 || i == 3 { faint } else { theme.text }) }
+    v.row("lyrics-across", ui.Box { w: .Fixed { pt: whole }, h: .Fill, style: v.style(ui.Style { bg: ground, clip_children: true }) }) { mut v =>
+        let Some(shown) = l.shown() else {
+            v.col("no-lyrics", ui.Box { w: .Fixed { pt: width }, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                let marked = marked_lines(no_lyrics_text(p), (POINTS.to_f32() * looks.fonts[0].size / DRAWN + 0.5).to_i64())
+                for i in 0..marked.len() { draw_marks(mut v, "hint-$i", marked[i], std.num.max(width - looks.margins[0] - looks.margins[2], 40.0), line_height_of(marked[i]), side, own[5], looks.fonts[0].face, p.free.families) }
+            }
+            return
+        }
+        let lines = shown.lyrics.lines.clone()
+        let synced = shown.lyrics.is_synced()
+        let by_word = shown.lyrics.kind == .Words
+        let fades = looks.fades == 3 || (looks.fades == 1 && synced) || (looks.fades == 2 && ((synced && looks.follows) || (!synced && looks.follows_all)))
+        let fade = if fades { ui.engine.points(l.view.view) * looks.fade.to_f32() / 100.0 } else { 0.0 }
+        let room = ui.engine.points(l.view.view)
+        let above = ui.engine.points(l.view.offset())
+        let below = ui.engine.points(l.view.rows.total()) - above - room
+        let at = l.view.shown()
+        let fills = (looks.fills & 1 == 1 && shown.lyrics.kind == .Lines) || (looks.fills & 2 == 2 && by_word)
+        v.list("lyrics", ui.Box { w: .Fixed { pt: width }, h: .Fill }, at) { mut v =>
+            for i in at.first..at.end {
+                // The space after the last line is a row too.
+                let height = if i < l.rows.len() { row_height(l, i) } else { ui.engine.points(l.view.rows.height(i)) }
+                v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: height }, justify, pad: ui.Insets { left: looks.margins[0], top: if i == 0 { l.above } else { 0.0 }, right: looks.margins[2], bottom: 0.0 } }) { mut v =>
+                    if i >= l.rows.len() { return }
+                    let row = l.rows[i].clone()
+                    let line = lines[row.line].clone()
+                    let current = synced && row.line >= l.now.0 && row.line < l.now.1
+                    let there = if fade <= 0.0 { 1.0 } else { edge_part(ui.engine.points(l.view.rows.top(i)) - above, height, room, fade, above, below) }
+                    let kind: u64 = if !synced { 5 } else if current { if by_word { 3 } else { 2 } } else if row.line < l.now.0 { 1 } else { 0 }
+                    let of = if !current { 0 } else if by_word { 2u64 } else { 1u64 }
+                    let grown = l.growth(row.line)
+                    let high = line_of(looks.fonts[of].size)
+                    if by_word {
+                        for n in 0..row.pieces.len() {
+                            let word = line.words[row.pieces[n].word].clone()
+                            let sung = current && word.is_current(p.position_ms)
+                            let done = current && p.position_ms >= word.at_ms
+                            let f = looks.fonts[if sung { 3 } else { of }]
+                            let wide = row.pieces[n].width * grown
+                            let style = v.style(ui.Style { color: .Some(own[if done && !(sung && fills) { 4 } else { kind }]), font: ui.Font.sized(f.size, f.face), opacity: there })
+                            v.stack("piece-$n", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: high } }) { mut v =>
+                                v.text_box("text", row.pieces[n].text, .Fixed { pt: wide }, .Fixed { pt: high }, style)
+                                if sung && fills {
+                                    let part = (p.position_ms - word.at_ms).to_f32() / std.num.max(word.length_ms, 1).to_f32()
+                                    draw_filled(mut v, row.pieces[n].text, wide, high, wide * part, v.style(ui.Style { color: .Some(own[4]), font: ui.Font.sized(f.size, f.face), opacity: there }))
+                                }
+                            }
+                            if looks.seeks { v.on_click(.Lyrics(.Seek(word.at_ms))) }
+                        }
+                    } else {
+                        let text = fycore.text.trimmed(std.text.join([piece.text.clone() for piece in row.pieces], ""))
+                        let f = looks.fonts[of]
+                        if current && fills {
+                            // The rows of a line are filled one after the other.
+                            let part = std.num.clamp((std.num.max(p.position_ms, line.at_ms) - line.at_ms).to_f32() / std.num.max(line.length_ms, 1).to_f32(), 0.0, 1.0)
+                            let all: f32 = 0.0
+                            let before: f32 = 0.0
+                            for k in 0..l.rows.len() { if l.rows[k].line == row.line { let w: f32 = 0.0; for x in l.rows[k].pieces { w += x.width * grown }; if k < i { before += w }; all += w } }
+                            let wide: f32 = 0.0
+                            for x in row.pieces { wide += x.width * grown }
+                            v.stack("line", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: high } }) { mut v =>
+                                v.text_box("text", text, .Fixed { pt: wide }, .Fixed { pt: high }, v.style(ui.Style { color: .Some(own[0]), font: ui.Font.sized(f.size, f.face), opacity: there }))
+                                draw_filled(mut v, text, wide, high, all * part - before, v.style(ui.Style { color: .Some(own[2]), font: ui.Font.sized(f.size, f.face), opacity: there }))
+                            }
+                        } else { v.text_box("line", text, .Fill, .Fixed { pt: high }, v.style(ui.Style { color: .Some(own[kind]), font: ui.Font.sized(f.size, f.face), text_align: .Some(side), opacity: there })) }
+                        if synced && looks.seeks { v.on_click(.Lyrics(.Seek(line.at_ms))) }
+                    }
+                }
+            }
+        }
+        v.on_input { move e =>
+            match e.kind {
+                .Wheel { dy, .. } => ui.Reply.Send(Msg.Lyrics(.Scroll(dy)))
+                .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Words, x: e.rect.x + e.x, y: e.rect.y + e.y }))
+                _ => .Pass
+            }
+        }
+        if bar { draw_scrollbar(mut v, p.look, l.view, .Words) }
+    }
+}
+
+/// The part of a text that's been sung, over the rest of it.
+priv fn draw_filled(mut v: ui.View<Msg>, text: str, wide: f32, high: f32, part: f32, style: ui.StyleId) {
+    if part <= 0.0 { return }
+    v.row("filled", ui.Box { w: .Fixed { pt: std.num.min(part, wide) }, h: .Fixed { pt: high }, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+        v.decorative()
+        v.text_box("text", text, .Fixed { pt: wide }, .Fixed { pt: high }, style)
+    }
+}

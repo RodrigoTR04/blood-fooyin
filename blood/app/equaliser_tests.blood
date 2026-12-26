@@ -1,0 +1,165 @@
+namespace fooyin
+
+test "the equaliser is turned on by using it and remembered" {
+    let p = with_songs()
+    assert doing(mut p, .Equaliser(.UsePreset(0))) == "equalise -3.0"
+    assert doing(mut p, .Equaliser(.Toggle)) == "flat"
+    assert doing(mut p, .Equaliser(.Move { at: 0, ratio: 0.75 })) == "equalise 10.0"
+    let _ = doing(mut p, .Equaliser(.Move { at: 18, ratio: 0.0 }))
+    assert p.equaliser.band(17) == -20.0 && p.equaliser.band(0) == 3.0
+    let back = read_session(p.session(980.0, 640.0).text()).equaliser.clone()
+    assert back.curve() == p.equaliser.curve()
+    assert doing(mut p, .Equaliser(.Reset)) == "flat" && p.equaliser.on
+    assert read_equaliser("on 1 2").curve().is_flat()
+}
+
+test "the sound is changed and remembered" {
+    let p = with_songs()
+    assert doing(mut p, .Equaliser(.FadeOut { kind: .Blend, x: 0.316 })) == "effects 3000 false"
+    assert doing(mut p, .Equaliser(.ToggleMono)) == "effects 3000 true"
+    p.devices = read_devices("[{\"name\":\"alsa.one\",\"description\":\"One\"},{\"name\":\"two words\"},{\"name\":\"three\"}]")
+    assert p.devices.len() == 2 && p.devices[1].title == "three"
+    assert doing(mut p, .Equaliser(.Device(0))) == "device alsa.one"
+    let _ = doing(mut p, .Equaliser(.FadeIn { kind: .Pause, x: 0.1 }))
+    let _ = doing(mut p, .Equaliser(.FadeOut { kind: .Seek, x: 1.0 }))
+    let _ = doing(mut p, .Equaliser(.FadeCurve(.Seek)))
+    assert p.sound.effects.pause == fyaudio.Fade { in_ms: 100 } && p.sound.effects.seek == fyaudio.Fade { out_ms: 10_000, curve: .Sine }
+    let _ = doing(mut p, .Equaliser(.ToggleAlbums))
+    let _ = doing(mut p, .Equaliser(.Speed(0.75)))
+    let _ = doing(mut p, .Equaliser(.ToggleKeepPitch))
+    let _ = doing(mut p, .Equaliser(.Rate(2)))
+    assert p.sound.effects.speed == 2.0 && p.sound.effects.fixed_rate == 48000
+    let back = read_session(p.session(900.0, 600.0).text()).sound.clone()
+    assert back.effects == p.sound.effects && back.device == "alsa.one" && back.blend_albums
+    assert doing(mut p, .Equaliser(.Device(9))) == "device " && read_sound("x").device == ""
+    p.sound.blend_albums = false
+    p.settle_options()
+    let a = song("a", "X", "1")
+    a.album = "One"
+    let b = a.clone()
+    assert !p.may_blend(a, b)
+    b.album = "Two"
+    assert p.may_blend(a, b)
+}
+
+test "how the sample rate is changed is remembered" {
+    let p = with_songs()
+    let _ = doing(mut p, .Equaliser(.Rate(3)))
+    let _ = doing(mut p, .Equaliser(.Precision(0)))
+    let _ = doing(mut p, .Equaliser(.KeepRates("48000, 96000")))
+    let e = read_sound(p.sound.text()).effects
+    assert e == p.sound.effects && e.fixed_rate == 96_000 && e.precision == 28 && e.rate_for(48_000) == 48_000 && e.rate_for(44_100) == 96_000
+    // Settings from before there was a choice have the usual one.
+    assert read_sound("0 0 linear - x 0 0 100 48000 24").effects.precision == 20
+}
+
+test "tracks overlap or fade between each other, but not both" {
+    let p = with_songs()
+    let _ = doing(mut p, .Equaliser(.FadeOut { kind: .Blend, x: 0.5 }))
+    let _ = doing(mut p, .Equaliser(.FadeIn { kind: .Between, x: 0.5 }))
+    assert !p.sound.effects.blend.is_on() && p.sound.effects.between.in_ms == 2500
+    let _ = doing(mut p, .Equaliser(.FadeIn { kind: .Blend, x: 0.5 }))
+    assert p.sound.effects.blend.in_ms == 7500 && !p.sound.effects.between.is_on()
+    // Every length that can be chosen is where the slider then is.
+    for ms in [10u64, 120, 300, 700, 1000, 5000, 10_000] { assert fade_time(fade_ratio(ms, 10_000), 10_000) == ms }
+}
+
+priv fn smooth(ms: u64) -> fyaudio.Fade { fyaudio.Fade { in_ms: ms, out_ms: ms, curve: .Smooth } }
+
+test "settings from before fades had lengths of their own mean the same" {
+    let e = read_sound("3000 250 smooth -msqa alsa.one 300 2000 125p 48000 26 28 2 500").effects
+    assert e.blend == smooth(3000) && e.change == smooth(250) && e.pause == smooth(300) && e.stop == smooth(300) && e.seek == smooth(2000)
+    assert !e.between.is_on() && e.links == fyaudio.usual_links() && e.soxr.is_usual() && !e.only_kept
+    assert e.mono && e.swapped && e.skip_silence && e.speed == 1.25 && !e.keep_pitch && e.pitch == 1.0 && e.ready_ms == 500 && e.precision == 28
+    let s = read_sound("3000 250 smooth -msqa alsa.one 300 2000 125p 48000 26 28 2 500")
+    assert s.bits == .Float && s.device == "alsa.one" && s.blend_albums && read_sound(s.text()).effects == e
+    // The oldest ones had nothing about pausing.
+    let old = read_sound("0 500 linear - ")
+    assert old.effects.change.in_ms == 500 && !old.effects.pause.is_on() && !old.effects.seek.is_on()
+}
+
+test "the order of effects and SoXR's finer settings are remembered" {
+    let p = with_songs()
+    let _ = doing(mut p, .Equaliser(.Order { at: 5, later: false }))
+    let _ = doing(mut p, .Equaliser(.Order { at: 0, later: false }))
+    let _ = doing(mut p, .Equaliser(.Rate(2)))
+    let _ = doing(mut p, .Equaliser(.ToggleOnly))
+    let _ = doing(mut p, .Equaliser(.Band(1.0)))
+    let _ = doing(mut p, .Equaliser(.Phase(.Least)))
+    let _ = doing(mut p, .Equaliser(.ToggleImages))
+    assert order_text(p.sound.effects) == "qsmper" && p.sound.effects.soxr == fyaudio.SoxrStyle { band: 999, phase: .Least, images: true }
+    let back = read_session(p.session(900.0, 600.0).text()).sound.clone()
+    assert back.effects == p.sound.effects && back.effects.only_kept
+    // An order with something twice or missing is nothing to go by.
+    let e = fyaudio.Effects {}
+    for text in ["qsmpee", "qsmpe", "qsmpex", ""] { read_order(mut e, text) }
+    assert e == fyaudio.Effects {}
+    let _ = doing(mut p, .Equaliser(.UsualBand))
+    assert p.sound.effects.soxr.band == 0
+}
+
+test "devices can be left out where one is chosen" {
+    let p = with_songs()
+    p.devices = read_devices("[{\"name\":\"one\"},{\"name\":\"two\"},{\"name\":\"three\"}]")
+    assert p.offered_devices() == [0, 1, 2]
+    let _ = doing(mut p, .Equaliser(.ChooseDevices))
+    let _ = doing(mut p, .Equaliser(.HideDevice(1)))
+    let _ = doing(mut p, .Equaliser(.HideDevice(2)))
+    let _ = doing(mut p, .Equaliser(.HideDevice(9)))
+    assert p.offered_devices() == [0, 1, 2]
+    let _ = doing(mut p, .Equaliser(.ChooseDevices))
+    assert p.offered_devices() == [0]
+    // The one that's used is always there.
+    let _ = doing(mut p, .Equaliser(.Device(2)))
+    assert p.offered_devices() == [0, 2]
+    let q = with_songs()
+    q.restore(read_session(p.session(900.0, 600.0).text()))
+    q.devices = read_devices("[{\"name\":\"one\"},{\"name\":\"two\"},{\"name\":\"three\"}]")
+    assert q.offered_devices() == [0, 2]
+    let _ = doing(mut q, .Equaliser(.HideDevice(1)))
+    let _ = doing(mut q, .Equaliser(.HideDevice(2)))
+    assert q.sound.own.is_empty() && q.offered_devices() == [0, 1, 2]
+}
+
+test "a device can have settings of its own" {
+    let p = with_songs()
+    p.devices = read_devices("[{\"name\":\"one\"},{\"name\":\"two\"}]")
+    let _ = doing(mut p, .Equaliser(.ToggleMono))
+    let _ = doing(mut p, .Presets(.Name("Night time")))
+    let _ = doing(mut p, .Presets(.Save(.Sound)))
+    let _ = doing(mut p, .Equaliser(.ToggleMono))
+    assert doing(mut p, .Equaliser(.SendAs(3))) == "device " && p.sound.bits_now() == .S24
+    assert doing(mut p, .Equaliser(.Device(1))) == "device two"
+    // What's sent here is told to the engine, and the preset that comes along is used at once.
+    assert doing(mut p, .Equaliser(.SendHere(3))) == "device two" && p.sound.bits_now() == .Dithered
+    assert doing(mut p, .Equaliser(.PresetHere("Night time"))) == "effects 0 true"
+    let _ = doing(mut p, .Equaliser(.ToggleMono))
+    assert doing(mut p, .Equaliser(.Device(0))) == "device one" && p.sound.bits_now() == .S24 && !p.sound.effects.mono
+    let q = with_songs()
+    q.restore(read_session(p.session(900.0, 600.0).text()))
+    q.devices = read_devices("[{\"name\":\"one\"},{\"name\":\"two\"}]")
+    assert q.sound.bits == .S24 && doing(mut q, .Equaliser(.Device(1))) == "effects 0 true, device two"
+    assert q.sound.bits_now() == .Dithered && q.sound.device == "two"
+    // With nothing of its own left it's like the others.
+    let _ = doing(mut q, .Equaliser(.PresetHere("")))
+    let _ = doing(mut q, .Equaliser(.SendHere(0)))
+    assert q.sound.own.is_empty() && q.sound.bits_now() == .S24
+}
+
+test "ALSA's devices are for themselves" {
+    provide { std.sys.Clock.Fixed } {
+        let p = Player.new(1)
+        p.devices = [Device { name: "speakers", title: "Speakers" }, Device { name: "alsa:default", title: "Default" }, Device { name: "alsa:hdmi:CARD=A,DEV=0", title: "Screen" }]
+        assert p.offered_devices() == [0u64]
+        let out: Vec<fyaudio.Command> = []
+        p.update_equaliser(.Output("ALSA"), mut out)
+        assert p.sound.device == "alsa:default" && p.offered_devices() == [1u64, 2] && out.len() == 1
+        p.update_equaliser(.Device(2), mut out)
+        assert read_sound(p.sound.text()).device == "alsa:hdmi:CARD=A,DEV=0"
+        // Another output, and the usual device of the one that's used.
+        p.update_equaliser(.Device(3), mut out)
+        assert p.sound.device == "alsa:default"
+        p.update_equaliser(.Output("PulseAudio"), mut out)
+        assert p.sound.device.is_empty() && p.offered_devices() == [0u64]
+    }
+}

@@ -1,0 +1,343 @@
+/// The page for finding pictures online.
+namespace fooyin
+
+pub enum CoversMsg {
+    Open
+    Close
+    Artist(str)
+    Album(str)
+    Search
+    ToggleByItself
+    /// Whether to ask one of `fyonline.COVER_SITES`.
+    Site(u64)
+    /// Chooses a picture.
+    Choose(u64)
+    /// Puts it in the selected files, or in their folder.
+    Embed
+    Save
+    /// Does whichever is wanted for this kind of picture.
+    Keep
+    /// Has a site be asked before the one before it.
+    Earlier(u64)
+    /// Which of `PICTURE_KINDS` they're turned into, and how good they are then.
+    Kind(u64)
+    Quality(i64)
+    /// Shows what searching and saving goes by.
+    SetUp
+}
+
+pub struct CoverAsk {
+    pub artist: str
+    pub album: str
+    pub kind: fyonline.CoverKind
+    pub turn: u64
+    pub sites: Vec<str>
+    /// How much the artist and album have to be like those, in percent.
+    pub least: i64 = 0
+    /// What they're turned into.
+    pub kind_out: fyaudio.PictureKind = .Same
+    pub quality: u64 = 90
+}
+
+/// The kinds that pictures can be turned into.
+priv const PICTURE_KINDS: [(str, str, fyaudio.PictureKind); 4] = [("same", "As they are", .Same), ("jpeg", "JPEG", .Jpeg), ("png", "PNG", .Png), ("webp", "WebP", .Webp)]
+
+pub fn picture_text(kind: fyaudio.PictureKind, quality: u64) -> str {
+    for k in PICTURE_KINDS { if k.2 == kind { return "${k.0} $quality" } }
+    "same $quality"
+}
+
+pub fn read_picture(text: str) -> (fyaudio.PictureKind, u64) {
+    let a = text.split(" ")
+    if a.len() != 2 { return (.Same, 90) }
+    for k in PICTURE_KINDS { if k.0 == a[0] { return (k.2, std.num.clamp(fycore.leading_number(a[1]), 10, 100)) } }
+    (.Same, 90)
+}
+
+/// A picture that was found. `image` is a small one to show.
+pub struct CoverAnswer {
+    pub turn: u64
+    pub place: fyonline.CoverPlace
+    pub data: Vec<u8>
+    pub image: Option<fyaudio.Image>
+    pub width: u64
+    pub height: u64
+    /// Whether that was all, without a picture.
+    pub done: bool = false
+    /// The sites that couldn't be asked, once it's done.
+    pub failed: Vec<str> = []
+}
+
+pub struct FoundCover {
+    pub place: fyonline.CoverPlace
+    pub data: Vec<u8>
+    pub shown: Artwork
+    pub width: u64
+    pub height: u64
+}
+
+/// The sites that are asked unless others are chosen.
+priv fn usual_cover_sites() -> Vec<str> { ["archive", "deezer"] }
+
+pub fn read_cover_sites(text: str) -> Vec<str> { [x.clone() for x in text.split(" ") if [s.0.clone() for s in fyonline.COVER_SITES].contains(x)] }
+
+pub struct CoversPage {
+    pub sites: Vec<str> = usual_cover_sites()
+    pub kind_out: fyaudio.PictureKind = .Same
+    pub quality: u64 = 90
+    pub open: bool = false
+    pub artist: str = ""
+    pub album: str = ""
+    pub setting_up: bool = false
+    pub busy: bool = false
+    pub searched: bool = false
+    pub turn: u64 = 0
+    pub found: Vec<FoundCover> = []
+    pub chosen: Option<u64> = .None
+    pub to_ask: Vec<CoverAsk> = []
+    /// Whether the cover of what plays is looked for if there's none, the albums that was done for, the track that one is
+    /// being looked for, and what came of it.
+    pub by_itself: bool = false
+    pub tried: Set<str> = Set.new()
+    pub missing: Option<fycore.Track> = .None
+    pub to_save: Vec<fylibrary.Job> = []
+    /// Pictures that aren't shown any more.
+    pub to_release: Vec<ui.ImageId> = []
+}
+
+/// How large the small ones are.
+priv const SMALL: f32 = 150.0
+priv const SMALL_PIXELS: u64 = 300
+
+priv fn forget(mut c: CoversPage) {
+    for f in c.found { c.to_release.push(f.shown.image) }
+    c.found = []
+    c.chosen = .None
+}
+
+priv fn kind_wanted(p: Player) -> fyonline.CoverKind {
+    match p.cover {
+        .Front => .Front
+        .Back => .Back
+        .Artist => .Artist
+    }
+}
+
+/// The sites that would be asked for the kind of picture that's shown.
+priv fn sites_asked(p: Player) -> Vec<str> { [s.1.clone() for s in fyonline.COVER_SITES if p.covers.sites.contains(s.0) && fyonline.site_has(s.2, kind_wanted(p))] }
+
+pub fn Player.update_covers(mut p: Player, msg: CoversMsg, mut jobs: Vec<fylibrary.Job>) {
+    match msg {
+        .Open => {
+            let tracks = p.pictured_tracks()
+            close_pages(mut p)
+            p.covers.open = true
+            forget(mut p.covers)
+            p.covers.searched = false
+            p.covers.busy = false
+            // Whatever's still coming is for something else.
+            p.covers.turn += 1
+            if tracks.is_empty() { return }
+            let l = lookup_for(tracks)
+            let cx = p.context()
+            let artist = p.scripted(p.opt("Artwork/ArtistField"), tracks[0], cx)
+            let album = p.scripted(p.opt("Artwork/AlbumField"), tracks[0], cx)
+            p.covers.artist = if artist.is_empty() { l.artist } else { artist }
+            p.covers.album = if p.cover == fyaudio.Cover.Artist { "" } else if album.is_empty() { l.album } else { album }
+        }
+        .SetUp => { p.covers.setting_up = !p.covers.setting_up }
+        .Close => {
+            p.covers.open = false
+            forget(mut p.covers)
+        }
+        .Artist(text) => { p.covers.artist = text.clone() }
+        .Album(text) => { p.covers.album = text.clone() }
+        .Search => {
+            if fycore.text.trimmed("${p.covers.artist}${p.covers.album}").is_empty() { return }
+            forget(mut p.covers)
+            p.covers.turn += 1
+            p.covers.busy = true
+            p.covers.searched = true
+            p.covers.to_ask.push(CoverAsk { artist: fycore.text.trimmed(p.covers.artist), album: fycore.text.trimmed(p.covers.album), kind: kind_wanted(p), turn: p.covers.turn, sites: p.covers.sites.clone(), least: p.num("Artwork/MatchThreshold"), kind_out: p.covers.kind_out, quality: p.covers.quality })
+        }
+        .ToggleByItself => {
+            p.covers.by_itself = !p.covers.by_itself
+            p.covers.tried = Set.new()
+            p.covers.missing = .None
+        }
+        .Site(i) => {
+            let name = fyonline.COVER_SITES[i].0
+            // New ones are asked last.
+            if p.covers.sites.contains(name) { p.covers.sites = [s.clone() for s in p.covers.sites if s != name] } else { p.covers.sites.push(name.clone()) }
+            p.covers.tried = Set.new()
+        }
+        .Choose(n) => { p.covers.chosen = if n < p.covers.found.len() { .Some(n) } else { .None } }
+        .Kind(n) => { p.covers.kind_out = PICTURE_KINDS[std.num.min(n, 3)].2 }
+        .Quality(by) => { p.covers.quality = std.num.clamp(p.covers.quality.to_i64() + by, 10, 100).to_u64() }
+        .Keep => p.update_covers(if p.num("Artwork/SaveMethods/${match p.cover { .Front => "Front", .Back => "Back", .Artist => "Artist" }}/Method") == 1 { .Save } else { .Embed }, mut jobs)
+        .Earlier(i) => {
+            let order = p.covers.sites.clone()
+            for n in 1..order.len() { if order[n] == fyonline.COVER_SITES[i].0 { order.swap(n - 1, n); break } }
+            p.covers.sites = order
+        }
+        .Embed => { if p.covers.chosen is .Some(n) { p.change_covers(.Data { bytes: p.covers.found[n].data.clone() }) } }
+        .Save => { if p.covers.chosen is .Some(n) { let data = p.covers.found[n].data.clone(); p.save_picture(p.pictured_tracks(), data, mut jobs) } }
+    }
+}
+
+/// Saves a picture as a file for each of some tracks, where the settings say, or in their folders.
+fn Player.save_picture(mut p: Player, tracks: Vec<fycore.Track>, data: Vec<u8>, mut jobs: Vec<fylibrary.Job>) {
+    let kind = match p.cover { .Front => "Front", .Back => "Back", .Artist => "Artist" }
+    let (dir, name) = (p.opt("Artwork/SaveMethods/$kind/Directory"), p.opt("Artwork/SaveMethods/$kind/Filename"))
+    let usual = p.options.rows.lookup("Artwork/SaveMethods/$kind/Filename")
+    if dir != "%path%" || (if usual is .Some(u) { name != u.3 } else { false }) {
+        let cx = p.context()
+        let files: Vec<str> = []
+        for t in tracks {
+            if is_remote(t) || t.is_part() && !fycore.text.trimmed(t.path).starts_with("/") { continue }
+            let folder = p.scripted(dir, t, cx)
+            let file = p.scripted(name, t, fycore.script.Context { for_path: true, ..cx.clone() })
+            let path = std.path.join(folder, file)
+            if path.starts_with("/") && !file.is_empty() && !files.contains(path) { files.push(path) }
+        }
+        if !files.is_empty() { jobs.push(.SavePictures { files, data: data.clone() }) }
+        return
+    }
+    if !tracks.is_empty() { jobs.push(.SaveCover { tracks: tracks.clone(), cover: p.cover, data: data.clone() }) }
+}
+
+/// Whether a picture that was found still belongs here.
+pub fn CoversPage.wants(c: CoversPage, a: CoverAnswer) -> bool { c.open && a.turn == c.turn }
+
+/// How much what was found is like what was looked for, in percent.
+pub fn likeness(r: CoverAsk, place: fyonline.CoverPlace) -> i64 {
+    let sum: i64 = 0
+    let count: i64 = 0
+    for pair in [(r.artist.clone(), place.artist.clone()), (r.album.clone(), place.album.clone())] {
+        if pair.0.is_empty() || pair.1.is_empty() { continue }
+        sum += alike(fycore.text.folded(pair.0), fycore.text.folded(pair.1))
+        count += 1
+    }
+    if count == 0 { 100 } else { sum / count }
+}
+
+/// How much two texts are the same, by how many letters have to be changed.
+priv fn alike(a: str, b: str) -> i64 {
+    let x = std.bytes.of_str(a)
+    let y = std.bytes.of_str(b)
+    let most = std.num.max(x.len(), y.len())
+    if most == 0 || most > 400 { return 100 }
+    let row: Vec<u64> = [i for i in 0..y.len() + 1]
+    for i in 0..x.len() {
+        let before = row[0]
+        row[0] = i + 1
+        for j in 0..y.len() {
+            let cost = if x[i] == y[j] { 0u64 } else { 1 }
+            let next = std.num.min(std.num.min(row[j + 1] + 1, row[j] + 1), before + cost)
+            before = row[j + 1]
+            row[j + 1] = next
+        }
+    }
+    ((most - std.num.min(row[y.len()], most)) * 100 / most).to_i64()
+}
+
+/// Looks for pictures for each of `requests` until that closes. `busy` isn't 0 while it's waiting for a site.
+pub fn run_cover_search(requests: std.sync.Channel<CoverAsk>, found: std.sync.Channel<CoverAnswer>, busy: Atomic<u64>) needs { http.Client, std.sys.Clock, fyaudio.Ffmpeg, std.Unsafe } {
+    let last_ms: i64 = 0
+    while (try requests.recv()).ok() is .Some(r) {
+        if requests.is_closed() { return }
+        let _ = busy.fetch_add(1, .AcqRel)
+        let nowhere = fyonline.CoverPlace { source: "", artist: "", album: "", address: "" }
+        let (places, failed) = fyonline.find_covers(r.artist, r.album, r.kind, r.sites, mut last_ms)
+        for place in places {
+            // Another search has begun.
+            if requests.len() > 0 || requests.is_closed() { break }
+            if likeness(r, place) < r.least { continue }
+            let fetched = fyonline.fetch_cover(place.address)
+            if !fyaudio.is_image(fetched) { continue }
+            let data = fyaudio.picture_as(fetched, r.kind_out, r.quality)
+            let .Some(whole) = fyaudio.decode_image(data, 100_000) else { continue }
+            let image = fyaudio.decode_image(data, SMALL_PIXELS)
+            let _ = found.send(CoverAnswer { turn: r.turn, place: place.clone(), data, image, width: whole.width, height: whole.height })
+        }
+        let _ = found.send(CoverAnswer { turn: r.turn, place: nowhere, data: [], image: .None, width: 0, height: 0, done: true, failed })
+        let _ = busy.fetch_sub(1, .AcqRel)
+    }
+}
+
+pub fn draw_covers(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let c = p.covers
+    let t = p.look.colours.clone()
+    let strong = v.style(ui.Style { color: .Some(t.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let muted = v.style(ui.Style { color: .Some(t.muted), clip_children: true })
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let count = p.pictured_tracks().len()
+    let kind = match p.cover {
+        .Front => "front"
+        .Back => "back"
+        .Artist => "artist's"
+    }
+    v.row("covers-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("covers-title", p.look.fill("Find the %1 picture", ["${kind}"]), strong)
+        v.space()
+        let none = c.chosen is .None || count == 0
+        button(mut v, p.look, "covers-keep", p.look.say("Save"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: none }, .Covers(.Keep))
+        button(mut v, p.look, "covers-embed", p.look.fill("Put in %1", ["${if count == 1 { p.look.say("1 file") } else { p.look.fill("%1 files", ["${count}"]) }}"]), ui.kit.ButtonStyle { size: .Sm, disabled: none }, .Covers(.Embed))
+        button(mut v, p.look, "covers-save", p.look.say("Save next to the music"), ui.kit.ButtonStyle { size: .Sm, disabled: none }, .Covers(.Save))
+        button(mut v, p.look, "covers-setup", p.look.say("Settings…"), ui.kit.ButtonStyle { kind: if c.setting_up { .Primary } else { .Secondary }, size: .Sm }, .Covers(.SetUp))
+        button(mut v, p.look, "covers-close", p.look.say("Close"), small, .Covers(.Close))
+    }
+    v.row("covers-search", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.field("covers-artist", p.look.say("Artist"), c.artist, field) { move text => Msg.Covers(.Artist(text)) }
+        v.field("covers-album", p.look.say("Album"), c.album, field) { move text => Msg.Covers(.Album(text)) }
+        button(mut v, p.look, "covers-go", if c.busy { p.look.say("Looking…") } else { p.look.say("Search") }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: c.busy || sites_asked(p).is_empty() }, .Covers(.Search))
+    }
+    v.row("covers-sites", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("sites-label", p.look.say("Ask"), muted)
+        for i in 0..fyonline.COVER_SITES.len() {
+            let on = c.sites.contains(fyonline.COVER_SITES[i].0)
+            button(mut v, p.look, "site-$i", fyonline.COVER_SITES[i].1, ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm, disabled: !fyonline.site_has(fyonline.COVER_SITES[i].2, kind_wanted(p)) }, .Covers(.Site(i)))
+            // The order they're asked in.
+            for n in 0..c.sites.len() { if c.sites[n] == fyonline.COVER_SITES[i].0 && c.sites.len() > 1 { button(mut v, p.look, "order-$i", if n == 0 { "1" } else { "${n + 1} ‹" }, ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: n == 0 }, .Covers(.Earlier(i))) } }
+        }
+    }
+    v.row("covers-kinds", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("kinds-label", p.look.say("Turn those of the next search into"), muted)
+        for i in 0..PICTURE_KINDS.len() { button(mut v, p.look, "kind-$i", p.look.say(PICTURE_KINDS[i].1), ui.kit.ButtonStyle { kind: if c.kind_out == PICTURE_KINDS[i].2 { .Secondary } else { .Ghost }, size: .Sm }, .Covers(.Kind(i))) }
+        if c.kind_out == .Jpeg || c.kind_out == .Webp {
+            button(mut v, p.look, "worse", "−", small, .Covers(.Quality(-5)))
+            v.text("quality", "${c.quality}%", muted)
+            button(mut v, p.look, "better", "+", small, .Covers(.Quality(5)))
+        }
+    }
+    let side = p.size("Artwork/DownloadThumbSize")
+    let in_a_row = std.num.max((width / (side + 16.0)).to_u64(), 1)
+    v.scroll("covers", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
+        if c.setting_up {
+            draw_options(p, mut v, "ArtworkSearch", .None, width, field)
+            draw_options(p, mut v, "ArtworkSaving", .None, width, field)
+            return
+        }
+        if c.found.is_empty() {
+            let sites = std.text.join(sites_asked(p), ", ")
+            v.text("covers-hint", if c.busy { p.look.say("Looking for pictures…") } else if c.searched { p.look.say("No pictures were found.") } else { if sites.is_empty() { p.look.say("None of the chosen sites has such pictures.") } else { p.look.fill("Searching sends the artist and album above to these, and nothing else: %1.", ["${sites}"]) } }, muted)
+        }
+        for row in 0..(c.found.len() + in_a_row - 1) / in_a_row {
+            v.row("covers-row-$row", ui.Box { w: .Fill, h: .Fixed { pt: side + 52.0 }, gap: 10.0 }) { mut v =>
+                for i in row * in_a_row..std.num.min((row + 1) * in_a_row, c.found.len()) {
+                    let f = c.found[i].clone()
+                    let chosen = c.chosen == .Some(i)
+                    let box_style = v.style(ui.Style { bg: .Some(if chosen { t.accent.with_alpha(0.35) } else { t.surface }), hover_bg: .Some(t.border), radius: 6.0 })
+                    v.col("found-$i", ui.Box { w: .Fixed { pt: side + 6.0 }, h: .Fill, align: .Center, justify: .Center, gap: 2.0, style: box_style }) { mut v =>
+                        v.on_click(.Covers(.Choose(i)))
+                        let part = side / std.num.max(f.shown.width, f.shown.height).to_f32()
+                        v.col("frame", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side }, align: .Center, justify: .Center }) { mut v => v.image("picture", ui.Size { w: f.shown.width.to_f32() * part, h: f.shown.height.to_f32() * part }, f.shown.image) }
+                        let middle = v.style(ui.Style { color: .Some(t.muted), text_align: .Some(.Center), clip_children: true })
+                        v.text_box("name", if f.place.album.is_empty() { f.place.artist.clone() } else { f.place.album.clone() }, .Fixed { pt: side }, .Fixed { pt: 18.0 }, middle)
+                        v.text_box("source", "${f.width} × ${f.height} · ${if f.place.source == "Cover Art Archive" { p.look.say("Archive") } else { f.place.source.clone() }}", .Fixed { pt: side }, .Fixed { pt: 18.0 }, middle)
+                    }
+                }
+            }
+        }
+    }
+}

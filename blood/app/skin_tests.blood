@@ -1,0 +1,96 @@
+namespace fooyin
+
+test "what a theme says about controls is read and written" {
+    let json = "{\"slider\":{\"handleExtent\":30,\"groove\":{\"normal\":{\"thickness\":8,\"filledColour\":{\"linearGradient\":{\"orientation\":\"horizontal\",\"stops\":[{\"position\":0,\"colour\":{\"role\":\"Highlight\"}},{\"position\":1,\"colour\":{\"colour\":\"#ff112233\"}}]}}}}},\"pushButton\":{\"normal\":{\"borderVisible\":false,\"backgroundColour\":{\"role\":\"Mid\"}}},\"widgets\":{\"Playlist\":{\"header\":{\"spacing\":2}}}}"
+    let s = read_skin(json)
+    assert s.said.lookup("slider||handleExtent") == .Some("30") && s.said.lookup("slider|groove.normal|filledColour") == .Some("Highlight > #ff112233")
+    assert s.said.lookup("pushButton|normal|backgroundColour") == .Some("Mid") && s.said.lookup("pushButton|normal|borderVisible") == .Some("false")
+    let again = read_skin(s.json())
+    assert again.said.len() == s.said.len() && again.widgets == s.widgets && again.json() == s.json() && s.json().contains("\"stops\"")
+}
+
+test "states follow the usual one, and controls stay as they are without a theme" {
+    let p = with_songs()
+    assert !p.look.dresses("slider") && p.look.size_of("slider", "groove.normal", "thickness", 4.0) == 4.0
+    let _ = doing(mut p, .Skin(.Open))
+    let _ = doing(mut p, .Skin(.Set { key: "pushButton|normal|borderWidth", value: "3" }))
+    assert p.look.dresses("pushButton") && p.look.size_of("pushButton", "hovered", "borderWidth", 1.0) == 3.0
+    let _ = doing(mut p, .Skin(.Set { key: "pushButton|hovered|borderWidth", value: "5" }))
+    assert p.look.size_of("pushButton", "hovered", "borderWidth", 1.0) == 5.0
+    // It's there the next time, and once another theme is chosen.
+    let q = with_songs()
+    q.restore(read_session(p.session(900.0, 600.0).text()))
+    q.dress()
+    assert q.look.size_of("pushButton", "hovered", "borderWidth", 1.0) == 5.0
+    let _ = doing(mut p, .Skin(.ResetAll))
+    assert !p.look.dresses("pushButton")
+}
+
+test "every property has a kind, and those of a page can be reset" {
+    let all = skin_controls()
+    assert all.len() == 21
+    let count: u64 = 0
+    for c in all { for x in c.properties {
+        count += 1
+        assert !x.label.is_empty() && !x.name.is_empty() && x.control == c.id
+        if x.kind.starts_with("number") { assert x.kind.split(" ").len() >= 4 }
+    } }
+    assert count > 1000
+    let p = with_songs()
+    let _ = doing(mut p, .Skin(.Open))
+    let _ = doing(mut p, .Skin(.Set { key: "checkBox||radius", value: "9" }))
+    let _ = doing(mut p, .Skin(.Set { key: "checkBox|normal|borderWidth", value: "2" }))
+    let _ = doing(mut p, .Skin(.Control(0)))
+    let _ = doing(mut p, .Skin(.Part(1)))
+    let _ = doing(mut p, .Skin(.ResetPart))
+    assert p.look.skin.said.len() == 1
+    let _ = doing(mut p, .Skin(.ResetControl))
+    assert p.look.skin.said.is_empty()
+}
+
+test "a colour can be mixed, named, kept and taken back" {
+    let p = with_songs()
+    let _ = doing(mut p, .Skin(.Open))
+    let key = "toolTip||backgroundColour"
+    let _ = doing(mut p, .Pick(.Open { what: .Control(key.clone()), now: "ToolTipBase" }))
+    let _ = doing(mut p, .Pick(.Hex("#ff0000")))
+    assert p.look.skin.said.lookup(key) == .Some("#ff0000")
+    let _ = doing(mut p, .Pick(.Part { which: 1, much: 1.0 }))
+    assert p.look.skin.said.lookup(key) == .Some("#ffff00")
+    let _ = doing(mut p, .Pick(.Solid(0.5)))
+    assert p.look.skin.said.lookup(key) == .Some("#80ffff00")
+    let _ = doing(mut p, .Pick(.Changes(2)))
+    let _ = doing(mut p, .Pick(.End(true)))
+    let _ = doing(mut p, .Pick(.Named("Mid")))
+    assert p.look.skin.said.lookup(key) == .Some("#80ffff00 v Mid")
+    let _ = doing(mut p, .Pick(.Original))
+    assert p.look.skin.said.lookup(key) == .Some("ToolTipBase")
+    let _ = doing(mut p, .Pick(.Keep))
+    assert p.paint.custom.len() == 1
+}
+
+test "a theme file keeps what it says about controls and single colours" {
+    let p = with_songs()
+    let _ = doing(mut p, .Skin(.Open))
+    let _ = doing(mut p, .Skin(.Set { key: "menu|panel|radius", value: "12" }))
+    let _ = doing(mut p, .Skin(.Set { key: "palette||Mid", value: "#123456" }))
+    let text = theme_file_text(p.wanted_look.look().raw, "", "", p.look.skin)
+    let q = with_songs()
+    assert q.take_theme(text).starts_with("Using")
+    assert q.look.size_of("menu", "panel", "radius", 0.0) == 12.0 && q.look.role("Mid") == .Some(0x123456)
+}
+
+test "themes shape boxes, groups and arrows" {
+    let l = provide { std.sys.Clock.Fixed } { Player.new(1).look.clone() }
+    let plain = l.group_style(true)
+    assert plain.radius == 5.0 && plain.border_w == 1.0 && l.menu_room().above == 4.0 && l.branches().width == 1.0 && l.tool_line(30.0).0 == 20.0
+    l.skin = read_skin("{\"groupBox\":{\"radius\":12,\"borderWidth\":3,\"disabled\":{\"backgroundVisible\":false},\"title\":{\"alignment\":\"leading\"}},\"menu\":{\"verticalMargin\":9,\"arrowSize\":20},\"itemView\":{\"branch\":{\"arrowSize\":7,\"filledArrows\":true},\"selected\":{\"backgroundLightness\":50}},\"toolBar\":{\"separator\":{\"width\":4}}}")
+    let now = l.group_style(true)
+    assert now.radius == 12.0 && now.border_w == 3.0 && l.group_style(false).bg == .Some(ui.Color.clear()) && l.group_title_style(l.colours.text).text_align is .Some(.Left)
+    assert l.menu_room().above == 9.0 && l.menu_room().arrow == 12.0 && l.branches().filled && l.branches().size == 7.0 && l.tool_line(30.0).1 == 4.0
+    let c = ui.Color.from_rgb(0x808080, 1.0)
+    assert lightened(c, 100.0) == c && lightened(c, 50.0).r < c.r && lightened(c, 200.0).r > c.r
+    // A box without the pointer over it, and one that can't be used.
+    let box_ = l.input_style("comboBox", "disabled", ui.Style { bg: .Some(c), border_w: 1.0 })
+    assert box_.bg == .Some(c) && box_.hover_bg == .Some(c)
+}

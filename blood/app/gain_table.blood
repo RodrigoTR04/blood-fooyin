@@ -1,0 +1,84 @@
+/// The ReplayGain values of several tracks: what's true for all of them, and each one's own, which can be typed.
+namespace fooyin
+
+priv const GAIN_COLUMNS: [(str, str); 4] = [("REPLAYGAIN_TRACK_GAIN", "Track Gain"), ("REPLAYGAIN_TRACK_PEAK", "Track Peak"), ("REPLAYGAIN_ALBUM_GAIN", "Album Gain"), ("REPLAYGAIN_ALBUM_PEAK", "Album Peak")]
+
+/// Gives one track a value of its own.
+fn Editor.set_one(mut e: Editor, name: str, at: u64, text: str) {
+    let values = [if i == at { text.clone() } else { e.now_of(name, i) } for i in 0..e.tracks.len()]
+    e.set_each(name, values)
+}
+
+/// The highest peak, and the lowest and highest gain, of those that have one.
+pub fn Editor.gain_summary(e: Editor) -> (Option<f64>, Option<f64>, Option<f64>) {
+    let out: (Option<f64>, Option<f64>, Option<f64>) = (.None, .None, .None)
+    for i in 0..e.tracks.len() {
+        if fycore.number.to_double(fycore.text.trimmed(e.now_of("REPLAYGAIN_TRACK_PEAK", i))) is .Some(x) { out.0 = .Some(std.num.max(out.0 ?? x, x)) }
+        let gain = std.text.lower(e.now_of("REPLAYGAIN_TRACK_GAIN", i)).replace("db", "")
+        if fycore.number.to_double(fycore.text.trimmed(gain)) is .Some(x) {
+            out.1 = .Some(std.num.min(out.1 ?? x, x))
+            out.2 = .Some(std.num.max(out.2 ?? x, x))
+        }
+    }
+    out
+}
+
+fn draw_gain_table(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let .Some(e) = p.editor else {
+        draw_note(p, mut v, p.look.say("No Selection"))
+        return
+    }
+    if e.tracks.len() == 1 {
+        draw_tag_table(p, mut v, width, true, field)
+        return
+    }
+    let l = p.look
+    let c = l.colours.clone()
+    let inner = width - SCROLLBAR
+    let one = std.f32.round(inner * 0.155)
+    let first = inner - one * 4.0
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let quiet = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    let strong = v.style(ui.Style { color: .Some(c.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let bare = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(c.text), hover_border: .Some(l.line), pressed_border: .Some(c.accent), border: .Some(ui.Color.clear()), border_w: 1.0, pad: ui.Insets.xy(5.0, 4.0) })
+    let cell = ui.FieldSpec { h: .Fixed { pt: TAG_ROW - 1.0 }, style: bare }
+    let row = ui.Box { w: .Fixed { pt: inner }, h: .Fixed { pt: TAG_ROW }, align: .Center }
+    let heads: Vec<HeadCell> = [HeadCell { name: l.say("Name"), width: first }]
+    for x in GAIN_COLUMNS { heads.push(HeadCell { name: l.say(x.1), width: one }) }
+    draw_heads_row(p, mut v, heads) { _ => Option<Msg>.None }
+    let known = e.gain_summary()
+    v.col("rows-frame", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.bg), clip_children: true }) }) { mut v =>
+        v.scroll("rows", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            v.row("summary", row) { mut v => v.text(" summary", " ${l.say("Summary")}", strong) }
+            // These two are for all of them.
+            for n in [0u64, 2] {
+                let name = GAIN_COLUMNS[n].0
+                let at: Option<u64> = .None
+                for i in 0..e.fields.len() { if e.fields[i].name == name { at = .Some(i) } }
+                let .Some(i) = at else { continue }
+                let f = e.fields[i]
+                v.row("all-$n", row) { mut v =>
+                    v.text_box("name", "    ${l.say(GAIN_COLUMNS[n].1)}", .Fixed { pt: first + one * n.to_f32() }, .Fixed { pt: 20.0 }, text)
+                    let hint = if !f.own.is_empty() || (f.mixed && !f.touched) { l.say("<<multiple values>>") } else { "" }
+                    v.col("cell", ui.Box { w: .Fixed { pt: one }, h: .Fill }) { mut v => v.field("value", hint, f.text, cell) { move x => Msg.EditField { at: i, text: x } } }
+                }
+            }
+            for x in [("Total Peak", known.0, true), ("Lowest Gain (Loudest track)", known.1, false), ("Highest Gain (Quietest track)", known.2, false)] {
+                if x.1 is .Some(n) { v.row("sum-${x.0}", row) { mut v =>
+                    v.text_box("name", "    ${l.say(x.0)}", .Fixed { pt: first + if x.2 { one } else { 0.0 } }, .Fixed { pt: 20.0 }, text)
+                    v.text_box("value", if x.2 { std.text.fmt_f64_fixed(n, 6) } else { "${std.text.fmt_f64_fixed(n, 2)} dB" }, .Fixed { pt: one }, .Fixed { pt: 20.0 }, quiet)
+                } }
+            }
+            v.row("details", row) { mut v => v.text("details", " ${l.say("Details")}", strong) }
+            for i in 0..std.num.min(e.tracks.len(), 500) {
+                v.row("track-$i", ui.Box { style: v.style(ui.Style { bg: .Some(if i % 2 == 1 { l.other } else { ui.Color.clear() }) }), ..row }) { mut v =>
+                    v.text_box("name", "    ${e.tracks[i].display_title()}", .Fixed { pt: first }, .Fixed { pt: 20.0 }, text)
+                    for n in 0..4 {
+                        let name = GAIN_COLUMNS[n].0
+                        v.col("cell-$n", ui.Box { w: .Fixed { pt: one }, h: .Fill }) { mut v => v.field("value", "", e.now_of(name, i), cell) { move x => Msg.Property(.GainOf { at: i, name: name.clone(), text: x }) } }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,168 @@
+/// The page for checking whether files are damaged.
+namespace fooyin
+
+pub enum CheckMsg {
+    Start
+    Stop
+    Close
+    /// Writes down what was found, next to the first track.
+    Save
+    /// Compares the selected album with AccurateRip.
+    Rip
+}
+
+pub struct CheckPage {
+    pub open: bool = false
+    /// How many there are while it's working, and how far it is.
+    pub total: u64 = 0
+    pub done: u64 = 0
+    pub percent: u64 = 0
+    pub name: str = ""
+    pub stopping: bool = false
+    pub results: Vec<fylibrary.CheckResult> = []
+    /// What should be done next.
+    pub to_check: Option<Vec<fycore.Track>> = .None
+    pub rip: RipPage = RipPage {}
+}
+
+pub fn Player.update_check(mut p: Player, msg: CheckMsg, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    match msg {
+        .Start => {
+            let working = p.check_page.total > 0 || p.check_page.rip.total > 0
+            let tracks = selected_tracks(p)
+            close_pages(mut p)
+            p.check_page.open = true
+            if working { return }
+            p.check_page = CheckPage { open: true }
+            if tracks.is_empty() { return }
+            p.check_page.total = tracks.len()
+            p.check_page.to_check = .Some(tracks)
+        }
+        .Stop => { p.check_page.stopping = p.check_page.total > 0 || p.check_page.rip.total > 0 }
+        .Rip => {
+            if p.check_page.total > 0 || p.check_page.rip.total > 0 { return }
+            match album_to_rip(selected_tracks(p)) {
+                .Ok(tracks) => { p.check_page.rip = RipPage { total: tracks.len(), to_do: .Some(tracks) } }
+                .Err(why) => { p.check_page.rip = RipPage { why } }
+            }
+        }
+        .Close => { p.check_page.open = false }
+        .Save => {
+            if !p.check_page.rip.tracks.is_empty() {
+                let path = report_path(p.check_page.rip.tracks[0].track)
+                jobs.push(.SaveReport { path: "${path[0..path.len() - 4]}.log", text: rip_report(p.check_page.rip, fylibrary.moment(fycore.date.now_ms()).text) })
+            }
+            if p.check_page.results.is_empty() { return }
+            jobs.push(.SaveReport { path: report_path(p.check_page.results[0].track), text: check_report(p.check_page.results, fylibrary.moment(fycore.date.now_ms()).text) })
+        }
+    }
+}
+
+/// Takes in what the checking threads say.
+pub fn Player.checked(mut p: Player, events: Vec<fylibrary.CheckFound>) {
+    for e in events {
+        match e {
+            .Progress { done, percent, name } => {
+                p.check_page.done = done
+                p.check_page.percent = percent
+                p.check_page.name = name.clone()
+            }
+            .Done { results, stopped } => {
+                let bad: u64 = 0
+                for r in results { if !r.check.problem.is_empty() { bad += 1 } }
+                p.message = "${if stopped { p.look.say("Stopped. ") } else { "" }}${if bad == 0 { p.look.say("Found no problems") } else if bad == 1 { p.look.say("1 track has a problem") } else { p.look.fill("%1 tracks have problems", ["${bad}"]) }}"
+                p.check_page = CheckPage { open: p.check_page.open, results: results.clone(), rip: p.check_page.rip.clone() }
+            }
+        }
+    }
+}
+
+priv fn crc_text(crc: u32) -> str {
+    let digits = "0123456789ABCDEF"
+    std.text.join([digits[(crc >> (28 - i * 4) & 15).to_u64()..(crc >> (28 - i * 4) & 15).to_u64() + 1].clone() for i in 0u32..8u32], "")
+}
+
+/// `Artist - Album.txt` in the folder of a track, as in the C++ version.
+priv fn report_path(t: fycore.Track) -> str {
+    let artist = fycore.text.trimmed(t.album_artist())
+    if artist.is_empty() { artist = fycore.text.trimmed(t.artist()) }
+    let parts = [x.clone() for x in [artist, fycore.text.trimmed(t.album)] if !x.is_empty()]
+    let name = std.text.join(parts, " - ")
+    for bad in ["<", ">", ":", "\"", "/", "\\", "|", "?", "*", "\n", "\t"] { name = name.replace(bad, "_") }
+    name = std.text.join([w.clone() for w in name.split(" ") if !w.is_empty()], " ")
+    while name.ends_with(".") || name.ends_with(" ") { name = name[0..name.len() - 1].clone() }
+    let disk = fycore.archive.on_disk(t.path)
+    let file = fycore.archive.last_name(disk)
+    "${disk[0..disk.len() - file.len()]}${if name.is_empty() || name.starts_with(".") { "fooyin-integrity-verification" } else { name }}.txt"
+}
+
+priv fn check_report(results: Vec<fylibrary.CheckResult>, when: str) -> str {
+    let lines: Vec<str> = ["fooyin File Integrity Verification", "Generated: $when", ""]
+    let good: u64 = 0
+    for r in results {
+        lines.push("Item: ‘${fycore.archive.readable(r.track.path)}’")
+        lines.push("Status: ${if r.check.problem.is_empty() { "OK" } else { "Failed" }}")
+        if r.check.problem.is_empty() {
+            good += 1
+            lines.push("Decoded audio MD5: ${fycore.text.upper(r.check.md5)}")
+            lines.push("Decoded audio CRC32: ${crc_text(r.check.crc)}")
+            if r.check.proven { lines.push("The file has the same MD5") }
+        } else { lines.push("Error: ${r.check.problem}") }
+        lines.push("")
+    }
+    lines.push("")
+    lines.push(if good == results.len() { "All items decoded successfully." } else { "$good of ${results.len()} item(s) decoded successfully." })
+    lines.push("")
+    std.text.join(lines, "\n")
+}
+
+pub fn draw_check(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let t = p.look.colours.clone()
+    let strong = v.style(ui.Style { color: .Some(t.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let muted = v.style(ui.Style { color: .Some(t.muted), clip_children: true })
+    let plain = v.style(ui.Style { color: .Some(t.text), clip_children: true })
+    let bad = v.style(ui.Style { color: .Some(t.accent), clip_children: true })
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let room = width - 14.0
+    let c = p.check_page
+    v.row("check-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("check-title", p.look.say("Check files for damage"), strong)
+        v.space()
+        if c.total == 0 && c.rip.total == 0 { button(mut v, p.look, "check-rip", p.look.say("Compare the CD with others'"), ui.kit.ButtonStyle { size: .Sm, disabled: p.selected.len() == 0 }, .Check(.Rip)) }
+        if c.total == 0 && c.rip.total == 0 { button(mut v, p.look, "check-again", p.look.fill("Check %1", ["${if p.selected.len() == 1 { p.look.say("1 track") } else { p.look.fill("%1 tracks", ["${p.selected.len()}"]) }}"]), ui.kit.ButtonStyle { size: .Sm, disabled: p.selected.len() == 0 }, .Check(.Start)) }
+        if !c.results.is_empty() || !c.rip.tracks.is_empty() { button(mut v, p.look, "check-save", p.look.say("Save the report"), small, .Check(.Save)) }
+        button(mut v, p.look, "check-close", p.look.say("Close"), small, .Check(.Close))
+    }
+    v.scroll("check", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
+        if c.total > 0 {
+            v.row("check-progress", ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+                let word = if c.stopping { "Stopping…" } else { "${c.done} of ${c.total} done, ${c.percent}%" }
+                v.text_box("check-progress-text", "${word}   ${p.time_told("check", c.percent.to_f64() / 100.0)}   ${c.name}", .Fixed { pt: room - 80.0 }, .Fixed { pt: 20.0 }, plain)
+                v.space()
+                button(mut v, p.look, "check-stop", p.look.say("Stop"), small, .Check(.Stop))
+            }
+            return
+        }
+        draw_rip(p, mut v, room)
+        if c.rip.total > 0 { return }
+        if c.results.is_empty() {
+            v.text("rip-hint", p.look.say("Comparing a whole album sends the length of each of its tracks to accuraterip.com, and shows how many others got the same sound from that CD."), muted)
+            v.text("check-hint", p.look.say("Select tracks in the list first. All of their sound is decoded, and nothing is changed."), muted)
+            return
+        }
+        v.text_box("check-about", p.look.say("Formats such as FLAC and WavPack have checksums, so any damage is found. Small damage in others can go unnoticed."), .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted)
+        // Those with problems first.
+        for pass in 0..2 {
+            for i in 0..std.num.min(c.results.len(), 500) {
+                let r = c.results[i].clone()
+                let good = r.check.problem.is_empty()
+                if good == (pass == 0) { continue }
+                v.row("checked-$i", ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 22.0 }, gap: 10.0, align: .Center }) { mut v =>
+                    v.text_box("name", r.track.display_title(), .Fixed { pt: room * 0.4 }, .Fixed { pt: 18.0 }, plain)
+                    if good { v.text_box("state", if r.check.proven { p.look.say("Exactly as it was made") } else { p.look.say("No problems") }, .Fixed { pt: 160.0 }, .Fixed { pt: 18.0 }, muted) } else { v.text_box("state", p.look.fill("Problem: %1", ["${r.check.problem}"]), .Fixed { pt: room * 0.6 - 10.0 }, .Fixed { pt: 18.0 }, bad) }
+                    if good { v.text_box("sums", "${fycore.text.upper(r.check.md5)}", .Fixed { pt: room * 0.6 - 180.0 }, .Fixed { pt: 18.0 }, muted) }
+                }
+            }
+        }
+    }
+}

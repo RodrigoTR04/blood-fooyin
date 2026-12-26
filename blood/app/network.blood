@@ -1,0 +1,59 @@
+/// The proxy that servers are asked through.
+namespace fooyin
+
+priv fn network_options() -> Vec<(str, str, str, str, str, str)> { [
+    ("Networking/ProxyMode", "", "number 0 2 1", "0", "", "")
+    ("Networking/ProxyType", "", "number 0 3 1", "0", "", "")
+    ("Networking/ProxyHost", "", "text", "", "", "")
+    ("Networking/ProxyPort", "", "number 0 65535 1", "8080", "", "")
+    ("Networking/ProxyAuth", "", "flag", "false", "", "")
+    ("Networking/ProxyUsername", "", "text", "", "", "")
+    ("Networking/ProxyPassword", "", "text", "", "", "")
+] }
+
+/// The proxy to use now, which is the one that the surroundings name if that's wanted.
+fn Player.proxy_now(p: Player) -> Option<fyonline.Proxy> {
+    match p.num("Networking/ProxyMode") {
+        1 => p.proxy_around.clone()
+        2 => {
+            let host = fycore.text.trimmed(p.opt("Networking/ProxyHost"))
+            if host.is_empty() { return .None }
+            let named = p.flag("Networking/ProxyAuth")
+            .Some(fyonline.Proxy {
+                socks: p.num("Networking/ProxyType") == 1
+                host
+                port: std.num.clamp(p.num("Networking/ProxyPort"), 0, 65535).to_u16()
+                user: if named { p.opt("Networking/ProxyUsername") } else { "" }
+                password: if named { p.opt("Networking/ProxyPassword") } else { "" }
+            })
+        }
+        _ => .None
+    }
+}
+
+/// It's shown as dots.
+priv const PASSWORD: str = "Networking/ProxyPassword"
+priv const DOT: str = "•"
+priv const DOT_CODE: u32 = 0x2022
+
+/// Dots instead of a password.
+fn dotted(text: str) -> str {
+    let out = ""
+    for _ in text.chars() { out.push(DOT) }
+    out
+}
+
+/// The password after its dots were changed to `typed`: what's typed goes where it was typed, and the dots stay what they were.
+fn undotted(before: str, typed: str) -> str {
+    let had: Vec<std.text.Char> = [c for c in before.chars()]
+    let now: Vec<std.text.Char> = [c for c in typed.chars()]
+    let first: u64 = 0
+    while first < now.len() && first < had.len() && now[first] == DOT_CODE { first += 1 }
+    let last: u64 = 0
+    while last < now.len() - first && last < had.len() - first && now[now.len() - 1 - last] == DOT_CODE { last += 1 }
+    let out = ""
+    for i in 0..first { out.push_scalar(had[i]) }
+    for i in first..now.len() - last { if now[i] != DOT_CODE { out.push_scalar(now[i]) } }
+    for i in had.len() - last..had.len() { out.push_scalar(had[i]) }
+    out
+}

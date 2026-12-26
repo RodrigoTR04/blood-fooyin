@@ -1,0 +1,107 @@
+/// The lists of fields that the settings have: those shown about tracks, and those of the tag editor.
+namespace fooyin
+
+@derive(Eq)
+pub struct FieldRow {
+    pub on: bool = true
+    pub name: str = ""
+    /// What it's for, as in scripts, such as `albumartist`.
+    pub field: str = ""
+    /// Whether it's typed on several lines, and whether it can have several values.
+    pub lines: bool = false
+    pub several: bool = false
+}
+
+pub const INFO_FIELDS: str = "Tables/SelectionInfo"
+pub const EDITOR_FIELDS: str = "Tables/TagEditor"
+
+fn field_list_options() -> Vec<(str, str, str, str, str, str)> { [(INFO_FIELDS, "", "text", "", "Selection Info", ""), (EDITOR_FIELDS, "", "text", "", "Tag Editor", "")] }
+
+/// The C++ version's.
+fn usual_fields(key: str) -> Vec<FieldRow> {
+    let all: Vec<(str, str, bool)> = if key == EDITOR_FIELDS {
+        [
+            ("Artist Name", "artist", true), ("Track Title", "title", false), ("Album Title", "album", false), ("Date", "date", false), ("Genre", "genre", true), ("Composer", "composer", true), ("Performer", "performer", true), ("Album Artist", "albumartist", true)
+            ("Track Number", "track", false), ("Total Tracks", "tracktotal", false), ("Disc Number", "disc", false), ("Total Discs", "disctotal", false), ("Comment", "comment", false), ("Love", "love_editor", false), ("Rating", "rating_editor", false)
+        ]
+    } else { [("Artist", "artist", false), ("Title", "title", false), ("Album", "album", false), ("Date", "date", false), ("Genre", "genre", false), ("Album Artist", "albumartist", false), ("Track Number", "track", false)] }
+    [FieldRow { name: x.0.clone(), field: x.1.clone(), several: x.2 } for x in all]
+}
+
+pub fn fields_text(rows: Vec<FieldRow>) -> str { std.text.join(["${if r.on { "1" } else { "0" }}${if r.lines { "1" } else { "0" }}${if r.several { "1" } else { "0" }}\u{1f}${r.name}\u{1f}${r.field}" for r in rows], "\u{1e}") }
+pub fn read_fields(text: str) -> Vec<FieldRow> {
+    let out: Vec<FieldRow> = []
+    for one in text.split("\u{1e}") {
+        let x = one.split("\u{1f}")
+        if x.len() != 3 || x[0].len() != 3 { continue }
+        out.push(FieldRow { on: x[0].starts_with("1"), lines: x[0][1..2] == "1", several: x[0].ends_with("1"), name: x[1].clone(), field: x[2].clone() })
+    }
+    out
+}
+
+pub fn Player.fields_of(p: Player, key: str) -> Vec<FieldRow> {
+    let own = p.opt(key)
+    if own.is_empty() { usual_fields(key) } else { read_fields(own) }
+}
+fn Player.set_fields(mut p: Player, key: str, rows: Vec<FieldRow>) {
+    p.set_option(key, if rows == usual_fields(key) { "" } else { fields_text(rows) })
+    p.settle_options()
+    p.details.seen = ""
+    p.editor_for = ""
+}
+
+/// TagLib's name for what a field is for.
+pub fn tag_of_field(field: str) -> str {
+    match fycore.text.lower(fycore.text.trimmed(field)) { "track" => "TRACKNUMBER", "disc" => "DISCNUMBER", _ => fycore.text.upper(fycore.text.trimmed(field)) }
+}
+
+/// Which table a page has.
+fn fields_on(path: str) -> str { if path == "Interface/Selection Info" { INFO_FIELDS } else if path == "Tagging/Tag Editor" { EDITOR_FIELDS } else { "" } }
+fn field_rows(p: Player, key: str) -> Vec<ViewRow> {
+    let all = p.fields_of(key)
+    let out: Vec<ViewRow> = []
+    for i in 0..all.len() {
+        let r = all[i]
+        let cells: Vec<str> = [tick(r.on), r.name.clone(), r.field.clone()]
+        if key == EDITOR_FIELDS { cells.push(tick(r.lines)); cells.push(tick(r.several)) }
+        out.push(ViewRow { cells, id: "$i" })
+    }
+    out
+}
+
+/// What the part or the window with everything about tracks shows, by the C++ version's bits: tags, where the file is, how it
+/// sounds, all other tags, the rest, ReplayGain and how it was played.
+pub const INFO_BITS: [(u64, str); 7] = [(1, "Metadata"), (8, "Extended metadata"), (2, "Location"), (4, "General"), (64, "Playback Statistics"), (32, "ReplayGain"), (16, "Other")]
+pub fn info_shows(bits: u64, title: str) -> bool {
+    for x in INFO_BITS { if x.1 == title { return bits & x.0 == x.0 } }
+    true
+}
+
+fn info_items(p: Player, at: u64) -> Vec<MenuItem> {
+    let set = Option.Some(at)
+    let out: Vec<MenuItem> = [worded(p, "Copy", .Details(.Copy)), line()]
+    for x in [("Show header", "SelectionInfo/ShowHeader"), ("Show scrollbar (vertical)", "SelectionInfo/ShowVerticalScrollbar"), ("Alternating row colours", "SelectionInfo/AlternatingRows")] {
+        let on = p.flag_of(at, x.1)
+        out.push(worded(p, x.0, set_here(set, x.1, if on { "false" } else { "true" })).boxed(on))
+    }
+    out.push(line())
+    let bits = p.num_of(at, "SelectionInfo/Options").to_u64()
+    for x in INFO_BITS {
+        let on = bits & x.0 == x.0
+        out.push(worded(p, x.1, set_here(set, "SelectionInfo/Options", "${if on { bits - x.0 } else { bits + x.0 }}")).boxed(on))
+    }
+    out.push(line())
+    let now = p.num_of(at, "SelectionInfo/TrackPreference")
+    let names: [str; 5] = ["Playing track", "Selected track", "Playing (or selected when stopped)", "Playing (blank at startup)", "Playing (blank when stopped)"]
+    out.push(worded_group(p, "Preferred track", [worded(p, names[i], set_here(set, "SelectionInfo/TrackPreference", "$i")).rounded(now == i.to_i64()) for i in 0..5]))
+    out
+}
+fn info_options() -> Vec<(str, str, str, str, str, str)> {
+    [
+        ("SelectionInfo/ShowHeader", "ShowHeader", "flag", "true", "Show header", "")
+        ("SelectionInfo/ShowVerticalScrollbar", "ShowVerticalScrollbar", "flag", "true", "Show scrollbar (vertical)", "")
+        ("SelectionInfo/AlternatingRows", "AlternatingRows", "flag", "true", "Alternating row colours", "")
+        ("SelectionInfo/Options", "Options", "number 0 127 1", "87", "Sections", "")
+        ("SelectionInfo/TrackPreference", "TrackPreference", "pick Playing track|Selected track|Playing (or selected when stopped)|Playing (blank at startup)|Playing (blank when stopped)", "1", "Preferred track", "")
+    ]
+}

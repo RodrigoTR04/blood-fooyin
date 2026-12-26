@@ -1,0 +1,684 @@
+/// How the window looks: its colours, how it's arranged, and the buttons and sliders that go with that.
+namespace fooyin
+
+/// The colours of a theme: `bg` is behind lists and fields, and `surface` behind everything else.
+struct Colours {
+    name: str
+    bg: u32
+    surface: u32
+    border: u32
+    text: u32
+    muted: u32
+    subtle: u32
+    accent: u32
+    on_accent: u32
+    /// Buttons, every other row of lists, and text that can't be used. They're mixed from the others if there are none.
+    button: Option<u32> = .None
+    other: Option<u32> = .None
+    off: Option<u32> = .None
+}
+priv fn button_ink(c: Colours) -> u32 { c.button ?? blend(c.surface, c.text, 4) }
+priv fn other_ink(c: Colours) -> u32 { c.other ?? blend(c.bg, c.text, 4) }
+priv fn off_ink(c: Colours) -> u32 { c.off ?? blend(c.surface, c.text, 45) }
+
+/// The desktop's own, the C++ version's, and two more. `subtle` is about halfway from the background to the text, since Qt
+/// has no such colour.
+priv fn colours() -> Vec<Colours> {
+    [
+        Colours { name: SYSTEM, bg: 0x141618, surface: 0x202326, border: 0x3a3d41, text: 0xfcfcfc, muted: 0xa1a9b1, subtle: 0x88898a, accent: 0x3daee9, on_accent: 0xfcfcfc, button: .Some(0x292c30), other: .Some(0x1d1f22) }
+        Colours { name: "Classic Dark", bg: 0x171a1f, surface: 0x20242a, border: 0x373d45, text: 0xe6e8eb, muted: 0x7b828c, subtle: 0x7f8185, accent: 0x276c9e, on_accent: 0xffffff, button: .Some(0x24272c), other: .Some(0x262b32), off: .Some(0x72777f) }
+        Colours { name: "Black", bg: 0x000000, surface: 0x000000, border: 0x202020, text: 0xffffff, muted: 0x707070, subtle: 0x808080, accent: 0x0050a4, on_accent: 0xffffff, button: .Some(0x000000), other: .Some(0x090909), off: .Some(0x707070) }
+        Colours { name: "Twilight", bg: 0x1b222c, surface: 0x242c37, border: 0x3f4a57, text: 0xe7edf4, muted: 0x87929e, subtle: 0x818890, accent: 0x3d7a9f, on_accent: 0xffffff, button: .Some(0x29313d), other: .Some(0x303946), off: .Some(0x7c8793) }
+        Colours { name: "Midnight Green", bg: 0x19231e, surface: 0x223029, border: 0x405149, text: 0xe5eee9, muted: 0x84938b, subtle: 0x7f8984, accent: 0x2f7f63, on_accent: 0xffffff, button: .Some(0x26332d), other: .Some(0x2c3a33), off: .Some(0x7d8c84) }
+        Colours { name: "Graphite Light", bg: 0xf8f9fb, surface: 0xe8ebef, border: 0xf1f3f5, text: 0x20242a, muted: 0x7b838d, subtle: 0x8c8f93, accent: 0x2f6f9f, on_accent: 0xffffff, button: .Some(0xe2e5e9), other: .Some(0xeef1f4), off: .Some(0x8b929a) }
+        Colours { name: "Solar Light", bg: 0xfffcf4, surface: 0xeee7d7, border: 0xf2ead8, text: 0x2c2a24, muted: 0x8b846f, subtle: 0x96938c, accent: 0xb5692f, on_accent: 0xffffff, button: .Some(0xe6dfcf), other: .Some(0xf5efdf), off: .Some(0x948d7d) }
+        Colours { name: "Nord", bg: 0x2e3440, surface: 0x3b4252, border: 0x4c566a, text: 0xd8dee9, muted: 0x8b96a9, subtle: 0x838995, accent: 0x5e81ac, on_accent: 0xeceff4, button: .Some(0x3b4252), other: .Some(0x434c5e), off: .Some(0x7f8999) }
+        Colours { name: "Dracula", bg: 0x282a36, surface: 0x343746, border: 0x44475a, text: 0xf8f8f2, muted: 0x9a9a9a, subtle: 0x909194, accent: 0xbd93f9, on_accent: 0x282a36, button: .Some(0x343746), other: .Some(0x3a3d4f), off: .Some(0x8b8b8b) }
+        Colours { name: "Gruvbox Dark", bg: 0x282828, surface: 0x32302f, border: 0x504945, text: 0xebdbb2, muted: 0x928374, subtle: 0x8a826d, accent: 0xb57614, on_accent: 0xfbf1c7, button: .Some(0x3c3836), other: .Some(0x3c3836), off: .Some(0x928374) }
+        Colours { name: "Solarized Dark", bg: 0x002b36, surface: 0x073642, border: 0x28515b, text: 0x93a1a1, muted: 0x657b83, subtle: 0x4a666c, accent: 0x268bd2, on_accent: 0xfdf6e3, button: .Some(0x073642), other: .Some(0x0c3f4c), off: .Some(0x586e75) }
+        Colours { name: "Catppuccin Mocha", bg: 0x1e1e2e, surface: 0x181825, border: 0x45475a, text: 0xcdd6f4, muted: 0x7f849c, subtle: 0x767a91, accent: 0x89b4fa, on_accent: 0x1e1e2e, button: .Some(0x313244), other: .Some(0x313244), off: .Some(0x7f849c) }
+        Colours { name: "Blood Dark", bg: 0x111113, surface: 0x18181b, border: 0x27272a, text: 0xf4f4f5, muted: 0xa1a1aa, subtle: 0x71717a, accent: 0xdc2626, on_accent: 0xffffff }
+        Colours { name: "Blood Light", bg: 0xffffff, surface: 0xf4f4f5, border: 0xe4e4e7, text: 0x18181b, muted: 0x52525b, subtle: 0xa1a1aa, accent: 0xdc2626, on_accent: 0xffffff }
+    ]
+}
+
+/// What the one with the desktop's colours is called, as in the C++ version.
+pub const SYSTEM: str = "System defaults"
+
+/// What the theme with the user's own colours is called.
+priv const OWN: str = "My own"
+
+pub struct Look {
+    pub name: str
+    pub colours: ui.Theme
+    /// What's written on the accent colour.
+    pub on_accent: ui.Color
+    pub light: bool
+    /// Behind rows that are selected, and the same where the keyboard isn't, with its edge.
+    pub chosen: ui.Color
+    pub chosen_dim: ui.Color
+    pub chosen_edge: ui.Color
+    /// Behind everything, every other row, the panels of menus, and what can't be used now.
+    pub window: ui.Color
+    pub other: ui.Color
+    pub panel: ui.Color
+    pub off: ui.Color
+    /// The lines around things in the window, on headers and buttons.
+    pub line: ui.Color
+    pub head_line: ui.Color
+    /// The colours as they're written.
+    raw: Colours
+    /// What everything is called in the language that's chosen.
+    pub words: fycore.translation.Words = fycore.translation.none()
+    /// What the theme says about controls.
+    pub skin: Skin = Skin {}
+}
+
+/// A text of the window in that language, and one with parts for `%1` and so on.
+pub fn Look.say(l: Look, text: str) -> str { l.words.say(text) }
+/// One about `n` of something, where that's `%Ln` or `%n`.
+pub fn Look.counted(l: Look, text: str, n: u64, parts: Vec<str> = []) -> str { l.words.counted(text, n, parts) }
+pub fn Look.fill(l: Look, text: str, parts: Vec<str>) -> str { l.words.fill(text, parts) }
+
+priv fn rgb(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
+
+/// From 0 for black to 255 for white, as bright as it seems.
+priv fn brightness(c: u32) -> u32 { ((c >> 16 & 0xff) * 299 + (c >> 8 & 0xff) * 587 + (c & 0xff) * 114) / 1000 }
+
+/// `b` over `a`, where `part` out of 100 is how much of `b` there is.
+priv fn blend(a: u32, b: u32, part: u32) -> u32 {
+    let out: u32 = 0
+    for shift in [16u32, 8, 0] { out = out << 8 | ((a >> shift & 0xff) * (100 - part) + (b >> shift & 0xff) * part + 50) / 100 }
+    out
+}
+
+/// What the window starts with.
+pub fn first_look() -> Look { look_of(colours()[0]) }
+
+priv fn look_of(c: Colours) -> Look {
+    Look {
+        name: c.name.clone()
+        colours: ui.Theme { bg: rgb(c.bg), surface: rgb(button_ink(c)), border: rgb(c.border), text: rgb(c.text), muted: rgb(c.muted), subtle: rgb(c.subtle), accent: rgb(c.accent) }
+        on_accent: rgb(c.on_accent)
+        light: brightness(c.bg) > 127
+        chosen: rgb(c.accent)
+        chosen_dim: rgb(blend(c.bg, c.accent, 30))
+        chosen_edge: rgb(blend(c.bg, c.accent, 38))
+        window: rgb(c.surface)
+        other: rgb(other_ink(c))
+        panel: rgb(blend(c.surface, c.bg, 35))
+        off: rgb(off_ink(c))
+        line: rgb(blend(c.surface, c.text, 20))
+        head_line: rgb(blend(button_ink(c), c.text, 20))
+        raw: c.clone()
+    }
+}
+
+/// Reads a colour written as `#rrggbb`, with or without the `#`.
+pub fn read_colour(text: str) -> Option<u32> {
+    let digits = fycore.text.trimmed(text)
+    if digits.starts_with("#") { digits = digits[1..].clone() }
+    if digits.len() != 6 { return .None }
+    let out: u32 = 0
+    for b in std.bytes.of_str(std.text.lower(digits)) {
+        let d = if b >= '0' && b <= '9' { b - '0' } else if b >= 'a' && b <= 'f' { b - 'a' + 10 } else { return .None }
+        out = out * 16 + d.to_u32()
+    }
+    .Some(out)
+}
+
+/// How the user wants the window.
+pub struct LookSettings {
+    pub name: str = SYSTEM
+    /// The desktop's own colours, if it says.
+    pub system: Option<Colours> = .None
+    /// The background, the text and the accent, as they were typed.
+    pub own: Vec<str> = ["#111113", "#f4f4f5", "#dc2626"]
+    /// Panels, lines, quiet text, headings, and what's written on the accent. Empty ones are mixed from those.
+    pub more: Vec<str> = ["", "", "", "", ""]
+    pub controls_below: bool = false
+    pub artwork_left: bool = false
+    pub browser_right: bool = false
+    /// Whether the picture of what's playing gives the accent colour, which is 1, or a tint to everything too, which is 2.
+    pub tinted: u64 = 0
+    /// Whether that picture is behind everything, and how: one of `behind_names`.
+    pub behind: u64 = 0
+    /// The family of the font for everything, and for lyrics. The desktop chooses if they're empty.
+    pub font: str = ""
+    pub lyrics_font: str = ""
+    /// Colours for the visuals, for their peaks and lines, and for the played part of the waveform. Empty ones are the theme's.
+    pub visuals: Vec<str> = ["", "", ""]
+    /// How large everything is, in percent.
+    pub scale: u64 = 100
+    /// What's on the buttons for playing: one of `FACES`.
+    pub face: u64 = 0
+    /// The colour behind the row of what's playing, or empty for none.
+    pub playing: str = ""
+    /// Themes from files.
+    pub kept: Vec<Colours> = []
+}
+
+pub enum LookMsg {
+    /// Uses the theme in the file at `file`, or saves the one that's shown there.
+    OpenFile
+    SaveFile
+    File(str)
+    /// Takes the chosen theme out of the list, if it's from a file.
+    Forget
+    Use(u64)
+    /// One of the user's own colours: which, and what it is.
+    Own { at: u64, text: str }
+    /// The same for the visuals.
+    Visual { at: u64, text: str }
+    ToggleControls
+    ToggleArtworkSide
+    ToggleBrowserSide
+    Tint(u64)
+    Behind(u64)
+    /// Has everything be larger or smaller.
+    Scale(u64)
+    Face(u64)
+    Playing(str)
+    /// Whether the artwork is a disc.
+    Disc(DiscSettings)
+    Font(str)
+    LyricsFont(str)
+    /// Where pictures of a kind are looked for.
+    Places { cover: fyaudio.Cover, text: str }
+    UsualPlaces
+    InsideFirst
+    /// The picture for when there's none of a kind.
+    Standing { cover: fyaudio.Cover, text: str }
+    FrontForArtist
+}
+
+/// The slot of the lyrics' font, if they have one of their own.
+pub const LYRICS_FACE: u8 = 16
+/// Those of slanted text, and of that when it's bold.
+pub const ITALIC_FACE: u8 = 17
+
+pub fn look_names() -> Vec<str> {
+    let out = [c.name.clone() for c in colours()]
+    out.push(OWN.clone())
+    out
+}
+
+/// Those and the ones from files.
+pub fn LookSettings.names(s: LookSettings) -> Vec<str> {
+    let out = look_names()
+    for c in s.kept { out.push(c.name.clone()) }
+    out
+}
+
+pub fn LookSettings.is_built_in(_s: LookSettings, name: str) -> bool { look_names().contains(name) }
+
+/// Goes back to the usual theme if there's none by its name.
+pub fn LookSettings.fall_back(mut s: LookSettings) { if !s.names().contains(s.name) { s.name = SYSTEM } }
+
+/// The colours of a theme. Everything between the user's own three is mixed from them.
+pub fn LookSettings.look(s: LookSettings) -> Look {
+    let all = colours()
+    if s.system is .Some(own) { all[0] = own.clone() }
+    for c in all { if c.name == s.name { return look_of(c) } }
+    for c in s.kept { if c.name == s.name { return look_of(c) } }
+    let usual = all[0].clone()
+    if s.name != OWN || s.own.len() != 3 { return look_of(usual) }
+    let bg = read_colour(s.own[0]) ?? usual.bg
+    let text = read_colour(s.own[1]) ?? usual.text
+    let accent = read_colour(s.own[2]) ?? usual.accent
+    look_of(Colours { name: "My own", bg, surface: read_colour(s.more[0]) ?? blend(bg, text, 5), border: read_colour(s.more[1]) ?? blend(bg, text, 11), text, muted: read_colour(s.more[2]) ?? blend(bg, text, 65), subtle: read_colour(s.more[3]) ?? blend(bg, text, 42), accent, on_accent: read_colour(s.more[4]) ?? if brightness(accent) > 150 { 0x111111 } else { 0xffffff } })
+}
+
+/// What everything can be scaled to, which the window layer limits.
+priv const SCALES_BY: [u64; 11] = [75, 80, 90, 100, 110, 120, 130, 140, 150, 155, 160]
+
+/// How `behind` is written, since there are digits for something else.
+priv const BEHIND_LETTERS: [str; 5] = ["", "w", "x", "y", "z"]
+
+/// The settings on one line, and back.
+pub fn LookSettings.text(s: LookSettings) -> str {
+    let own = [if read_colour(c) is .Some(x) { std.text.fmt_hex_u64(x.to_u64(), 6) } else { "-" } for c in s.own]
+    std.text.join([s.name.clone(), std.text.join(own, " "), "${if s.controls_below { "c" } else { "" }}${if s.artwork_left { "a" } else { "" }}${if s.browser_right { "b" } else { "" }}${s.tinted}${BEHIND_LETTERS[s.behind]}", s.font.replace("\t", " "), s.lyrics_font.replace("\t", " "), std.text.join([if read_colour(c) is .Some(x) { std.text.fmt_hex_u64(x.to_u64(), 6) } else { "-" } for c in s.visuals], " "), "${s.scale}", "${s.face}", if read_colour(s.playing) is .Some(x) { std.text.fmt_hex_u64(x.to_u64(), 6) } else { "-" }, std.text.join([if read_colour(c) is .Some(x) { std.text.fmt_hex_u64(x.to_u64(), 6) } else { "-" } for c in s.more], " ")], "\t")
+}
+
+/// One of the colours for the visuals, or `usual`.
+pub fn LookSettings.visual_colour(s: LookSettings, at: u64, usual: u32) -> u32 { read_colour(s.visuals[at]) ?? usual }
+
+/// Where pictures are looked for on one line, and back.
+pub fn places_text(a: fylibrary.ArtPlaces) -> str { std.text.join([if a.inside_first { "inside" } else { "nearby" }, a.front.replace("\t", " "), a.back.replace("\t", " "), a.artist.replace("\t", " "), "${if a.front_for_artist { "f" } else { "-" }}", a.no_front.replace("\t", " "), a.no_back.replace("\t", " "), a.no_artist.replace("\t", " "), "."], "\t") }
+
+pub fn read_places(text: str) -> fylibrary.ArtPlaces {
+    let parts = text.split("\t")
+    if parts.len() != 5 && parts.len() != 9 { return fylibrary.ArtPlaces {} }
+    let out = fylibrary.ArtPlaces { inside_first: parts[0] == "inside", front: parts[1].clone(), back: parts[2].clone(), artist: parts[3].clone() }
+    if parts.len() == 9 {
+        out.front_for_artist = parts[4] == "f"
+        out.no_front = parts[5].clone()
+        out.no_back = parts[6].clone()
+        out.no_artist = parts[7].clone()
+    }
+    out
+}
+
+pub fn read_look(text: str) -> LookSettings {
+    let parts = text.split("\t")
+    let s = LookSettings {}
+    if parts.len() < 3 { return s }
+    // It can be one from a file, which comes later.
+    s.name = parts[0].clone()
+    let own = parts[1].split(" ")
+    if own.len() == 3 { for i in 0..3 { if !(read_colour(own[i]) is .None) { s.own[i] = "#${own[i]}" } } }
+    s.controls_below = parts[2].contains("c")
+    s.artwork_left = parts[2].contains("a")
+    s.browser_right = parts[2].contains("b")
+    for i in 1..BEHIND_LETTERS.len() { if parts[2].contains(BEHIND_LETTERS[i]) { s.behind = i } }
+    // Empty ones at the end can have been cut off.
+    if parts.len() > 3 { s.font = parts[3].clone() }
+    if parts.len() > 4 { s.lyrics_font = parts[4].clone() }
+    if parts.len() > 5 {
+        let some = parts[5].split(" ")
+        if some.len() == 3 { for i in 0..3 { if !(read_colour(some[i]) is .None) { s.visuals[i] = "#${some[i]}" } } }
+    }
+    if parts.len() > 6 { let n = fycore.leading_number(parts[6]); if n >= SCALES_BY[0] && n <= SCALES_BY[SCALES_BY.len() - 1] { s.scale = n } }
+    if parts.len() > 7 { let n = fycore.leading_number(parts[7]); if n < FACES.len() { s.face = n } }
+    if parts.len() > 8 { if !(read_colour(parts[8]) is .None) { s.playing = "#${parts[8]}" } }
+    if parts.len() > 9 {
+        let some = parts[9].split(" ")
+        if some.len() == 5 { for i in 0..5 { if !(read_colour(some[i]) is .None) { s.more[i] = "#${some[i]}" } } }
+    }
+    s.tinted = if parts[2].contains("3") { 3 } else if parts[2].contains("2") { 2 } else if parts[2].contains("1") { 1 } else { 0 }
+    s
+}
+
+pub fn Player.update_look(mut p: Player, msg: LookMsg) {
+    match msg {
+        .Use(n) => {
+            let names = p.wanted_look.names()
+            if n < names.len() { p.wanted_look.name = names[n].clone() }
+        }
+        .File(text) => { p.theme_path = text.clone() }
+        .OpenFile | .SaveFile => {
+            let path = fycore.text.trimmed(p.theme_path)
+            if path.is_empty() {
+                p.choose(if msg is .OpenFile { .Theme } else { .SaveTheme })
+                return
+            }
+            let asked = if msg is .OpenFile { ThemeWish.Open(path) } else { ThemeWish.Save(if std.text.lower(path).ends_with(".fyt") { path } else { "$path.fyt" }) }
+            p.theme_wish = .Some(asked)
+        }
+        .Forget => {
+            let name = p.wanted_look.name.clone()
+            p.wanted_look.kept = [c.clone() for c in p.wanted_look.kept if c.name != name]
+            p.wanted_look.fall_back()
+        }
+        .Visual { at, text } => { if at < 3 { p.wanted_look.visuals[at] = text.clone() } }
+        .Own { at, text } => {
+            p.wanted_look.own[at] = text.clone()
+            p.wanted_look.name = OWN
+        }
+        .ToggleControls => { p.wanted_look.controls_below = !p.wanted_look.controls_below }
+        .ToggleArtworkSide => { p.wanted_look.artwork_left = !p.wanted_look.artwork_left }
+        .ToggleBrowserSide => { p.wanted_look.browser_right = !p.wanted_look.browser_right }
+        .Tint(n) => { p.wanted_look.tinted = n }
+        .Disc(d) => { p.disc.settings = d }
+        .Scale(n) => { p.wanted_look.scale = std.num.clamp(n, SCALES_BY[0], SCALES_BY[SCALES_BY.len() - 1]) }
+        .Playing(text) => { p.wanted_look.playing = text.clone() }
+        .Face(n) => { p.wanted_look.face = std.num.min(n, FACES.len() - 1) }
+        .Behind(n) => { p.wanted_look.behind = std.num.min(n, BEHIND_LETTERS.len() - 1) }
+        .Font(text) => { p.wanted_look.font = text.clone() }
+        .Places { cover, text } => {
+            match cover {
+                .Front => { p.places.front = text.clone() }
+                .Back => { p.places.back = text.clone() }
+                .Artist => { p.places.artist = text.clone() }
+            }
+            p.art_version += 1
+        }
+        .UsualPlaces => {
+            p.places = fylibrary.ArtPlaces {}
+            p.art_version += 1
+        }
+        .Standing { cover, text } => {
+            match cover {
+                .Front => { p.places.no_front = text.clone() }
+                .Back => { p.places.no_back = text.clone() }
+                .Artist => { p.places.no_artist = text.clone() }
+            }
+            p.art_version += 1
+        }
+        .FrontForArtist => {
+            p.places.front_for_artist = !p.places.front_for_artist
+            p.art_version += 1
+        }
+        .InsideFirst => {
+            p.places.inside_first = !p.places.inside_first
+            p.art_version += 1
+        }
+        .LyricsFont(text) => { p.wanted_look.lyrics_font = text.clone() }
+    }
+    p.dress()
+}
+
+pub fn Player.lyrics_face(p: Player, usual: u8 = 0u8) -> u8 { if fycore.text.trimmed(p.wanted_look.lyrics_font).is_empty() || p.no_lyrics_font { usual } else { LYRICS_FACE } }
+
+/// Works out the colours again, with what the picture that's shown gives them.
+pub fn Player.dress(mut p: Player) {
+    let look = p.wanted_look.look()
+    if p.wanted_look.tinted > 0 { if p.art is .Some(art) { if art.tint is .Some(c) { look = look.tinted(c, match p.wanted_look.tinted { 1 => .Accent, 2 => .Tonal, _ => .Adaptive }, art.light) } } }
+    look.words = std.mem.take(mut p.look.words)
+    look.skin = Skin { said: std.mem.take(mut p.look.skin.said), widgets: p.look.skin.widgets.clone() }
+    p.look = look
+}
+
+/// How bright a colour is for telling whether another can be read on it, from 0 to 1.
+priv fn luminance(c: u32) -> f64 {
+    let part: [f64; 3] = [0.2126, 0.7152, 0.0722]
+    let out: f64 = 0.0
+    for i in 0..3 {
+        let x = (c >> (16 - i.to_u32() * 8) & 0xff).to_f64() / 255.0
+        out += part[i] * (if x <= 0.04045 { x / 12.92 } else { std.f64.pow((x + 0.055) / 1.055, 2.4) })
+    }
+    out
+}
+
+priv fn contrast(a: u32, b: u32) -> f64 {
+    let x = luminance(a)
+    let y = luminance(b)
+    (std.num.max(x, y) + 0.05) / (std.num.min(x, y) + 0.05)
+}
+
+/// The accent colour over the background, as strong as it can be with the text still easy to read.
+priv fn chosen_colour(c: Colours) -> u32 {
+    let part: u32 = 62
+    // Some themes are faint to begin with, and a selection still has to be seen.
+    let least = std.num.min(5.0, contrast(c.bg, c.text) * 0.75)
+    while part > 8 && contrast(blend(c.bg, c.accent, part), c.text) < least { part -= 1 }
+    blend(c.bg, c.accent, part)
+}
+
+/// How well it can be seen on the worst of those.
+priv fn least_contrast(c: u32, on: Vec<u32>) -> f64 {
+    let out: f64 = 21.0
+    for x in on { out = std.num.min(out, contrast(c, x)) }
+    out
+}
+
+/// `c` with as little white or black in it as makes it stand out from all of `from`.
+priv fn standing_out_of(c: u32, from: Vec<u32>, least: f64) -> u32 {
+    let to: u32 = if least_contrast(0, from) > least_contrast(0xffffff, from) { 0 } else { 0xffffff }
+    for part in 0u32..101u32 {
+        let mixed = blend(c, to, part)
+        if least_contrast(mixed, from) >= least { return mixed }
+    }
+    to
+}
+
+fn standing_out(c: u32, from: u32, least: f64) -> u32 { standing_out_of(c, [from], least) }
+
+/// Hue, how vivid it is and how bright, each from 0 to 1.
+priv fn hsl_of(c: u32) -> (f64, f64, f64) {
+    let (r, g, b) = ((c >> 16 & 0xff).to_f64() / 255.0, (c >> 8 & 0xff).to_f64() / 255.0, (c & 0xff).to_f64() / 255.0)
+    let most = std.num.max(std.num.max(r, g), b)
+    let least = std.num.min(std.num.min(r, g), b)
+    let light = (most + least) / 2.0
+    let span = most - least
+    if span <= 0.0 { return (0.0, 0.0, light) }
+    let hue = if most == r { (g - b) / span } else if most == g { 2.0 + (b - r) / span } else { 4.0 + (r - g) / span }
+    ((if hue < 0.0 { hue + 6.0 } else { hue }) / 6.0, if light <= 0.5 { span / (most + least) } else { span / (2.0 - most - least) }, light)
+}
+
+priv fn from_hsl(hue: f64, vivid: f64, light: f64) -> u32 {
+    let high = if light < 0.5 { light * (1.0 + vivid) } else { light + vivid - light * vivid }
+    let low = 2.0 * light - high
+    let out: u32 = 0
+    for by in [1.0f64 / 3.0, 0.0, -1.0 / 3.0] {
+        let h = hue + by
+        if h < 0.0 { h += 1.0 }
+        if h > 1.0 { h -= 1.0 }
+        let x = if h * 6.0 < 1.0 { low + (high - low) * h * 6.0 } else if h * 2.0 < 1.0 { high } else if h * 3.0 < 2.0 { low + (high - low) * (2.0 / 3.0 - h) * 6.0 } else { low }
+        out = out << 8 | std.f64.round(std.num.clamp(x, 0.0, 1.0) * 255.0).to_u32()
+    }
+    out
+}
+
+/// Which way the backgrounds go with a picture: not at all, with its hue, or with its brightness too.
+@derive(Copy, Eq)
+pub enum Tinting { Accent, Tonal, Adaptive }
+
+/// The look with a colour from a picture that's as bright as `light`, worked out as in the C++ version.
+pub fn Look.tinted(l: Look, colour: u32, how: Tinting, light: f64 = 0.0) -> Look {
+    let c = l.raw.clone()
+    let (hue, vivid, _) = hsl_of(colour)
+    let button = button_ink(c)
+    let other = other_ink(c)
+    let off = off_ink(c)
+    if how != .Accent {
+        let window = hsl_of(c.surface).2
+        let aim = if light < 0.5 { 0.16 + (0.32 - 0.16) * light * 2.0 } else { 0.72 + (0.90 - 0.72) * (light - 0.5) * 2.0 }
+        let inks: [u32; 5] = [c.surface, c.bg, other, button, c.border]
+        for i in 0..5 {
+            let own = hsl_of(inks[i]).2
+            if how == .Adaptive {
+                let by = std.num.clamp(own - window, -0.08, 0.08)
+                // Lists stay darker than the window if they were, or lighter.
+                if (i == 1 || i == 2) && (window < 0.5) != (aim < 0.5) { by = 0.0 - by }
+                own = std.num.clamp(aim + by, 0.06, 0.98)
+            }
+            inks[i] = from_hsl(hue, std.num.min(0.16, vivid * 0.25), own)
+        }
+        c.surface = inks[0]
+        c.bg = inks[1]
+        other = inks[2]
+        button = inks[3]
+        c.border = inks[4]
+        c.other = .Some(other)
+        c.button = .Some(button)
+        c.text = standing_out_of(c.text, [c.surface, button, c.bg, other], 4.5)
+        c.muted = standing_out_of(c.muted, [c.bg], 4.5)
+        c.subtle = standing_out_of(c.subtle, [c.bg], 3.0)
+        off = blend(c.surface, c.text, 45)
+        c.off = .Some(standing_out_of(off, [c.surface], 3.0))
+    }
+    c.accent = standing_out_of(colour, [c.surface, c.bg, other], 3.0)
+    c.on_accent = if contrast(0x111111, c.accent) > contrast(0xffffff, c.accent) { 0x111111 } else { 0xffffff }
+    look_of(c)
+}
+
+priv const DISABLED: f32 = 0.45
+
+/// As high as KDE's.
+pub const BUTTON_HEIGHT: f32 = 30.0
+
+/// A button in the colours of `look`.
+pub fn button(mut v: ui.View<Msg>, look: Look, key: str, label: str, spec: ui.kit.ButtonStyle, move msg: Msg) {
+    let t = look.colours
+    let danger = if look.light { rgb(0xb4232a) } else { rgb(0xfb9890) }
+    let clear = ui.Color.clear()
+    let (bg, fg, border) = match spec.kind {
+        .Primary => (ui.Color.over_srgb(t.surface, t.accent, 0.2), t.text, ui.Color.over_srgb(t.surface, t.accent, 0.62))
+        .Secondary => (t.surface, t.text, look.head_line)
+        .Ghost => (clear, t.text, clear)
+        .Danger => (ui.Color.over_srgb(t.surface, danger, 0.14), danger, danger.with_alpha(0.35))
+    }
+    let border_w: f32 = 1.0
+    let m = spec.size.metrics()
+    let font = ui.Font.aligned(13.0, 0u8, .Center)
+    let ghost = spec.kind is .Ghost
+    // A theme can say otherwise. Those that only show where they are when the pointer is on them are tool buttons.
+    let control = if ghost { "toolButton" } else { "pushButton" }
+    let dressed = !(spec.kind is .Danger) && look.dresses(control)
+    let state = if spec.disabled { "disabled" } else if spec.kind is .Primary { "defaultButton" } else { "normal" }
+    let now = Surface { bg, fg, border, width: border_w }
+    let radius: f32 = 5.0
+    let pad = ui.Insets { left: 9.0, right: 9.0, top: m.pad.top, bottom: m.pad.bottom }
+    let high = BUTTON_HEIGHT
+    let least: f32 = 0.0
+    if dressed {
+        now = look.surface_of(control, state, now)
+        radius = look.size_of(control, "", "radius", radius)
+        pad = ui.Insets.xy(look.size_of(control, "", "horizontalPadding", pad.left), 0.0)
+        // The usual padding is what the height is without a theme.
+        pad = ui.Insets { left: pad.left, right: pad.left, top: m.pad.top, bottom: m.pad.bottom }
+        high = std.num.max(high + (look.size_of(control, "", "verticalPadding", if ghost { 4.0 } else { 7.0 }) - if ghost { 4.0 } else { 7.0 }) * 2.0, look.size_of(control, "", "minimumHeight", 0.0))
+        if !(look.says(control, "", "minimumWidth", "") is .None) { least = look.size_of(control, "", "minimumWidth", 0.0) }
+    }
+    if spec.disabled {
+        let _ = move msg
+        let box_style = v.style(ui.Style { bg: .Some(now.bg), gradient: now.gradient, border_w: now.width, border: .Some(now.border), radius, pad, opacity: DISABLED })
+        let label_style = v.style(ui.Style { font, color: .Some(now.fg) })
+        v.row(key, ui.Box { style: box_style, w: .Hug, h: .Fixed { pt: high }, min_w: least, align: .Center }) { mut v =>
+            v.describe(ui.DISABLED, "")
+            v.text_box("label", label, .Hug, .Hug, label_style)
+        }
+        return
+    }
+    let over = Surface { bg: if ghost { t.accent.with_alpha(0.2) } else { now.bg }, fg: now.fg, border: if spec.kind is .Danger { danger } else if ghost { t.accent.with_alpha(0.7) } else { t.accent }, width: now.width }
+    let down = Surface { bg: if ghost { t.accent.with_alpha(0.35) } else { ui.Color.over_srgb(now.bg, t.accent, 0.33) }, fg: now.fg, border: over.border, width: now.width }
+    if dressed {
+        over = look.surface_of(control, "hovered", over)
+        down = look.surface_of(control, "pressed", down)
+    }
+    let id = v.scope_id().child(key)
+    let style = v.style(ui.Style { font, bg: .Some(now.bg), gradient: now.gradient, hover_bg: .Some(over.bg), pressed_bg: .Some(down.bg), color: .Some(now.fg), hover_color: .Some(over.fg), pressed_color: .Some(down.fg), border_w: now.width, border: .Some(now.border), hover_border: .Some(over.border), pressed_border: .Some(down.border), radius, pad, focus_for: id })
+    if least > 0.0 { v.button_box(key, label, .Fixed { pt: std.num.max(least, v.measure_text(label, font) + pad.left * 2.0 + 2.0) }, .Fixed { pt: high }, style, move msg) } else { v.button_box(key, label, .Hug, .Fixed { pt: high }, style, move msg) }
+}
+
+/// How high tabs are, with the line below them.
+pub const TAB_HEIGHT: f32 = 31.0
+
+/// A tab. What's chosen is one with what's below it, and has a line above.
+pub fn tab_button(mut v: ui.View<Msg>, look: Look, key: str, label: str, chosen: bool, _usual: ui.kit.ButtonKind, move msg: Msg) { tab_with(mut v, look, key, label, chosen, ui.ImageId.none(), move msg) }
+
+/// The same with an icon before its name.
+pub fn tab_with(mut v: ui.View<Msg>, look: Look, key: str, label: str, chosen: bool, icon: ui.ImageId, move msg: Msg) {
+    if !look.dresses("tab") {
+        let t = look.colours
+        let corners = ui.CornerRadii.new(5.0, 5.0, 0.0, 0.0)
+        let lead: f32 = if icon.is_none() { 17.0 } else { 7.0 }
+        let font = ui.Font.sized(13.0, 0u8)
+        let wide = std.f32.ceil(v.measure_text(label, font)) + 2.0 + lead + 17.0 + if icon.is_none() { 0.0 } else { 25.0 }
+        let around = v.style(ui.Style { bg: .Some(if chosen { look.window } else { ui.Color.over_srgb(look.window, ui.Color.from_rgb(0, 1.0), 0.18) }), hover_bg: .Some(if chosen { look.window } else { ui.Color.over_srgb(look.window, t.accent, 0.2) }), border: .Some(look.line), border_w: 1.0, radii: .Some(corners) })
+        let nothing = v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() })
+        v.stack(key, ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: TAB_HEIGHT } }) { mut v =>
+            v.rect("shape", ui.Box { w: .Fill, h: .Fixed { pt: TAB_HEIGHT + if chosen { 1.0 } else { 0.0 } }, style: around })
+            if chosen {
+                v.col("lines", ui.Box { w: .Fill, h: .Fill, justify: .SpaceBetween }) { mut v =>
+                    v.rect("above", ui.Box { w: .Fill, h: .Fixed { pt: 3.0 }, style: v.style(ui.Style { bg: .Some(t.accent), radii: .Some(ui.CornerRadii.new(4.0, 4.0, 0.0, 0.0)) }) })
+                    v.row("below", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, pad: ui.Insets.xy(1.0, 0.0) }) { mut v => v.rect("open", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(look.window) }) }) }
+                }
+            }
+            v.row("said", ui.Box { w: .Fill, h: .Fill, align: .Center, pad: ui.Insets { left: lead, top: 0.0, right: 0.0, bottom: 1.0 }, gap: 9.0 }) { mut v =>
+                if !icon.is_none() { v.image("icon", ui.Size { w: SMALL_SIGN, h: SMALL_SIGN }, icon) }
+                v.text("label", label, v.style(ui.Style { font, color: .Some(t.text) }))
+            }
+            v.button_box("tab", label, .Fill, .Fill, nothing, move msg)
+        }
+        return
+    }
+    let t = look.colours
+    let clear = ui.Color.clear()
+    let state = if chosen { "selected" } else { "normal" }
+    let font = ui.Font.aligned(12.0, ui.FACE_MEDIUM, .Center)
+    let pad = ui.Insets.xy(look.size_of("tab", "", "horizontalPadding", 12.0), 0.0)
+    let high = std.num.max(16.0 + look.size_of("tab", "", "verticalPadding", 6.0) * 2.0, look.size_of("tab", "", "minimumThickness", 0.0))
+    let bg = look.wash_of("tab", state, if chosen { t.accent.with_alpha(0.12) } else { clear }, if chosen { 12.0 } else { 0.0 })
+    let style = v.style(ui.Style { font, bg: .Some(bg), hover_bg: .Some(look.wash_of("tab", "hovered", t.accent.with_alpha(0.1), 10.0)), color: .Some(look.ink_of("tab", state, "foregroundColour", t.text)), hover_color: .Some(look.ink_of("tab", "hovered", "foregroundColour", t.text)), border: .Some(look.ink_of("tab", state, "borderColour", t.accent)), border_w: look.size_of("tab", state, "borderWidth", 0.0), radius: look.size_of("tab", "", "radius", 4.0), pad })
+    let line = look.size_of("tab", "accent", "width", 2.0)
+    let above = look.says("tab", "accent", "edge", "") == .Some("outer")
+    v.stack(key, ui.Box { w: .Hug, h: .Fixed { pt: high } }) { mut v =>
+        v.button_box("tab", label, .Hug, .Fixed { pt: high }, style, move msg)
+        if chosen && line > 0.0 { v.col("accent", ui.Box { w: .Fill, h: .Fill, justify: if above { .Start } else { .End }, pad: ui.Insets.xy(look.size_of("tab", "accent", "margin", 8.0), 0.0) }) { mut v =>
+            v.rect("line", ui.Box { w: .Fill, h: .Fixed { pt: line }, style: v.style(ui.Style { bg: .Some(look.ink_of("tab", "accent", "colour", t.accent)), radius: if look.on_of("tab", "accent", "rounded", true) { line / 2.0 } else { 0.0 } }) })
+        } }
+    }
+}
+
+priv const SLIDER_HEIGHT: f32 = 24.0
+const USUAL_THUMB: f32 = 18.0
+
+/// A slider in the colours of `look`, worked like the kit's: dragging, arrows, Page Up and Down, Home and End.
+pub fn slider(mut v: ui.View<Msg>, look: Look, key: str, label: str, value: f32, spec: ui.kit.SliderSpec, aims: bool = false, change: |f32| -> Msg) {
+    let t = look.colours
+    let state = if spec.disabled { "disabled" } else { "normal" }
+    let groove = "groove.$state"
+    // How large the handle is, which is what can be pressed less what's around it.
+    let thumb_side = if look.dresses("slider") { std.num.clamp(look.size_of("slider", "", "handleExtent", 22.0) - look.size_of("slider", state, "inset", 3.0) * 2.0, 4.0, SLIDER_HEIGHT) } else { USUAL_THUMB }
+    let track_high = std.num.clamp(look.size_of("slider", groove, "thickness", 6.0), 0.0, SLIDER_HEIGHT)
+    let round = look.size_of("slider", groove, "radius", 100.0)
+    let width = std.num.max(spec.width, thumb_side)
+    let ratio = ui.kit.slider_ratio(value, spec)
+    let travel = width - thumb_side
+    let thumb_x = travel * ratio
+    let percent = std.f32.round(ratio * 100.0).to_u64()
+    let whole = v.style(ui.Style { opacity: if spec.disabled { DISABLED } else { 1.0 } })
+    let track = v.style(ui.Style { radius: std.num.min(round, track_high / 2.0), bg: .Some(look.ink_of("slider", groove, "backgroundColour", ui.Color.over_srgb(look.window, t.text, 0.045))), border: .Some(look.ink_of("slider", groove, "borderColour", ui.Color.over_srgb(look.window, t.text, 0.085))), border_w: look.size_of("slider", groove, "borderWidth", 1.0) })
+    let filled: Option<ui.Gradient> = if look.says("slider", groove, "filledColour", "groove.normal") is .Some(x) { look.inks(x) } else { .None }
+    let fill = v.style(ui.Style { radius: std.num.min(round, track_high / 2.0), bg: .Some(look.ink_of("slider", groove, "filledColour", ui.Color.over_srgb(look.window, t.accent, 0.7))), gradient: filled, opacity: if ratio > 0.0 { 1.0 } else { 0.0 } })
+    let around = v.style(ui.Style { pad: ui.Insets { left: thumb_x, top: 0.0, right: travel - thumb_x, bottom: 0.0 } })
+    let nothing = v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() })
+    v.stack(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: SLIDER_HEIGHT }, style: whole }) { mut v =>
+        let owner = v.scope_id().child("action")
+        if spec.disabled {
+            v.col("action", ui.Box { w: .Fill, h: .Fill, style: nothing }) { mut v => v.describe_u64(ui.DISABLED, percent) }
+        } else {
+            v.button_box("action", label, .Fill, .Fill, nothing, change(ui.kit.slider_step_by(value, 1, spec)))
+            v.describe_u64(0u8, percent)
+            if aims { aims_seek(mut v, thumb_side * 0.5) } else { v.on_drag { e =>
+                if e.kind is .Cancel { return .None }
+                let span = e.rect.w - thumb_side
+                let next = ui.kit.slider_from_ratio(if span > 0.0 { (e.x - e.rect.x - thumb_side * 0.5) / span } else { 0.0 }, spec)
+                if next == value { .None } else { .Some(change(next)) }
+            } }
+            v.on_key(.Left, ui.Mods {}, change(ui.kit.slider_step_by(value, -1, spec)))
+            v.on_key(.Down, ui.Mods {}, change(ui.kit.slider_step_by(value, -1, spec)))
+            v.on_key(.Right, ui.Mods {}, change(ui.kit.slider_step_by(value, 1, spec)))
+            v.on_key(.Up, ui.Mods {}, change(ui.kit.slider_step_by(value, 1, spec)))
+            v.on_key(.PageDown, ui.Mods {}, change(ui.kit.slider_step_by(value, -10, spec)))
+            v.on_key(.PageUp, ui.Mods {}, change(ui.kit.slider_step_by(value, 10, spec)))
+            v.on_key(.Home, ui.Mods {}, change(ui.kit.slider_from_ratio(0.0, spec)))
+            v.on_key(.End, ui.Mods {}, change(ui.kit.slider_from_ratio(1.0, spec)))
+        }
+        let thumb_bg = look.ink_of("slider", state, "backgroundColour", t.surface)
+        let thumb_border = look.ink_of("slider", state, "borderColour", look.head_line)
+        let thumb = v.style(ui.Style { radius: thumb_side / 2.0 * std.num.clamp(look.size_of("slider", state, "cornerRadius", 100.0), 0.0, 100.0) / 100.0, bg: .Some(thumb_bg), hover_bg: .Some(look.ink_of("slider", "hovered", "backgroundColour", thumb_bg)), pressed_bg: .Some(look.ink_of("slider", "pressed", "backgroundColour", thumb_bg)), border_w: look.size_of("slider", state, "borderWidth", 1.0), border: .Some(thumb_border), hover_border: .Some(look.ink_of("slider", "hovered", "borderColour", t.accent)), pressed_border: .Some(look.ink_of("slider", "pressed", "borderColour", t.accent)), inherit_hover: true, focus_for: if spec.disabled { ui.NO_KEY } else { owner } })
+        v.stack("visual", ui.Box.fill()) { mut v =>
+            v.decorative()
+            v.row("track-row", ui.Box { w: .Fill, h: .Fill, align: .Center }) { mut v =>
+                v.row("track", ui.Box { w: .Fill, h: .Fixed { pt: track_high }, style: track }) { mut v =>
+                    v.col("fill", ui.Box { w: .Fixed { pt: if ratio > 0.0 { thumb_x + thumb_side * 0.5 } else { 0.0 } }, h: .Fill, style: fill }) { mut _v => {} }
+                }
+            }
+            v.row("thumb-row", ui.Box { w: .Fill, h: .Fill, align: .Center, style: around }) { mut v =>
+                v.col("thumb", ui.Box { w: .Fixed { pt: thumb_side }, h: .Fixed { pt: thumb_side }, style: thumb }) { mut _v => {} }
+            }
+        }
+    }
+}
+
+/// The value before or after `value` in a list.
+pub fn next_to(values: [u64], value: u64, up: bool) -> u64 {
+    if up {
+        for x in values { if x > value { return x } }
+        return std.num.max(value, values[values.len() - 1])
+    }
+    let best = values[0]
+    for x in values { if x < value { best = x } }
+    best
+}
+
+/// What can be done with the theme that's used. Those that come with the player stay as they are.
+fn theme_items(p: Player) -> Vec<MenuItem> {
+    let own = !p.wanted_look.is_built_in(p.wanted_look.name)
+    [worded(p, "Rename…", .Ask(.Open(.ThemeName))).off_if(!own), worded(p, "Delete", .Look(.Forget)).off_if(!own), line(), worded(p, "Import…", .Choose(.Theme)), worded(p, "Export…", .Choose(.SaveTheme))]
+}
+
+/// Gives the theme that's used another name, unless one has that already.
+fn Player.rename_theme(mut p: Player, text: str) {
+    let name = fycore.text.trimmed(text).replace("\t", " ")
+    let old = p.wanted_look.name.clone()
+    if name.is_empty() || name == old || p.wanted_look.is_built_in(old) { return }
+    if p.wanted_look.names().contains(name) { p.message = p.look.fill("There's already a theme called %1", [name]); return }
+    for c in mut p.wanted_look.kept { if c.name == old { c.name = name.clone() } }
+    p.wanted_look.name = name
+    p.dress()
+}

@@ -1,0 +1,141 @@
+/// The colour that stands out in a picture, found as in the C++ version: its colours are put in a few groups, and the one
+/// that's vivid and that there's much of wins.
+namespace fyaudio
+
+/// Colours are counted in boxes with this many steps for red, green and blue.
+priv const STEPS: u64 = 16
+/// How many groups there are, and how often they're put right.
+priv const GROUPS: u64 = 14
+priv const ROUNDS: u64 = 64
+
+/// A colour in OKLab, where distances are as large as they look: https://bottosson.github.io/posts/oklab/
+@derive(Copy)
+priv struct Seen {
+    light: f64 = 0.0
+    a: f64 = 0.0
+    b: f64 = 0.0
+    count: f64 = 0.0
+}
+
+priv fn linear(x: f64) -> f64 { if x <= 0.04045 { x / 12.92 } else { std.f64.pow((x + 0.055) / 1.055, 2.4) } }
+
+priv fn seen(red: f64, green: f64, blue: f64, count: f64) -> Seen {
+    let (r, g, b) = (linear(red / 255.0), linear(green / 255.0), linear(blue / 255.0))
+    let l = std.f64.pow(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b, 1.0 / 3.0)
+    let m = std.f64.pow(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b, 1.0 / 3.0)
+    let s = std.f64.pow(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b, 1.0 / 3.0)
+    Seen { light: 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, a: 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, b: 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s, count }
+}
+
+/// Red, green and blue from 0 to 1.
+priv fn as_rgb(c: Seen) -> (f64, f64, f64) {
+    let l = c.light + 0.3963377774 * c.a + 0.2158037573 * c.b
+    let m = c.light - 0.1055613458 * c.a - 0.0638541728 * c.b
+    let s = c.light - 0.0894841775 * c.a - 1.2914855480 * c.b
+    let (x, y, z) = (l * l * l, m * m * m, s * s * s)
+    let whole: [f64; 3] = [4.0767416621 * x - 3.3077115913 * y + 0.2309699292 * z, -1.2684380046 * x + 2.6097574011 * y - 0.3413193965 * z, -0.0041960863 * x - 0.7034186147 * y + 1.7076147010 * z]
+    let out: [f64; 3] = [0.0, 0.0, 0.0]
+    for i in 0..3 {
+        let one = std.num.clamp(whole[i], 0.0, 1.0)
+        out[i] = if one <= 0.0031308 { one * 12.92 } else { 1.055 * std.f64.pow(one, 1.0 / 2.4) - 0.055 }
+    }
+    (out[0], out[1], out[2])
+}
+
+priv fn apart(a: Seen, b: Seen) -> f64 { (a.light - b.light) * (a.light - b.light) + (a.a - b.a) * (a.a - b.a) + (a.b - b.b) * (a.b - b.b) }
+
+/// The groups the colours fall into. They start as far from each other as can be, so that it's the same each time.
+priv fn grouped(all: Vec<Seen>) -> Vec<Seen> {
+    let first: u64 = 0
+    for i in 0..all.len() { if all[i].count > all[first].count { first = i } }
+    let out: Vec<Seen> = [all[first]]
+    let near = [apart(x, all[first]) for x in all]
+    while out.len() < GROUPS {
+        let far: u64 = 0
+        // Few that are far away count less than many.
+        for i in 0..all.len() { if near[i] * all[i].count > near[far] * all[far].count { far = i } }
+        if near[far] <= 0.0000001 { break }
+        let new = all[far]
+        out.push(new)
+        for i in 0..all.len() { near[i] = std.num.min(near[i], apart(all[i], new)) }
+    }
+    let of = [out.len() for _ in all]
+    for _ in 0..ROUNDS {
+        let sums: Vec<Seen> = [Seen {} for _ in out]
+        let changed = false
+        for i in 0..all.len() {
+            let best: u64 = 0
+            for k in 1..out.len() { if apart(all[i], out[k]) < apart(all[i], out[best]) { best = k } }
+            if of[i] != best { changed = true }
+            of[i] = best
+            let x = all[i]
+            sums[best].light += x.light * x.count
+            sums[best].a += x.a * x.count
+            sums[best].b += x.b * x.count
+            sums[best].count += x.count
+        }
+        for k in 0..out.len() { if sums[k].count > 0.0 { out[k] = Seen { light: sums[k].light / sums[k].count, a: sums[k].a / sums[k].count, b: sums[k].b / sums[k].count, count: sums[k].count } } else { out[k].count = 0.0 } }
+        if !changed { break }
+    }
+    out
+}
+
+/// How bright a picture is on the whole, from 0 to 1.
+pub fn lightness_of(image: Image) -> f64 {
+    let pixels = std.num.min(image.width * image.height, image.rgba.len() / 4)
+    let stride = std.num.max(pixels / 50_000, 1)
+    let sum: u64 = 0
+    let count: u64 = 0
+    let at: u64 = 0
+    while at < pixels {
+        let i = at * 4
+        at += stride
+        if image.rgba[i + 3] < 128 { continue }
+        let (r, g, b) = (image.rgba[i].to_u64(), image.rgba[i + 1].to_u64(), image.rgba[i + 2].to_u64())
+        sum += std.num.max(std.num.max(r, g), b) + std.num.min(std.num.min(r, g), b)
+        count += 1
+    }
+    if count == 0 { 0.0 } else { sum.to_f64() / (count.to_f64() * 510.0) }
+}
+
+/// A colour as `0xrrggbb` that much of the picture has and that isn't grey if there's another. It's `.None` for a picture
+/// that can be seen through.
+pub fn tint_of(image: Image) -> Option<u32> {
+    let pixels = std.num.min(image.width * image.height, image.rgba.len() / 4)
+    let stride = std.num.max(pixels / 50_000, 1)
+    let sums: Vec<[u64; 4]> = [[0u64, 0, 0, 0] for _ in 0..STEPS * STEPS * STEPS]
+    let total: u64 = 0
+    let at: u64 = 0
+    while at < pixels {
+        let i = at * 4
+        at += stride
+        if image.rgba[i + 3] < 128 { continue }
+        let (r, g, b) = (image.rgba[i].to_u64(), image.rgba[i + 1].to_u64(), image.rgba[i + 2].to_u64())
+        let k = (r / 16) * STEPS * STEPS + (g / 16) * STEPS + b / 16
+        sums[k][0] += r
+        sums[k][1] += g
+        sums[k][2] += b
+        sums[k][3] += 1
+        total += 1
+    }
+    if total == 0 { return .None }
+    let all: Vec<Seen> = []
+    for x in sums { if x[3] > 0 {
+        let n = x[3].to_f64()
+        all.push(seen(x[0].to_f64() / n, x[1].to_f64() / n, x[2].to_f64() / n, n))
+    } }
+    let best = -1.0
+    let out: u32 = 0
+    for x in grouped(all) {
+        if x.count < std.num.max(total / 100, 1).to_f64() { continue }
+        let c = as_rgb(x)
+        let most = std.num.max(std.num.max(c.0, c.1), c.2)
+        let least = std.num.min(std.num.min(c.0, c.1), c.2)
+        let score = std.f64.sqrt(x.count) * (0.15 + most - least) * (0.5 + 0.5 * std.f64.sin(3.141592653589793 * (most + least) / 2.0))
+        if score > best {
+            best = score
+            out = std.f64.round(c.0 * 255.0).to_u32() << 16 | std.f64.round(c.1 * 255.0).to_u32() << 8 | std.f64.round(c.2 * 255.0).to_u32()
+        }
+    }
+    if best < 0.0 { .None } else { .Some(out) }
+}

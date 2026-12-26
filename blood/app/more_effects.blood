@@ -1,0 +1,274 @@
+/// Effects that are there more than once, each with settings of its own, and the page with the chain of all of them.
+namespace fooyin
+
+/// What the page offers, as the C++ version calls it, which effect that is, and whether speed leaves the pitch as it is
+/// or the sample rate is changed by SoXR.
+priv const OFFERED: [(str, fyaudio.Effect, bool); 9] = [
+    ("Downmix to mono", .Mono, true), ("Equaliser", .Equaliser, true), ("Pitch Shift", .Speed, true), ("Playback Rate Shift", .Speed, false), ("Resampler (FFmpeg)", .Rate, false), ("Resampler (SoX)", .Rate, true)
+    ("Reverse stereo channels", .Swap, true), ("Skip Silence", .Silence, true), ("Tempo Shift", .Speed, true)
+]
+priv const WIDENS: str = "Convert mono to stereo"
+priv const NARROWS: str = "Downmix to stereo"
+
+/// Whether a message is about one of the effects, and not about the whole sound.
+fn is_own(msg: EqualiserMsg) -> bool {
+    match msg {
+        .Toggle | .Move { .. } | .UsePreset(_) | .Reset | .AutoLevel | .Speed(_) | .Pitch(_) | .ToggleKeepPitch | .Rate(_) | .Precision(_) | .KeepRates(_) | .ToggleOnly => true
+        .Band(_) | .UsualBand | .Phase(_) | .ToggleImages | .SilenceLength(_) | .SilenceLevel(_) | .SilenceFirst | .SilenceMiddle => true
+        _ => false
+    }
+}
+
+priv fn Player.own_effect(p: Player, copy: u64) -> Option<fyaudio.OwnEffect> {
+    for o in p.sound.effects.own { if o.id == copy { return .Some(o.clone()) } }
+    .None
+}
+
+/// The effects with the settings of a copy in place of the first one's.
+priv fn with_own(e: fyaudio.Effects, o: fyaudio.OwnEffect) -> fyaudio.Effects {
+    fyaudio.Effects {
+        speed: o.speed, keep_pitch: o.keep_pitch, pitch: o.pitch, fixed_rate: o.fixed_rate, precision: o.precision, soxr: o.soxr, kept: o.kept.clone(), only_kept: o.only_kept
+        silence_ms: o.silence.ms, silence_db: o.silence.db, silence_first: o.silence.first, silence_middle: o.silence.middle, ..e.clone()
+    }
+}
+
+/// What the page for the sound shows.
+fn Player.effects_shown(p: Player) -> fyaudio.Effects { if p.own_effect(p.sound_copy) is .Some(o) { with_own(p.sound.effects, o) } else { p.sound.effects.clone() } }
+fn Player.equaliser_shown(p: Player) -> EqualiserSettings { if p.own_effect(p.sound_copy) is .Some(o) { EqualiserSettings { on: o.on, preamp: o.curve.preamp, bands: o.curve.bands.clone() } } else { p.equaliser.clone() } }
+
+/// Which kind of effect it shows alone, if it does.
+fn Player.kind_shown(p: Player) -> Option<fyaudio.Effect> {
+    if p.sound_copy == 0 { return .None }
+    for l in p.sound.effects.links { if l.copy == p.sound_copy { return .Some(l.what) } }
+    .None
+}
+
+/// Changes the settings of the copy that's shown, in the same way as those of the first.
+fn Player.change_copy(mut p: Player, msg: EqualiserMsg, mut out: Vec<fyaudio.Command>) {
+    let copy = p.sound_copy
+    let .Some(o) = p.own_effect(copy) else {
+        p.sound_copy = 0
+        return
+    }
+    let effects = p.sound.effects.clone()
+    let equaliser = p.equaliser.clone()
+    p.sound.effects = with_own(effects, o)
+    p.equaliser = EqualiserSettings { on: o.on, preamp: o.curve.preamp, bands: o.curve.bands.clone() }
+    // What's told to the engine in there would be about the first ones.
+    let unsent: Vec<fyaudio.Command> = []
+    p.sound_copy = 0
+    p.update_equaliser(msg, mut unsent)
+    p.sound_copy = copy
+    let e = p.sound.effects.clone()
+    let new = fyaudio.OwnEffect {
+        id: copy, on: if msg is .Toggle { !o.on } else { o.on }, speed: e.speed, keep_pitch: e.keep_pitch, pitch: e.pitch, fixed_rate: e.fixed_rate, precision: e.precision, soxr: e.soxr
+        kept: e.kept.clone(), only_kept: e.only_kept, silence: e.silence_rule(), curve: fyaudio.Curve { preamp: p.equaliser.preamp, bands: p.equaliser.bands.clone() }
+    }
+    p.sound.effects = effects
+    p.equaliser = equaliser
+    let changed = new != o
+    for x in mut p.sound.effects.own { if x.id == copy { x = new.clone() } }
+    if changed { out.push(.SetEffects { effects: p.sound.effects.clone() }) }
+}
+
+/// Whether an effect does something, or is there to be told what to do.
+fn Player.link_shows(p: Player, l: fyaudio.Link) -> bool {
+    if l.copy > 0 { return true }
+    let e = p.sound.effects
+    match l.what { .Silence => e.skip_silence, .Swap => e.swapped, .Mono => e.mono, .Speed => e.speed != 1.0 || e.pitch != 0.0, .Rate => e.fixed_rate > 0, .Equaliser => p.equaliser.on }
+}
+
+/// Turns the first of a kind on or off. For those that have no switch, off is where they do nothing.
+fn Player.switch_first(mut p: Player, what: fyaudio.Effect) {
+    let e = p.sound.effects.clone()
+    match what {
+        .Silence => { e.skip_silence = !e.skip_silence }
+        .Swap => { e.swapped = !e.swapped }
+        .Mono => { e.mono = !e.mono }
+        .Speed => { e.speed = 1.0; e.pitch = 0.0 }
+        .Rate => { e.fixed_rate = 0 }
+        .Equaliser => { p.equaliser.on = !p.equaliser.on }
+    }
+    p.sound.effects = e
+}
+
+/// Puts the first of a kind at the end of a group.
+fn Player.put_last(mut p: Player, what: fyaudio.Effect, master: bool) {
+    let rest: Vec<fyaudio.Link> = [l for l in p.sound.effects.links.clone() if !(l.copy == 0 && l.what == what)]
+    rest.push(fyaudio.Link { what, master })
+    p.sound.effects.links = rest
+    p.sound.effects.settle()
+}
+
+priv fn name_of(what: fyaudio.Effect, speed: f64, keeps: bool, pitch: f64, precision: u64) -> str {
+    match what {
+        .Silence => "Skip Silence"
+        .Swap => "Reverse stereo channels"
+        .Mono => "Downmix to mono"
+        .Rate => if precision == 0 { "Resampler (FFmpeg)" } else { "Resampler (SoX)" }
+        .Equaliser => "Equaliser"
+        .Speed => if !keeps { "Playback Rate Shift" } else if pitch != 0.0 && speed == 1.0 { "Pitch Shift" } else { "Tempo Shift" }
+    }
+}
+
+fn Player.link_name(p: Player, l: fyaudio.Link) -> str {
+    let e = p.sound.effects
+    if p.own_effect(l.copy) is .Some(o) { return p.look.say(name_of(l.what, o.speed, o.keep_pitch, o.pitch, o.precision)) }
+    p.look.say(effect_name(l.what).1)
+}
+
+fn Player.copy_name(p: Player, copy: u64) -> str {
+    for l in p.sound.effects.links { if l.copy == copy { return p.link_name(l) } }
+    ""
+}
+
+/// What scripts say about one.
+fn copy_said(what: fyaudio.Effect, o: fyaudio.OwnEffect) -> str {
+    let name = name_of(what, o.speed, o.keep_pitch, o.pitch, o.precision)
+    match what {
+        .Speed => if o.pitch != 0.0 && o.speed == 1.0 { "$name (${std.text.fmt_f64_fixed(o.pitch, 2)} st)" } else { "$name (${std.text.fmt_f64_fixed(o.speed * 100.0, 1)}%)" }
+        .Rate => if o.fixed_rate > 0 { "$name: ${o.fixed_rate} Hz" } else { name }
+        _ => name
+    }
+}
+
+// ---- The page ----
+
+/// One row of a group: its place in the chain, what it's called, and whether it's on. The two that are about how many channels
+/// there are come first and stay there.
+struct EffectRow {
+    id: str
+    name: str
+    on: bool
+}
+
+fn Player.effect_rows(p: Player, master: bool) -> Vec<EffectRow> {
+    let e = p.sound.effects
+    let out: Vec<EffectRow> = []
+    if !master && e.widened { out.push(EffectRow { id: WIDENS, name: p.look.say(WIDENS), on: true }) }
+    if !master && e.stereo { out.push(EffectRow { id: NARROWS, name: p.look.say(NARROWS), on: true }) }
+    for i in 0..e.links.len() {
+        let l = e.links[i]
+        if l.master != master || !p.link_shows(l) { continue }
+        let on = if e.own_for(l) is .Some(o) { o.on } else { true }
+        let name = if l.copy == 0 { p.look.say(name_of(l.what, e.speed, e.keep_pitch, e.pitch, e.precision)) } else { p.link_name(l) }
+        out.push(EffectRow { id: "$i", name, on })
+    }
+    out
+}
+
+/// Everything that can be added.
+fn Player.effects_offered(p: Player) -> Vec<EffectRow> {
+    let e = p.sound.effects
+    let names: Vec<str> = []
+    if !e.widened { names.push(WIDENS.clone()) }
+    if !e.stereo { names.push(NARROWS.clone()) }
+    for x in OFFERED { names.push(x.0.clone()) }
+    names.sort()
+    [EffectRow { id: n.clone(), name: p.look.say(n), on: false } for n in names]
+}
+
+fn effect_adds(id: str, master: bool) -> Msg {
+    if id == WIDENS { return .Equaliser(.ToggleWidened) }
+    if id == NARROWS { return .Equaliser(.ToggleStereo) }
+    for x in OFFERED { if x.0 == id { return .Equaliser(.Add { what: x.1, master, keeps: x.2 }) } }
+    .Equaliser(.Edit(0))
+}
+
+fn effect_switches(id: str) -> Msg { if id == WIDENS { .Equaliser(.ToggleWidened) } else if id == NARROWS { .Equaliser(.ToggleStereo) } else { .Equaliser(.Switch(fycore.leading_number(id))) } }
+
+/// A row as a number, which is all that a menu keeps, and back.
+fn effect_code(id: str) -> u64 {
+    if id == WIDENS { return 900 }
+    if id == NARROWS { return 901 }
+    for i in 0..OFFERED.len() { if OFFERED[i].0 == id { return 1000 + i } }
+    fycore.leading_number(id)
+}
+
+priv fn effect_id(code: u64) -> str { if code == 900 { WIDENS.clone() } else if code == 901 { NARROWS.clone() } else if code >= 1000 { OFFERED[std.num.min(code - 1000, OFFERED.len() - 1)].0.clone() } else { "$code" } }
+
+/// The menu of one of them, or of what can be added.
+fn effect_items(p: Player, code: u64) -> Vec<MenuItem> {
+    let id = effect_id(code)
+    let is_link = !id.is_empty() && id.byte(0) >= '0' && id.byte(0) <= '9'
+    if id == WIDENS && p.sound.effects.widened || id == NARROWS && p.sound.effects.stereo { return [worded(p, "Remove", effect_switches(id))] }
+    if !is_link { return [worded(p, "Add to Per-Track", effect_adds(id, false)), worded(p, "Add to Master", effect_adds(id, true)).off_if(id == WIDENS || id == NARROWS)] }
+    let at = fycore.leading_number(id)
+    let e = p.sound.effects
+    if at >= e.links.len() { return [] }
+    let l = e.links[at]
+    let on = if e.own_for(l) is .Some(o) { o.on } else { true }
+    [
+        worded(p, "Configure…", .Equaliser(.Edit(l.copy))).off_if(l.what == .Swap || l.what == .Mono), line()
+        worded(p, "Move Up", .Equaliser(.Order { at, later: false })).off_if(at == 0 || e.links[std.num.max(at, 1) - 1].master != l.master)
+        worded(p, "Move Down", .Equaliser(.Order { at, later: true })).off_if(at + 1 >= e.links.len() || e.links[std.num.min(at + 1, e.links.len() - 1)].master != l.master)
+        worded(p, if l.master { "Move to Per-Track" } else { "Move to Master" }, .Equaliser(.Regroup(at))), line()
+        worded(p, if on { "Disable" } else { "Enable" }, .Equaliser(.Switch(at))), worded(p, "Remove", .Equaliser(.Drop(at)))
+    ]
+}
+
+// ---- Remembering them ----
+
+/// The chain as one word, and back: a letter, a number and `m` for each link, and the settings of those with a number.
+fn links_text(e: fyaudio.Effects) -> str {
+    let links = std.text.join(["${effect_name(l.what).0}${l.copy}${if l.master { "m" } else { "" }}" for l in e.links], ".")
+    let own: Vec<str> = []
+    for o in e.own {
+        let phase = ""
+        for x in PHASES { if x.1 == o.soxr.phase { phase = x.0.clone() } }
+        own.push(std.text.join([
+            "${o.id}", if o.on { "on" } else { "off" }, "${o.speed}", if o.keep_pitch { "keeps" } else { "" }, "${o.pitch}", "${o.fixed_rate}", "${o.precision}", "${o.soxr.band}", phase, if o.soxr.images { "images" } else { "" }
+            o.kept.replace(" ", "").replace(",", "+").replace(";", "+").replace("|", "+"), if o.only_kept { "only" } else { "" }, "${o.silence.ms}", "${o.silence.db}", if o.silence.first { "first" } else { "" }, if o.silence.middle { "middle" } else { "" }
+            "${o.curve.preamp}${std.text.join([",$x" for x in o.curve.bands], "")}"
+        ], ";"))
+    }
+    "$links|${std.text.join(own, "|")}"
+}
+
+fn read_links(mut e: fyaudio.Effects, text: str) {
+    let parts = text.split("|")
+    let own: Vec<fyaudio.OwnEffect> = []
+    for i in 1..parts.len() {
+        let x = parts[i].split(";")
+        if x.len() != 17 { continue }
+        let speed = fycore.number.to_double(x[2]) ?? 1.0
+        let pitch = fycore.number.to_double(x[4]) ?? 0.0
+        let db = fycore.number.to_double(x[13]) ?? -60.0
+        let phase: fyaudio.Phase = .Linear
+        for k in PHASES { if k.0 == x[8] { phase = k.1 } }
+        let curve: Vec<f64> = [std.num.clamp(fycore.number.to_double(b) ?? 0.0, -20.0, 20.0) for b in x[16].split(",")]
+        own.push(fyaudio.OwnEffect {
+            id: fycore.leading_number(x[0]), on: x[1] == "on", speed: std.num.clamp(speed, 0.25, 4.0), keep_pitch: x[3] == "keeps", pitch: std.num.clamp(pitch, -24.0, 24.0)
+            fixed_rate: std.num.min(fycore.leading_number(x[5]), 768_000), precision: std.num.min(fycore.leading_number(x[6]), 33)
+            soxr: fyaudio.SoxrStyle { band: std.num.min(fycore.leading_number(x[7]), MOST_BAND), phase, images: x[9] == "images" }
+            kept: x[10].replace("+", ", "), only_kept: x[11] == "only"
+            silence: fyaudio.SilenceRule { ms: std.num.clamp(fycore.leading_number(x[12]), 100, 60_000), db: std.num.clamp(db, -100.0, -20.0), first: x[14] == "first", middle: x[15] == "middle" }
+            curve: fyaudio.Curve { preamp: curve[0], bands: [curve[k] for k in 1..curve.len()] }
+        })
+    }
+    let links: Vec<fyaudio.Link> = []
+    for one in parts[0].split(".") {
+        if one.len() < 2 { return }
+        let copy = fycore.leading_number(one[1..])
+        let known = copy == 0
+        for o in own { if o.id == copy { known = true } }
+        for x in EFFECT_NAMES { if one[..1] == x.1 && known { links.push(fyaudio.Link { what: x.0, copy, master: one.ends_with("m") }) } }
+    }
+    // Each kind has a first one, and only once.
+    for x in EFFECT_NAMES {
+        let count: u64 = 0
+        for l in links { if l.copy == 0 && l.what == x.0 { count += 1 } }
+        if count != 1 { return }
+    }
+    e.links = links
+    e.own = own
+    e.settle()
+}
+
+/// Which copy a row is about, if it has settings.
+fn Player.link_copy(p: Player, id: str) -> Option<u64> {
+    if id == WIDENS || id == NARROWS { return .None }
+    let at = fycore.leading_number(id)
+    let e = p.sound.effects
+    if at >= e.links.len() || e.links[at].what == .Swap || e.links[at].what == .Mono { .None } else { .Some(e.links[at].copy) }
+}

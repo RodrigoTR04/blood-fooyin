@@ -1,0 +1,230 @@
+/// What the window and other programs say about what's playing, and how stars look.
+namespace fooyin
+
+pub enum TextsMsg {
+    Open
+    Close
+    Title(str)
+    Bottom(str)
+    /// One of the three stars.
+    Star { at: u64, text: str }
+    Script(str)
+    Path(str)
+    When(Moments)
+    Append
+    Most(u64)
+    Usual
+}
+
+/// When the file is written.
+@derive(Copy, Eq)
+pub enum Moments { Track, Pause, Second, Played }
+
+priv const MOMENTS: [Moments; 4] = [.Track, .Pause, .Second, .Played]
+priv fn moment_names() -> Vec<str> { ["For each track", "Also when it's paused", "Each second", "Once a track counts as played"] }
+
+/// What the window's called while something plays, as in the C++ version.
+pub const USUAL_TITLE: str = "[%albumartist% - ]%title% \"[fooyin]\""
+/// What's at the bottom of the window then.
+pub const USUAL_STATUS: str = "[%codec% | ][%bitrate% kbps | ][%samplerate% Hz | ][%channels% | ]%playback_time%[ / %duration%]"
+pub const USUAL_LINE: str = "[%artist% - ]%title%"
+
+@derive(Eq)
+pub struct Texts {
+    pub title: str = USUAL_TITLE
+    /// What's at the bottom while something plays, or nothing for the usual.
+    pub bottom: str = ""
+    pub stars: fycore.script.Stars = fycore.script.Stars {}
+    /// What goes in a file, and where that is. Nothing is written without a path.
+    pub script: str = USUAL_LINE
+    pub path: str = ""
+    pub moments: Moments = .Track
+    /// Whether each text goes below the others, and how many lines stay then. 0 is for all of them.
+    pub append: bool = false
+    pub most: u64 = 0
+}
+
+/// Something to write in the file.
+pub struct Writing {
+    pub path: str
+    pub text: str
+    pub append: bool
+    pub most: u64
+}
+
+/// The page, and what the scripts gave.
+pub struct TextsPage {
+    pub open: bool = false
+    pub texts: Texts = Texts {}
+    pub title_now: str = "fooyin"
+    pub bottom_now: str = ""
+    /// What they were last worked out for.
+    priv seen: str = ""
+    priv written_for: str = ""
+    priv written: str = ""
+    pub to_write: Option<Writing> = .None
+}
+
+/// The settings as lines of the session file, and back.
+pub fn Texts.lines(t: Texts) -> str {
+    "title=${t.title}\nbottom=${t.bottom}\nstars=:${t.stars.full}\u{1f}${t.stars.half}\u{1f}${t.stars.empty}:\nout=${t.script}\nout-file=${t.path}\nout-when=${t.moments_at()} ${if t.append { 1u64 } else { 0u64 }} ${t.most}\n"
+}
+
+pub fn Texts.read_line(mut t: Texts, name: str, value: str) -> bool {
+    match name {
+        "title" => { t.title = value.clone() }
+        "bottom" => { t.bottom = value.clone() }
+        "stars" => {
+            // The colons keep spaces at the ends.
+            if value.len() < 2 { return true }
+            let s = value[1..value.len() - 1].clone().split("\u{1f}")
+            if s.len() == 3 { t.stars = fycore.script.Stars { full: s[0].clone(), half: s[1].clone(), empty: s[2].clone() } }
+        }
+        "out" => { t.script = value.clone() }
+        "out-file" => { t.path = value.clone() }
+        "out-when" => {
+            let n = [fycore.leading_number(x) for x in value.split(" ")]
+            if n.len() == 3 {
+                t.moments = MOMENTS[std.num.min(n[0], 3)]
+                t.append = n[1] == 1
+                t.most = n[2]
+            }
+        }
+        _ => return false
+    }
+    true
+}
+
+priv fn Texts.moments_at(t: Texts) -> u64 {
+    for i in 0..MOMENTS.len() { if MOMENTS[i] == t.moments { return i } }
+    0
+}
+
+pub fn Player.update_texts(mut p: Player, msg: TextsMsg) {
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.texts.open = true
+        }
+        .Close => { p.texts.open = false }
+        .Title(text) => { p.texts.texts.title = text.clone() }
+        .Bottom(text) => { p.texts.texts.bottom = text.clone() }
+        .Star { at, text } => {
+            // They're looked at for every row.
+            let short = if text.len() > 16 { text[..text.floor_char_boundary(16)].clone() } else { text.clone() }
+            if at == 0 { p.texts.texts.stars.full = short } else if at == 1 { p.texts.texts.stars.half = short } else { p.texts.texts.stars.empty = short }
+        }
+        .Script(text) => { p.texts.texts.script = text.clone() }
+        .Path(text) => { p.texts.texts.path = text.clone() }
+        .When(m) => { p.texts.texts.moments = m }
+        .Append => { p.texts.texts.append = !p.texts.texts.append }
+        .Most(n) => { p.texts.texts.most = n }
+        .Usual => { p.texts.texts = Texts { path: p.texts.texts.path.clone() } }
+    }
+    // What's typed as a path isn't one until the page is closed.
+    p.texts.seen = ""
+}
+
+/// What a script says about what's playing.
+priv fn Player.say(p: Player, script: str) -> str needs { std.sys.Clock } {
+    let .Some(play) = p.playing else { return "" }
+    let cx = p.context()
+    cx.playback = p.playback()
+    fycore.script.parse(script, .IgnoreLayout).evaluate(play.track, cx).replace(fycore.script.SEPARATOR, ", ").replace("\n", " ")
+}
+
+/// Works out the texts again if they can have changed, which is once a second at most while something plays.
+pub fn Player.tell_texts(mut p: Player) needs { std.sys.Clock } {
+    let x = p.texts.texts
+    let who = if p.playing is .Some(play) { "${play.serial} ${play.track.modified.ms} ${play.track.title} ${play.track.stats.half_stars()} ${play.track.stats.play_count}" } else { "" }
+    let key = "$who ${p.state} ${p.position_ms / 1000} ${p.volume}"
+    if key == p.texts.seen { return }
+    p.texts.seen = key.clone()
+    let title = if p.playing is .None { "" } else { p.say(x.title) }
+    p.texts.title_now = if title.is_empty() { "fooyin" } else { title }
+    p.texts.bottom_now = if x.bottom.is_empty() && p.free.apart { p.say(USUAL_STATUS) } else if x.bottom.is_empty() { "" } else { p.say(x.bottom) }
+    // The page has to be closed, so that no files are made for what's half typed.
+    let clips = p.free.apart && p.num("NowPlayingOutput/Targets") & 1 != 0
+    if (x.path.is_empty() && !clips) || p.texts.open { return }
+    let counted = p.tracker.has_counted()
+    let bits = p.num("NowPlayingOutput/UpdateEvents")
+    let moment = if p.free.apart {
+        // Each kind of moment that's wanted makes for another key.
+        let parts: Vec<str> = []
+        if bits & 1 != 0 { parts.push(who.clone()) }
+        if bits & 2 != 0 { parts.push("${p.state == fyaudio.PLAYING}") }
+        if bits & 4 != 0 { parts.push("${p.state == fyaudio.STOPPED}") }
+        if bits & 8 != 0 { parts.push(key.clone()) }
+        if bits & 16 != 0 && counted { parts.push("played ${p.playing is .None}") }
+        std.text.join(parts, " ")
+    } else { match x.moments {
+        .Track => who
+        .Pause => "$who ${p.state}"
+        .Second => key
+        .Played => if p.playing is .Some(play) { if counted { "${play.serial}" } else { p.texts.written_for.clone() } } else { p.texts.written_for.clone() }
+    } }
+    if moment == p.texts.written_for { return }
+    p.texts.written_for = moment
+    let text = if p.playing is .None { "" } else { p.say(x.script) }
+    // As the last line it would only be there once more.
+    if text == p.texts.written || (x.append && text.is_empty()) { return }
+    p.texts.written = text.clone()
+    if clips { p.arrange.to_clipboard = text.clone() }
+    if x.path.is_empty() { return }
+    p.texts.to_write = .Some(Writing { path: fycore.text.trimmed(x.path), text, append: x.append, most: x.most })
+}
+
+/// What a file has with one more line at the end, and only the last `most` lines unless that's 0.
+pub fn with_line(before: str, line: str, most: u64) -> str {
+    let lines: Vec<str> = before.split("\n")
+    if lines.len() > 0 && lines[lines.len() - 1].is_empty() { let _ = (try lines.pop()).is_ok() }
+    lines.push(line.clone())
+    let from = if most > 0 && lines.len() > most { lines.len() - most } else { 0 }
+    "${std.text.join(lines[from..].to_vec(), "\n")}\n"
+}
+
+pub fn draw_texts(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let x = p.texts.texts
+    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let line = ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }
+    v.row("texts-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("title", p.look.say("Titles and stars"), strong)
+        v.space()
+        if x != (Texts { path: x.path.clone() }) { button(mut v, p.look, "usual", p.look.say("Use the usual ones"), small, .Texts(.Usual)) }
+        button(mut v, p.look, "close", p.look.say("Close"), small, .Texts(.Close))
+    }
+    v.scroll("texts-page", ui.Box { w: .Fill, h: .Fill, gap: 8.0 }) { mut v =>
+        v.row("title-row", line) { mut v =>
+            v.text_box("label", p.look.say("The window's title"), .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, muted)
+            v.field("title", p.look.say("Script"), x.title, field) { move text => Msg.Texts(.Title(text)) }
+        }
+        v.row("bottom-row", line) { mut v =>
+            v.text_box("label", p.look.say("At the bottom"), .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, muted)
+            v.field("bottom", "Script, such as %codec% | %bitrate% kbps", x.bottom, field) { move text => Msg.Texts(.Bottom(text)) }
+        }
+        v.row("stars-row", line) { mut v =>
+            v.text_box("label", p.look.say("Stars: whole, half, none"), .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, muted)
+            let now: Vec<str> = [x.stars.full.clone(), x.stars.half.clone(), x.stars.empty.clone()]
+            for i in 0..3 { v.field("star-$i", ["★", "⯪", "☆"][i], now[i], field) { move text => Msg.Texts(.Star { at: i, text }) } }
+        }
+        v.text("out-title", p.look.say("A file with what's playing, for other programs"), strong)
+        v.row("path-row", line) { mut v =>
+            v.text_box("label", p.look.say("File"), .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, muted)
+            v.field("path", p.look.say("Its path. Nothing is written without one"), x.path, field) { move text => Msg.Texts(.Path(text)) }
+            choose_button(p, mut v, .TextFile)
+        }
+        v.row("script-row", line) { mut v =>
+            v.text_box("label", p.look.say("What's in it"), .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, muted)
+            v.field("script", p.look.say("Script"), x.script, field) { move text => Msg.Texts(.Script(text)) }
+        }
+        draw_choices(mut v, p.look, "when", moment_names(), .Some(x.moments_at())) { i => Msg.Texts(.When(MOMENTS[i])) }
+        draw_switch(mut v, p.look, "append", p.look.say("Each goes below the others"), x.append, .Texts(.Append))
+        if x.append {
+            let counts: [u64; 9] = [0, 1, 5, 10, 25, 50, 100, 500, 1000]
+            draw_steps(mut v, p.look, "most", p.look.say("Lines that stay"), if x.most == 0 { "All" } else { "${x.most}" }, .Texts(.Most(next_to(counts, x.most, false))), .Texts(.Most(next_to(counts, x.most, true))))
+        }
+        v.text("out-hint", if x.path.is_empty() { "" } else { p.look.say("It's written once this page is closed. What was in the file goes, unless each goes below the others.") }, muted)
+    }
+}

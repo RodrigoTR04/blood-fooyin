@@ -1,0 +1,408 @@
+/// A piece of music in the library.
+namespace fycore
+
+pub struct Track {
+    pub path: str
+    pub title: str = ""
+    pub artists: Vec<str> = []
+    pub album: str = ""
+    pub album_artists: Vec<str> = []
+    pub genres: Vec<str> = []
+    pub date: str = ""
+    pub composers: Vec<str> = []
+    pub performers: Vec<str> = []
+    pub comment: str = ""
+    /// As tagged, so it can be `03`.
+    pub track_number: str = ""
+    pub track_total: str = ""
+    pub disc_number: str = ""
+    pub disc_total: str = ""
+    /// Every other tag, with its name in upper case.
+    pub extra: Vec<Tag> = []
+    pub duration_ms: u64 = 0
+    pub bitrate: u64 = 0
+    pub sample_rate: u64 = 0
+    pub channels: u64 = 0
+    /// The format, such as `AAC`, or empty for going by the file's name. Then how many bits each sample has, or 0, and
+    /// whether it's `Lossless` or `Lossy`, as far as that's known.
+    pub codec: str = ""
+    pub bit_depth: u64 = 0
+    pub encoding: str = ""
+    /// Which version of the format it is or how its bitrate goes, such as `VBR V0`, and the program that made it. Then the
+    /// kinds of tags the file has, such as `ID3v2.4`. All only as far as that's known.
+    pub codec_profile: str = ""
+    pub tool: str = ""
+    pub tag_types: Vec<str> = []
+    /// Which statistics it has if a script says so, or empty if they go by its tags as usual.
+    pub counts_as: str = ""
+    pub file_size: u64 = 0
+    /// When the file changed and when it was added to the library.
+    pub modified: Moment = Moment {}
+    pub added: Moment = Moment {}
+    /// When the file was made, where that's kept.
+    pub created: Moment = Moment {}
+    pub stats: Stats = Stats {}
+    /// The path of the CUE sheet this is a part of its file by, `cue.EMBEDDED` if that's in the file itself, or empty
+    /// for a whole file. Then come the track's number in the sheet, and where it starts and ends in sectors of 1/75 of a
+    /// second. An end of 0 is the end of the file.
+    pub cue: str = ""
+    pub cue_number: str = ""
+    pub cue_start: u64 = 0
+    pub cue_end: u64 = 0
+    /// Whether the sheet has a file of its own for it.
+    pub cue_own_file: bool = false
+}
+
+/// Separates the parts of a key.
+priv const KEY_SEPARATOR: str = "\u{1f}"
+
+/// Tells tracks apart, which paths alone don't when a file has several. For a whole file it's the path.
+pub fn Track.key(t: Track) -> str { if t.cue.is_empty() { t.path.clone() } else { "${t.path}$KEY_SEPARATOR${t.cue}$KEY_SEPARATOR${t.cue_start}" } }
+
+/// The path of the file on the disk in a key, which can be an archive.
+pub fn key_path(key: str) -> str { if fycore.archive.is_inside(key) { fycore.archive.on_disk(key) } else { key.split(KEY_SEPARATOR)[0].clone() } }
+
+/// The path of the file itself in a key, which can be one in an archive.
+pub fn key_file(key: str) -> str { key.split(KEY_SEPARATOR)[0].clone() }
+
+/// The sheet in a key, or empty if it's for a whole file.
+pub fn key_cue(key: str) -> str {
+    let parts = key.split(KEY_SEPARATOR)
+    if parts.len() < 3 { "" } else { parts[1].clone() }
+}
+
+/// Whether its tags are in a sheet, since its file has other tracks too.
+/// Whether it's a chapter, whose number has a mark for that.
+pub fn Track.is_chapter(t: Track) -> bool { t.cue == fycore.cue.EMBEDDED && t.cue_number.ends_with("c") }
+
+pub fn Track.is_part(t: Track) -> bool { !t.cue.is_empty() && !t.cue_own_file }
+
+/// What fooyin keeps about a track that isn't in its file. Copies of a track share it.
+pub struct Stats {
+    pub play_count: u64 = 0
+    pub first_played: Moment = Moment {}
+    pub last_played: Moment = Moment {}
+    /// From 0 to 1, or 0 if it isn't rated.
+    pub rating: f64 = 0.0
+    pub loved: bool = false
+    /// When it isn't played by itself, and whether it doesn't overlap others.
+    pub skip: Skip = .Never
+    pub alone: bool = false
+}
+
+/// When a track is passed over unless the user chooses it.
+@derive(Copy, Eq)
+pub enum Skip { Never, Shuffled, Always }
+
+/// The rating in half stars, from 0 to 10.
+/// Whether it's passed over.
+pub fn Stats.is_skipped(s: Stats, shuffled: bool) -> bool { s.skip == .Always || (shuffled && s.skip == .Shuffled) }
+
+pub fn Stats.half_stars(s: Stats) -> u64 {
+    // Rounded to single precision first, as ratings are in the C++ version, so 0.7 is 7 and not 6.
+    (s.rating * 10.0).to_f32().to_u64()
+}
+
+/// What the value of a `POPM` frame means: the usual steps, whole stars, or a part of 255.
+@derive(Copy, Eq)
+pub enum PopmSteps { Usual, WholeStars, Even }
+
+/// How ratings are read from tags.
+pub struct RatingRead {
+    /// The only tag that counts, or empty for `FMPS_RATING` and then `RATING`.
+    pub tag: str = ""
+    /// The most that a tag can say: 1, 5, 10 or 100, or 0 for finding that out.
+    pub scale: u64 = 0
+    pub popm: bool = true
+    pub steps: PopmSteps = .Usual
+    /// Whether Windows's own rating in WMA files counts if there's no other.
+    pub shared: bool = true
+    /// Whether a file that has changed takes its rating or its number of plays along, over what's known here.
+    pub over_rating: bool = false
+    pub over_plays: bool = false
+    /// The only tag that says how often it was played, or empty for `FMPS_PLAYCOUNT` and then `PLAYCOUNT`, and whether `POPM`
+    /// counts for that. Whose `POPM` it is, unless that doesn't matter.
+    pub plays_tag: str = ""
+    pub plays_popm: bool = true
+    pub owner: str = ""
+}
+
+/// The settings on one line, and back.
+pub fn RatingRead.text(r: RatingRead) -> str { "${r.scale} ${if r.popm { "popm" } else { "-" }}${if r.over_rating { "+rating" } else { "" }}${if r.over_plays { "+plays" } else { "" }}${if r.shared { "" } else { "+unshared" }}${if r.plays_popm { "" } else { "+no-popm-plays" }}${if r.plays_tag.is_empty() { "" } else { "+from:${r.plays_tag.replace(" ", "_").replace("+", "")}" }}${if r.owner.is_empty() { "" } else { "+owner:${r.owner.replace(" ", "_").replace("+", "")}" }} ${match r.steps { .Usual => "usual", .WholeStars => "stars", .Even => "even" }} ${r.tag}" }
+
+priv fn flag_text(flags: str, name: str) -> str {
+    for f in flags.split("+") { if f.starts_with(name) { return f[name.len()..].clone() } }
+    ""
+}
+
+pub fn read_rating_read(text: str) -> RatingRead {
+    let parts = text.split(" ")
+    if parts.len() < 4 { return RatingRead {} }
+    let scale = leading_number(parts[0])
+    RatingRead {
+        scale: if scale == 1 || scale == 5 || scale == 10 || scale == 100 { scale } else { 0 }
+        popm: parts[1].starts_with("popm")
+        over_rating: parts[1].contains("+rating")
+        over_plays: parts[1].contains("+plays")
+        shared: !parts[1].contains("+unshared")
+        plays_popm: !parts[1].contains("+no-popm-plays")
+        plays_tag: flag_text(parts[1], "from:")
+        owner: flag_text(parts[1], "owner:")
+        steps: if parts[2] == "stars" { .WholeStars } else if parts[2] == "even" { .Even } else { .Usual }
+        tag: text[parts[0].len() + parts[1].len() + parts[2].len() + 3..].clone()
+    }
+}
+
+/// The rating for each value, and the highest value that still means it. The C++ version uses the same ones, which come
+/// from MediaMonkey. A 1 is Windows's way to say one star.
+priv const POPM_STEPS: [(u8, f64); 10] = [
+    (22, 0.1), (31, 0.2), (63, 0.3), (95, 0.4), (127, 0.5), (159, 0.6), (195, 0.7), (223, 0.8), (254, 0.9), (255, 1.0),
+]
+
+pub fn popm_rating(value: u8, steps: PopmSteps) -> f64 {
+    if value == 0 { return 0.0 }
+    if steps == .Even { return value.to_f64() / 255.0 }
+    if steps == .WholeStars { return if value < 32 { 0.2 } else if value < 96 { 0.4 } else if value < 160 { 0.6 } else if value < 224 { 0.8 } else { 1.0 } }
+    if value == 1 { return 0.2 }
+    for step in POPM_STEPS { if value <= step.0 { return step.1 } }
+    1.0
+}
+
+/// The tag that Windows's own rating in WMA files is known by here. It goes up to 99.
+pub const SHARED_RATING: str = "WM/SHAREDUSERRATING"
+
+/// The rating that a value of `SHARED_RATING` means.
+pub fn shared_rating(value: u64) -> f64 {
+    if value == 0 || value > 100 { 0.0 } else if value < 25 { 0.2 } else if value < 50 { 0.4 } else if value < 75 { 0.6 } else if value < 99 { 0.8 } else { 1.0 }
+}
+
+/// The value for a rating from 0 to 1, in whole stars.
+pub fn shared_value(rating: f64) -> u64 {
+    if rating <= 0.0 { return 0 }
+    [1u64, 25, 50, 75, 99][std.num.clamp((rating * 5.0 + 0.5).to_u64(), 1, 5) - 1]
+}
+
+/// A part of `address|rating|plays`, which is what `POPM` is shown as.
+priv fn popm_part(text: str, at: u64) -> str {
+    let parts = text.split("|")
+    if parts.len() < 3 { "" } else { parts[parts.len() - 3 + at].clone() }
+}
+
+/// The rating that a tag gives, or 0. Without a scale it's out of 1, or out of 5, 10 or 100 too if `any` is set, whichever
+/// is the least it fits in.
+priv fn text_rating(t: Track, name: str, scale: u64, any: bool) -> f64 {
+    let all = t.extra_tag(name)
+    let r = if all.is_empty() { 0.0 } else { fycore.number.to_double(all[0]) ?? 0.0 }
+    if r <= 0.0 { return 0.0 }
+    if scale > 0 { return if r <= scale.to_f64() { r / scale.to_f64() } else { 0.0 } }
+    if r <= 1.0 { return r }
+    if !any || r > 100.0 { return 0.0 }
+    if r <= 5.0 { r / 5.0 } else if r <= 10.0 { r / 10.0 } else { r / 100.0 }
+}
+
+/// The rating by the number that some programs put in MP4 files, in whole stars.
+priv fn mp4_rating(t: Track) -> f64 {
+    let rate = t.extra_tag("RATE")
+    if rate.is_empty() { 0.0 } else { [0.0f64, 0.2, 0.4, 0.6, 0.8, 1.0][std.num.min(leading_number(rate[0]), 100) / 20] }
+}
+
+/// The rating a file's tags give it, from 0 to 1, or 0 if there isn't one.
+pub fn rating_in_tags(t: Track, how: RatingRead) -> f64 {
+    let tag = fycore.text.upper(fycore.text.trimmed(how.tag))
+    let r = if tag.is_empty() || tag == "FMPS_RATING" { text_rating(t, "FMPS_RATING", how.scale, false) } else { text_rating(t, tag, how.scale, true) }
+    if r <= 0.0 && tag.is_empty() { r = text_rating(t, "RATING", how.scale, true) }
+    if r > 0.0 { return r }
+    if how.shared {
+        let shared = t.extra_tag(SHARED_RATING)
+        if !shared.is_empty() { return shared_rating(leading_number(shared[0])) }
+    }
+    let popm = if how.popm { own_popm(t, how.owner) } else { "" }
+    if popm.is_empty() { mp4_rating(t) } else { popm_rating(std.num.min(leading_number(popm_part(popm, 1)), 255).to_u8(), how.steps) }
+}
+
+/// The first `POPM` of an owner, or of anyone if none is wanted.
+priv fn own_popm(t: Track, owner: str) -> str {
+    for one in t.extra_tag("POPM") { if owner.is_empty() || popm_part(one, 0) == owner { return one.clone() } }
+    ""
+}
+
+/// How often it's been played by what its file says, or 0.
+pub fn plays_in_tags(t: Track, how: RatingRead = RatingRead {}) -> u64 {
+    let names: Vec<str> = if how.plays_tag.is_empty() { ["FMPS_PLAYCOUNT", "PLAYCOUNT"] } else { [how.plays_tag.clone()] }
+    for name in names {
+        let all = t.extra_tag(name)
+        if !all.is_empty() { if fycore.number.to_int(fycore.text.trimmed(all[0])) is .Some(n) { if n > 0 && n < 1_000_000_000 { return n.to_u64() } } }
+    }
+    let popm = if how.plays_popm { own_popm(t, how.owner) } else { "" }
+    if popm.is_empty() { 0 } else { std.num.min(leading_number(popm_part(popm, 2)), 999_999_999) }
+}
+
+/// Identifies a track by what it is, so it's still known when its file moves.
+pub fn Track.hash(t: Track) -> str { fycore.md5.hex(t.identity()) }
+
+/// Which statistics it has, for looking them up here and in the library.
+pub fn Track.stats_identity(t: Track) -> str { if t.counts_as.is_empty() { t.identity() } else { t.counts_as.clone() } }
+pub fn Track.stats_hash(t: Track) -> str { if t.counts_as.is_empty() { t.hash() } else { t.counts_as.clone() } }
+
+/// What `hash` is made from. It's quicker for comparing tracks.
+pub fn Track.identity(t: Track) -> str {
+    let title = if t.title.is_empty() { "${t.folder_name()}${t.base_name()}" } else { t.title.clone() }
+    // The last part is which song it is in a file with several.
+    "${std.text.join(t.artists, ",")}${t.album}${t.disc_number}${t.track_number}${title}${fycore.songs.number_of(t)}"
+}
+
+/// The part of the file's name before its last dot.
+pub fn Track.base_name(t: Track) -> str {
+    let name = t.file_name()
+    let end = (try name.rfind(".")).ok() ?? name.len()
+    name[0..end].clone()
+}
+
+/// The name of the folder the file is in.
+pub fn Track.folder_name(t: Track) -> str {
+    let parts = fycore.archive.readable(t.path).split("/")
+    if parts.len() < 2 { return "" }
+    let name = parts[parts.len() - 2].clone()
+    if name == "." && fycore.archive.is_inside(t.path) { fycore.archive.last_name(fycore.archive.on_disk(t.path)) } else { name }
+}
+
+pub struct Tag {
+    pub name: str
+    pub values: Vec<str>
+}
+
+/// A time, in milliseconds since the epoch and as written on the user's clock. It's 0 and empty if unknown.
+pub struct Moment {
+    pub ms: i64 = 0
+    pub text: str = ""
+}
+
+/// The values of a tag, by the name TagLib has for it.
+pub fn Track.tag(t: Track, name: str) -> Vec<str> {
+    let one = match name {
+        "ARTIST" => return t.artists.clone()
+        "ALBUMARTIST" => return t.album_artists.clone()
+        "GENRE" => return t.genres.clone()
+        "COMPOSER" => return t.composers.clone()
+        "PERFORMER" => return t.performers.clone()
+        "TITLE" => t.title.clone()
+        "ALBUM" => t.album.clone()
+        "DATE" => t.date.clone()
+        "COMMENT" => t.comment.clone()
+        "TRACKNUMBER" => t.track_number.clone()
+        "TRACKTOTAL" => t.track_total.clone()
+        "DISCNUMBER" => t.disc_number.clone()
+        "DISCTOTAL" => t.disc_total.clone()
+        _ => return t.extra_tag(name)
+    }
+    if one.is_empty() { [] } else { [one] }
+}
+
+/// Whether a tag can have several values.
+pub fn has_several(name: str) -> bool {
+    match name {
+        "TITLE" | "ALBUM" | "DATE" | "COMMENT" | "TRACKNUMBER" | "TRACKTOTAL" | "DISCNUMBER" | "DISCTOTAL" => false
+        _ => true
+    }
+}
+
+/// Changes a tag. Having no values removes it.
+pub fn Track.set_tag(mut t: Track, name: str, values: Vec<str>) {
+    let one = if values.is_empty() { "" } else { values[0].clone() }
+    match name {
+        "ARTIST" => { t.artists = values.clone() }
+        "ALBUMARTIST" => { t.album_artists = values.clone() }
+        "GENRE" => { t.genres = values.clone() }
+        "COMPOSER" => { t.composers = values.clone() }
+        "PERFORMER" => { t.performers = values.clone() }
+        "TITLE" => { t.title = one }
+        "ALBUM" => { t.album = one }
+        "DATE" => { t.date = one }
+        "COMMENT" => { t.comment = one }
+        "TRACKNUMBER" => { t.track_number = one }
+        "TRACKTOTAL" => { t.track_total = one }
+        "DISCNUMBER" => { t.disc_number = one }
+        "DISCTOTAL" => { t.disc_total = one }
+        _ => {
+            t.extra.retain({ e => e.name != name })
+            if !values.is_empty() { t.extra.push(Tag { name: name.clone(), values: values.clone() }) }
+        }
+    }
+}
+
+/// The values of a tag that has no field of its own. `name` is in upper case.
+pub fn Track.extra_tag(t: Track, name: str) -> Vec<str> {
+    for tag in t.extra { if tag.name == name { return tag.values.clone() } }
+    []
+}
+
+/// The file's name, without its folder.
+pub fn Track.file_name(t: Track) -> str {
+    fycore.archive.last_name(if fycore.archive.is_inside(t.path) { fycore.archive.split(t.path).1 } else { t.path.clone() })
+}
+
+/// The title, or the file's name if it isn't tagged.
+pub fn Track.display_title(t: Track) -> str {
+    if !t.title.is_empty() { return t.title.clone() }
+    t.file_name()
+}
+
+pub fn Track.artist(t: Track) -> str { std.text.join(t.artists, ", ") }
+
+/// Who the album is by, which falls back to the track's artists.
+pub fn Track.album_artist(t: Track) -> str {
+    if t.album_artists.is_empty() { t.artist() } else { std.text.join(t.album_artists, ", ") }
+}
+
+/// The format, or else what the file's name ends with.
+pub fn Track.format(t: Track) -> str {
+    if !t.codec.is_empty() { return t.codec.clone() }
+    let name = t.file_name()
+    if (try name.rfind(".")).ok() is .Some(dot) { fycore.text.upper(name[dot + 1..].clone()) } else { "" }
+}
+
+/// Whether its album is a compilation of several artists.
+pub fn Track.is_compilation(t: Track) -> bool {
+    let tag = t.extra_tag("COMPILATION")
+    !tag.is_empty() && (try std.text.parse_i64(fycore.text.trimmed(tag[0]))).ok() == .Some(1)
+}
+
+/// Sets the track's number from a tag, which can have the total after it as in `3/12`.
+pub fn Track.set_number(mut t: Track, text: str) {
+    let parts = text.split("/")
+    t.track_number = fycore.text.trimmed(parts[0])
+    if parts.len() > 1 && !fycore.text.trimmed(parts[1]).is_empty() { t.track_total = fycore.text.trimmed(parts[1]) }
+}
+
+pub fn Track.set_disc(mut t: Track, text: str) {
+    let parts = text.split("/")
+    t.disc_number = fycore.text.trimmed(parts[0])
+    if parts.len() > 1 && !fycore.text.trimmed(parts[1]).is_empty() { t.disc_total = fycore.text.trimmed(parts[1]) }
+}
+
+/// The number before any `/`, or 0.
+pub fn leading_number(s: str) -> u64 {
+    let n: u64 = 0
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if c < '0' || c > '9' || n > 99_999_999 { break }
+        n = n * 10 + (c - '0').to_u64()
+    }
+    n
+}
+
+/// `3:07`, or `1:02:07` from an hour up.
+pub fn format_duration(ms: u64) -> str {
+    let secs = ms / 1000
+    let seconds = two_digits(secs % 60)
+    let minutes = secs / 60
+    if minutes < 60 { return "${two_digits(minutes)}:$seconds" }
+    let hours = minutes / 60
+    let days = hours / 24
+    let out = "${two_digits(hours % 24)}:${two_digits(minutes % 60)}:$seconds"
+    if days % 7 > 0 { out = "${days % 7}d $out" }
+    if days >= 7 { out = "${days / 7}wk $out" }
+    out
+}
+
+priv fn two_digits(n: u64) -> str { if n < 10 { "0$n" } else { "$n" } }

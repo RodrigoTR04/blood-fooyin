@@ -1,0 +1,141 @@
+/// The menu bar over the window, if it's wanted.
+namespace fooyin
+
+/// How tracks follow each other, chosen directly.
+@derive(Copy, Eq)
+pub enum OrderMsg { InOrder, RepeatTrack, RepeatAlbum, RepeatList, ShuffleTracks, ShuffleAlbums, Random }
+
+/// Turns one of them on or off. One kind of repeating and one of shuffling go together.
+fn Player.order_by(mut p: Player, msg: OrderMsg) {
+    let m = p.mode
+    let again = fycore.playlist.Mode { shuffle_albums: m.shuffle_albums, shuffle_tracks: m.shuffle_tracks, random: m.random }
+    let mixed = fycore.playlist.Mode { repeat_playlist: m.repeat_playlist, repeat_album: m.repeat_album, repeat_track: m.repeat_track }
+    p.mode = match msg {
+        .InOrder => fycore.playlist.Mode {}
+        .RepeatTrack => fycore.playlist.Mode { repeat_track: !m.repeat_track, ..again }
+        .RepeatAlbum => fycore.playlist.Mode { repeat_album: !m.repeat_album, ..again }
+        .RepeatList => fycore.playlist.Mode { repeat_playlist: !m.repeat_playlist, ..again }
+        .ShuffleTracks => fycore.playlist.Mode { shuffle_tracks: !m.shuffle_tracks, ..mixed }
+        .ShuffleAlbums => fycore.playlist.Mode { shuffle_albums: !m.shuffle_albums, ..mixed }
+        .Random => fycore.playlist.Mode { random: !m.random, ..mixed }
+    }
+}
+
+pub const BAR_NAMES: [str; 8] = ["File", "Edit", "View", "Layout", "Playback", "Library", "Help", "Statistics"]
+/// How high it is, without the line below it, and what's on each side of a name.
+pub const BAR_HEIGHT: f32 = 30.0
+priv const BAR_PAD: f32 = 10.0
+
+/// How much room it takes above everything else.
+pub fn Player.bar_space(p: Player) -> f32 { if p.menu_bar && !p.menu_in_strip() { BAR_HEIGHT + 1.0 } else { 0.0 } }
+
+/// Where each of its names starts, and where the last one ends.
+fn bar_edges(p: Player, mut v: ui.View<Msg>) -> Vec<f32> {
+    let out: Vec<f32> = [0.0]
+    for name in BAR_NAMES { out.push(out[out.len() - 1] + std.f32.ceil(v.measure_text(p.look.say(name), ui.Font.sized(13.0, 0u8))) + BAR_PAD * 2.0) }
+    out
+}
+
+/// Which name is at a place in the window, while a menu of the bar is open.
+pub fn bar_at(edges: Vec<f32>, x: f32, y: f32) -> Option<u64> {
+    if y < 0.0 || y > BAR_HEIGHT { return .None }
+    for n in 0..BAR_NAMES.len() { if x >= edges[n] && x < edges[n + 1] { return .Some(n) } }
+    .None
+}
+
+/// What's in one of the menus.
+fn bar_items(p: Player, n: u64) -> Vec<MenuItem> {
+    let m = p.mode
+    let list = p.has_playlist()
+    match n {
+        0 => [
+            worded(p, "Add files…", .Choose(.Open)), worded(p, "Add folder…", .Choose(.FolderToList)), worded(p, "Add stream URL…", .Ask(.Open(.Address))), act_as(p, "audio-cd", "Open audio CD…"), line()
+            act_as(p, "new-playlist", "New playlist"), worded(p, "New autoplaylist", .Auto(.New)), worded(p, "Load playlist…", .Choose(.Open)), worded(p, "Save playlist…", .Choose(.Save)).off_if(!list), worded(p, "Save all playlists…", .Ask(.Open(.SaveFormat))), line()
+            act_as(p, "quit", "Quit").with("application-exit")
+        ]
+        1 => {
+            let some = p.selected.len() > 0
+            let edits = p.can_edit()
+            let arranging = p.free.editing
+            let undo = if arranging { worded(p, "Undo", .Free(.Undo)).off_if(!p.free.can_undo()) } else { act_as(p, "undo", "Undo").off_if(p.arrange.undo.is_empty()) }
+            let redo = if arranging { worded(p, "Redo", .Free(.Redo)).off_if(!p.free.can_redo()) } else { act_as(p, "redo", "Redo").off_if(p.arrange.redo.is_empty()) }
+            [
+                undo, redo, line(), act_as(p, "cut", "Cut").off_if(!some || !edits), act_as(p, "copy", "Copy").off_if(!some), act_as(p, "paste", "Paste").off_if(p.arrange.copied.is_empty() || !edits), line()
+                worded(p, "Clear", .Arrange(.Clear)).off_if(!edits || p.shown.is_empty()), line(), act_as(p, "repeats", "Remove duplicates").off_if(!edits), act_as(p, "no-files", "Remove unavailable tracks").off_if(!edits), line()
+                act_as(p, "select-all", "Select all").off_if(p.shown.is_empty()), order_items(p, false).off_if(!edits || p.shown.is_empty()), act_as(p, "search-list", "Search"), line(), act_as(p, "settings", "Settings").with("preferences-system")
+            ]
+        }
+        2 => [
+            worded(p, "Quick setup", .Free(.QuickSetup)).with("preferences-desktop"), act_as(p, "messages", "Log").with("view-log"), act_as(p, "scripts", "Script editor").with("view-scripteditor"), act_as(p, "playlists", "Playlist Manager")
+            worded(p, "Library Tree", .Free(.Float("LibraryTree"))), worded(p, "Playback Queue", .Free(.Float("PlaybackQueue"))), act_as(p, "lyrics", "Lyrics"), act_as(p, "radio", "Radio Browser").with("rss-symbolic"), line()
+            worded_group(p, "Visualisations", [worded(p, "Oscilloscope", .Free(.Float("Oscilloscope"))), worded(p, "Peak Meter", .Free(.Float("PeakMeter"))), worded(p, "Spectrogram", .Free(.Float("Spectrogram"))), worded(p, "Spectrum", .Free(.Float("Spectrum"))), worded(p, "VU Meter", .Free(.Float("VUMeter"))), worded(p, "Waveform Seekbar", .Free(.Float("WaveBar"))), worded(p, "projectM", .Free(.Float("ProjectM")))])
+            act_as(p, "sound", "Equaliser"), line(), act_as(p, "search", "Focus Search Bar"), act_as(p, "showing", "Show playing track")
+        ]
+        3 => {
+            let out: Vec<MenuItem> = [
+                worded(p, "Editing mode", .Free(if p.free.editing { .Done } else { .Edit })).boxed(p.free.editing), worded(p, "Lock splitters", .Free(.HoldEdges)).boxed(p.free.held)]
+            for m in strip_entries(p) { out.push(m.clone()) }
+            for m in [line()
+                worded(p, "New layout…", .Ask(.Open(.LayoutName))), worded(p, "Clear layout", .Free(.Clear)), worded(p, "Reset layout", .Free(.Reset)).off_if(!p.free.can_undo()), line(), worded(p, "Import layout…", .Free(.Port(.Open { saves: false }))), worded(p, "Export layout…", .Free(.Port(.Open { saves: true }))), line()
+            ] { out.push(m.clone()) }
+            let now = if p.free.layout is .Some(l) { l.name.clone() } else { "" }
+            let all = p.all_layouts()
+            for i in 0..all.len() { if all[i].option("ShowInMenu", true) { out.push(entry(all[i].name, .Free(.Use(i))).rounded(all[i].name == now)) } }
+            out.push(line())
+            out.push(worded(p, "Manage layouts…", .Free(.Open)))
+            out
+        }
+        4 => [
+            act_as(p, "stop", "Stop").with("media-playback-stop"), worded(p, "Play", .TogglePlay).with("media-playback-start").off_if(p.state == fyaudio.PLAYING), worded(p, "Pause", .TogglePlay).with("media-playback-pause").off_if(p.state != fyaudio.PLAYING)
+            act_as(p, "next", "Next").with("media-skip-forward"), act_as(p, "previous", "Previous").with("media-skip-backward"), worded_group(p, "Random", [act_as(p, "any-track", "Random track"), act_as(p, "any-album", "Random album")])
+            worded_group(p, "Skip to", [act_as(p, "album-after", "Next album"), act_as(p, "album-before", "Previous album")]), line()
+            worded_group(p, "A–B repeat", [act_as(p, "section-start", "Set A"), act_as(p, "section-end", "Set B"), act_as(p, "section-off", "Clear A–B repeat").off_if(p.section_now() is .None)]).off_if(p.playing is .None || p.duration_ms() == 0)
+            worded_group(p, "Order", [
+                worded(p, "Default", .Order(.InOrder)).boxed(m == fycore.playlist.Mode {}), line(), worded(p, "Repeat track", .Order(.RepeatTrack)).boxed(m.repeat_track), worded(p, "Repeat album", .Order(.RepeatAlbum)).boxed(m.repeat_album), worded(p, "Repeat playlist", .Order(.RepeatList)).boxed(m.repeat_playlist), line()
+                worded(p, "Shuffle tracks", .Order(.ShuffleTracks)).boxed(m.shuffle_tracks), worded(p, "Shuffle albums", .Order(.ShuffleAlbums)).boxed(m.shuffle_albums), worded(p, "Random", .Order(.Random)).boxed(m.random)
+            ])
+            worded(p, "Cursor follows playback", with_habits(Habits { cursor_follows: !p.habits.cursor_follows, ..p.habits })).boxed(p.habits.cursor_follows), worded(p, "Playback follows cursor", with_habits(Habits { follows_cursor: !p.habits.follows_cursor, ..p.habits })).boxed(p.habits.follows_cursor), line()
+            act_as(p, "stop-after", "Stop after current").boxed(p.stop_after), act_as(p, "stop-once", "Reset the above after stopping").boxed(p.habits.stop_once)
+        ]
+        5 => {
+            let scans = p.to_look > 0 || p.scanning
+            let out: Vec<MenuItem> = [act_as(p, "look-again", "Scan for changes").with("view-refresh"), act_as(p, "read-all", "Reload tracks").with("view-refresh")]
+            if scans { out.push(act_as(p, "stop-looking", "Cancel current scan")) }
+            for x in [
+                line(), worded_group(p, "Database", [worded(p, "Clean", .Folders(.Tidy)), worded(p, "Optimise", .Folders(.Tidy)), line(), act_as(p, "no-files-anywhere", "Remove unavailable tracks"), worded(p, "Share statistics…", .Sharing(.Open))]), act_as(p, "search-library", "Search"), act_as(p, "quick-search", "Quick Search"), line()
+                act_as(p, "played", "Show Recently Played"), act_as(p, "added", "Show Recently Added"), line(), worded(p, "Statistics", .Records(.Window(0))), act_as(p, "folders", "Configure").with("preferences-system")
+            ] { out.push(x.clone()) }
+            out
+        }
+        6 => [
+            worded(p, "Quick start", .OpenHelp("quickstart")), worded(p, "Scripting help", .OpenHelp("scripting")), worded(p, "Searching help", .OpenHelp("searching")), worded(p, "Frequently asked questions", .OpenHelp("faq")), worded(p, "Keyboard shortcuts…", .Keys(.Open))
+            worded(p, "About", .Ask(.Open(.About))).with("fooyin")
+        ]
+        _ => [worded(p, "Listening statistics", .Records(.Charts)), worded(p, "Year in review", .Records(.Year)), line(), worded(p, "Import listening history…", .Choose(.Open)), worded(p, "Export listening history…", .Records(.Export)), worded(p, "Listening history devices", .Records(.Devices))]
+    }
+}
+
+pub fn draw_bar(p: Player, mut v: ui.View<Msg>) {
+    if !p.menu_bar || p.menu_in_strip() { return }
+    let l = p.look
+    let whole = v.style(ui.Style { bg: .Some(l.wash_of("menu", "bar.panel", l.colours.surface, 100.0)) })
+    v.row("menu-bar", ui.Box { w: .Fill, h: .Fixed { pt: BAR_HEIGHT }, align: .Center, style: whole }) { mut v => draw_bar_names(p, mut v) }
+    v.rect("menu-bar-line", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: v.style(ui.Style { bg: .Some(l.ink_of("menu", "bar.panel", "borderColour", l.head_line)) }) })
+}
+
+/// The names in the menu bar, which can be in a toolbar too.
+fn draw_bar_names(p: Player, mut v: ui.View<Msg>) {
+    let c = p.look.colours.clone()
+    let l = p.look
+    let round = l.size_of("menu", "bar", "radius", 0.0)
+    let edges = bar_edges(p, mut v)
+    let ink = l.ink_of("menu", "bar.normal", "foregroundColour", c.text)
+    let plain = v.style(ui.Style { radius: round, bg: .Some(l.wash_of("menu", "bar.normal", ui.Color.clear(), 0.0)), hover_bg: .Some(l.wash_of("menu", "bar.selected", c.accent, 10.0)) })
+    let open = v.style(ui.Style { radius: round, bg: .Some(l.wash_of("menu", "bar.pressed", c.accent, 22.0)) })
+    let text = v.style(ui.Style { color: .Some(ink), text_align: .Some(.Center) })
+    let now: Option<u64> = if p.menu is .Some(m) { m.bar } else { .None }
+    for i in 0..BAR_NAMES.len() {
+        v.row_ix(i, ui.Box { w: .Fixed { pt: edges[i + 1] - edges[i] }, h: .Fixed { pt: BAR_HEIGHT }, align: .Center, style: if now == .Some(i) { open } else { plain } }) { mut v => v.text_box("name", p.look.say(BAR_NAMES[i]), .Fill, .Fixed { pt: 20.0 }, text) }
+        v.on_click(.Menu(.Open { about: .Bar { menu: i }, x: 0.0, y: 0.0 }))
+    }
+}

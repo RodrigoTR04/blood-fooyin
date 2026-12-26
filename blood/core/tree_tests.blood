@@ -1,0 +1,39 @@
+namespace fycore.tree
+
+priv fn library() -> Vec<fycore.playlist.Entry> {
+    let p = fycore.playlist.Playlist.new(0, "")
+    let all: Vec<(str, str, str, str)> = [("/m/b/2.flac", "Björk", "Post", "2"), ("/m/a/10.flac", "Abba", "Gold", "10"), ("/m/a/2.flac", "Abba", "Gold", "2"), ("/m/b/1.flac", "Björk", "Debut", "1"), ("/m/x.flac", "", "", "")]
+    p.append([fycore.Track { path: t.0.clone(), title: "T${t.3}", artists: if t.1.is_empty() { [] } else { [t.1.clone()] }, album: t.2.clone(), track_number: t.3.clone(), genres: ["Pop", "Rock"] } for t in all])
+    p.entries
+}
+
+priv fn made(script: str, open: Vec<str>) -> str {
+    let cx = fycore.script.Context { libraries: ["/m"] }
+    let t = provide { std.sys.Clock.Fixed } { build(fycore.script.parse(script, .IgnoreLayout), library(), cx) }
+    let set: Set<str> = Set.new()
+    for o in open { let _ = set.insert(o.replace("/", PATH_SEPARATOR)) }
+    std.text.join(["${std.text.repeat("-", t.nodes[i].level)}${t.nodes[i].title}:${t.nodes[i].tracks.len()}" for i in t.rows(set)], " ")
+}
+
+test "tracks are grouped by artist and album, in order" {
+    let script = groupings()[0].script.clone()
+    assert made(script, []) == ":1 Abba:2 Björk:2"
+    assert made(script, ["Abba", "Abba/Gold", "Björk"]) == ":1 Abba:2 -Gold:2 --02. T2:1 --10. T10:1 Björk:2 -Debut:1 -Post:1"
+    // Being open further down doesn't show anything while what's above is closed.
+    assert made(script, ["Abba/Gold"]) == ":1 Abba:2 Björk:2"
+}
+
+test "folders are as they are on the disk" {
+    assert made(groupings()[2].script, ["a"]) == "a:2 -2.flac:1 -10.flac:1 b:2 x.flac:1"
+}
+
+test "a track can be in several places" {
+    assert made("%<genre>%||%title%", []) == "Pop:5 Rock:5"
+}
+
+test "what stands for pictures isn't in the names of a tree" {
+    let library = fycore.playlist.Playlist.new(0, "")
+    library.append([fycore.Track { path: "/a.mp3", album: "One" }])
+    let t = provide { std.sys.Clock.Fixed } { build(fycore.script.parse("%frontcover% %album%", .IgnoreLayout), library.entries, fycore.script.Context {}) }
+    assert t.nodes.len() == 1 && t.nodes[0].title == "One"
+}

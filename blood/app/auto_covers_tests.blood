@@ -1,0 +1,25 @@
+namespace fooyin
+
+test "missing covers are looked for by themselves, if that's wanted" {
+    let p = with_songs()
+    for e in mut p.lists[0].entries { e.track.album = "First"; e.track.album_artists = ["Ada"] }
+    let _ = doing(mut p, .PlayAt(0))
+    p.position_ms = 5000
+    let _ = doing(mut p, .Tick)
+    assert p.covers.to_ask.is_empty()
+    let _ = doing(mut p, .Covers(.ToggleByItself))
+    // First it has to be known that there's none.
+    p.want_cover()
+    assert p.covers.to_ask.is_empty()
+    p.art_key = "front 240 0 /One"
+    p.want_cover()
+    assert p.covers.to_ask.len() == 1 && p.covers.to_ask[0].artist == "Ada" && p.covers.to_ask[0].album == "First" && p.covers.to_ask[0].turn == BY_ITSELF
+    // Only the first picture counts, and an album is only looked for once.
+    p.cover_came([1, 2], false)
+    p.cover_came([3], false)
+    p.cover_came([], true)
+    assert p.covers.to_save.len() == 1
+    p.want_cover()
+    assert p.covers.to_ask.len() == 1
+    assert read_session(p.session(900.0, 600.0).text()).finds_covers
+}

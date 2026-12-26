@@ -1,0 +1,117 @@
+/// The artwork as a CD or a record that turns while it plays.
+namespace fooyin
+
+pub const DISC_NAMES: [str; 3] = ["A picture", "A CD", "A record"]
+
+@derive(Copy, Eq)
+pub struct DiscSettings {
+    /// Which of `DISC_NAMES`.
+    pub style: u64 = 0
+    pub spins: bool = true
+    /// How often it goes round in a minute, and how long it takes to get there or to stop, in milliseconds.
+    pub rpm: u64 = 6
+    pub ramp_ms: u64 = 1000
+}
+
+priv const SPEEDS: [u64; 8] = [1, 2, 4, 6, 10, 16, 33, 45]
+/// How often it's drawn again while it turns, in milliseconds.
+priv const DISC_PACE: i64 = 50
+/// More pixels than this each way take long to turn, and can hardly be told apart while they do.
+priv const MOST_DISC: u64 = 480
+
+pub struct Disc {
+    pub settings: DiscSettings = DiscSettings {}
+    /// The disc as it is without turning, and what's in the window.
+    pub still: Option<fyaudio.Image> = .None
+    pub picture: ui.ImageId = no_picture()
+    /// Goes up with every other disc.
+    priv serial: u64 = 0
+    priv drawn: str = ""
+    /// Where it was when its speed last changed, how fast it was then and is going to be, and when that was.
+    priv angle: f64 = 0.0
+    priv from_rpm: f64 = 0.0
+    priv to_rpm: f64 = 0.0
+    priv since: i64 = 0
+}
+
+pub fn DiscSettings.text(d: DiscSettings) -> str { "${d.style} ${if d.spins { "1" } else { "0" }} ${d.rpm} ${d.ramp_ms}" }
+pub fn read_disc(text: str) -> DiscSettings {
+    let n = [fycore.leading_number(x) for x in text.split(" ")]
+    if n.len() != 4 { return DiscSettings {} }
+    DiscSettings { style: std.num.min(n[0], 2), spins: n[1] == 1, rpm: std.num.min(n[2], 300), ramp_ms: std.num.min(n[3], 10_000) }
+}
+
+/// How the artwork is shown now. A part of a layout has settings of its own, by the C++ version's names.
+pub fn Player.disc_now(p: Player) -> DiscSettings {
+    let out = p.disc.settings
+    if !p.is_free() { return out }
+    let Some(l) = p.free.layout else { return out }
+    let Some(x) = p.shown_part("ArtworkPanel") else { return out }
+    for c in l.nodes[x.0].config {
+        match c.0 {
+            "Style" => { out.style = std.num.min(fycore.leading_number(c.1), 2) }
+            "SpinDisc" => { out.spins = c.1 == "true" }
+            "SpinSpeedRpm" => { out.rpm = std.num.min(fycore.leading_number(c.1), 300) }
+            "SpinRampDurationMs" => { out.ramp_ms = std.num.min(fycore.leading_number(c.1), 10_000) }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// How many pixels a disc in this much room has.
+pub fn disc_side(points: f32, scale: f32) -> u64 { std.num.clamp((points * std.num.max(scale, 1.0)).to_u64() / 16 * 16, 32, MOST_DISC) }
+
+pub fn Player.show_disc(mut p: Player, still: Option<fyaudio.Image>) {
+    p.disc.still = still.clone()
+    p.disc.serial += 1
+}
+
+/// How fast it is at some moment, and how far it has turned, in degrees.
+fn Disc.speed(d: Disc, now: i64, ramp: u64) -> f64 {
+    if ramp == 0 { return d.to_rpm }
+    d.from_rpm + (d.to_rpm - d.from_rpm) * std.num.clamp((now - d.since).to_f64() / ramp.to_f64(), 0.0, 1.0)
+}
+fn Disc.angle_at(d: Disc, now: i64, ramp: u64) -> f64 {
+    let passed = std.num.max(now - d.since, 0).to_f64()
+    let turned = passed * d.to_rpm
+    if ramp > 0 {
+        let gone = std.num.min(passed, ramp.to_f64())
+        turned -= (d.to_rpm - d.from_rpm) * gone * (1.0 - gone / (2.0 * ramp.to_f64()))
+    }
+    let all = d.angle + turned * 360.0 / 60_000.0
+    all - std.f64.floor(all / 360.0) * 360.0
+}
+
+/// Whether there's a disc in the window now.
+priv fn Player.sees_disc(p: Player, width: f32) -> bool { !p.hidden && !p.enlarged && !(p.disc.still is .None) && p.disc_now().style > 0 && (if p.is_free() { !(p.shown_part("ArtworkPanel") is .None) } else { p.has_panel(width) }) }
+
+/// Whether it turns, or is about to stop.
+pub fn Player.disc_moves(p: Player) -> bool { (p.disc.to_rpm > 0.0 || p.disc.from_rpm > 0.0) && p.sees_disc(PANEL_NEEDS) }
+
+/// The disc as it's turned now, if it has to be drawn again. `width` is that of what's in the window.
+pub fn Player.draw_disc(mut p: Player, now: i64, width: f32) -> Option<fyaudio.Image> {
+    let s = p.disc_now()
+    let wanted: f64 = if s.spins && s.style > 0 && p.state == fyaudio.PLAYING && !(p.playing is .None) { s.rpm.to_f64() } else { 0.0 }
+    if wanted != p.disc.to_rpm {
+        let speed = p.disc.speed(now, s.ramp_ms)
+        p.disc.angle = p.disc.angle_at(now, s.ramp_ms)
+        p.disc.from_rpm = speed
+        p.disc.to_rpm = wanted
+        p.disc.since = now
+    } else if wanted == 0.0 && p.disc.from_rpm > 0.0 && now - p.disc.since > s.ramp_ms.to_i64() {
+        // It has come to rest.
+        p.disc.angle = p.disc.angle_at(now, s.ramp_ms)
+        p.disc.from_rpm = 0.0
+        p.disc.since = now
+    }
+    if !p.sees_disc(width) { return .None }
+    // Half a degree can't be seen.
+    let angle = std.f64.round(p.disc.angle_at(now, s.ramp_ms) * 2.0) / 2.0
+    let key = "${p.disc.serial} ${(angle * 2.0).to_i64()}"
+    if key == p.disc.drawn { return .None }
+    let Some(still) = p.disc.still else { return .None }
+    let out = still.turned(angle)
+    p.disc.drawn = key
+    .Some(out)
+}

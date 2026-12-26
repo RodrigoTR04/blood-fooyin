@@ -1,0 +1,25 @@
+namespace fycore.qt_theme
+
+test "a theme is written and read" {
+    let t = Theme { name: "Mine 🎵", colours: [Used { role: 9, group: 5, argb: 0xff102030 }, Used { role: 6, group: 0, argb: 0x80ffffff }] }
+    let back = read(t.text()) ?? Theme { name: "" }
+    assert back.name == t.name && back.colours == t.colours
+    assert read("") is .None && read("AAAA") is .None && read("AAAAAw==") is .None
+    // One that's cut off isn't one.
+    assert read(t.text()[0..40]) is .None
+}
+
+test "fonts are read and written as Qt does" {
+    // What Qt 6 writes for two fonts, one in points and one in pixels, bold and slanted, after no colours.
+    let fonts = "AAAAAgAAAAAAAAAUAE4AbwB0AG8AIABTAGUAcgBpAGb/////QCoAAAAAAAD/////BQABAZAQAAABAAAAAAAAAAAAAAAAAAEAAAAUAE4AbwB0AG8AIABTAGUAcgBpAGYAAAA0AEYAbwBvAHkAaQBuADoAOgBMAHkAcgBpAGMAcwA6ADoATAB5AHIAaQBjAHMAQQByAGUAYQAAAAgASABhAGMAa/////+/8AAAAAAAAAAAABEFAAECvBEAAAEAAAAAAAAAAAAAAAAAAQAAAAgASABhAGMAaw=="
+    let r = Reader { b: fycore.inflate.from_base64(fonts), at: 4 }
+    let one = next_font(mut r, next_text(mut r) ?? "?") ?? UsedFont { of: "?", family: "" }
+    let two = next_font(mut r, next_text(mut r) ?? "?") ?? UsedFont { of: "?", family: "" }
+    assert one == UsedFont { of: "", family: "Noto Serif", points: 13.0 }
+    assert two == UsedFont { of: "Fooyin::Lyrics::LyricsArea", family: "Hack", points: -1.0, pixels: 17, weight: 700, italic: true } && r.at == r.b.len()
+    let t = Theme { name: "x", fonts: [one, two] }
+    let written = fycore.inflate.from_base64(t.text())
+    let from = written.len() - r.b.len()
+    assert from == 23 && [written[i] for i in from..written.len()] == r.b
+    assert (read(t.text()) ?? Theme { name: "" }).fonts == t.fonts
+}

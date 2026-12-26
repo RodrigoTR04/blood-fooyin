@@ -1,0 +1,43 @@
+namespace fycore
+
+test "durations show hours only when needed" {
+    assert format_duration(187_999) == "03:07"
+    assert format_duration(3_727_000) == "01:02:07"
+}
+
+test "untagged tracks show their file name" {
+    let t = Track { path: "/music/a b.flac" }
+    assert t.display_title() == "a b.flac"
+}
+
+test "numbers stop at the total" {
+    assert leading_number("3/12") == 3
+    assert leading_number("") == 0
+}
+
+test "ratings are read as it's wanted" {
+    let t = Track { path: "/a.mp3" }
+    t.set_tag("RATING", ["4"])
+    t.set_tag("STARS", ["7"])
+    t.set_tag("POPM", ["x@y|50|3"])
+    assert rating_in_tags(t, RatingRead {}) == 0.8 && rating_in_tags(t, RatingRead { scale: 10 }) == 0.4 && rating_in_tags(t, RatingRead { tag: " stars" }) == 0.7
+    // What a tag says that's more than it can doesn't count, so the frame does.
+    assert rating_in_tags(t, RatingRead { scale: 1 }) == 0.3 && rating_in_tags(t, RatingRead { scale: 1, popm: false }) == 0.0
+    assert rating_in_tags(t, RatingRead { tag: "FMPS_RATING", steps: .WholeStars }) == 0.4 && popm_rating(51, .Even) == 0.2
+    t.set_tag("FMPS_RATING", ["0.5"])
+    assert rating_in_tags(t, RatingRead {}) == 0.5 && rating_in_tags(t, RatingRead { tag: "RATING" }) == 0.8
+    let own = RatingRead { tag: "MY STARS", scale: 100, popm: false, steps: .Even }
+    assert read_rating_read(own.text()).text() == own.text() && read_rating_read("").text() == RatingRead {}.text() && read_rating_read(own.text()).tag == "MY STARS"
+}
+
+test "the number in MP4 files is a rating too" {
+    let t = Track { path: "/a.m4a" }
+    let out: Vec<f64> = []
+    for n in ["19", "20", "79", "80", "99", "100"] {
+        t.set_tag("RATE", [n.clone()])
+        out.push(rating_in_tags(t, RatingRead {}))
+    }
+    assert out == [0.0, 0.2, 0.6, 0.8, 0.8, 1.0]
+    t.set_tag("FMPS_RATING", ["0.5"])
+    assert rating_in_tags(t, RatingRead {}) == 0.5
+}

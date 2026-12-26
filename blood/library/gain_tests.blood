@@ -1,0 +1,71 @@
+namespace fylibrary
+
+/// Measures `groups` and gives what's found at the end.
+priv fn measured(groups: Vec<Vec<fycore.Track>>, albums: bool, stop_now: bool) -> (Vec<GainResult>, u64, bool, u64) needs { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe, std.tasks.Tasks } {
+    let requests = std.sync.Channel.new<GainRequest>(0)
+    let found = std.sync.Channel.new<GainFound>(0)
+    let stop = Atomic.new<bool>(false)
+    let results: Vec<GainResult> = []
+    let failed: u64 = 0
+    let stopped = false
+    let steps: u64 = 0
+    scope {
+        let worker = fork { run_gains(requests, stop, found) }
+        let _ = requests.send(GainRequest { groups: groups.clone(), albums })
+        while (try found.recv()).ok() is .Some(e) {
+            match e {
+                .Progress { .. } => {
+                    steps += 1
+                    if stop_now { stop.store(true, .Relaxed) }
+                }
+                .Done { results: r, failed: f, stopped: s, .. } => {
+                    results = r.clone()
+                    failed = f
+                    stopped = s
+                    break
+                }
+            }
+        }
+        requests.close()
+        worker.join_ok()
+    }
+    std.sync.Channel.release(move requests)
+    std.sync.Channel.release(move found)
+    (results, failed, stopped, steps)
+}
+
+priv fn at(name: str) -> fycore.Track { fycore.Track { path: "../tests/data/audio/audiotest.$name", title: name.clone() } }
+
+test "tracks are measured by themselves and as albums" {
+    provide { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe, std.tasks.PoolTasks } {
+        let one = measured([[at("flac"), at("wav"), fycore.Track { path: "missing.mp3" }, at("ogg")]], false, false)
+        assert one.0.len() == 3
+        assert one.1 == 1
+        assert one.3 == 4
+        assert one.0[0].track.title == "flac"
+        assert one.0[2].track.title == "ogg"
+        // These hold the same samples.
+        assert one.0[0].gains == one.0[1].gains
+        assert !(one.0[0].gains.track is .None)
+        assert one.0[0].gains.album is .None
+
+        let two = measured([[at("flac"), at("wav")], [at("tta")]], true, false)
+        assert two.0.len() == 3
+        // Two of the same are as loud as one, but for rounding.
+        let track = two.0[0].gains.track ?? 0.0
+        let album = two.0[0].gains.album ?? 100.0
+        assert std.f64.abs(track - album) < 0.05
+        assert two.0[0].gains.album == two.0[1].gains.album
+        assert two.0[2].gains.album_peak == two.0[2].gains.track_peak
+    }
+}
+
+test "measuring can be stopped" {
+    provide { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe, std.tasks.PoolTasks } {
+        let many: Vec<fycore.Track> = [at("flac") for _ in 0..300]
+        let r = measured([many], false, true)
+        assert r.2
+        assert r.0.is_empty()
+        assert r.3 < 300
+    }
+}

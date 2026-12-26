@@ -1,0 +1,336 @@
+/// Playing faster or slower, and at another sample rate.
+namespace fyaudio
+
+/// Makes sound shorter or longer without changing how high it is. It takes a piece, looks for the place a little further on
+/// that goes on most like that piece ended, and joins the two there.
+pub struct Stretcher {
+    pub tempo: f64
+    channels: u64
+    /// How long a piece is, how much of it overlaps the next, and how far to look, in frames.
+    piece: u64
+    overlap: u64
+    look: u64
+    /// What came in and isn't used up, and the end of the last piece.
+    input: Vec<f32> = []
+    end: Vec<f32> = []
+    /// The part of a frame that was left over the last time.
+    rest: f64 = 0.0
+}
+
+pub fn Stretcher.new(tempo: f64, rate: u64, channels: u64) -> Stretcher {
+    // Short pieces suit fast music and long ones slow, as far as they're heard at all.
+    let ms = std.num.clamp(90.0 - (tempo - 0.5) * 33.3, 40.0, 90.0)
+    Stretcher { tempo, channels, piece: (rate.to_f64() * ms / 1000.0).to_u64(), overlap: rate * 8 / 1000, look: rate * 20 / 1000 }
+}
+
+/// How well `input` at `at` goes on from the end of the last piece, looking at every `step`th frame.
+priv fn Stretcher.fit(s: Stretcher, at: u64, step: u64) -> f64 {
+    let sum = 0.0
+    let power = 1.0e-9
+    let f: u64 = 0
+    while f < s.overlap {
+        let a: f32 = 0.0
+        let b: f32 = 0.0
+        for c in 0..s.channels {
+            a += s.end[f * s.channels + c]
+            b += s.input[(at + f) * s.channels + c]
+        }
+        sum += (a * b).to_f64()
+        power += (b * b).to_f64()
+        f += step
+    }
+    sum / std.f64.sqrt(power)
+}
+
+priv fn Stretcher.best(s: Stretcher) -> u64 {
+    let best: u64 = 0
+    let score = s.fit(0, 4)
+    let at: u64 = 8
+    while at < s.look {
+        let x = s.fit(at, 4)
+        if x > score {
+            score = x
+            best = at
+        }
+        at += 8
+    }
+    let middle = best
+    score = s.fit(best, 1)
+    for near in middle - std.num.min(middle, 7)..std.num.min(middle + 8, s.look) {
+        let x = s.fit(near, 1)
+        if x > score {
+            score = x
+            best = near
+        }
+    }
+    best
+}
+
+/// Goes from the end of the last piece to `at` in `input`.
+priv fn Stretcher.join(s: Stretcher, at: u64, mut out: Vec<f32>) {
+    for f in 0..s.overlap {
+        let part = f.to_f32() / s.overlap.to_f32()
+        for c in 0..s.channels { out.push(s.end[f * s.channels + c] * (1.0 - part) + s.input[(at + f) * s.channels + c] * part) }
+    }
+}
+
+pub fn Stretcher.process(mut s: Stretcher, samples: Vec<f32>, mut out: Vec<f32>) {
+    for x in samples { s.input.push(x) }
+    let ch = s.channels
+    let used: u64 = 0
+    while true {
+        let have = s.input.len() / ch
+        if have < s.look + s.piece || have < (s.tempo * s.piece.to_f64()).to_u64() + 2 { break }
+        let at: u64 = 0
+        if s.end.is_empty() { for i in 0..s.overlap * ch { out.push(s.input[i]) } } else {
+            at = s.best()
+            s.join(at, mut out)
+        }
+        for i in (at + s.overlap) * ch..(at + s.piece - s.overlap) * ch { out.push(s.input[i]) }
+        s.end = [s.input[i] for i in (at + s.piece - s.overlap) * ch..(at + s.piece) * ch]
+        let skip = s.tempo * (s.piece - s.overlap).to_f64() + s.rest
+        used = skip.to_u64()
+        s.rest = skip - used.to_f64()
+        s.input = [s.input[i] for i in used * ch..s.input.len()]
+    }
+}
+
+/// How many frames came in that haven't been heard of yet.
+pub fn Stretcher.waiting(s: Stretcher) -> u64 { s.input.len() / s.channels }
+
+/// Lets go of what's left at the end, which takes some silence after it.
+pub fn Stretcher.finish(mut s: Stretcher, mut out: Vec<f32>) {
+    let start = out.len()
+    let wanted = (s.waiting().to_f64() / s.tempo).to_u64() * s.channels
+    if wanted > 0 {
+        let quiet: Vec<f32> = [0.0 for _ in 0..s.channels * (s.look + s.piece)]
+        while out.len() < start + wanted { s.process(quiet, mut out) }
+        out.truncate(start + wanted)
+    }
+    s.input = []
+    s.end = []
+    s.rest = 0.0
+}
+
+/// One of SoXR's converters, and how many frames come out of it for each that goes in.
+@derive(Copy)
+priv struct SoxrStage {
+    converter: u64
+    ratio: f64
+}
+
+/// SoXR's flags for how much of the highs a lesser quality loses, and for starting over the way it began.
+priv const SOXR_ROLLOFF: u64 = 1
+priv const SOXR_AS_NEW: u64 = 0x8000_0000
+/// The least there can be between what stays and what goes.
+priv const SOXR_EDGE: f64 = 0.002
+/// How much stays if nothing else is said, in tenths of a percent.
+pub const USUAL_BAND: u64 = 950
+
+/// Sets SoXR up as the C++ version's plugin for it does. It's empty if that isn't possible.
+priv fn open_soxr(rate: u64, out_rate: u64, channels: u64, precision: u64, style: SoxrStyle) -> Vec<SoxrStage> needs { Ffmpeg } {
+    let rates: Vec<u64> = [rate]
+    let now = rate
+    // It goes up by at most twice at a time.
+    while out_rate > 2 * now {
+        now = now * 2
+        rates.push(now)
+    }
+    if now != out_rate { rates.push(out_rate) }
+    // Divided twice, as the C++ version does it. The last digit can make another filter with some phases.
+    let band = std.num.clamp((if style.band == 0 { USUAL_BAND } else { style.band }).to_f64() / 10.0 / 100.0, 0.5, 1.0 - SOXR_EDGE)
+    let quality = SoxrQuality {
+        precision: precision.to_f64()
+        phase: match style.phase {
+            .Linear => 50.0
+            .Between => 25.0
+            .Least => 0.0
+        }
+        band
+        stop: if style.images && out_rate > rate { 1.0 + SOXR_EDGE } else { 1.0 }
+        flags: SOXR_AS_NEW | (if precision < 20 { SOXR_ROLLOFF } else { 0 })
+    }
+    let out: Vec<SoxrStage> = []
+    for i in 1..rates.len() {
+        let converter = Ffmpeg.soxr_open(rates[i - 1].to_f64(), rates[i].to_f64(), channels.to_u32(), 0, SoxrKind {}, quality, 0)
+        if converter == 0 {
+            for s in out { Ffmpeg.soxr_close(s.converter) }
+            return []
+        }
+        out.push(SoxrStage { converter, ratio: rates[i].to_f64() / rates[i - 1].to_f64() })
+    }
+    out
+}
+
+priv fn SoxrStage.process(s: SoxrStage, samples: Vec<f64>, channels: u64) -> Vec<f64> needs { Ffmpeg } {
+    let out: Vec<f64> = []
+    let at: u64 = 0
+    let frames = samples.len() / channels
+    while at < frames {
+        let start = out.len()
+        let room = ((frames - at).to_f64() * s.ratio).to_u64() + 256
+        for _ in 0..room * channels { out.push(0.0) }
+        let used: u64 = 0
+        let made: u64 = 0
+        let wrong = Ffmpeg.soxr_run(s.converter, samples.view_of()[at * channels..frames * channels], frames - at, mut used, mut out.items.slice_mut(start, start + room * channels), room, mut made)
+        out.truncate(start + made * channels)
+        if wrong != 0 || (used == 0 && made == 0) { break }
+        at += used
+    }
+    out
+}
+
+/// What's left in it at the end.
+priv fn SoxrStage.drain(s: SoxrStage, channels: u64, mut out: Vec<f64>) needs { Ffmpeg } {
+    while true {
+        let start = out.len()
+        for _ in 0..4096 * channels { out.push(0.0) }
+        let made: u64 = 0
+        let wrong = Ffmpeg.soxr_drain(s.converter, 0, 0, 0, mut out.items.slice_mut(start, start + 4096 * channels), 4096, mut made)
+        out.truncate(start + made * channels)
+        if wrong != 0 || made == 0 { return }
+    }
+}
+
+/// Whatever turns the sound of a track into that of the device.
+struct Speeder {
+    /// What it's for: the rate of the track, of the device and the channels, and the speed.
+    rate: u64
+    out_rate: u64
+    channels: u64
+    speed: f64
+    keep_pitch: bool
+    pitch: f64
+    precision: u64 = 0
+    /// SoXR itself, when it's used without FFmpeg. Going up a lot takes several, one after the other.
+    soxr: Vec<SoxrStage> = []
+    /// How much of the speed the stretcher does, and the rate the converter takes its sound to be.
+    tempo: f64 = 1.0
+    taken_as: u64 = 0
+    stretcher: Option<Stretcher> = .None
+    /// FFmpeg's converter, or 0.
+    converter: u64 = 0
+}
+
+fn Speeder.new(rate: u64, out_rate: u64, channels: u64, speed: f64, keep_pitch: bool, pitch: f64, precision: u64, style: SoxrStyle) -> Speeder needs { Ffmpeg } {
+    let s = Speeder { rate, out_rate, channels, speed, keep_pitch, pitch, precision }
+    // The converter makes it higher and faster, and the stretcher gives it the length it should have.
+    let higher = std.f64.pow(2.0, pitch / 12.0) * if keep_pitch { 1.0 } else { speed }
+    let from = (rate.to_f64() * higher + 0.5).to_u64()
+    s.taken_as = from
+    s.tempo = speed * rate.to_f64() / from.to_f64()
+    if std.f64.abs(s.tempo - 1.0) > 0.0001 { s.stretcher = .Some(Stretcher.new(s.tempo, rate, channels)) } else { s.tempo = 1.0 }
+    if from != out_rate && precision > 0 && !style.is_usual() { s.soxr = open_soxr(from, out_rate, channels, precision, style) }
+    if from != out_rate && s.soxr.is_empty() {
+        let layout = ChannelLayout {}
+        Ffmpeg.usual_layout(mut layout, channels.to_i32())
+        let made = Ffmpeg.set_converter(mut s.converter, layout, SAMPLE_FLOAT, out_rate.to_i32(), layout, SAMPLE_FLOAT, from.to_i32(), 0, 0) >= 0
+        // Without SoXR in this FFmpeg it goes on with its own.
+        if made && precision > 0 { if Ffmpeg.set_option(s.converter, c"resampler", c"soxr", 0) == 0 { let _ = Ffmpeg.set_int_option(s.converter, c"precision", precision.to_i64(), 0) } }
+        if !made || Ffmpeg.init_converter(s.converter) < 0 { Ffmpeg.free_converter(mut s.converter) }
+        Ffmpeg.free_layout(mut layout)
+    }
+    s
+}
+
+/// Puts samples through the converter.
+priv fn Speeder.convert(s: Speeder, mut samples: Vec<f32>, mut out: Vec<f32>) needs { Ffmpeg } {
+    if !s.soxr.is_empty() {
+        let some: Vec<f64> = [x.to_f64() for x in samples]
+        for one in s.soxr { some = one.process(some, s.channels) }
+        for x in some { out.push(x.to_f32()) }
+        return
+    }
+    if s.converter == 0 {
+        for x in samples { out.push(x) }
+        return
+    }
+    let ch = s.channels.to_i32()
+    let size = samples.len()
+    let frames = (size / s.channels).to_i32()
+    let room = std.num.max(Ffmpeg.out_samples(s.converter, frames), 0) + 64
+    let start = out.len()
+    for _ in 0..room.to_u64() * s.channels { out.push(0.0) }
+    let from: u64 = 0
+    let to: u64 = 0
+    let line: i32 = 0
+    let _ = Ffmpeg.plane_of(mut from, mut line, mut samples.items.slice_mut(0, size), ch, frames, SAMPLE_FLOAT, 1)
+    let _ = Ffmpeg.plane_of(mut to, mut line, mut out.items.slice_mut(start, start + room.to_u64() * s.channels), ch, room, SAMPLE_FLOAT, 1)
+    let n = Ffmpeg.resample(s.converter, mut to, room, mut from, frames)
+    out.truncate(start + std.num.max(n, 0).to_u64() * s.channels)
+}
+
+/// Turns samples of the track into some for the device.
+fn Speeder.process(mut s: Speeder, mut samples: Vec<f32>, mut out: Vec<f32>) needs { Ffmpeg } {
+    if move std.mem.take(mut s.stretcher) is .Some(t) {
+        let some: Vec<f32> = []
+        t.process(samples, mut some)
+        s.stretcher = .Some(move t)
+        if !some.is_empty() { s.convert(mut some, mut out) }
+    } else if !samples.is_empty() { s.convert(mut samples, mut out) }
+}
+
+/// Lets go of what's left at the end.
+fn Speeder.finish(mut s: Speeder, mut out: Vec<f32>) needs { Ffmpeg } {
+    if move std.mem.take(mut s.stretcher) is .Some(t) {
+        let some: Vec<f32> = []
+        t.finish(mut some)
+        if !some.is_empty() { s.convert(mut some, mut out) }
+    }
+    let rest: Vec<f64> = []
+    for one in s.soxr {
+        let some = one.process(rest, s.channels)
+        one.drain(s.channels, mut some)
+        rest = some
+    }
+    for x in rest { out.push(x.to_f32()) }
+    // What's left can be more than fits at once.
+    while s.converter != 0 {
+        let start = out.len()
+        for _ in 0..8192 * s.channels { out.push(0.0) }
+        let to: u64 = 0
+        let line: i32 = 0
+        let _ = Ffmpeg.plane_of(mut to, mut line, mut out.items.slice_mut(start, start + 8192 * s.channels), s.channels.to_i32(), 8192, SAMPLE_FLOAT, 1)
+        let n = Ffmpeg.take(s.converter, mut to, 8192, 0, 0)
+        out.truncate(start + std.num.max(n, 0).to_u64() * s.channels)
+        if n <= 0 { break }
+    }
+}
+
+/// How many frames that went into SoXR are still in there.
+priv fn Speeder.soxr_waiting(s: Speeder) -> f64 needs { Ffmpeg } {
+    let sum = 0.0
+    let over = 1.0
+    for one in s.soxr {
+        over = over * one.ratio
+        sum += std.num.max(Ffmpeg.soxr_delay(one.converter), 0.0) / over
+    }
+    sum
+}
+
+/// How many of the track's frames are in it.
+fn Speeder.waiting(s: Speeder) -> u64 needs { Ffmpeg } {
+    let inside = if !s.soxr.is_empty() { (s.soxr_waiting() * s.tempo).to_u64() } else if s.converter == 0 { 0 } else { (std.num.max(Ffmpeg.delay(s.converter, s.taken_as.to_i64()), 0).to_f64() * s.tempo).to_u64() }
+    inside + if s.stretcher is .Some(t) { t.waiting() } else { 0 }
+}
+
+fn Speeder.close(mut s: Speeder) needs { Ffmpeg } {
+    if s.converter != 0 { Ffmpeg.free_converter(mut s.converter) }
+    for one in s.soxr { Ffmpeg.soxr_close(one.converter) }
+    s.soxr = []
+}
+
+/// All of some sound at another sample rate.
+pub fn resampled(samples: Vec<f32>, channels: u64, rate: u64, out_rate: u64, precision: u64, style: SoxrStyle) -> Vec<f32> needs { Ffmpeg } {
+    let s = Speeder.new(rate, out_rate, channels, 1.0, true, 0.0, precision, style)
+    let out: Vec<f32> = []
+    let at: u64 = 0
+    while at < samples.len() {
+        let some: Vec<f32> = [samples[i] for i in at..std.num.min(at + 1024 * channels, samples.len())]
+        s.process(mut some, mut out)
+        at += 1024 * channels
+    }
+    s.finish(mut out)
+    s.close()
+    out
+}

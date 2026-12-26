@@ -1,0 +1,108 @@
+/// Tags and formats through FFmpeg, for files that TagLib doesn't know, such as Matroska ones.
+namespace fyaudio
+
+/// Where an open file keeps its tags since FFmpeg 8, and where a stream does.
+priv const FORMAT_TAGS: u64 = 192
+priv const FIRST_WITH_TAGS: u32 = 62
+priv const STREAM_TAGS: u64 = 80
+
+/// What FFmpeg calls a codec, what it's called here and whether it loses nothing.
+priv const CODECS: [(str, str, bool); 14] = [("ac3", "AC3", false), ("eac3", "EAC3", false), ("aac", "AAC", false), ("alac", "ALAC", true), ("mp2", "MP2", false), ("mp3", "MP3", false), ("wavpack", "WavPack", true), ("flac", "FLAC", true), ("tak", "TAK", true), ("tta", "TTA", true), ("opus", "Opus", false), ("vorbis", "Vorbis", false), ("wmav2", "WMA", false), ("dca", "DTS", false)]
+
+/// What FFmpeg's names for tags are elsewhere.
+priv const FFMPEG_NAMES: [(str, str); 12] = [("ALBUM_ARTIST", "ALBUMARTIST"), ("TCOM", "COMPOSER"), ("PART_NUMBER", "TRACKNUMBER"), ("TRACK", "TRACKNUMBER"), ("TOTALTRACKS", "TRACKTOTAL"), ("DISC", "DISCNUMBER"), ("TOTALDISCS", "DISCTOTAL"), ("TDRC", "DATE"), ("TDRL", "DATE"), ("YEAR", "DATE"), ("DATE_RELEASED", "DATE"), ("ENCODED_BY", "ENCODEDBY")]
+
+/// Gives a track a tag by the name that FFmpeg has for it.
+fn give_tag(mut t: fycore.Track, given: str, value: str) {
+    let name = fycore.text.upper(given)
+    for n in FFMPEG_NAMES { if n.0 == name { name = n.1.clone() } }
+    if value.is_empty() { return }
+    match name {
+        "TRACKNUMBER" => t.set_number(value)
+        "DISCNUMBER" => t.set_disc(value)
+        "ENCODER" => { t.tool = value.clone() }
+        // This is about the file.
+        "DURATION" => {}
+        "DATE" => if t.date.is_empty() || fycore.text.upper(given) == "DATE" { t.date = value.clone() }
+        _ => t.set_tag(name, [value.clone()])
+    }
+}
+
+/// The tags in one of FFmpeg's lists.
+fn tags_at(entries: u64) -> Vec<fycore.Tag> needs { Ffmpeg, std.Unsafe } {
+    let out: Vec<fycore.Tag> = []
+    let entry: u64 = 0
+    while entries != 0 && out.len() < 1000 {
+        // This goes through all of them, instead of looking for one.
+        entry = Ffmpeg.next_entry(entries, c"", entry, 2)
+        if entry == 0 { break }
+        out.push(fycore.Tag { name: string_at(field<u64>(entry, 0)), values: [string_at(field<u64>(entry, 8))] })
+    }
+    out
+}
+
+/// Whether TagLib found out nothing about a file called `path`, or not its title because Matroska files have that somewhere
+/// else.
+pub fn lacks_something(t: fycore.Track, path: str) -> bool { (t.duration_ms == 0 && t.sample_rate == 0) || (t.title.is_empty() && ends_with_any(path, [".mka", ".webm"])) }
+
+/// Fills in what kind of sound an MP4 file has if TagLib doesn't say, such as AC3.
+pub fn name_codec(mut t: fycore.Track, place: str) needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let .Some(d) = move Decoder.open(place) else { return }
+    codec_of(mut t, d)
+    d.close()
+}
+
+priv fn codec_of(mut t: fycore.Track, d: Decoder) needs { std.Unsafe } {
+    let codec = string_at(field<u64>(d.kind, 0))
+    for c in CODECS { if codec == c.0 || codec.starts_with("${c.0}_") || codec == "lib${c.0}" {
+        t.codec = c.1.clone()
+        t.encoding = if c.2 { "Lossless" } else { "Lossy" }
+    } }
+}
+
+/// Fills in the tags and format of a track by asking FFmpeg. `place` is where the file is.
+pub fn fill_in(mut t: fycore.Track, place: str) needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let .Some(d) = move Decoder.open(place) else { return }
+    t.sample_rate = d.rate
+    t.channels = d.channels
+    t.duration_ms = d.duration_ms
+    codec_of(mut t, d)
+    let codec = string_at(field<u64>(d.kind, 0))
+    if codec.starts_with("pcm_") {
+        t.codec = "PCM"
+        t.encoding = "Lossless"
+    }
+    if d.bits > 0 { t.bit_depth = d.bits.to_u64() }
+    if d.format != 0 {
+        if Ffmpeg.format_version() >> 16 >= FIRST_WITH_TAGS { for tag in tags_at(field<u64>(d.format, FORMAT_TAGS)) { give_tag(mut t, tag.name, tag.values[0]) } }
+        for tag in tags_at(field<u64>(d.source, STREAM_TAGS)) { give_tag(mut t, tag.name, tag.values[0]) }
+    }
+    d.close()
+}
+
+/// Sound without anything about it, which is taken for that of a CD.
+pub fn is_raw(path: str) -> bool { ends_with_any(path, [".bin"]) }
+
+/// Whether a file could be such sound, by its size.
+pub fn may_be_raw(size: u64) -> bool { size >= 1024 && size % 4 == 0 }
+
+/// Where one of FFmpeg's kinds of files has its endings.
+priv const INPUT_ENDINGS: u64 = 24
+
+/// Endings of pictures, subtitles and others without sound, which FFmpeg also knows.
+priv const NOT_SOUND: str = " ans apc aqt aqtitle art asc ass bin bmp_pipe bmp dds_pipe diz dpx_pipe dss dvbsub exr_pipe exr ffmetadata gif ice ico ilbc image2pipe jacosub jpeg_pipe jpeg jpg jxl mpl2 mpsub nfo pjs png_pipe png sami smi srt stl sub subviewer1 sup tif tiff_pipe tiff txt vt vtt webvtt "
+
+/// The endings of everything that FFmpeg can open.
+pub fn every_ending() -> Vec<str> needs { Ffmpeg, std.Unsafe } {
+    let out: Vec<str> = []
+    if !is_supported() { return out }
+    let at: u64 = 0
+    for _ in 0..2000 {
+        let one = Ffmpeg.next_input(mut at)
+        if one == 0 { break }
+        let words = field<u64>(one, INPUT_ENDINGS)
+        if words == 0 { continue }
+        for e in string_at(words).split(",") { if !e.is_empty() && !NOT_SOUND.contains(" $e ") && !out.contains(".$e") { out.push(".$e") } }
+    }
+    out
+}

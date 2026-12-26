@@ -1,0 +1,287 @@
+/// What themes say about boxes with choices, groups, arrows, toolbars and the lines of trees. Without a theme that says
+/// anything about one of them, it's as the desktop would have it.
+namespace fooyin
+
+@derive(Copy, Eq)
+enum Points { Down, Up, Right }
+
+/// An arrow, of two lines or filled. It's `size` wide where it points up or down, and half as high.
+fn draw_pointer(mut v: ui.View<Msg>, key: str, points: Points, room: f32, size: f32, width: f32, filled: bool, ink: ui.Color) {
+    v.canvas(key, ui.Size { w: room, h: room }) { mut c, _ =>
+        let half = std.num.min(size, room) / 2.0
+        let deep = half / 2.0
+        let mid = room / 2.0
+        if filled {
+            // One line below the other, each a bit shorter.
+            let line = ui.canvas.StrokeStyle { width: 1.0, ink }
+            let steps = std.num.max(half.ceil().to_u64(), 1)
+            for i in 0..steps {
+                let part = i.to_f32() + 0.5
+                let long = half * (1.0 - part / steps.to_f32())
+                let down = mid - half / 2.0 + half * part / steps.to_f32()
+                match points {
+                    .Down => c.line(ui.canvas.Pt.new(mid - long, down), ui.canvas.Pt.new(mid + long, down), line)
+                    .Up => c.line(ui.canvas.Pt.new(mid - long, room - down), ui.canvas.Pt.new(mid + long, room - down), line)
+                    .Right => c.line(ui.canvas.Pt.new(down, mid - long), ui.canvas.Pt.new(down, mid + long), line)
+                }
+            }
+            return
+        }
+        let line = ui.canvas.StrokeStyle { width: std.num.max(width, 0.5), ink }
+        let (a, b, d) = match points {
+            .Down => (ui.canvas.Pt.new(mid - half, mid - deep), ui.canvas.Pt.new(mid, mid + deep), ui.canvas.Pt.new(mid + half, mid - deep))
+            .Up => (ui.canvas.Pt.new(mid - half, mid + deep), ui.canvas.Pt.new(mid, mid - deep), ui.canvas.Pt.new(mid + half, mid + deep))
+            .Right => (ui.canvas.Pt.new(mid - deep, mid - half), ui.canvas.Pt.new(mid + deep, mid), ui.canvas.Pt.new(mid - deep, mid + half))
+        }
+        c.line(a, b, line)
+        c.line(b, d, line)
+    }
+}
+
+/// How a control is by its states, for those that text or a choice is in.
+fn Look.input_style(l: Look, control: str, state: str, usual: ui.Style) -> ui.Style {
+    let clear = ui.Color.clear()
+    let base = usual.bg ?? clear
+    let edge = usual.border ?? clear
+    let bg = if l.on_of(control, state, "backgroundVisible", true) { l.ink_of(control, state, "backgroundColour", base) } else { clear }
+    if state != "normal" { return ui.Style { bg: .Some(bg), hover_bg: .Some(bg), border: .Some(l.ink_of(control, state, "borderColour", edge)), hover_border: .Some(l.ink_of(control, state, "borderColour", edge)), border_w: l.size_of(control, state, "borderWidth", usual.border_w), radius: l.size_of(control, "", "radius", usual.radius), ..usual } }
+    ui.Style {
+        bg: .Some(bg)
+        hover_bg: .Some(if l.on_of(control, "hovered", "backgroundVisible", true) { l.ink_of(control, "hovered", "backgroundColour", bg) } else { clear })
+        pressed_bg: .Some(if l.on_of(control, "focused", "backgroundVisible", true) { l.ink_of(control, "focused", "backgroundColour", bg) } else { clear })
+        border: .Some(l.ink_of(control, "normal", "borderColour", edge))
+        hover_border: .Some(l.ink_of(control, "hovered", "borderColour", usual.hover_border ?? edge))
+        pressed_border: .Some(l.ink_of(control, "focused", "borderColour", usual.pressed_border ?? l.colours.accent))
+        border_w: l.size_of(control, "normal", "borderWidth", usual.border_w)
+        radius: l.size_of(control, "", "radius", usual.radius)
+        ..usual
+    }
+}
+
+/// A box that shows what was chosen, with what's inside of it.
+fn draw_chosen(mut v: ui.View<Msg>, l: Look, key: str, text: str, w: f32, h: f32, works: bool) {
+    let t = l.colours
+    let usual = ui.Style { bg: .Some(t.surface), border: .Some(l.head_line), hover_border: .Some(if works { t.accent } else { l.head_line }), border_w: 1.0, radius: 5.0, pad: ui.Insets { left: 6.0, top: 0.0, right: 8.0, bottom: 0.0 }, clip_children: true }
+    let ink = if works { t.text } else { l.off }
+    if !l.dresses("comboBox") {
+        v.row(key, ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center, style: v.style(usual) }) { mut v =>
+            v.text_box("now", text, .Fixed { pt: std.num.max(w - 30.0, 10.0) }, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(ink), clip_children: true }))
+            draw_down_arrow(mut v, "arrow", ink)
+        }
+        return
+    }
+    let side = l.size_of("comboBox", "", "horizontalPadding", 6.0)
+    let inset = l.size_of("comboBox", "action", "inset", 1.0)
+    let wide = std.num.clamp(l.size_of("comboBox", "action", "width", 24.0), 1.0, w)
+    let action = if works { "actionNormal" } else { "actionDisabled" }
+    let mark = l.ink_of("comboBox", action, "foregroundColour", ink)
+    let size = l.size_of("comboBox", "action", "glyphSize", 6.0)
+    let thick = l.size_of("comboBox", "action", "glyphWidth", 1.5)
+    let filled = l.on_of("comboBox", "action", "filledArrows", false)
+    let paired = l.says("comboBox", "action", "indicatorDesign", "") == .Some("paired")
+    let clear = ui.Color.clear()
+    let shape = v.style(ui.Style {
+        bg: .Some(l.wash_of("comboBox", action, clear, 0.0)), hover_bg: .Some(if works { l.wash_of("comboBox", "actionHovered", clear, 10.0) } else { clear }), pressed_bg: .Some(if works { l.wash_of("comboBox", "actionPressed", clear, 16.0) } else { clear })
+        border: .Some(l.ink_of("comboBox", action, "borderColour", t.border)), border_w: l.size_of("comboBox", action, "borderWidth", 0.0), radius: l.size_of("comboBox", "action", "radius", 3.0)
+    })
+    let style = v.style(l.input_style("comboBox", if works { "normal" } else { "disabled" }, ui.Style { pad: ui.Insets { left: side, top: 0.0, right: 0.0, bottom: 0.0 }, ..usual }))
+    v.row(key, ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center, style }) { mut v =>
+        v.text_box("now", text, .Fixed { pt: std.num.max(w - side - wide - 2.0, 10.0) }, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(ink), clip_children: true }))
+        v.col("action", ui.Box { w: .Fixed { pt: std.num.max(wide - inset * 2.0, 1.0) }, h: .Fixed { pt: std.num.max(h - inset * 2.0 - 2.0, 1.0) }, align: .Center, justify: .Center, style: shape }) { mut v =>
+            if paired { draw_pointer(mut v, "above", .Up, size + 2.0, size, thick, filled, mark) }
+            draw_pointer(mut v, "arrow", .Down, size + 2.0, size, thick, filled, mark)
+        }
+    }
+}
+
+/// One of the two buttons beside a number.
+fn draw_step_mark(mut v: ui.View<Msg>, l: Look, up: bool, works: bool, ink: ui.Color) {
+    if !l.dresses("spinBox") {
+        draw_small_arrow(mut v, "arrow", up, ink)
+        return
+    }
+    let size = l.size_of("spinBox", "action", "glyphSize", 6.0)
+    let mark = l.ink_of("spinBox", if works { "actionNormal" } else { "actionDisabled" }, "foregroundColour", ink)
+    draw_pointer(mut v, "arrow", if up { .Up } else { .Down }, size + 2.0, size, l.size_of("spinBox", "action", "glyphWidth", 1.5), l.on_of("spinBox", "action", "filledArrows", false), mark)
+}
+
+/// What can be pressed over that.
+fn step_style(l: Look) -> ui.Style {
+    let clear = ui.Color.clear()
+    let none = ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(clear), pad: ui.Insets.zero() }
+    if !l.dresses("spinBox") { return none }
+    ui.Style {
+        bg: .Some(l.wash_of("spinBox", "actionNormal", clear, 0.0)), hover_bg: .Some(l.wash_of("spinBox", "actionHovered", clear, 10.0)), pressed_bg: .Some(l.wash_of("spinBox", "actionPressed", clear, 16.0)), radius: l.size_of("spinBox", "action", "radius", 3.0)
+        border: .Some(l.ink_of("spinBox", "actionNormal", "borderColour", l.colours.border)), hover_border: .Some(l.ink_of("spinBox", "actionHovered", "borderColour", l.colours.border)), border_w: l.size_of("spinBox", "actionNormal", "borderWidth", 0.0), ..none
+    }
+}
+
+/// The frame around a group.
+fn Look.group_style(l: Look, works: bool) -> ui.Style {
+    let usual = ui.Style { bg: .Some(l.panel), border: .Some(l.line), border_w: 1.0, radius: 5.0 }
+    if !l.dresses("groupBox") { return usual }
+    let state = if works { "normal" } else { "disabled" }
+    let t = l.colours
+    let bg = ui.Color.over_srgb(l.ink_of("groupBox", state, "backgroundColour", l.window), l.ink_of("groupBox", state, "backgroundTintColour", t.text), l.size_of("groupBox", state, "backgroundTintOpacity", 2.5) / 100.0)
+    let edge = ui.Color.over_srgb(l.ink_of("groupBox", state, "borderColour", t.border), l.ink_of("groupBox", state, "borderTintColour", t.text), l.size_of("groupBox", state, "borderTintOpacity", 22.0) / 100.0)
+    ui.Style { bg: .Some(if l.on_of("groupBox", state, "backgroundVisible", true) { bg } else { ui.Color.clear() }), border: .Some(edge), border_w: l.size_of("groupBox", "", "borderWidth", 1.0), radius: l.size_of("groupBox", "", "radius", 4.0), clip_children: false }
+}
+
+/// The title of a group, and at which side it is.
+fn Look.group_title_style(l: Look, ink: ui.Color) -> ui.Style {
+    let size = l.size_of("groupBox", "title.font", "pointSize", 0.0)
+    let weight = l.size_of("groupBox", "title.font", "weight", 0.0)
+    let face = if weight >= 600.0 { ui.FACE_SEMIBOLD } else if weight >= 500.0 { ui.FACE_MEDIUM } else { 0u8 }
+    ui.Style { color: .Some(l.ink_of("groupBox", "normal", "titleColour", ink)), font: ui.Font.sized(if size > 0.0 { size * 4.0 / 3.0 } else { 13.0 }, face), text_align: .Some(match l.says("groupBox", "title", "alignment", "") ?? "center" { "leading" => .Left, "trailing" => .Right, _ => .Center }), clip_children: true }
+}
+fn Look.group_side(l: Look) -> f32 { std.num.clamp(l.size_of("groupBox", "title", "horizontalMargin", 8.0), 0.0, 128.0) }
+
+/// A toolbar's own look, along an edge or on its own over the window.
+fn Look.tool_bar_style(l: Look, floats: bool) -> ui.Style {
+    let bg = l.wash_of("toolBar", "", l.window, 100.0)
+    if !l.dresses("toolBar") { return ui.Style { bg: .Some(bg), clip_children: true } }
+    let edge = ui.Color.over_srgb(l.ink_of("toolBar", "border", "colour", l.colours.border), l.ink_of("toolBar", "border", "tintColour", l.colours.text), l.size_of("toolBar", "border", "tintOpacity", 22.0) / 100.0)
+    ui.Style { bg: .Some(bg), border: .Some(edge.with_alpha(l.size_of("toolBar", "border", if floats { "floatingOpacity" } else { "opacity" }, if floats { 100.0 } else { 60.0 }) / 100.0)), border_w: l.size_of("toolBar", "border", "width", 1.0), radius: if floats { l.size_of("toolBar", "border", "floatingRadius", 4.0) } else { 0.0 }, clip_children: true }
+}
+
+/// How long and wide the line between the parts of a toolbar is, and its colour.
+fn Look.tool_line(l: Look, room: f32) -> (f32, f32, ui.Color) {
+    if !l.dresses("toolBar") { return (room - 10.0, 1.0, l.head_line) }
+    let ink = ui.Color.over_srgb(l.ink_of("toolBar", "separator", "colour", l.colours.border), l.ink_of("toolBar", "separator", "tintColour", l.colours.text), l.size_of("toolBar", "separator", "tintOpacity", 22.0) / 100.0)
+    (std.num.min(l.size_of("toolBar", "separator", "length", 16.0), room - l.size_of("toolBar", "separator", "margin", 4.0) * 2.0), l.size_of("toolBar", "separator", "width", 1.0), ink.with_alpha(l.size_of("toolBar", "separator", "opacity", 60.0) / 100.0))
+}
+
+/// What a toolbar is moved by: a line, or as many dots as a theme has.
+fn draw_handle(mut v: ui.View<Msg>, l: Look, long: f32, lies: bool) {
+    if !l.dresses("toolBar") {
+        v.rect("line", ui.Box { w: .Fixed { pt: if lies { 3.0 } else { long } }, h: .Fixed { pt: if lies { long } else { 3.0 } }, style: v.style(ui.Style { bg: .Some(l.colours.text.with_alpha(0.35)), radius: 1.0 }) })
+        return
+    }
+    let dot = l.size_of("toolBar", "handle", "dotRadius", 0.75) * 2.0
+    let beside = std.num.max(l.size_of("toolBar", "handle", "columnSpacing", 3.0), 1.0)
+    let below = std.num.max(l.size_of("toolBar", "handle", "rowSpacing", 4.0), 1.0)
+    let style = v.style(ui.Style { bg: .Some(l.ink_of("toolBar", "handle", "colour", l.colours.text).with_alpha(l.size_of("toolBar", "handle", "opacity", 45.0) / 100.0)), radius: dot / 2.0 })
+    let rows = std.num.clamp((long / below).floor().to_u64(), 1, 40)
+    v.col("dots", ui.Box { w: .Hug, h: .Hug, gap: std.num.max((if lies { below } else { beside }) - dot, 0.0) }) { mut v =>
+        for y in 0..if lies { rows } else { 2 } { v.row("row-$y", ui.Box { w: .Hug, h: .Hug, gap: std.num.max((if lies { beside } else { below }) - dot, 0.0) }) { mut v => for x in 0..if lies { 2 } else { rows } { v.rect("dot-$x", ui.Box { w: .Fixed { pt: dot }, h: .Fixed { pt: dot }, style }) } } }
+    }
+}
+
+/// How the lines and arrows of a tree are: the line's colour and width, and the arrow's colour, size and width, and whether it's
+/// filled.
+struct BranchLook { line: ui.Color, line_w: f32, arrow: ui.Color, size: f32, width: f32, filled: bool }
+
+fn Look.branches(l: Look) -> BranchLook {
+    if !l.dresses("itemView") { return BranchLook { line: l.line, line_w: 1.0, arrow: l.colours.text, size: 9.0, width: 1.0, filled: false } }
+    let t = l.colours
+    BranchLook {
+        line: l.ink_of("itemView", "branch", "lineColour", t.text).with_alpha(l.size_of("itemView", "branch", "lineOpacity", 25.0) / 100.0)
+        line_w: l.size_of("itemView", "branch", "lineWidth", 1.0), arrow: l.ink_of("itemView", "branch", "arrowColour", t.text)
+        size: std.num.min(l.size_of("itemView", "branch", "arrowSize", 6.0), std.num.max(l.size_of("itemView", "branch", "arrowExtent", 12.0), 1.0)), width: l.size_of("itemView", "branch", "arrowWidth", 1.5), filled: l.on_of("itemView", "branch", "filledArrows", false)
+    }
+}
+
+/// A colour as much lighter or darker as a theme says, in percent.
+fn lightened(c: ui.Color, much: f32) -> ui.Color {
+    if much == 100.0 { return c }
+    if much > 100.0 { return ui.Color.over_srgb(c, ui.Color.from_rgb(0xffffff, 1.0), std.num.min((much - 100.0) / 200.0, 1.0)).with_alpha(c.a) }
+    ui.Color.over_srgb(c, ui.Color.from_rgb(0, 1.0), 1.0 - std.num.max(much, 0.0) / 100.0).with_alpha(c.a)
+}
+
+/// How much room there is around and between the lines of a menu, and how large its arrows are.
+struct MenuRoom { side: f32, above: f32, line: f32, gap: f32, arrow: f32, arrow_w: f32 }
+
+fn Look.menu_room(l: Look) -> MenuRoom {
+    if !l.dresses("menu") { return MenuRoom { side: 4.0, above: 4.0, line: 5.0, gap: 20.0, arrow: 9.0, arrow_w: 1.0 } }
+    // What the usual margins are here counts as what a theme that says nothing about them has.
+    MenuRoom {
+        side: l.size_of("menu", "", "horizontalMargin", 4.0), above: l.size_of("menu", "", "verticalMargin", 4.0), line: std.num.max(l.size_of("menu", "separator", "spacing", 2.0) * 2.0 + 1.0, 1.0)
+        gap: 16.0 + l.size_of("menu", "", "columnSpacing", 4.0), arrow: std.num.min(l.size_of("menu", "", "arrowSize", 6.0), std.num.max(l.size_of("menu", "", "arrowExtent", 12.0), 1.0)), arrow_w: l.size_of("menu", "", "arrowWidth", 1.5)
+    }
+}
+
+/// The box or dot of something that can be on, as a theme has it.
+fn draw_dressed_indicator(mut v: ui.View<Msg>, look: Look, on: bool, round: bool, off: bool) {
+    let kind = if round { "radioButton" } else { "checkBox" }
+    let extent = std.num.clamp(look.size_of(kind, "", "indicatorExtent", 20.0), 8.0, 48.0)
+    let inset = std.num.clamp(look.size_of(kind, "", "inset", 2.5), 0.0, extent / 2.0 - 2.0)
+    let side = extent - inset * 2.0
+    let state = if off { "disabled" } else { "normal" }
+    let now = look.indicator(kind, state, on)
+    let over = if off { now } else { look.indicator(kind, "hovered", on) }
+    let down = if off { now } else { look.indicator(kind, "pressed", on) }
+    let box_style = v.style(ui.Style { bg: .Some(now.0), hover_bg: .Some(over.0), pressed_bg: .Some(down.0), border: .Some(now.1), hover_border: .Some(over.1), pressed_border: .Some(down.1), border_w: look.size_of(kind, state, "borderWidth", 1.0), radius: if round { side / 2.0 } else { std.num.min(look.size_of(kind, "", "radius", 4.0), side / 2.0) }, inherit_hover: true })
+    let ink = look.ink_of(kind, state, "markColour", if off { look.off } else { look.on_accent })
+    let mark = std.num.min(look.size_of(kind, "", "markSize", if round { 6.0 } else { 8.0 }), side)
+    let wide = look.size_of(kind, "", "markWidth", 1.8)
+    v.col("indicator", ui.Box { w: .Fixed { pt: extent }, h: .Fixed { pt: extent }, align: .Center, justify: .Center }) { mut v =>
+        v.col("box", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side }, align: .Center, justify: .Center, style: box_style }) { mut v =>
+            if !on { return }
+            if round { v.rect("dot", ui.Box { w: .Fixed { pt: mark }, h: .Fixed { pt: mark }, style: v.style(ui.Style { bg: .Some(ink), radius: mark / 2.0 }) }) } else {
+                v.canvas("tick", ui.Size { w: mark, h: mark }) { mut c, _ =>
+                    let line = ui.canvas.StrokeStyle { width: wide, ink }
+                    c.line(ui.canvas.Pt.new(0.0, mark * 0.55), ui.canvas.Pt.new(mark * 0.38, mark * 0.9), line)
+                    c.line(ui.canvas.Pt.new(mark * 0.38, mark * 0.9), ui.canvas.Pt.new(mark, mark * 0.12), line)
+                }
+            }
+        }
+    }
+}
+
+/// Its colour and its border's in a state.
+priv fn Look.indicator(look: Look, kind: str, state: str, on: bool) -> (ui.Color, ui.Color) {
+    let t = look.colours
+    let bg = if on { look.ink_of(kind, state, "checkedBackgroundColour", if state == "disabled" { look.off } else { t.accent }) } else { look.ink_of(kind, state, "backgroundColour", t.surface) }
+    let tint = look.size_of(kind, state, "tintOpacity", 0.0)
+    if tint > 0.0 { bg = ui.Color.over_srgb(bg, look.ink_of(kind, state, if on { "checkedTintColour" } else { "tintColour" }, t.accent), std.num.min(tint, 100.0) / 100.0) }
+    let usual = if state == "hovered" { t.accent } else { t.text }
+    let much = look.size_of(kind, state, "uncheckedBorderOpacity", 45.0) / 100.0
+    let border = if on { look.ink_of(kind, state, "checkedBorderColour", if state == "disabled" { look.off } else { t.accent }) } else { look.ink_of(kind, state, "borderColour", usual).with_alpha(much) }
+    (bg, border)
+}
+
+/// The names of columns: as they are, and the one that rows are sorted by.
+struct HeadLooks { plain: ui.Style, sorted: ui.Style }
+
+fn Look.head_looks(l: Look) -> HeadLooks {
+    let base = l.colours.surface
+    let over = l.wash_of("header", "hovered", ui.Color.over_srgb(base, l.colours.accent, 0.15), 100.0)
+    let down = l.wash_of("header", "pressed", ui.Color.over_srgb(base, l.colours.accent, 0.25), 100.0)
+    HeadLooks { plain: ui.Style { hover_bg: .Some(over), pressed_bg: .Some(down) }, sorted: ui.Style { bg: .Some(l.wash_of("header", "sorted", ui.Color.clear(), 100.0)), hover_bg: .Some(over), pressed_bg: .Some(down) } }
+}
+
+/// Which way rows are sorted.
+fn draw_order(mut v: ui.View<Msg>, l: Look, up: bool, ink: ui.Color) {
+    if !l.dresses("header") {
+        draw_small_arrow(mut v, "arrow", up, ink)
+        return
+    }
+    draw_pointer(mut v, "arrow", if up { .Up } else { .Down }, std.num.clamp(l.size_of("header", "arrow", "extent", 12.0), 4.0, 24.0), l.size_of("header", "arrow", "size", 6.0), l.size_of("header", "arrow", "width", 1.5), false, l.ink_of("header", "arrow", "colour", l.colours.accent))
+}
+
+/// The line between two names, which is `high` with what's above and below it.
+fn draw_head_line(mut v: ui.View<Msg>, l: Look, key: str, high: f32) {
+    let dressed = l.dresses("header")
+    let ink = if dressed { l.ink_of("header", "separator", "colour", l.colours.border).with_alpha(l.size_of("header", "separator", "opacity", 50.0) / 100.0) } else { l.head_line }
+    let inset = if dressed { std.num.min(l.size_of("header", "separator", "inset", 4.0), high / 2.0 - 2.0) } else { 0.0 }
+    let wide = if dressed { std.num.min(l.size_of("header", "separator", "width", 1.0), 1.0) } else { 1.0 }
+    v.col(key, ui.Box { w: .Fixed { pt: 1.0 }, h: .Fill, justify: .Center }) { mut v => v.rect("line", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: high - inset * 2.0 }, style: v.style(ui.Style { bg: .Some(ink) }) }) }
+}
+
+/// The look of a button that has a place of its own, as it is, under the pointer and pressed.
+fn Look.wide_style(l: Look, off: bool) -> ui.Style {
+    let t = l.colours
+    let usual = Surface { bg: t.surface, fg: if off { l.off } else { t.text }, border: l.head_line, width: 1.0 }
+    let now = usual
+    let over = Surface { border: t.accent, ..usual }
+    let down = Surface { bg: ui.Color.over_srgb(t.surface, t.accent, 0.33), border: t.accent, ..usual }
+    let radius: f32 = 5.0
+    if l.dresses("pushButton") {
+        now = l.surface_of("pushButton", if off { "disabled" } else { "normal" }, usual)
+        over = l.surface_of("pushButton", "hovered", over)
+        down = l.surface_of("pushButton", "pressed", down)
+        radius = l.size_of("pushButton", "", "radius", radius)
+    }
+    let still = ui.Style { font: ui.Font.aligned(13.0, 0u8, .Center), bg: .Some(now.bg), gradient: now.gradient, color: .Some(now.fg), border: .Some(now.border), border_w: now.width, radius }
+    if off { still } else { ui.Style { hover_bg: .Some(over.bg), hover_color: .Some(over.fg), hover_border: .Some(over.border), pressed_bg: .Some(down.bg), pressed_color: .Some(down.fg), pressed_border: .Some(down.border), ..still } }
+}

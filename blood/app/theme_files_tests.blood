@@ -1,0 +1,58 @@
+namespace fooyin
+
+priv fn why(text: str) -> str { match read_theme_file(text) { .Ok(t) => "fine: ${t.name}", .Err(w) => w } }
+
+priv fn themed(version: str, colours: str, fonts: str, more: str) -> str { "{\"format\":\"fooyin-theme\",\"version\":$version,\"name\":\" Mine \",\"colours\":{$colours},\"fonts\":{$fonts}$more}" }
+
+test "every theme comes back from its file" {
+    for c in colours() {
+        let text = theme_file_text(c, "", " Noto \"Serif\" ", Skin {})
+        let t = match read_theme_file(text) { .Ok(t) => t, .Err(w) => { assert w == ""; return } }
+        let Some(back) = t.colours else { assert false; return }
+        assert t.name == c.name && t.font.is_empty() && t.lyrics_font == "Noto \"Serif\""
+        assert "${back.bg} ${back.surface} ${back.border} ${back.text} ${back.muted} ${back.accent} ${back.on_accent}" == "${c.bg} ${c.surface} ${c.border} ${c.text} ${c.muted} ${c.accent} ${c.on_accent}"
+        assert (if read_colours_line(c.line()) is .Some(same) { same.line() == c.line() } else { false })
+    }
+}
+
+test "what's wrong with a theme file is said" {
+    let dark = "\"all.Base\":\"#ff101010\",\"all.Text\":\"#fff0f0f0\""
+    assert why(themed("2", dark, "", "")) == "fine: Mine" && why(themed("1", dark, "", "")) == "fine: Mine"
+    assert why("nothing") == "it isn't JSON" && why("{}") == "it isn't a theme of fooyin" && why(themed("3", dark, "", "")) == "it's of another version"
+    assert why(themed("2", "", "", "")) == "it's empty" && why(themed("2", "", "", ",\"appearance\":{\"a\":1}")) == "fine: Mine"
+    assert why(themed("1", dark, "", ",\"appearance\":{}")) == "its appearance is wrong"
+    assert why(themed("2", "\"Base\":\"#ff101010\"", "", "")) == "nothing is called Base" && why(themed("2", "\"all.Nope\":\"#ff101010\"", "", "")) == "nothing is called all.Nope"
+    assert why(themed("2", "\"all.Base\":\"#101010\"", "", "")) == "the colour of all.Base is wrong" && why(themed("2", "\"all.Base\":7", "", "")) == "the colour of all.Base is wrong"
+    assert why(themed("2", dark, "\"default\":{}", "")) == "with the font default, it has no family"
+    assert why(themed("2", dark, "\"default\":${font_json("X").replace("\"weight\":400", "\"weight\":0")}", "")) == "with the font default, its weight is wrong"
+}
+
+test "colours that aren't in a theme file are made up" {
+    let t = match read_theme_file(themed("2", "\"all.Base\":\"#ff000000\",\"active.Text\":\"#ffffffff\",\"all.Text\":\"#ff112233\",\"all.Highlight\":\"#80ffffff\"", "", "")) { .Ok(t) => t, .Err(w) => { assert w == ""; return } }
+    let Some(c) = t.colours else { assert false; return }
+    // Those for active windows go first, and what's half see-through is half as bright on black.
+    assert c.text == 0xffffff && c.accent == 0x808080 && c.muted == blend(0, 0xffffff, 65)
+}
+
+test "themes from files stay in the list" {
+    let p = with_songs()
+    let count = p.wanted_look.names().len()
+    let _ = doing(mut p, .Look(.File("~/a")))
+    let _ = doing(mut p, .Look(.SaveFile))
+    assert (if move std.mem.take(mut p.theme_wish) is .Some(w) { if w is .Save(path) { path == "~/a.fyt" } else { false } } else { false })
+    let _ = doing(mut p, .Look(.OpenFile))
+    assert (if move std.mem.take(mut p.theme_wish) is .Some(w) { if w is .Open(path) { path == "~/a" } else { false } } else { false })
+    let own = Colours { name: "Nord", accent: 0x00ff00, ..colours()[0] }
+    assert p.take_theme(theme_file_text(own, "Some Font", "", Skin {})) == "Using Nord"
+    // It doesn't take the place of the one that's built in.
+    assert p.look.name == "Nord (file)" && p.look.raw.accent == 0x00ff00 && p.wanted_look.font == "Some Font" && p.wanted_look.names().len() == count + 1
+    let _ = p.take_theme(theme_file_text(own, "", "", Skin {}))
+    assert p.wanted_look.names().len() == count + 1
+    let back = read_session(p.session(900.0, 600.0).text()).look.clone()
+    assert back.name == "Nord (file)" && back.look().raw.accent == 0x00ff00 && back.kept.len() == 1
+    assert p.take_theme("{}").contains("isn't a theme") && p.look.name == "Nord (file)"
+    let _ = doing(mut p, .Look(.Forget))
+    assert p.look.name == SYSTEM && p.wanted_look.names().len() == count
+    // One that's gone isn't kept as a name.
+    assert read_session("look=Gone\t1 2 3\t0\n").look.name == SYSTEM
+}

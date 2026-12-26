@@ -1,0 +1,62 @@
+namespace fyaudio
+
+priv fn tone(rate: u64, hz: f64, frames: u64, channels: u64) -> Vec<f32> {
+    let out: Vec<f32> = []
+    for i in 0..frames { for c in 0..channels { out.push((std.f64.sin(2.0 * PI * hz * i.to_f64() / rate.to_f64()) * (if c == 0 { 0.5 } else { 0.25 })).to_f32()) } }
+    out
+}
+
+/// All of `samples` through an equaliser, a few at a time.
+priv fn through(samples: Vec<f32>, rate: u64, channels: u64, c: Curve) -> Vec<f32> {
+    let e = Equaliser.new(rate, channels, c)
+    let out: Vec<f32> = []
+    let at: u64 = 0
+    while at < samples.len() {
+        let end = std.num.min(at + 1000 * channels, samples.len())
+        e.process(samples.view_of()[at..end], mut out)
+        at = end
+    }
+    e.finish(mut out)
+    out
+}
+
+/// The loudest sample of a channel in the middle half.
+priv fn peak(samples: Vec<f32>, channels: u64, channel: u64) -> f64 {
+    let frames = samples.len() / channels
+    let most = 0.0
+    for i in frames / 4..frames * 3 / 4 { most = std.num.max(most, std.f64.abs(samples[i * channels + channel].to_f64())) }
+    most
+}
+
+priv fn near(a: f64, b: f64, by: f64) -> bool { std.f64.abs(a - b) < by }
+
+test "a flat curve changes nothing and loses nothing" {
+    for channels in [1u64, 2, 3] {
+        let samples = tone(44_100, 1000.0, 20_000, channels)
+        let out = through(samples, 44_100, channels, Curve {})
+        assert out.len() == samples.len()
+        for i in 0..samples.len() { assert near(out[i].to_f64(), samples[i].to_f64(), 0.0001) }
+    }
+}
+
+test "a band changes its own frequencies and leaves the others" {
+    let up: Vec<f64> = [if i == 8 { 6.0 } else { 0.0 } for i in 0..BANDS]
+    let c = Curve { bands: up }
+    // The ninth band is around 880 Hz.
+    let inside = through(tone(48_000, 880.0, 48_000, 2), 48_000, 2, c)
+    assert near(peak(inside, 2, 0), 0.5 * 1.9953, 0.01) && near(peak(inside, 2, 1), 0.25 * 1.9953, 0.01)
+    let outside = through(tone(48_000, 5000.0, 48_000, 2), 48_000, 2, c)
+    assert near(peak(outside, 2, 0), 0.5, 0.005)
+}
+
+test "even very short music comes out whole" {
+    for frames in [1u64, 100, 4095, 4096, 8190] { assert through(tone(44_100, 440.0, frames, 2), 44_100, 2, Curve { preamp: -3.0 }).len() == frames * 2 }
+}
+
+test "presets never make anything louder than it was" {
+    for p in equaliser_presets() {
+        assert p.curve.bands.len() == BANDS && !p.curve.is_flat()
+        for b in p.curve.bands { assert b + p.curve.preamp <= 0.0 }
+    }
+    assert Curve { bands: [0.0, 0.0] }.is_flat()
+}

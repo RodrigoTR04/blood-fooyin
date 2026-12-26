@@ -1,0 +1,248 @@
+namespace fooyin
+
+priv fn station(name: str) -> fycore.Track { fycore.Track { path: "http://$name.example/live", title: name.clone() } }
+
+priv fn stations(p: Player) -> str { std.text.join([e.track.title.clone() for e in p.radio.list.entries], " ") }
+
+test "stations are found, saved and taken out again" {
+    let p = with_songs()
+    let _ = doing(mut p, .Show(.Radio))
+    let _ = doing(mut p, .Radio(.Type(" jazz ")))
+    let _ = doing(mut p, .Radio(.Enter))
+    assert p.radio.to_ask.len() == 1 && p.radio.loading
+    let turn = p.radio.to_ask[0].turn
+    let found: Vec<fycore.Track> = [station("one"), station("two")]
+    // An answer to something older doesn't count.
+    p.radio_found(RadioFound { turn: turn - 1, start: 0, is_address: false, stations: .Some([station("old")]) })
+    assert stations(p) == ""
+    p.radio_found(RadioFound { turn, start: 0, is_address: false, stations: .Some(found) })
+    assert stations(p) == "one two" && !p.radio.loading && !p.radio.more
+    let _ = p.selected.insert(p.radio.list.entries[1].id)
+    let _ = doing(mut p, .Radio(.Save))
+    assert p.radio.saved.len() == 1
+    assert p.take_stations() is .Some(_)
+    assert p.take_stations() is .None
+    let _ = doing(mut p, .Radio(.ShowSaved))
+    assert stations(p) == "two"
+    let _ = p.selected.insert(p.radio.list.entries[0].id)
+    let _ = doing(mut p, .Radio(.Save))
+    assert p.radio.saved.is_empty() && stations(p) == ""
+}
+
+test "more stations follow those that are there" {
+    let p = with_songs()
+    let _ = doing(mut p, .Radio(.Popular))
+    let turn = p.radio.to_ask[0].turn
+    p.radio_found(RadioFound { turn, start: 0, is_address: false, stations: .Some([station("s$i") for i in 0..fyonline.AT_ONCE]) })
+    assert p.radio.more
+    let _ = doing(mut p, .Radio(.More))
+    assert p.radio.to_ask[1].start == fyonline.AT_ONCE
+    p.radio_found(RadioFound { turn, start: fyonline.AT_ONCE, is_address: false, stations: .Some([station("s0"), station("new")]) })
+    assert p.radio.list.entries.len() == fyonline.AT_ONCE + 1 && !p.radio.more
+    p.radio_found(RadioFound { turn, start: 0, is_address: false, stations: .None })
+    assert p.message == "The station directory can't be reached"
+}
+
+test "addresses are looked into and saved" {
+    let p = with_songs()
+    let _ = doing(mut p, .Radio(.Type("http://one.example/list.pls")))
+    let _ = doing(mut p, .Radio(.Search))
+    assert p.radio.to_ask[0].address == "http://one.example/list.pls"
+    p.radio_found(RadioFound { turn: p.radio.to_ask[0].turn, start: 0, is_address: true, stations: .Some([station("one")]) })
+    assert stations(p) == "one" && p.radio.saved.len() == 1 && p.radio.text == ""
+}
+
+test "a station plays and says what's on" {
+    let p = with_songs()
+    let _ = doing(mut p, .Show(.Radio))
+    p.stations_loaded([station("one"), station("two")])
+    let _ = p.selected.insert(p.radio.list.entries[0].id)
+    let sent = doing(mut p, .PlaySelected)
+    assert sent.contains("http://one.example/live") && playing_title(p) == "one"
+    let .Some(play) = p.playing else { assert false; return }
+    let serial = play.serial
+    p.station_says(fyaudio.StreamNews { serial, info: fyaudio.StreamInfo { station: "One FM", bitrate: 128, title: "Someone - Song" } })
+    let .Some(now) = p.playing else { assert false; return }
+    assert now.track.title == "Song" && now.track.artists == ["Someone"] && now.track.album == "One FM" && now.track.bitrate == 128
+    // Another play's news isn't about this one.
+    p.station_says(fyaudio.StreamNews { serial: serial + 1, info: fyaudio.StreamInfo { title: "Other" } })
+    assert playing_title(p) == "Song"
+    // The list still shows the station.
+    assert stations(p) == "one two"
+    // Going to a place in it makes no sense.
+    assert doing(mut p, .Seek(0.5)) == ""
+}
+
+test "searches are kept, and lists of stations join the user's" {
+    let p = with_songs()
+    let _ = doing(mut p, .Show(.Radio))
+    let _ = doing(mut p, .Radio(.Type("tag:jazz")))
+    let _ = doing(mut p, .Radio(.Search))
+    let _ = doing(mut p, .Radio(.KeepSearch))
+    assert read_session(p.session(900.0, 600.0).text()).searches == ["tag:jazz"]
+    let _ = doing(mut p, .Radio(.Again("tag:jazz")))
+    assert p.radio.to_ask.len() == 2
+    let _ = doing(mut p, .Radio(.KeepSearch))
+    assert p.radio.searches.is_empty()
+
+    p.radio.saved = [station("one")]
+    let out: Vec<fyaudio.Command> = []
+    let lists = p.lists.len()
+    provide { std.sys.Clock.Fixed } { p.library([.Opened { name: "My Stations", tracks: [station("one"), station("two")] }], mut out) }
+    assert stations(p) == "one two" && p.message == "Added 1 station, 1 you had already" && p.lists.len() == lists && p.take_stations() is .Some(_)
+    // Music still opens as a playlist.
+    provide { std.sys.Clock.Fixed } { p.library([.Opened { name: "Music", tracks: [song("x", "y", "1")] }], mut out) }
+    assert p.lists.len() == lists + 1
+}
+
+/// Presses the row of the guide called `title`.
+priv fn guide_to(mut p: Player, title: str) {
+    let rows = p.radio.guide_rows()
+    for i in 0..rows.len() { if rows[i].title == title {
+        let _ = doing(mut p, .Radio(.Guide(.Choose(i))))
+        return
+    } }
+    assert title == "in the guide"
+}
+
+test "the guide leads to stations" {
+    let p = with_songs()
+    let _ = doing(mut p, .Show(.Radio))
+    guide_to(mut p, "Trending")
+    guide_to(mut p, "Genres")
+    guide_to(mut p, "Easy")
+    assert p.radio.guide.chosen == "tag easy listening" && p.radio.to_ask.len() == 2
+    if p.radio.to_ask[0].query is .Some(q) { assert fyonline.station_address(q, 0).ends_with("reverse=true&order=clicktrend") } else { assert false }
+    if p.radio.to_ask[1].query is .Some(q) { assert fyonline.station_address(q, 100).contains("tag=easy%20listening&") && fyonline.station_address(q, 100).contains("offset=100") } else { assert false }
+    // Countries are only asked for once they're opened.
+    guide_to(mut p, "Countries")
+    guide_to(mut p, "Countries")
+    guide_to(mut p, "Countries")
+    assert p.radio.to_ask.len() == 3 && p.radio.to_ask[2].category == "country"
+    p.radio_found(RadioFound { turn: 0, start: 0, is_address: false, stations: .None, countries: .Some([fyonline.Country { name: "Iceland", code: "IS", stations: 40 }]) })
+    guide_to(mut p, "Iceland")
+    if p.radio.to_ask[3].query is .Some(q) { assert fyonline.station_address(q, 0).contains("countrycode=IS") } else { assert false }
+    let _ = doing(mut p, .Radio(.Again("jazz")))
+    let _ = doing(mut p, .Radio(.KeepSearch))
+
+    guide_to(mut p, "jazz")
+    assert p.radio.guide.chosen == "search jazz" && p.radio.searched == "jazz"
+    let _ = doing(mut p, .Radio(.Guide(.Toggle)))
+    assert !read_session(p.session(900.0, 600.0).text()).guide
+}
+
+test "stations have pictures or initials" {
+    let p = with_songs()
+    let _ = doing(mut p, .Show(.Radio))
+    let one = station("one")
+    one.extra = [fycore.Tag { name: fyonline.STATION_PICTURE, values: ["https://one.example/x.png"] }]
+    p.stations_loaded([one.clone(), station("two")])
+    p.view = rows_view(2, 100.0)
+    let asked = p.wanted_icons(2.0)
+    assert asked.len() == 1 && asked[0].address == "https://one.example/x.png" && asked[0].room == 40 && p.wanted_icons(2.0).is_empty()
+    let _ = doing(mut p, .Radio(.TogglePictures))
+    assert p.station_picture(one) == "" && !read_session(p.session(900.0, 600.0).text()).station_pictures
+    assert station_initials("BBC Radio 1") == "BR" && station_initials("  90's hits") == "9S" && station_initials("--") == "R" && station_initials("éire") == "É"
+    assert station_colour("http://a") != station_colour("http://b")
+}
+
+test "filters go together with what's typed" {
+    let p = with_songs()
+    let _ = doing(mut p, .Show(.Radio))
+    let _ = doing(mut p, .Radio(.Filters(.Open { x: 5.0, y: 5.0, which: "language" })))
+    assert p.radio.panel.open && p.radio.panel.list == "language" && p.radio.to_ask.len() == 1 && p.radio.to_ask[0].category == "language"
+    p.radio_found(RadioFound { turn: 0, start: 0, is_address: false, stations: .None, countries: .Some([fyonline.Country { name: "german", code: "german", stations: 40 }]), category: "language" })
+    assert p.radio.categories("language").len() == 1 && p.radio.categories("genre").len() > 30
+    let _ = doing(mut p, .Radio(.Type("night")))
+    let _ = doing(mut p, .Radio(.Filters(.Set { which: "language", value: "german" })))
+    let _ = doing(mut p, .Radio(.Filters(.Set { which: "least", value: "128" })))
+    assert p.radio.searched == "night language:german bitrateMin:128" && p.radio.want.count() == 2 && p.radio.panel.list.is_empty()
+    let _ = doing(mut p, .Radio(.KeepSearch))
+    let _ = doing(mut p, .Radio(.Filters(.Reset)))
+    assert p.radio.want == StationWant {} && p.radio.text.is_empty()
+    // Kept ones have their filters.
+    let _ = doing(mut p, .Radio(.Again(p.radio.searches[0].clone())))
+    assert p.radio.text == "night" && p.radio.want.language == "german" && p.radio.want.least == 128
+    let _ = doing(mut p, .Radio(.Filters(.Pin("Country"))))
+    assert p.flag("RadioSearch/CountryFilterPinned")
+}
+
+test "stations can be shown as pictures" {
+    let p = with_songs()
+    let _ = doing(mut p, .Show(.Radio))
+    p.stations_loaded([station("s$i") for i in 0..10])
+    p.set_option("RadioBrowser/Display", "1")
+    p.settle_options()
+    p.fit_stations(500.0, 300.0)
+    assert p.shows_stations_large() && !p.shows_header() && p.radio.grid.rows.len() == 5
+    p.set_option("RadioBrowser/MiddleClickAction", "100")
+    p.settle_options()
+    let _ = doing(mut p, .PressRow { at: 3, twice: false })
+    assert p.radio.saved.len() == 9
+}
+
+test "a station's address is tried before it's kept" {
+    let p = with_songs()
+    let _ = doing(mut p, .Show(.Radio))
+    let _ = doing(mut p, .Station(.New))
+    let _ = doing(mut p, .Station(.Type { field: 0, text: "Mine" }))
+    assert p.station.state == .Empty
+    let _ = doing(mut p, .Station(.Type { field: 1, text: "http://a.example/live.m3u" }))
+    assert p.station.state is .Waiting(_)
+    let _ = doing(mut p, .Station(.Save))
+    assert p.station.open && p.radio.saved.is_empty()
+    p.station.state = .Waiting(0)
+    let _ = doing(mut p, .Tick)
+    assert p.station.state == .Trying && p.radio.to_ask[p.radio.to_ask.len() - 1].tries == "http://a.example/live.m3u"
+    p.radio_found(RadioFound { turn: 0, start: 0, is_address: false, stations: .None, tried: .Some(("http://a.example/live.m3u", "", "404")) })
+    assert p.station.state == .Fails("404") && !p.station.can_save()
+    p.station.state = .Trying
+    p.radio_found(RadioFound { turn: 0, start: 0, is_address: false, stations: .None, tried: .Some(("http://a.example/live.m3u", "http://a.example/live", "")) })
+    assert p.station.state == .Asking && p.station.can_save()
+    // The directory knows it by the address in the list.
+    p.radio_found(RadioFound { turn: 0, start: 0, is_address: false, stations: .None, known: .Some(("http://a.example/live", .None)) })
+    let t = station("a")
+    t.comment = "MP3"
+    p.radio_found(RadioFound { turn: 0, start: 0, is_address: false, stations: .None, known: .Some(("http://a.example/live.m3u", .Some(t))) })
+    assert p.station.state == (StationState.Works { found: true }) && p.station.fields[7] == "MP3" && p.station.fields[0] == "Mine"
+    // Another address may be about something else.
+    let _ = doing(mut p, .Station(.Type { field: 1, text: "http://b.example/live" }))
+    assert p.station.fields[7].is_empty()
+    p.station.state = .Works { found: false }
+    let _ = doing(mut p, .Station(.Save))
+    assert !p.station.open && p.radio.saved.len() == 1 && p.radio.saved[0].path == "http://b.example/live"
+}
+
+test "stations from a file, names of searches and columns" {
+    let p = with_songs()
+    let _ = doing(mut p, .Show(.Radio))
+    p.radio.saved = [station("old")]
+    let out: Vec<fyaudio.Command> = []
+    for x in [(false, 3u64), (true, 2)] {
+        p.radio.imports = true
+        provide { std.sys.Clock.Fixed } { p.library([.Opened { name: "s", tracks: [station("a"), station("b")], plays: false, at: 0, outside: false, more: false }], mut out) }
+        assert p.ask is .Some(_)
+        let _ = doing(mut p, .Ask(if x.0 { .No } else { .Done }))
+        assert p.radio.saved.len() == x.1 && p.ask is .None
+    }
+    p.radio.searches = ["tag:jazz"]
+    let _ = doing(mut p, .Radio(.NameSearch(0)))
+    let _ = doing(mut p, .Ask(.Type("Evening")))
+    let _ = doing(mut p, .Ask(.Done))
+    assert kept_search(p.radio.searches[0]) == ("Evening", "tag:jazz") && p.radio.keeps_search("tag:jazz")
+    let _ = doing(mut p, .Radio(.ForgetSearch(0)))
+    assert p.radio.searches.is_empty()
+    p.settle_options()
+    assert [c.name.clone() for c in p.shown_columns()] == ["Station", "Country", "Codec", "Bitrate"]
+    let _ = doing(mut p, .Radio(.Column(6)))
+    let _ = doing(mut p, .Radio(.Column(1)))
+    assert [c.name.clone() for c in p.shown_columns()] == ["Station", "Codec", "Bitrate", "Votes"]
+}
+
+test "the guide says when the directory can't be reached" {
+    let p = with_songs()
+    p.radio_found(RadioFound { turn: 0, start: 0, is_address: false, stations: .None, countries: .Some([]) })
+    assert !p.radio.guide.failed.is_empty()
+    let _ = doing(mut p, .Radio(.Guide(.Dismiss)))
+    assert p.radio.guide.failed.is_empty()
+}

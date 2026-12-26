@@ -1,0 +1,304 @@
+/// Marks in text for how it looks, such as `<b>` and `<size=14>`, as scripts can give them.
+namespace fycore.formatting
+
+@derive(Copy, Eq, Show)
+pub enum Side { Usual, Left, Right }
+
+/// How a piece of text looks.
+@derive(Eq)
+pub struct Format {
+    /// From 1 to 1000, where 400 is usual and 700 is bold.
+    pub weight: i64 = 400
+    pub italic: bool = false
+    pub underlined: bool = false
+    pub struck: bool = false
+    /// In points.
+    pub size: i64 = 10
+    /// The font's name, or empty for the usual one.
+    pub font: str = ""
+    /// A colour, and how much of it there is, up to 255.
+    pub colour: Option<(u32, i64)> = .None
+    /// How much there is of whatever colour it has, or -1 if that isn't said.
+    pub alpha: i64 = -1
+    /// Where pressing it goes.
+    pub link: str = ""
+    pub side: Side = .Usual
+}
+
+pub struct Piece {
+    pub text: str = ""
+    pub format: Format = Format {}
+    /// Whether it's a line across, which `<hr/>` is for.
+    pub is_line: bool = false
+}
+
+/// Whether there's anything in a text to look for.
+pub fn has_marks(text: str) -> bool { text.contains("<") || text.contains("\\") }
+
+/// Whether something in angle brackets is a mark.
+pub fn is_known(name: str) -> bool {
+    for k in KNOWN { if k == name { return true } }
+    false
+}
+priv const KNOWN: [str; 15] = ["b", "i", "u", "s", "font", "weight", "size", "sized", "alpha", "rgb", "rgba", "color", "a", "left", "right"]
+
+priv fn whole(text: str) -> Option<i64> { if fycore.number.to_int(text) is .Some(n) { .Some(n) } else { .None } }
+
+/// A colour and how much of it there is, from three or four numbers up to 255.
+priv fn from_numbers(text: str) -> Option<(u32, i64)> {
+    let parts = text.split(",")
+    if parts.len() < 3 || parts.len() > 4 { return .None }
+    let n: Vec<i64> = []
+    for x in parts {
+        let one = whole(fycore.text.trimmed(x))?
+        if one < 0 || one > 255 { return .None }
+        n.push(one)
+    }
+    .Some(((n[0] * 65536 + n[1] * 256 + n[2]).to_u32(), if n.len() == 4 { n[3] } else { 255 }))
+}
+
+priv fn hex_digit(c: u8) -> Option<u32> {
+    if c >= 48u8 && c <= 57u8 { return .Some((c - 48u8).to_u32()) }
+    if c >= 97u8 && c <= 102u8 { return .Some((c - 87u8).to_u32()) }
+    if c >= 65u8 && c <= 70u8 { return .Some((c - 55u8).to_u32()) }
+    .None
+}
+
+/// A colour by its name, as `#rgb`, `#rrggbb` or `#aarrggbb`, or as numbers. Longer ones have more digits than can be seen.
+pub fn read_colour(option: str) -> Option<(u32, i64)> {
+    let text = fycore.text.trimmed(option)
+    if text.starts_with("#") {
+        let digits: Vec<u32> = []
+        for c in std.bytes.of_str(text[1..].clone()) { digits.push(hex_digit(c)?) }
+        match digits.len() {
+            3 => return .Some(((digits[0] * 17) << 16 | (digits[1] * 17) << 8 | digits[2] * 17, 255))
+            6 | 8 => {
+                let n: u32 = 0
+                for d in digits { n = n << 4 | d }
+                return .Some((n & 0xff_ffff, if digits.len() == 8 { (n >> 24).to_i64() } else { 255 }))
+            }
+            9 => return .Some((digits[0] * 16 + digits[1] << 16 | digits[3] * 16 + digits[4] << 8 | digits[6] * 16 + digits[7], 255))
+            12 => return .Some((digits[0] * 16 + digits[1] << 16 | digits[4] * 16 + digits[5] << 8 | digits[8] * 16 + digits[9], 255))
+            _ => return .None
+        }
+    }
+    let name = std.text.lower(text).replace(" ", "")
+    if name == "transparent" { return .Some((0, 0)) }
+    for c in COLOUR_NAMES { if c.0 == name { return .Some((c.1, 255)) } }
+    from_numbers(text)
+}
+
+/// Changes how text looks by a mark. Gives whether the mark was right.
+priv fn apply(mut f: Format, name: str, option: str) -> bool {
+    match name {
+        "b" => { f.weight = 700 }
+        "i" => { f.italic = true }
+        "u" => { f.underlined = true }
+        "s" => { f.struck = true }
+        "left" => { f.side = .Left }
+        "right" => { f.side = .Right }
+        "font" => {
+            if option.is_empty() { return false }
+            f.font = option.clone()
+        }
+        "weight" => {
+            let Some(n) = whole(option) else { return false }
+            if n < 1 || n > 1000 { return false }
+            f.weight = n
+        }
+        "size" => {
+            let Some(n) = whole(option) else { return false }
+            // Text can't be smaller than something.
+            if n > 0 { f.size = n }
+        }
+        "sized" => {
+            let Some(n) = whole(option) else { return false }
+            if f.size + n > 0 { f.size += n }
+        }
+        "alpha" => {
+            let Some(n) = whole(option) else { return false }
+            f.alpha = n
+        }
+        "rgb" | "rgba" | "color" => {
+            let Some(c) = (if name == "color" { read_colour(option) } else { from_numbers(option) }) else { return false }
+            f.colour = .Some(c)
+        }
+        "a" => {
+            if option.is_empty() { return false }
+            f.link = option.clone()
+            f.underlined = true
+        }
+        _ => return false
+    }
+    true
+}
+
+priv struct Reader {
+    text: str
+    at: u64 = 0
+    now: str = ""
+    format: Format
+    /// The marks that are open.
+    open: Vec<str> = []
+    out: Vec<Piece> = []
+    problems: Vec<str> = []
+}
+
+priv fn put_down(mut r: Reader) {
+    if r.now.is_empty() { return }
+    r.out.push(Piece { text: std.mem.take(mut r.now), format: r.format.clone() })
+}
+
+/// Where the mark that starts here ends, unless another starts first.
+priv fn mark_end(r: Reader) -> Option<u64> {
+    let rest = r.text[r.at + 1..]
+    let end = (try rest.find(">")).ok()?
+    if (try rest.find("<")).ok() is .Some(other) { if other < end { return .None } }
+    .Some(r.at + 1 + end)
+}
+
+priv fn is_closing(r: Reader, name: str) -> bool {
+    if !r.text[r.at..].starts_with("</") { return false }
+    let Some(end) = mark_end(r) else { return false }
+    std.text.lower(fycore.text.trimmed(r.text[r.at + 2..end])) == name
+}
+
+priv fn starts_blank(text: str) -> bool { fycore.text.trimmed(text).is_empty() || !text.starts_with(fycore.text.trimmed(text)) }
+priv fn ends_blank(text: str) -> bool { fycore.text.trimmed(text).is_empty() || !text.ends_with(fycore.text.trimmed(text)) }
+
+/// The address in `href="…"` with either quotes or none.
+priv fn address_in(text: str) -> str {
+    let from: u64 = 0
+    while true {
+        let at = from + ((try text[from..].find("href")).ok() ?? return "")
+        from = at + 4
+        if at > 0 && !ends_blank(text[..at]) { continue }
+        let rest = fycore.text.trimmed(text[from..])
+        if !rest.starts_with("=") { continue }
+        rest = fycore.text.trimmed(rest[1..])
+        for quote in ["\"", "'"] {
+            if !rest.starts_with(quote) { continue }
+            if (try rest[1..].find(quote)).ok() is .Some(end) { return rest[1..1 + end].clone() }
+        }
+        let end = rest.len()
+        for stop in [" ", "\t", "\n", "\"", "'", ">"] { if (try rest.find(stop)).ok() is .Some(n) { end = std.num.min(end, n) } }
+        if end > 0 { return rest[0..end].clone() }
+    }
+    ""
+}
+
+/// The name of a mark and what comes after it.
+priv fn read_mark(inside: str) -> (str, str) {
+    let text = fycore.text.trimmed(inside)
+    let space = (try text.find(" ")).ok() ?? text.len()
+    let equals = (try text.find("=")).ok() ?? text.len()
+    if equals < space { return (std.text.lower(fycore.text.trimmed(text[0..equals])), fycore.text.trimmed(text[equals + 1..])) }
+    let name = std.text.lower(fycore.text.trimmed(text[0..space]))
+    (name.clone(), if name == "a" && space < text.len() { address_in(text[space + 1..].clone()) } else { "" })
+}
+
+priv const DEEPEST: u64 = 100
+
+/// Reads a mark, and everything up to where it's closed. Gives whether there was one.
+priv fn read_block(mut r: Reader) -> bool {
+    let Some(end) = mark_end(r) else { return false }
+    let inside = r.text[r.at + 1..end].clone()
+    if std.text.lower(fycore.text.trimmed(inside)) == "hr/" {
+        put_down(mut r)
+        r.out.push(Piece { format: r.format.clone(), is_line: true })
+        r.at = end + 1
+        return true
+    }
+    if inside.is_empty() || starts_blank(inside) || r.open.len() >= DEEPEST { return false }
+    let mark = read_mark(inside)
+    let known = false
+    for k in KNOWN { if k == mark.0 { known = true } }
+    if !known { return false }
+    let next = r.format.clone()
+    let good = apply(mut next, mark.0, mark.1)
+    if !good { r.problems.push(r.text[r.at..end + 1].clone()) }
+    r.at = end + 1
+    let before = r.format.clone()
+    if good {
+        put_down(mut r)
+        r.format = next
+    }
+    r.open.push(mark.0.clone())
+    // Closing one also closes those that are open inside it.
+    while r.at < r.text.len() {
+        let closes = false
+        for name in r.open { if is_closing(r, name) { closes = true } }
+        if closes { break }
+        read_some(mut r)
+    }
+    let _ = (try r.open.pop()).ok()
+    if r.at < r.text.len() && is_closing(r, mark.0) { r.at = (mark_end(r) ?? r.at) + 1 }
+    if good {
+        put_down(mut r)
+        r.format = before
+    }
+    true
+}
+
+priv fn read_some(mut r: Reader) {
+    let rest = r.text[r.at..].clone()
+    if rest.starts_with("<") { if read_block(mut r) { return } }
+    if rest.starts_with("\\") {
+        // It takes away what the next one means.
+        let next = if rest.len() > 1 && (rest[1..].starts_with("<") || rest[1..].starts_with("\\")) { rest[1..2].clone() } else { "" }
+        r.now.push(if next.is_empty() { "\\" } else { next })
+        r.at += 1 + next.len()
+        return
+    }
+    let end = rest.len()
+    // One of these at the start wasn't a mark, so it's text.
+    let from: u64 = if rest.starts_with("<") { 1 } else { 0 }
+    for stop in ["<", "\\"] { if (try rest[from..].find(stop)).ok() is .Some(n) { end = std.num.min(end, n + from) } }
+    r.now.push(rest[0..end])
+    r.at += end
+}
+
+/// The pieces of a text by how they look, where `usual` is how they do without any marks, and the marks that are wrong.
+pub fn read(text: str, usual: Format) -> (Vec<Piece>, Vec<str>) {
+    if text.is_empty() { return ([], []) }
+    if !has_marks(text) { return ([Piece { text: text.clone(), format: usual.clone() }], []) }
+    let r = Reader { text: text.clone(), format: usual.clone() }
+    while r.at < r.text.len() { read_some(mut r) }
+    put_down(mut r)
+    (r.out, r.problems)
+}
+
+/// The same by line, where a line across is in the line it was written in.
+pub fn read_rows(text: str, usual: Format) -> Vec<Vec<Piece>> {
+    let out: Vec<Vec<Piece>> = [[]]
+    for p in read(text, usual).0 {
+        if p.is_line {
+            out[out.len() - 1].push(p.clone())
+            continue
+        }
+        let parts = p.text.split("\n")
+        for i in 0..parts.len() {
+            if i > 0 { out.push([]) }
+            if !parts[i].is_empty() { out[out.len() - 1].push(Piece { text: parts[i].clone(), format: p.format.clone() }) }
+        }
+    }
+    out
+}
+
+/// The same, by line. A line across is by itself.
+pub fn read_lines(text: str, usual: Format) -> Vec<Vec<Piece>> {
+    let out: Vec<Vec<Piece>> = [[]]
+    for p in read(text, usual).0 {
+        if p.is_line {
+            if out[out.len() - 1].is_empty() { out[out.len() - 1].push(p.clone()) } else { out.push([p.clone()]) }
+            out.push([])
+            continue
+        }
+        let parts = p.text.split("\n")
+        for i in 0..parts.len() {
+            if i > 0 { out.push([]) }
+            if !parts[i].is_empty() { out[out.len() - 1].push(Piece { text: parts[i].clone(), format: p.format.clone() }) }
+        }
+    }
+    out
+}

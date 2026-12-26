@@ -1,0 +1,226 @@
+/// Asking servers through another one, over HTTP or SOCKS5. This stands below the client for the web, which then encrypts and
+/// speaks with a server as usual.
+namespace fyonline
+
+@derive(Eq)
+pub struct Proxy {
+    /// Whether it speaks SOCKS5, and not HTTP.
+    pub socks: bool = false
+    pub host: str = ""
+    pub port: u16 = 0
+    /// Both are empty for one that doesn't ask.
+    pub user: str = ""
+    pub password: str = ""
+}
+
+/// The address of a proxy, such as `http://name:word@host:8080`, or nothing if there's no host in it. Everything that isn't
+/// HTTP is taken for SOCKS5, as the C++ version does.
+pub fn proxy_from(address: str) -> Option<Proxy> {
+    let at = fycore.text.trimmed(address)
+    let scheme = if (try at.find("://")).ok() is .Some(i) { at[..i].clone() } else { return .None }
+    let rest = at[scheme.len() + 3..].clone()
+    if (try rest.find("/")).ok() is .Some(i) { rest = rest[..i].clone() }
+    let out = Proxy { socks: !scheme.starts_with("http") }
+    if (try rest.rfind("@")).ok() is .Some(i) {
+        let who = rest[..i].clone()
+        rest = rest[i + 1..].clone()
+        let colon = (try who.find(":")).ok() ?? who.len()
+        out.user = unescaped_part(who[..colon])
+        out.password = if colon < who.len() { unescaped_part(who[colon + 1..]) } else { "" }
+    }
+    if (try rest.rfind(":")).ok() is .Some(i) { if !rest.ends_with("]") {
+        out.port = port_of(rest[i + 1..])
+        rest = rest[..i].clone()
+    } }
+    if rest.starts_with("[") && rest.ends_with("]") { rest = rest[1..rest.len() - 1].clone() }
+    if rest.is_empty() { return .None }
+    if out.port == 0 { out.port = if out.socks { 1080 } else { 80 } }
+    out.host = rest
+    .Some(out)
+}
+
+priv fn port_of(text: str) -> u16 { (try std.num.parse_u16(text)).ok() ?? 0 }
+
+/// The proxy that the surroundings name, as the C++ version looks for it.
+pub fn proxy_around() -> Option<Proxy> needs { std.sys.Env } {
+    for name in ["HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"] {
+        let text = std.sys.Env.var(name) ?? ""
+        if !text.is_empty() { return proxy_from(text) }
+    }
+    .None
+}
+
+priv fn unescaped_part(text: str) -> str {
+    let out = ""
+    std.enc.push_percent_decode_lossy(mut out, text)
+    out
+}
+
+priv fn escaped_part(text: str) -> str {
+    let out = ""
+    std.enc.push_percent(mut out, text, .Component)
+    out
+}
+
+/// Its address for FFmpeg, which only knows those over HTTP. It's empty for others.
+pub fn Proxy.address(p: Proxy) -> str {
+    if p.socks { return "" }
+    let who = if p.user.is_empty() { "" } else { "${escaped_part(p.user)}:${escaped_part(p.password)}@" }
+    "http://$who${if p.host.contains(":") { "[${p.host}]" } else { p.host }}:${p.port}"
+}
+
+/// The proxy that's used now, and the servers that were asked for. Their names go to the proxy, which finds out where they are.
+pub struct Detours {
+    pub proxy: Option<Proxy> = .None
+    pub hosts: Vec<str> = []
+}
+
+/// Stand for the addresses of servers that aren't looked up here. They're from a part that nothing on the internet answers in.
+priv const STAND_INS: u32 = 0x0bde_0000
+
+fn Detours.stand_in(mut d: Detours, host: str) -> Option<str> {
+    if d.proxy is .None || host == "localhost" { return .None }
+    let at = d.hosts.len()
+    for i in 0..d.hosts.len() { if d.hosts[i] == host { at = i } }
+    if at > 0xfffe { return .None }
+    if at == d.hosts.len() { d.hosts.push(host.clone()) }
+    .Some(std.sys.Ipv4Addr.from_bits(STAND_INS + at.to_u32() + 1).text())
+}
+
+/// Where to go instead, and what to ask for there.
+fn Detours.way_to(d: Detours, to: std.sys.SocketAddr) -> Option<(Proxy, str)> {
+    let .Some(proxy) = d.proxy else { return .None }
+    let ip = to.ip()
+    match ip {
+        .V6(x) => { if x == std.sys.Ipv6Addr.LOCALHOST { return .None } }
+        .V4(x) => {
+            if x.octets()[0] == 127 { return .None }
+            let n = x.bits()
+            if n > STAND_INS && n - STAND_INS <= d.hosts.len().to_u32() { return .Some((proxy.clone(), d.hosts[(n - STAND_INS).to_u64() - 1].clone())) }
+        }
+    }
+    .Some((proxy.clone(), ip.text()))
+}
+
+/// Names of servers aren't looked up while there's a proxy.
+pub layer LookupElsewhere(d: std.sync.Shared<std.sync.Mutex<Detours>>): http.HostLookup needs { http.HostLookup } {
+    fn resolve(host: str) -> Vec<str> fails { http.FetchError } {
+        if d.with_mutex({ mut x => x.stand_in(host) }) is .Some(one) { return [one] }
+        http.HostLookup.resolve(host)?
+    }
+}
+
+/// Connections go to the proxy, and are only given on once it's connected to the server.
+pub layer NetElsewhere(d: std.sync.Shared<std.sync.Mutex<Detours>>): std.sys.Net needs { std.sys.Net, std.sys.Dns, std.sys.Poll } {
+    fn connect(addr: std.sys.SocketAddr, timeout: Option<std.os.Timespec>) -> std.os.Fd fails { std.sys.IoError } {
+        let .Some(way) = d.with_mutex { mut x => x.way_to(addr) } else { return std.sys.Net.connect(addr, timeout)? }
+        connect_by(way.0, way.1, addr.port())?
+    }
+    fn connect_start(addr: std.sys.SocketAddr) -> std.os.TcpConnectStart fails { std.sys.IoError } {
+        let .Some(way) = d.with_mutex { mut x => x.way_to(addr) } else { return std.sys.Net.connect_start(addr)? }
+        let fd = connect_by(way.0, way.1, addr.port())?
+        let still = try std.sys.Net.set_nonblocking(fd, true)
+        if still is .Err(e) {
+            std.sys.Net.close_quiet(move fd)
+            fail e
+        }
+        .Connected { fd }
+    }
+    ..
+}
+
+priv const PROXY_SECONDS: i64 = 8
+
+priv fn no_way(why: str) -> std.sys.IoError { std.sys.IoError { kind: .Other { code: 0 }, path: why.clone() } }
+
+priv fn connect_by(p: Proxy, host: str, port: u16) -> std.os.Fd from {} needs { std.sys.Net, std.sys.Dns, std.sys.Poll } fails { std.sys.IoError } {
+    let places: Vec<str> = if (try std.sys.IpAddr.parse(p.host)).is_ok() { [p.host.clone()] } else { (try std.sys.Dns.resolve(p.host)).ok() ?? [] }
+    for place in places {
+        let .Some(ip) = (try std.sys.IpAddr.parse(place)).ok() else { continue }
+        let .Some(fd) = move (try std.sys.Net.connect(std.sys.SocketAddr.from_ip(ip, p.port), .Some(std.os.Timespec { sec: PROXY_SECONDS, nsec: 0 }))).ok() else { continue }
+        let told = if p.socks { try ask_socks(fd, p, host, port) } else { try ask_http(fd, p, host, port) }
+        if told is .Err(e) {
+            std.sys.Net.close_quiet(move fd)
+            fail e
+        }
+        return fd
+    }
+    fail no_way("${p.host}:${p.port}")
+}
+
+/// Exactly so many bytes, or a failure.
+priv fn take(fd: std.os.Fd, count: u64) -> Vec<u8> needs { std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
+    let waits = std.sys.Poll.open()?
+    let said = try take_by(fd, count, mut waits)
+    let _ = try std.sys.Poll.close(mut waits)
+    said?
+}
+
+priv fn take_by(fd: std.os.Fd, count: u64, mut waits: std.sys.Poller) -> Vec<u8> needs { std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
+    std.sys.Poll.register_fd(mut waits, fd.borrow(), std.sys.Token { raw: 1 }, std.sys.Interest.of(.Readable))?
+    let into = std.bytes.Bytes.new()
+    while into.len() < count {
+        let ready: Vec<std.sys.PollEvent> = []
+        if std.sys.Poll.wait(mut waits, mut ready, .Some(PROXY_SECONDS.to_u64() * 1_000_000_000))? == 0 { fail no_way("the proxy doesn't answer") }
+        if std.sys.Net.recv_upto(fd, mut into, count - into.len())? == 0 { fail no_way("the proxy hung up") }
+    }
+    into.view_of().to_vec()
+}
+
+/// What a proxy over HTTP is told to connect with a server.
+fn connect_words(p: Proxy, host: str, port: u16) -> str {
+    let to = if host.contains(":") { "[$host]:$port" } else { "$host:$port" }
+    let who = if p.user.is_empty() { "" } else { "Proxy-Authorization: Basic ${std.enc.base64_str(std.bytes.of_str("${p.user}:${p.password}"), .Standard)}\r\n" }
+    "CONNECT $to HTTP/1.1\r\nHost: $to\r\n$who\r\n"
+}
+
+priv fn ask_http(fd: std.os.Fd, p: Proxy, host: str, port: u16) needs { std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
+    std.sys.Net.send(fd, std.bytes.of_str(connect_words(p, host, port)))?
+    // One at a time, since what follows the empty line is from the server.
+    let said: Vec<u8> = []
+    while said.len() < 16384 {
+        said.push(take(fd, 1)?[0])
+        let n = said.len()
+        if n >= 4 && said[n - 4] == '\r' && said[n - 3] == '\n' && said[n - 2] == '\r' && said[n - 1] == '\n' { break }
+    }
+    let line = std.text.from_utf8_lossy(said).split("\r\n")[0].clone()
+    let words = line.split(" ")
+    if words.len() < 2 || !words[0].starts_with("HTTP/") || !words[1].starts_with("2") { fail no_way("the proxy says $line") }
+}
+
+/// What a proxy over SOCKS5 is told to connect with a server.
+fn socks_words(host: str, port: u16) -> Vec<u8> {
+    let out: Vec<u8> = [5, 1, 0]
+    match (try std.sys.IpAddr.parse(host)).ok() {
+        .Some(.V4(x)) => { out.push(1); for b in x.octets() { out.push(b) } }
+        .Some(.V6(x)) => { out.push(4); for b in x.octets() { out.push(b) } }
+        .None => { out.push(3); out.push((host.len() & 255).to_u8()); for b in std.bytes.of_str(host) { out.push(b) } }
+    }
+    out.push((port >> 8).to_u8())
+    out.push((port & 255).to_u8())
+    out
+}
+
+priv fn ask_socks(fd: std.os.Fd, p: Proxy, host: str, port: u16) needs { std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
+    if host.len() > 255 || p.user.len() > 255 || p.password.len() > 255 { fail no_way("too long for a proxy") }
+    let named = !p.user.is_empty()
+    let hello: Vec<u8> = if named { [5, 2, 0, 2] } else { [5, 1, 0] }
+    std.sys.Net.send(fd, hello)?
+    let answer = take(fd, 2)?
+    if answer[0] != 5 { fail no_way("the proxy doesn't speak SOCKS5") }
+    if answer[1] == 2 && named {
+        let who: Vec<u8> = [1, p.user.len().to_u8()]
+        for b in std.bytes.of_str(p.user) { who.push(b) }
+        who.push(p.password.len().to_u8())
+        for b in std.bytes.of_str(p.password) { who.push(b) }
+        std.sys.Net.send(fd, who)?
+        if take(fd, 2)?[1] != 0 { fail no_way("the proxy doesn't take the name or password") }
+    } else if answer[1] != 0 {
+        fail no_way("the proxy wants something else")
+    }
+    std.sys.Net.send(fd, socks_words(host, port))?
+    let start = take(fd, 4)?
+    if start[1] != 0 { fail no_way("the proxy can't connect, with ${start[1]}") }
+    let rest: u64 = if start[3] == 1 { 4 } else if start[3] == 4 { 16 } else { take(fd, 1)?[0].to_u64() }
+    let _ = take(fd, rest + 2)?
+}

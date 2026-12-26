@@ -1,0 +1,252 @@
+/// The page with everything that's known about the selected tracks.
+namespace fooyin
+
+pub enum DetailsMsg {
+    Open
+    Close
+    Skip(fycore.Skip)
+    Alone
+    /// Has all that's shown go to the clipboard.
+    Copy
+    /// Has them play as any others.
+    Usual
+    /// Takes two presses.
+    /// Which of the plays, ratings and loves are to be reset, and doing it for the selected tracks or everything.
+    PickReset(u64)
+    Reset { all: bool }
+}
+
+pub struct DetailsPage {
+    pub open: bool = false
+    /// The tab that's open, the tag that's selected there, and which of the rows for more is open.
+    pub tab: u64 = 0
+    pub row: u64 = 0
+    /// The one that's typed in.
+    pub edits: Option<u64> = .None
+    /// The one whose name is typed, and that name.
+    pub renames: Option<u64> = .None
+    pub name: str = ""
+    pub adding: bool = false
+    /// All tracks that the window was opened for, which of them it's about now if that's only some, and what was picked before.
+    pub all: Vec<fycore.Track> = []
+    pub some: Set<u64> = Set.new()
+    pub picked: Vec<fycore.Track> = []
+    pub filling: bool = false
+    pub sections: Vec<fycore.Section> = []
+    /// Whether it was pressed once, for the selected tracks or for everything.
+    priv forgetting: Option<bool> = .None
+    /// Whether plays, ratings and loves are reset.
+    priv resets: Vec<bool> = [true, false, false]
+    /// How many tracks it's about, and what they have in common.
+    pub count: u64 = 0
+    priv skip: Option<fycore.Skip> = .None
+    priv alone: bool = false
+    /// What they were last worked out for.
+    priv seen: str = ""
+    /// The key of the track that its file was looked at for.
+    priv asked: str = ""
+    pub to_ask: Option<fycore.Track> = .None
+}
+
+/// Changes when the page has to be worked out again.
+priv fn Player.details_key(p: Player) -> str {
+    let one = if p.selected.len() > 0 { "" } else if p.playing is .Some(play) { play.track.key() } else { "" }
+    let which = if p.details.open { 1 } else if p.shown_part("SelectionInfo") is .Some(x) { p.num_of(x.0, "SelectionInfo/TrackPreference") } else { 1 }
+    "${p.selected.len()} $one ${p.stats_turn}${if which == 1 { "" } else if p.track_for(which) is .Some(t) { " ${t.key()}" } else { " none" }}"
+}
+
+pub fn Player.update_details(mut p: Player, msg: DetailsMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let forgetting = std.mem.take(mut p.details.forgetting)
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.open_scope()
+            p.details.open = true
+            p.details.seen = ""
+            p.details.asked = ""
+            p.show_details()
+            p.details.tab = 0
+            p.details.row = 0
+            p.ready_editor()
+        }
+        .Usual => {
+            let tracks = p.rated_tracks()
+            jobs.push(.Handle { hashes: hashes_of(tracks), skip: .Some(.Never), alone: .Some(false) })
+            p.change_stats(tracks, { mut s =>
+                s.skip = .Never
+                s.alone = false
+            })
+            prepare_next(mut p, mut out)
+        }
+        .Close => { p.details.open = false }
+        .Copy => {
+            let lines: Vec<str> = []
+            for s in p.details.sections { for l in s.lines { lines.push("${p.look.say(l.0)}\t${l.1}") } }
+            p.arrange.to_clipboard = std.text.join(lines, "\n")
+        }
+        .Skip(skip) => {
+            let tracks = p.rated_tracks()
+            jobs.push(.Handle { hashes: hashes_of(tracks), skip: .Some(skip), alone: .None })
+            p.change_stats(tracks, { mut s => s.skip = skip })
+            prepare_next(mut p, mut out)
+        }
+        .Alone => {
+            let tracks = p.rated_tracks()
+            let on = !all_alone(tracks)
+            jobs.push(.Handle { hashes: hashes_of(tracks), skip: .None, alone: .Some(on) })
+            p.change_stats(tracks, { mut s => s.alone = on })
+        }
+        .PickReset(n) => { if n < 3 { p.details.resets[n] = !p.details.resets[n] } }
+        .Reset { all } => {
+            let r = p.details.resets.clone()
+            if !r.contains(true) { return }
+            if forgetting != .Some(all) {
+                p.details.forgetting = .Some(all)
+                return
+            }
+            if all {
+                p.message = p.look.say("Resetting…")
+                jobs.push(.ResetAll { plays: r[0], ratings: r[1], loves: r[2] })
+                return
+            }
+            if r[1] { mark(mut p, .Some(0), .None, mut jobs) }
+            if r[2] { mark(mut p, .None, .Some(false), mut jobs) }
+            if !r[0] { return }
+            let tracks = p.rated_tracks()
+            jobs.push(.ForgetPlays { hashes: hashes_of(tracks) })
+            p.change_stats(tracks, { mut s =>
+                s.play_count = 0
+                s.first_played = fycore.Moment {}
+                s.last_played = fycore.Moment {}
+            })
+            for t in tracks { if fycore.plays_in_tags(t) > 0 { p.message = p.look.say("The tags of some files still say how often they were played") } }
+        }
+    }
+}
+
+priv fn hashes_of(tracks: Vec<fycore.Track>) -> Vec<str> {
+    let once: Set<str> = Set.new()
+    [h.clone() for h in [t.stats_hash() for t in tracks] if once.insert(h.clone())]
+}
+
+priv fn all_alone(tracks: Vec<fycore.Track>) -> bool {
+    for t in tracks { if !t.stats.alone { return false } }
+    !tracks.is_empty()
+}
+
+/// How all of the tracks are passed over, if they're the same in that.
+priv fn common_skip(tracks: Vec<fycore.Track>) -> Option<fycore.Skip> {
+    if tracks.is_empty() { return .None }
+    for t in tracks { if t.stats.skip != tracks[0].stats.skip { return .None } }
+    .Some(tracks[0].stats.skip)
+}
+
+/// Changes what's known about some tracks, wherever they're shown.
+priv fn Player.change_stats(mut p: Player, tracks: Vec<fycore.Track>, change: |mut fycore.Stats| -> ()) {
+    let changed: Map<str, fycore.Stats> = Map.new()
+    for t in tracks {
+        let s = t.stats.clone()
+        change(mut s)
+        changed.insert(t.stats_identity(), s)
+    }
+    show_stats(mut p, changed)
+}
+
+/// Works the page out again if the tracks have changed.
+pub fn Player.show_details(mut p: Player) {
+    if !p.details.open && p.shown_part("SelectionInfo") is .None { return }
+    let key = p.details_key()
+    if key == p.details.seen { return }
+    p.details.seen = key
+    let tracks = p.rated_tracks()
+    if !p.details.open { if p.shown_part("SelectionInfo") is .Some(x) {
+        let which = p.num_of(x.0, "SelectionInfo/TrackPreference")
+        if which != 1 { tracks = if p.track_for(which) is .Some(t) { [t] } else { [] } }
+    } }
+    p.details.count = tracks.len()
+    p.details.skip = common_skip(tracks)
+    p.details.alone = all_alone(tracks)
+    p.details.sections = fycore.details(tracks, [(f.path.clone(), f.name.clone()) for f in p.folders], [(tag_of_field(f.field), f.name.clone()) for f in p.fields_of(INFO_FIELDS) if f.on && !f.field.is_empty()])
+    if tracks.len() == 1 {
+        p.details.asked = tracks[0].key()
+        p.details.to_ask = .Some(tracks[0].clone())
+    } else { p.details.asked = "" }
+}
+
+/// Adds what looking into the file has told.
+pub fn Player.take_facts(mut p: Player, key: str, f: fyaudio.Facts) {
+    if (!p.details.open && p.shown_part("SelectionInfo") is .None) || key != p.details.asked { return }
+    p.details.asked = ""
+    if !f.more.is_empty() {
+        let lines = [("<${x.0}>", x.1.clone()) for x in f.more]
+        let there = false
+        for s in mut p.details.sections { if s.title == "Other" {
+            there = true
+            for l in lines { s.lines.push(l.clone()) }
+        } }
+        if !there { p.details.sections.push(fycore.Section { title: "Other", lines }) }
+    }
+    // The library may know some of it.
+    let known = false
+    for s in p.details.sections { for l in s.lines { if l.0 == "Bit Depth" { known = true } } }
+    for s in mut p.details.sections {
+        if s.title != "General" { continue }
+        if f.bits > 0 && !known { s.lines.push(("Bit Depth", "${f.bits}")) }
+        if !f.codec.is_empty() { s.lines.push(("Format", if f.profile.is_empty() { f.codec.clone() } else { "${f.codec}, ${f.profile}" })) }
+    }
+}
+
+priv const SKIPS: [fycore.Skip; 3] = [.Never, .Shuffled, .Always]
+
+pub fn draw_details(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+    v.row("details-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("title", p.look.say("Details"), strong)
+        v.space()
+        button(mut v, p.look, "before", "‹", ui.kit.ButtonStyle { size: .Sm }, .EditMore(.Beside(false)))
+        button(mut v, p.look, "after", "›", ui.kit.ButtonStyle { size: .Sm }, .EditMore(.Beside(true)))
+        button(mut v, p.look, "close", p.look.say("Close"), ui.kit.ButtonStyle { size: .Sm }, .Details(.Close))
+    }
+    if p.details.sections.is_empty() { v.text("nothing", p.look.say("Select some tracks first."), muted) }
+    if p.details.count > 0 { v.row("playing", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+        let now = p.details.skip
+        v.text("skip-label", p.look.say("Comes up by itself"), muted)
+        for i in 0..3 { button(mut v, p.look, "skip-$i", ["Yes", "Not when shuffling", "No"][i], ui.kit.ButtonStyle { kind: if now == .Some(SKIPS[i]) { .Secondary } else { .Ghost }, size: .Sm }, .Details(.Skip(SKIPS[i]))) }
+        let alone = p.details.alone
+        button(mut v, p.look, "alone", if alone { p.look.say("Overlaps others: no") } else { p.look.say("Overlaps others: yes") }, ui.kit.ButtonStyle { kind: if alone { .Primary } else { .Secondary }, size: .Sm }, .Details(.Alone))
+    } }
+    v.row("resetting", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+        let r = p.details.resets
+        let names = [p.look.say("Plays and dates"), p.look.say("Ratings"), p.look.say("Loves")]
+        v.text("reset-label", p.look.say("Reset"), muted)
+        for i in 0..3 { button(mut v, p.look, "reset-$i", names[i], ui.kit.ButtonStyle { kind: if r[i] { .Primary } else { .Secondary }, size: .Sm }, .Details(.PickReset(i))) }
+        for all in [false, true] {
+            let sure = p.details.forgetting == .Some(all)
+            button(mut v, p.look, if all { "reset-all" } else { "reset-these" }, if sure { p.look.say("Really reset them?") } else if all { p.look.say("Of the whole library") } else { p.look.say("Of these tracks") }, ui.kit.ButtonStyle { kind: if sure { .Danger } else { .Ghost }, size: .Sm, disabled: !r.contains(true) || (!all && p.details.count == 0) }, .Details(.Reset { all }))
+        }
+    }
+    draw_sections(p, mut v, width)
+}
+
+/// What's known about the tracks, one below the other.
+pub fn draw_sections(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let f = p.part_font("SelectionInfo")
+    let z = f.times()
+    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: f.bold() })
+    let muted = v.style(ui.Style { font: f.plain(), color: .Some(p.look.colours.muted), clip_children: true })
+    let plain = v.style(ui.Style { font: f.plain(), color: .Some(p.look.colours.text) })
+    let names = std.num.min(190.0, width * 0.36)
+    v.scroll("details", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
+        for i in 0..p.details.sections.len() {
+            let s = p.details.sections[i]
+            v.text_box("title-$i", p.look.say(s.title), .Fill, .Fixed { pt: 24.0 * z }, strong)
+            for n in 0..s.lines.len() {
+                v.row("line-$i-$n", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Hug, gap: 8.0 }) { mut v =>
+                    v.text_box("name", s.lines[n].0, .Fixed { pt: names }, .Hug, muted)
+                    v.text_box("value", s.lines[n].1, .Fixed { pt: std.num.max(width - names - 22.0, 40.0) }, .Hug, plain)
+                }
+            }
+        }
+    }
+}

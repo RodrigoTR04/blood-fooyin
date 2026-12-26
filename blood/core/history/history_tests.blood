@@ -1,0 +1,118 @@
+namespace fycore.history
+
+test "tracks have the same hash as in the C++ version" {
+    assert fycore.md5.hex("") == "d41d8cd98f00b204e9800998ecf8427e"
+    assert fycore.md5.hex(std.text.repeat("1234567890", 8)) == "57edf4a22be3c955ac49da2e2107b67a"
+}
+
+test "a track counts once half of it has been heard" {
+    let t = Tracker.start(100_000)
+    assert !t.heard(40_000)
+    assert t.heard(50_000)
+    assert !t.heard(90_000)
+    assert t.listened_ms == 90_000
+}
+
+test "skipped time isn't heard" {
+    let t = Tracker.start(100_000)
+    let _ = t.heard(1000)
+    t.seek(80_000)
+    assert !t.heard(80_100)
+    assert !t.heard(99_000)
+    assert t.listened_ms == 19_900
+}
+
+test "long tracks count after four minutes" {
+    let t = Tracker.start(3_600_000)
+    assert !t.heard(239_000)
+    assert t.heard(240_000)
+    assert threshold(0) == 240_000
+    let own = Enough { percent: 80, longest_ms: 60_000 }
+    assert threshold(50_200, own) == 40_000 && threshold(100_000, own) == 60_000 && threshold(0, own) == 60_000 && threshold(9000, Enough { percent: 0 }) == 0
+}
+
+priv fn listen(at: i64, name: str) -> Listen {
+    Listen { at, hash: name.clone(), title: name.clone(), artists: ["Artist"], album: "Album", duration_ms: 180_000 }
+}
+
+priv const DAY: i64 = 86_400_000
+
+test "statistics count days, streaks and favourites" {
+    provide { std.sys.Clock.Fixed } {
+        let base = 20_000 * DAY
+        let all: Vec<Listen> = [listen(base, "a"), listen(base + 60_000, "a"), listen(base + DAY, "b"), listen(base + 5 * DAY, "a")]
+        let r = report(History.of(all, 20_000, 20_005), 20_000, 20_005, Shelf {})
+        assert r.total == 4
+        assert r.active_days == 3
+        assert r.longest_streak == 2
+        assert r.current_streak == 1
+        assert r.top_tracks[0].title == "a"
+        assert r.top_tracks[0].count == 3
+        assert r.repeats == 1
+        assert r.artists.top[0].count == 4
+    }
+}
+
+test "exports read back the same" {
+    let e = Export {
+        device: "d1"
+        name: "Desk \"1\""
+        exported: 5
+        sources: [Source { id: 0, kind: FOOYIN, device: "d1", name: "Desk \"1\"" }]
+        listens: [Listen { origin: "fooyin:d1", ..listen(1_700_000_000_000, "é\n") }]
+    }
+    let text = write_export(e)
+    let back = (try read_export(text, 1_700_000_000_000)).ok()
+    let Some(b) = back else { fail std.NotFound {} }
+    assert write_export(b) == text
+}
+
+priv fn problem(text: str) -> str {
+    try {
+        let _ = read_export(text, 1_700_000_000_000)?
+        ""
+    } catch { e => e.why.clone() }
+}
+
+test "files that aren't exports are refused" {
+    assert problem("[]").contains("isn't a listening history")
+    assert problem("{\"format\":\"fooyin-listening-history\",\"version\":3}").contains("newer")
+    assert problem("{\"format\":\"fooyin-listening-history\",\"device\":{\"id\":\"a\"},\"listens\":[{\"source\":4}]}").contains("damaged")
+}
+
+test "phone files match tracks by name and folder" {
+    let tracks: Vec<fycore.Track> = [
+        fycore.Track { path: "/m/Artist/Royal: Original/01 - Intro.flac", title: "One" }
+        fycore.Track { path: "/m/Artist/Other/01 - Intro.flac", title: "Two" }
+        fycore.Track { path: "/m/Artist/Set/CD1/Song.mp3", title: "Three" }
+    ]
+    let m = Matcher.new(tracks)
+    assert m.find("/storage/emulated/0/Music/Royal_ Original/01 - intro.mp3") == .Some(0)
+    assert m.find("/storage/emulated/0/01 - Intro.mp3") is .None
+    assert m.find("/storage/CD1/Song.mp3") is .None
+    assert m.find("/storage/Set/CD1/Song.mp3") == .Some(2)
+}
+
+test "Namida's files are told apart" {
+    assert is_day_file("x/19876.json")
+    assert !is_day_file("settings.json")
+    assert is_history_archive("LOCAL_HISTORY.zip")
+    assert !is_history_archive("YOUTUBE_HISTORY.zip")
+    let h = PhoneHistory {}
+    assert h.add_day("[{\"dateAdded\":1700000000000,\"track\":\"/a.mp3\"},{\"dateAdded\":1.5,\"track\":\"x\"}]", 1_700_000_000_000)
+    assert h.listens.len() == 1
+    assert h.invalid == 1
+}
+
+test "a track goes on being listened to where it was" {
+    let t = Tracker.start(100_000)
+    t.go_on(40_000, .Some(45_000))
+    // Getting there isn't listening.
+    assert !t.heard(40_100) && t.listened_ms == 45_000 && !t.heard(44_000) && t.heard(46_000)
+    let done = Tracker.start(100_000)
+    done.go_on(60_000, .Some(55_000))
+    assert done.has_counted() && !done.heard(60_000) && !done.heard(99_000)
+    let old = Tracker.start(100_000)
+    old.go_on(10, .None)
+    assert old.has_counted()
+}

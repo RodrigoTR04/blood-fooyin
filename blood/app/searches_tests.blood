@@ -1,0 +1,43 @@
+namespace fooyin
+
+test "searches can be kept as tabs" {
+    let p = with_songs()
+    let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+    let all = p.shown.len()
+    let space = list_space(p, 640.0)
+    assert !p.has_searches()
+    let first = p.row_track(0).title.clone()
+    
+    let _ = doing(mut p, .Search(first.clone()))
+    let found = p.shown.len()
+    assert found < all && list_space(p, 640.0) < space
+    let _ = doing(mut p, .Searches(.Keep))
+    // It stays while something else is searched for in it.
+    assert p.search.is_empty() && p.shown.len() == found && p.kept.on == first
+    let _ = doing(mut p, .Search("zzz"))
+    assert p.shown.is_empty()
+    let _ = doing(mut p, .Search(""))
+    let _ = doing(mut p, .Searches(.Rename("")))
+    let _ = doing(mut p, .Searches(.Rename("Mine")))
+    assert p.kept.on == "Mine" && read_preset(p.presets[0].line()) is .Some(_)
+    let _ = doing(mut p, .Searches(.All))
+    assert p.shown.len() == all && p.has_searches()
+    let _ = doing(mut p, .Searches(.Go(0)))
+    assert p.shown.len() == found
+    let _ = doing(mut p, .Searches(.Remove))
+    assert p.shown.len() == all && !p.has_searches()
+}
+
+test "the search that was open last is open again" {
+    let p = with_songs()
+    p.set_option("SavedFilters/RememberLastFilter", "true")
+    p.settle_options()
+    let _ = doing(mut p, .Search(p.row_track(0).title.clone()))
+    let _ = doing(mut p, .Searches(.Keep))
+    let name = p.kept.on.clone()
+    p.settle_options()
+    assert !name.is_empty() && p.opt("SavedFilters/LastFilter") == name && search_items(p).len() == 4
+    p.kept = KeptSearches {}
+    provide { std.sys.Clock.Fixed } { p.settle_search() }
+    assert p.kept.on == name
+}

@@ -1,0 +1,69 @@
+/// Numbers in text, read and written the way fooyin's scripts always have.
+namespace fycore.number
+
+/// A whole number that fits in 64 bits, with any spaces around it ignored.
+pub fn to_long(s: str) -> Option<i64> {
+    let text = fycore.text.trimmed(s)
+    let from: u64 = if text.starts_with("+") && !text.starts_with("+-") { 1 } else { 0 }
+    let digits: view str = text[from..]
+    (try std.text.parse_i64(digits)).ok()
+}
+
+/// A whole number that fits in 32 bits.
+pub fn to_int(s: str) -> Option<i64> {
+    let n = to_long(s)?
+    if n < -2_147_483_648 || n > 2_147_483_647 { return .None }
+    .Some(n)
+}
+
+pub fn to_double(s: str) -> Option<f64> {
+    let text = fycore.text.trimmed(s)
+    if text.is_empty() { return .None }
+    for i in 0..text.len() {
+        // Only plain decimal numbers count, so not `inf`, `0x10` or `1_000`.
+        let c = text.byte(i)
+        if !((c >= '0' && c <= '9') || c == '.' || c == '-' || c == '+' || c == 'e' || c == 'E') { return .None }
+    }
+    let from: u64 = if text.starts_with("+") && !text.starts_with("+-") { 1 } else { 0 }
+    let digits: view str = text[from..]
+    let x = (try std.num.parse_f64(digits)).ok()?
+    if std.f64.is_finite(x) { .Some(x) } else { .None }
+}
+
+/// Drops zeros at the end of a fraction, and the point if nothing is left after it.
+pub fn without_zeros(s: str) -> str {
+    if !s.contains(".") { return s.clone() }
+    let end = s.len()
+    while end > 0 && s.byte(end - 1) == '0' { end -= 1 }
+    if end > 0 && s.byte(end - 1) == '.' { end -= 1 }
+    s[0..end].clone()
+}
+
+/// Up to six significant digits, as C's `%g` gives.
+pub fn general(x: f64) -> str { rounded(x, 6) }
+
+/// The same with up to `most` significant digits.
+pub fn rounded(x: f64, most: i64) -> str {
+    if std.f64.is_nan(x) { return "nan" }
+    if !std.f64.is_finite(x) { return if x > 0.0 { "inf" } else { "-inf" } }
+    if x == 0.0 { return "0" }
+    let sci = std.text.fmt_f64_sci(x, (most - 1).to_u64())
+    let .Some(e) = (try sci.find("e")).ok() else { return sci }
+    let exponent = to_long(sci[e + 1..]) ?? 0
+    if exponent < -4 || exponent >= most {
+        let digits = without_zeros(sci[0..e].clone())
+        let size = std.num.max(exponent, -exponent)
+        let sign = if exponent < 0 { "-" } else { "+" }
+        return "${digits}e$sign${if size < 10 { "0" } else { "" }}$size"
+    }
+    without_zeros(std.text.fmt_f64_fixed(x, (most - 1 - exponent).to_u64()))
+}
+
+/// `n` with zeros in front until it's `width` long, counting any minus sign.
+pub fn zero_padded(n: i64, width: i64) -> str {
+    let digits = if n < 0 { "${-n}" } else { "$n" }
+    let sign = if n < 0 { "-" } else { "" }
+    let missing = width - (digits.len() + sign.len()).to_i64()
+    if missing <= 0 { return "$sign$digits" }
+    "$sign${std.text.repeat("0", missing.to_u64())}$digits"
+}

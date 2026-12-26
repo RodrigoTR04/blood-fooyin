@@ -1,0 +1,52 @@
+/// Putting entries somewhere else among others.
+namespace fycore.playlist
+
+/// The entries with those in `ids` together before or after the one with an id, or at the end.
+fn put_among(all: Vec<Entry>, ids: Set<u64>, by: Option<(u64, bool)>) -> Vec<Entry> {
+    let moved = [e.clone() for e in all if ids.contains(e.id)]
+    let out: Vec<Entry> = []
+    let done = false
+    for e in all {
+        let here = if by is .Some(x) { x.0 == e.id } else { false }
+        let after = if by is .Some(x) { x.1 } else { false }
+        if here && !after {
+            for m in moved { out.push(m.clone()) }
+            done = true
+        }
+        if !ids.contains(e.id) { out.push(e.clone()) }
+        if here && after {
+            for m in moved { out.push(m.clone()) }
+            done = true
+        }
+    }
+    if !done { for m in moved { out.push(m.clone()) } }
+    out
+}
+
+pub fn Playlist.put_by(mut p: Playlist, ids: Set<u64>, by: Option<(u64, bool)>) {
+    p.entries = put_among(p.entries, ids, by)
+    p.order.reset()
+}
+
+pub fn Queue.put_by(mut q: Queue, ids: Set<u64>, by: Option<(u64, bool)>) {
+    q.items = put_among(q.items, ids, by)
+    q.order.reset()
+}
+
+test "entries can be put before and after others" {
+    let p = Playlist.new(1, "P")
+    p.append([fycore.Track { path: "/$n" } for n in ["a", "b", "c", "d", "e"]])
+    let id = [e.id for e in p.entries]
+    for x in [("bd", 0u64, false, "bdace"), ("ab", 4, true, "cdeab"), ("ae", 2, false, "baecd"), ("bd", 1, true, "abdce"), ("c", 2, false, "abcde")] {
+        let q = Playlist.new(2, "Q")
+        q.append([e.track.clone() for e in p.entries])
+        let ids: Set<u64> = Set.new()
+        for i in 0..5 { if x.0.contains(q.entries[i].track.path[1..].clone()) { let _ = ids.insert(q.entries[i].id) } }
+        q.put_by(ids, .Some((q.entries[x.1].id, x.2)))
+        assert std.text.join([e.track.path[1..].clone() for e in q.entries], "") == x.3
+    }
+    let first: Set<u64> = Set.new()
+    let _ = first.insert(id[0])
+    p.put_by(first, .None)
+    assert p.entries[4].id == id[0]
+}

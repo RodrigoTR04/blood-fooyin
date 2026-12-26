@@ -1,0 +1,127 @@
+namespace fyaudio
+
+priv fn wave(size: u64, rate: u64, hz: f64, loud: f64) -> Vec<f32> { [(std.f64.sin(i.to_f64() * hz * 6.283185307179586 / rate.to_f64()) * loud).to_f32() for i in 0..size] }
+
+test "sizes are those of the C++ version" {
+    assert transform_size(4800) == 4800 && transform_size(4410) == 4320 && transform_size(1) == 32 && transform_size(8192) == 8192
+}
+
+test "a tone has its own frequency and strength" {
+    for size in [4320u64, 4096u64, 4800u64] {
+        let t = Analyser.new(size)
+        // Exactly in the middle of a frequency.
+        let left = wave(size, 48000, 100.0 * 48000.0 / size.to_f64(), 0.5)
+        let right = wave(size, 48000, 300.0 * 48000.0 / size.to_f64(), 0.25)
+        let both: Vec<f32> = []
+        for i in 0..size { both.push(left[i]); both.push(right[i]) }
+        let m = t.magnitudes(both, 2)
+        assert m.len() == size / 2 + 1
+        assert std.f32.abs(m[100] - 0.5) < 0.001 && std.f32.abs(m[300] - 0.25) < 0.001
+        assert m[200] < 0.0001 && m[0] < 0.0001 && m[size / 2] < 0.0001
+    }
+}
+
+test "bars and their peaks fall" {
+    let b = Bars.new(SpectrumStyle {})
+    let t = Analyser.new(4800)
+    b.show(t.magnitudes(wave(4800, 48000, 1000.0, 1.0), 1), 48000)
+    let top: u64 = 0
+    for i in 0..80 { if b.levels[i] > b.levels[top] { top = i } }
+    // 50 Hz to 25 kHz in 79 equal steps.
+    assert top == 38 && b.levels[top] > 0.99 && b.levels[70] == 0.0 && !b.is_empty()
+    b.show([0.0 for _ in 0..2401], 48000)
+    assert b.levels[top] == 0.0 && b.peaks[top] > 0.99
+    b.fall(500.0, false)
+    b.fall(600.0, false)
+    assert std.f32.abs(b.peaks[top] - 0.5) < 0.01
+    b.fall(5000.0, true)
+    assert b.is_empty()
+}
+
+test "meters show average and highest" {
+    let m = Meters {}
+    m.show([1.0, 0.1, -1.0, -0.1], 2, true, MeterStyle {})
+    assert std.f32.abs(m.levels[0]) < 0.01 && std.f32.abs(m.levels[1] + 20.0) < 0.01
+    m.fall(1000.0, MeterStyle {})
+    assert std.f32.abs(m.levels[0] + 13.0) < 0.01 && std.f32.abs(m.peaks[0]) < 0.01
+    m.fall(1000.0, MeterStyle {})
+    assert std.f32.abs(m.peaks[0] + 13.0) < 0.01
+}
+
+test "the listener gives what's heard now" {
+    let l = Listener {}
+    l.take(HeardPiece { samples: [i.to_f32() for i in 0..100], channels: 1, rate: 1000, at_ms: 5000 })
+    l.take(HeardPiece { samples: [(100 + i).to_f32() for i in 0..100], channels: 1, rate: 1000, at_ms: 5101 })
+    let w = l.window(5101, 10, true) ?? []
+    assert w.len() == 10 && w[0] == 95.0
+    let e = l.window(5101, 10, false) ?? []
+    assert e[9] == 99.0
+    assert l.window(5000, 500, true) is .None && l.window(5500, 10, true) is .None
+    // Somewhere else in the track.
+    l.take(HeardPiece { samples: [7.0 for _ in 0..50], channels: 1, rate: 1000, at_ms: 5110 })
+    assert l.frames() == 50
+}
+
+test "pictures have their colours where they belong" {
+    let c = Canvas.new(8, 4)
+    let b = Bars.new(SpectrumStyle { bands: 2, gap: 0, peaks: false })
+    b.levels = [1.0, 0.5]
+    b.draw(mut c, c.area(), SpectrumColours { bar: one_colour(0xff112233), peak: 0xffffffff }, 1.0)
+    assert c.pixels[3] == 255 && c.pixels[0] == 0x11 && c.pixels[7 * 4 + 3] == 0 && c.pixels[(3 * 8 + 5) * 4 + 1] == 0x22
+    let d = Canvas.new(16, 16)
+    draw_shape([0.0 for _ in 0..64], 2, mut d, true, one_colour(0xffff0000), 0xff00ff00, ShapeStyle {}, 1.0)
+    assert d.pixels[3 * 16 * 4] == 255 && d.pixels[13 * 16 * 4] == 255 && d.pixels[0] == 0
+}
+
+test "the spectrum's settings are remembered and used" {
+    let usual = SpectrumStyle {}
+    assert read_spectrum_style(usual.text()) == usual && read_spectrum_style("nothing") == usual
+    let own = SpectrumStyle { notes: true, lowest_note: 24, highest_note: 60, transpose: -3, min_db: -90, max_db: 6, window: .Hann, falls: true, hold_ms: 200, sections: 4, bottom: false, peaks: false }
+    assert read_spectrum_style(own.text()) == own && own.count() == 37
+    assert std.f64.abs(SpectrumStyle { notes: true }.hertz(57) - 440.0) < 0.001 && std.f64.abs(usual.hertz(79) - 25_000.0) < 0.01
+    let b = Bars.new(SpectrumStyle { bands: 10, falls: true, hold_ms: 100, fall_db: 60 })
+    for i in 0..10 { b.levels[i] = 1.0 }
+    b.show([1.0 for _ in 0..2401], 48_000)
+    b.show([0.0 for _ in 0..2401], 48_000)
+    b.fall(500.0, false)
+    assert std.f32.abs(b.levels[4] - 0.5) < 0.01
+    // Four pieces of two pixels, with one in between, as high as the bar is.
+    let s = Bars.new(SpectrumStyle { bands: 1, sections: 4, gap: 0, peaks: false })
+    s.levels = [0.5]
+    let c = Canvas.new(2, 11)
+    s.draw(mut c, c.area(), SpectrumColours { bar: one_colour(0xffffffff) }, 1.0)
+    assert [c.pixels[y * 8 + 3] > 0 for y in 0..11] == [false, false, false, false, false, false, true, true, false, true, true]
+    let curve = Bars.new(SpectrumStyle { bands: 2, curve: true, peaks: false })
+    curve.levels = [0.0, 1.0]
+    let d = Canvas.new(8, 8)
+    curve.draw(mut d, d.area(), SpectrumColours { bar: one_colour(0xffffffff) }, 1.0)
+    assert d.pixels[5 * 4 + 3] == 255 && d.pixels[3] == 0 && d.pixels[(7 * 8 + 4) * 4 + 3] == 255 && d.pixels[2 * 4 + 3] == 0
+}
+
+test "bars are where the C++ version has them" {
+    // 80 of them in 500 pixels are 6 wide each, and there's room for 83 of those, so 80 and a gap at both sides.
+    let all = SpectrumStyle {}.bar_places(500, 1.0)
+    assert all.len() == 83 && all[0].x == 1 && all[0].w == 5 && all[82].band == 79
+    assert SpectrumStyle { gap: 30 }.bar_places(60, 1.0).len() == 60 && SpectrumStyle { bands: 1 }.bar_places(60, 1.0)[0].w == 60
+    let notes = SpectrumStyle { notes: true, lowest_note: 0, highest_note: 11, gap: 3 }.bar_places(120, 1.0)
+    assert notes.len() == 12 && notes[1].x == 12 && notes[1].w == 7
+    let whole = Area { w: 100, h: 100 }
+    assert SpectrumStyle {}.plot(whole, 1.0).y == 10 && SpectrumStyle { sections: 4, section_gap: 2 }.plot(whole, 1.0).h == 90
+    let two = Blend { stops: [(0.0, 0xff000000u32), (1.0, 0xffc86432)] }
+    assert two.at(0.5) == 0xff643219 && two.at(2.0) == 0xffc86432 && two.goes_right(true) && !two.goes_right(false)
+}
+
+test "piano keys are behind the notes" {
+    let own = SpectrumStyle { notes: true, lowest_note: 12, highest_note: 24, black_keys: true, white_keys: true, right: false }
+    assert read_spectrum_style(own.text()) == own
+    // What was kept before there were keys still counts.
+    let old = std.text.join([x.clone() for x in SpectrumStyle { gap: 7 }.text().split(" ")][..26].to_vec(), " ")
+    assert read_spectrum_style(old) == SpectrumStyle { gap: 7 }
+    let c = Canvas.new(52, 2)
+    own.draw_behind(mut c, c.area(), [], SpectrumColours { white: 0xffeeeeee, black: 0xff222222, between: 0xff777777 }, 1.0)
+    let row = [at(c, x) for x in [1u64, 4, 5, 9, 17, 21, 26, 51]]
+    assert row == [0xeeeeeeu32, 0x777777, 0x222222, 0xeeeeee, 0xeeeeee, 0xeeeeee, 0x222222, 0xeeeeee]
+    assert SpectrumStyle { min_db: -90, max_db: 0 }.levels()[2].0 == -30 && SpectrumStyle {}.levels()[6].0 == -60
+}
+
+priv fn at(c: Canvas, x: u64) -> u32 { c.pixels[x * 4].to_u32() * 0x10000 + c.pixels[x * 4 + 1].to_u32() * 0x100 + c.pixels[x * 4 + 2].to_u32() }

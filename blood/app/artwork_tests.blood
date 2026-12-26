@@ -1,0 +1,111 @@
+namespace fooyin
+
+/// The picture asked for in a window of the usual size.
+priv fn asked(mut p: Player) -> str { if p.next_cover(980.0, 640.0, 1.0) is .Some(r) { r.key.clone() } else { "" } }
+
+test "artwork follows the playing track, or else the selected one" {
+    let p = with_songs()
+    assert asked(mut p) == ""
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: false })
+    assert asked(mut p) == "front 240 0 /Two"
+    assert asked(mut p) == ""
+    let _ = doing(mut p, .PlayAt(0))
+    assert asked(mut p) == "front 240 0 /One"
+    let _ = doing(mut p, .Select { at: 2, toggle: false, extend: false })
+    assert asked(mut p) == ""
+    let _ = doing(mut p, .ShowCover(.Back))
+    assert asked(mut p) == "back 240 0 /One"
+}
+
+test "a picture that comes late isn't shown" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    let first = asked(mut p)
+    let _ = doing(mut p, .PlayAt(1))
+    let second = asked(mut p)
+    let art = Artwork { image: ui.ImageId.none(), width: 10, height: 20 }
+    p.show_cover(first, .Some(art))
+    assert p.art is .None
+    p.show_cover(second, .Some(art))
+    assert !(p.art is .None)
+}
+
+test "enlarging asks for a larger picture" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = asked(mut p)
+    let _ = doing(mut p, .Enlarge)
+    assert asked(mut p) == "front 400 0 /One"
+    let _ = doing(mut p, .Back)
+    assert asked(mut p) == "front 240 0 /One"
+}
+
+test "nothing is loaded while the panel is hidden" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = doing(mut p, .ToggleArtwork)
+    assert asked(mut p) == ""
+    assert p.list_width(960.0) == 960.0
+    let _ = doing(mut p, .ToggleArtwork)
+    assert p.list_width(960.0) < 960.0
+    assert p.list_width(500.0) == 500.0
+}
+
+/// Which files the library is asked to change the pictures of.
+priv fn covered(mut p: Player) -> str {
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } { p.update(.Tick, mut out, mut jobs) }
+    let words: Vec<str> = []
+    for job in jobs {
+        if job is .WriteTags { edits, .. } {
+            for e in edits { for c in e.covers {
+                words.push(match c.picture {
+                    .Nothing => "${e.track.path} remove"
+                    .Nearby { .. } => "${e.track.path} nearby"
+                    .Data { .. } => "${e.track.path} data"
+                    .File { path } => "${e.track.path} $path"
+                })
+            } }
+        }
+    }
+    std.text.join(words, ", ")
+}
+
+test "removing a picture asks first, about the same files" {
+    let p = with_songs()
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .RemoveCover)
+    assert covered(mut p) == ""
+    // Another selection has to be asked about again.
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: false })
+    let _ = doing(mut p, .RemoveCover)
+    assert covered(mut p) == ""
+    let _ = doing(mut p, .RemoveCover)
+    assert covered(mut p) == "/Two remove"
+
+    p.selected = Set.new()
+    let _ = doing(mut p, .PlayAt(0))
+    p.selected = Set.new()
+    let _ = doing(mut p, .RemoveCover)
+    let _ = doing(mut p, .Next)
+    let _ = doing(mut p, .RemoveCover)
+    let _ = doing(mut p, .Stop)
+    assert covered(mut p) == ""
+}
+
+test "pictures are put in every selected file" {
+    let p = with_songs()
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: true })
+    let _ = doing(mut p, .EmbedCover)
+    assert covered(mut p) == "/One nearby, /Two nearby"
+    let _ = doing(mut p, .CoverPath(" /a.png "))
+    let _ = doing(mut p, .EmbedCover)
+    assert covered(mut p) == "/One /a.png, /Two /a.png"
+    assert p.cover_path == ""
+}
+
+test "the picture leaves room for what's below it" {
+    assert picture_room(600.0) == PANEL_WIDTH && picture_room(300.0) < 200.0 && picture_room(20.0) == picture_room(0.0)
+}

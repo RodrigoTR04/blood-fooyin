@@ -1,0 +1,278 @@
+/// The page for making a theme: every colour of the window, with something to mix each of them.
+namespace fooyin
+
+pub enum PaintMsg {
+    Open
+    Close
+    /// Which colour is mixed.
+    Role(u64)
+    /// Its hue, how strong and how bright it is, all from 0 to 1.
+    Hue(f32)
+    Strength(f32)
+    Light(f32)
+    Hex(str)
+    /// One that was used before.
+    Again(u32)
+    /// Has it be worked out from the others again.
+    Usual
+    /// Starts from another theme.
+    From(u64)
+    Name(str)
+    /// Keeps it as a theme with that name.
+    Keep
+}
+
+pub struct PaintPage {
+    pub open: bool = false
+    pub role: u64 = 0
+    priv hue: f32 = 0.0
+    priv strength: f32 = 0.0
+    priv light: f32 = 0.0
+    pub recent: Vec<u32> = []
+    /// Those that were kept in the window for choosing one.
+    pub custom: Vec<u32> = []
+    pub name: str = ""
+}
+
+/// What each colour is for. The first three are always there, and the last four are apart from the theme.
+priv const PAINT_ROLES: [str; 12] = [
+    "Background", "Text", "What stands out", "Panels and buttons", "Lines", "Quiet text", "Headings", "Text on what stands out", "Behind what's playing", "Visuals", "Their peaks", "Waveform"
+]
+priv const APART: u64 = 8
+/// What `SKIN_ROLES` are called for people.
+priv const ROLE_NAMES: [str; 20] = [
+    "Window", "Foreground", "Base", "Base (Alternate)", "Text", "Placeholder text", "Foreground (Bright)", "Button (Background)", "Button (Foreground)", "Light", "Midlight", "Mid", "Dark", "Shadow", "Highlight", "Highlighted text", "Link", "Link (Visited)", "ToolTip (Background)", "ToolTip (Foreground)"
+]
+priv const MOST_RECENT: u64 = 14
+
+/// A colour by its hue, strength and brightness, each from 0 to 1, and back.
+pub fn mix_colour(hue: f32, strength: f32, light: f32) -> u32 {
+    let h = (hue - std.f32.floor(hue)) * 6.0
+    let c = light * strength
+    let x = c * (1.0 - std.f32.abs(h - 2.0 * std.f32.floor(h / 2.0) - 1.0))
+    let parts: (f32, f32, f32) = if h < 1.0 { (c, x, 0.0) } else if h < 2.0 { (x, c, 0.0) } else if h < 3.0 { (0.0, c, x) } else if h < 4.0 { (0.0, x, c) } else if h < 5.0 { (x, 0.0, c) } else { (c, 0.0, x) }
+    let low = light - c
+    let out: u32 = 0
+    for part in [parts.0, parts.1, parts.2] { out = out << 8 | (std.num.clamp((part + low) * 255.0 + 0.5, 0.0, 255.0)).to_u32() }
+    out
+}
+
+pub fn unmix_colour(c: u32) -> (f32, f32, f32) {
+    let r = (c >> 16 & 0xff).to_f32() / 255.0
+    let g = (c >> 8 & 0xff).to_f32() / 255.0
+    let b = (c & 0xff).to_f32() / 255.0
+    let high = std.num.max(std.num.max(r, g), b)
+    let range = high - std.num.min(std.num.min(r, g), b)
+    if range == 0.0 { return (0.0, 0.0, high) }
+    let h = if high == r { (g - b) / range } else if high == g { (b - r) / range + 2.0 } else { (r - g) / range + 4.0 }
+    ((if h < 0.0 { h + 6.0 } else { h }) / 6.0, range / high, high)
+}
+
+/// The colour that's in use for a role, and whether the user chose it.
+fn Player.paint_of(p: Player, role: u64) -> (u32, bool) {
+    let c = p.wanted_look.look().raw
+    match role {
+        0 => (c.bg, true)
+        1 => (c.text, true)
+        2 => (c.accent, true)
+        3 => (c.surface, !(read_colour(p.wanted_look.more[0]) is .None))
+        4 => (c.border, !(read_colour(p.wanted_look.more[1]) is .None))
+        5 => (c.muted, !(read_colour(p.wanted_look.more[2]) is .None))
+        6 => (c.subtle, !(read_colour(p.wanted_look.more[3]) is .None))
+        7 => (c.on_accent, !(read_colour(p.wanted_look.more[4]) is .None))
+        8 => (read_colour(p.wanted_look.playing) ?? c.bg, !(read_colour(p.wanted_look.playing) is .None))
+        _ => {
+            let at = std.num.min(role - APART - 1, 2)
+            (read_colour(p.wanted_look.visuals[at]) ?? c.accent, !(read_colour(p.wanted_look.visuals[at]) is .None))
+        }
+    }
+}
+
+priv fn hex_of(c: u32) -> str { "#${std.text.fmt_hex_u64(c.to_u64(), 6)}" }
+
+/// Has the user's own theme start as the one that's in use.
+fn LookSettings.own_from(mut s: LookSettings, c: Colours) {
+    s.name = OWN
+    s.own = [hex_of(c.bg), hex_of(c.text), hex_of(c.accent)]
+    s.more = [hex_of(c.surface), hex_of(c.border), hex_of(c.muted), hex_of(c.subtle), hex_of(c.on_accent)]
+}
+
+priv fn set_paint(mut p: Player, role: u64, text: str) {
+    if role < APART && p.wanted_look.name != OWN {
+        let now = p.wanted_look.look().raw
+        p.wanted_look.own_from(now)
+    }
+    if role < 3 { p.wanted_look.own[role] = text.clone() } else if role < APART { p.wanted_look.more[role - 3] = text.clone() } else if role == APART { p.wanted_look.playing = text.clone() } else { p.wanted_look.visuals[role - APART - 1] = text.clone() }
+    p.dress()
+}
+
+priv fn note_colour(mut p: Player) {
+    let now = p.paint_of(p.paint.role).0
+    let all: Vec<u32> = [now]
+    for c in p.paint.recent { if c != now && all.len() < MOST_RECENT { all.push(c) } }
+    p.paint.recent = all
+}
+
+priv fn show_paint(mut p: Player) {
+    let c = unmix_colour(p.paint_of(p.paint.role).0)
+    p.paint.hue = c.0
+    p.paint.strength = c.1
+    p.paint.light = c.2
+}
+
+pub fn Player.update_paint(mut p: Player, msg: PaintMsg) {
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.paint.open = true
+            show_paint(mut p)
+        }
+        .Close => { p.paint.open = false }
+        .Role(n) => {
+            note_colour(mut p)
+            p.paint.role = std.num.min(n, PAINT_ROLES.len() - 1)
+            show_paint(mut p)
+        }
+        .Hue(x) => {
+            p.paint.hue = x
+            set_paint(mut p, p.paint.role, hex_of(mix_colour(x, p.paint.strength, p.paint.light)))
+        }
+        .Strength(x) => {
+            p.paint.strength = x
+            set_paint(mut p, p.paint.role, hex_of(mix_colour(p.paint.hue, x, p.paint.light)))
+        }
+        .Light(x) => {
+            p.paint.light = x
+            set_paint(mut p, p.paint.role, hex_of(mix_colour(p.paint.hue, p.paint.strength, x)))
+        }
+        .Hex(text) => {
+            set_paint(mut p, p.paint.role, text)
+            show_paint(mut p)
+        }
+        .Again(c) => {
+            set_paint(mut p, p.paint.role, hex_of(c))
+            show_paint(mut p)
+        }
+        .Usual => {
+            if p.paint.role >= 3 { set_paint(mut p, p.paint.role, "") }
+            show_paint(mut p)
+        }
+        .From(n) => {
+            let names = p.wanted_look.names()
+            if n >= names.len() { return }
+            let from = LookSettings { name: names[n].clone(), own: p.wanted_look.own.clone(), more: p.wanted_look.more.clone(), kept: [c.clone() for c in p.wanted_look.kept] }.look().raw
+            p.wanted_look.own_from(from)
+            p.dress()
+            show_paint(mut p)
+        }
+        .Name(text) => { p.paint.name = text.replace("\t", " ") }
+        .Keep => {
+            let name = fycore.text.trimmed(p.paint.name)
+            if name.is_empty() || p.wanted_look.is_built_in(name) {
+                p.message = p.look.say("Type another name for it first")
+                return
+            }
+            let c = p.wanted_look.look().raw
+            p.wanted_look.kept = [k.clone() for k in p.wanted_look.kept if k.name != name]
+            p.wanted_look.kept.push(Colours { name: name.clone(), ..c })
+            p.wanted_look.name = name.clone()
+            p.paint.name = ""
+            p.dress()
+            p.message = p.look.fill("Saved “%1”", [name])
+        }
+    }
+}
+
+pub fn draw_paint(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let c = p.look.colours.clone()
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let strong = v.style(ui.Style { color: .Some(c.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let plain = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    let row = v.style(ui.Style { hover_bg: .Some(c.border), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
+    let picked = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
+    v.row("paint-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("title", p.look.say("Colours"), strong)
+        v.text_box("about", if p.wanted_look.name == OWN { p.look.say("These are your own") } else { p.look.fill("Changing one makes a theme of your own out of %1", ["${p.wanted_look.name}"]) }, .Fixed { pt: std.num.max(width - 560.0, 60.0) }, .Fixed { pt: 20.0 }, muted)
+        v.space()
+        v.col("name-box", ui.Box { w: .Fixed { pt: 170.0 }, h: .Hug }) { mut v => v.field("name", p.look.say("Name, to keep it"), p.paint.name, field) { move text => Msg.Paint(.Name(text)) } }
+        button(mut v, p.look, "keep", p.look.say("Keep"), ui.kit.ButtonStyle { size: .Sm, disabled: fycore.text.trimmed(p.paint.name).is_empty() }, .Paint(.Keep))
+        button(mut v, p.look, "controls", p.look.say("Edit appearance…"), small, .Skin(.Open))
+        button(mut v, p.look, "close", p.look.say("Close"), small, .Paint(.Close))
+    }
+    v.scroll("paint", ui.Box { w: .Fill, h: .Fill, gap: 12.0 }) { mut v =>
+        v.row("both", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Hug, gap: 24.0 }) { mut v =>
+            v.col("roles", ui.Box { w: .Fixed { pt: 260.0 }, h: .Hug, gap: 2.0 }) { mut v =>
+                for i in 0..PAINT_ROLES.len() {
+                    let now = p.paint_of(i)
+                    v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 10.0, align: .Center, style: if p.paint.role == i { picked } else { row } }) { mut v =>
+                        v.on_click(.Paint(.Role(i)))
+                        draw_swatch(mut v, "swatch", if now.1 || i < APART { .Some(now.0) } else { .None }, c, 34.0, 18.0)
+                        v.text_box("name", p.look.say(PAINT_ROLES[i]), .Fill, .Fixed { pt: 20.0 }, if p.paint.role == i { v.style(ui.Style { color: .Some(p.look.on_accent), clip_children: true }) } else if now.1 { plain } else { muted })
+                    }
+                }
+            }
+            let here = p.paint_of(p.paint.role)
+            let wide = std.num.clamp(width - 260.0 - 24.0 - 130.0, 120.0, 420.0)
+            v.col("mix", ui.Box { w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
+                v.row("now", ui.Box { w: .Fill, h: .Fixed { pt: 56.0 }, gap: 12.0, align: .Center }) { mut v =>
+                    draw_swatch(mut v, "large", .Some(here.0), c, 90.0, 52.0)
+                    v.on_click(.Pick(.Open { what: .Role(p.paint.role), now: hex_of(here.0) }))
+                    v.col("hex-box", ui.Box { w: .Fixed { pt: 110.0 }, h: .Hug }) { mut v => v.field("hex", "#rrggbb", if here.1 { hex_of(here.0) } else { "" }, field) { move text => Msg.Paint(.Hex(text)) } }
+                    if p.paint.role >= 3 { button(mut v, p.look, "usual", if p.paint.role < APART { p.look.say("Work it out from the others") } else { p.look.say("As in the theme") }, ui.kit.ButtonStyle { size: .Sm, disabled: !here.1 }, .Paint(.Usual)) }
+                }
+                let spec = ui.kit.SliderSpec { width: wide, step: 0.01 }
+                v.row("hue", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 10.0, align: .Center }) { mut v =>
+                    v.text_box("label", p.look.say("Hue"), .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
+                    slider(mut v, p.look, "slider", p.look.say("Hue"), p.paint.hue, spec) { x => Msg.Paint(.Hue(x)) }
+                }
+                v.row("rainbow", ui.Box { w: .Fill, h: .Fixed { pt: 10.0 } }) { mut v =>
+                    v.spacer("under", .Fixed { pt: 100.0 }, .Fixed { pt: 1.0 })
+                    for i in 0..24 { v.rect("part-$i", ui.Box { w: .Fixed { pt: wide / 24.0 }, h: .Fixed { pt: 10.0 }, style: v.style(ui.Style { bg: .Some(ui.Color.from_rgb(mix_colour((i.to_f32() + 0.5) / 24.0, 0.85, 0.95), 1.0)) }) }) }
+                }
+                v.row("strength", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 10.0, align: .Center }) { mut v =>
+                    v.text_box("label", p.look.say("Strength"), .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
+                    slider(mut v, p.look, "slider", p.look.say("Strength"), p.paint.strength, spec) { x => Msg.Paint(.Strength(x)) }
+                }
+                v.row("light", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 10.0, align: .Center }) { mut v =>
+                    v.text_box("label", p.look.say("Brightness"), .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
+                    slider(mut v, p.look, "slider", p.look.say("Brightness"), p.paint.light, spec) { x => Msg.Paint(.Light(x)) }
+                }
+                if !p.paint.recent.is_empty() { v.row("recent", ui.Box { w: .Fill, h: .Fixed { pt: 26.0 }, gap: 6.0, align: .Center }) { mut v =>
+                    v.text_box("label", p.look.say("Used lately"), .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
+                    for i in 0..p.paint.recent.len() {
+                        draw_swatch(mut v, "used-$i", .Some(p.paint.recent[i]), c, 22.0, 18.0)
+                        v.on_click(.Paint(.Again(p.paint.recent[i])))
+                    }
+                } }
+                v.text_box("try-title", p.look.say("How it looks"), .Fill, .Fixed { pt: 22.0 }, strong)
+                v.row("try", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+                    button(mut v, p.look, "one", p.look.say("Stands out"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Paint(.Role(2)))
+                    button(mut v, p.look, "two", p.look.say("Button"), small, .Paint(.Role(3)))
+                    v.text("plain", p.look.say("Text"), plain)
+                    v.text("quiet", p.look.say("Quiet text"), muted)
+                }
+            }
+        }
+        v.text_box("palette-title", p.look.say("Colours for single uses"), .Fill, .Fixed { pt: 22.0 }, strong)
+        v.text_box("palette-about", p.look.say("Controls can go by these, and theme files have them for the C++ version. Without one it's mixed from those above."), .Fixed { pt: width - 14.0 }, .Fixed { pt: 20.0 }, muted)
+        for group in ["", "disabled"] { for r in 0..(SKIN_ROLES.len() + 3) / 4 { v.row("palette-$group-$r", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
+            for i in r * 4..std.num.min(r * 4 + 4, SKIN_ROLES.len()) {
+                let key = skin_key("palette", group, SKIN_ROLES[i])
+                let own = p.look.skin.said.lookup(key)
+                v.row("one-$i", ui.Box { w: .Fixed { pt: (width - 60.0) / 4.0 }, h: .Fill, gap: 6.0, align: .Center }) { mut v =>
+                    draw_swatch(mut v, "swatch", if own is .Some(o) { as_solid(p, o) } else { p.look.role(SKIN_ROLES[i]) }, c, 26.0, 16.0)
+                    v.on_click(.Pick(.Open { what: .Control(key.clone()), now: if own is .Some(o) { o.clone() } else { hex_of(p.look.role(SKIN_ROLES[i]) ?? 0) } }))
+                    v.text_box("name", if group.is_empty() { p.look.say(ROLE_NAMES[i]) } else { p.look.fill("%1 (Disabled)", [p.look.say(ROLE_NAMES[i])]) }, .Fixed { pt: (width - 60.0) / 4.0 - 70.0 }, .Fixed { pt: 20.0 }, if own is .None { muted } else { plain })
+                    if !(own is .None) { button(mut v, p.look, "unset", "×", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Skin(.Unset(key.clone()))) }
+                }
+            }
+        } } }
+        v.text_box("from-title", p.look.say("Start from"), .Fill, .Fixed { pt: 22.0 }, strong)
+        draw_choices(mut v, p.look, "from", p.wanted_look.names(), .None) { i => Msg.Paint(.From(i)) }
+    }
+}
+
+priv fn draw_swatch(mut v: ui.View<Msg>, key: str, colour: Option<u32>, c: ui.Theme, width: f32, height: f32) {
+    v.rect(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, style: v.style(ui.Style { bg: .Some(if colour is .Some(x) { ui.Color.from_rgb(x, 1.0) } else { ui.Color.clear() }), border_w: 1.0, border: .Some(c.subtle.with_alpha(0.6)), radius: 4.0 }) })
+}

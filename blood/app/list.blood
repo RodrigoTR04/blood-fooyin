@@ -1,0 +1,94 @@
+/// The order of the library, and the columns of the track list.
+namespace fooyin
+
+/// The order fooyin's library has unless the user chooses another.
+pub const DEFAULT_SORT: str = "%albumartist% - %year% - %album% - $$num(%disc%,5) - $$num(%track%,5) - %title%"
+
+/// `Name = script`, with columns separated by `|`. A number after the name sets how wide it is next to the others.
+pub const DEFAULT_COLUMNS: str = "Playing 6c = $$if2(%playingicon%,[%queue_indexes%]) | Artist/Album 38 = $$join( - ,%albumartist%,%album%) | Track 8r = [%disc%.]$$num(%track%,2) | Title 38 = %title% | Duration 10r = %duration%"
+/// What this player had before then, which nobody chose.
+pub const OLD_COLUMNS: str = "# 1 = $$num(%track%,2) | Title 8 = %title% | Artist 6 = %artist% | Album 6 = %album% | Length 2 = %duration%"
+
+pub struct Column {
+    pub name: str
+    pub width: f32
+    pub script: fycore.script.Script
+    pub side: Side = .Left
+}
+
+/// Where a column's text is. It's said by a letter after its width.
+@derive(Copy, Eq)
+pub enum Side { Left, Middle, Right }
+
+pub fn Side.letter(s: Side) -> str { match s { .Left => "", .Middle => "c", .Right => "r" } }
+
+/// How wide a column is and where its text is, such as `4r`.
+pub fn read_width(text: str) -> Option<(u64, Side)> {
+    let side: Side = if text.ends_with("r") { .Right } else if text.ends_with("c") { .Middle } else { .Left }
+    let digits = if side == .Left { text.clone() } else { text[..text.len() - 1].clone() }
+    let .Some(n) = fycore.number.to_int(digits) else { return .None }
+    if n > 0 && n <= 100 { .Some((n.to_u64(), side)) } else { .None }
+}
+
+/// The library's tracks after adding `tracks`, which replace any with the same key.
+pub fn merged(library: fycore.playlist.Playlist, tracks: Map<str, fycore.Track>) -> Vec<fycore.Track> {
+    let all: Vec<fycore.Track> = [e.track.clone() for e in library.entries if !tracks.contains(e.track.key())]
+    for t in tracks.values_view() { all.push(t.clone()) }
+    all
+}
+
+/// Where the next `|` outside quotes, brackets and function calls is, from `from`.
+priv fn next_bar(s: str, from: u64) -> u64 {
+    let depth: u64 = 0
+    let quoted = false
+    for i in from..s.len() {
+        match s.byte(i) {
+            '"' => { quoted = !quoted }
+            '(' | '[' if !quoted => { depth += 1 }
+            ')' | ']' if !quoted && depth > 0 => { depth -= 1 }
+            '|' if !quoted && depth == 0 => return i
+            _ => {}
+        }
+    }
+    s.len()
+}
+
+/// The columns in a text, each as it's written.
+pub fn split_columns(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let from: u64 = 0
+    while from < text.len() {
+        let end = next_bar(text, from)
+        out.push(text[from..end].clone())
+        from = end + 1
+    }
+    out
+}
+
+/// Reads columns written as `DEFAULT_COLUMNS` is. Gives what's wrong if a column can't be used.
+pub fn parse_columns(text: str) -> Result<Vec<Column>, str> needs { std.sys.Clock } {
+    let out: Vec<Column> = []
+    let from: u64 = 0
+    while from < text.len() {
+        let end = next_bar(text, from)
+        let part = text[from..end].clone()
+        from = end + 1
+        if fycore.text.trimmed(part).is_empty() { continue }
+        let .Some(equals) = (try part.find("=")).ok() else { return .Err("“${fycore.text.trimmed(part)}” needs a name, `=` and a script") }
+        let name = fycore.text.trimmed(part[0..equals])
+        let width: f32 = 4.0
+        let side: Side = .Left
+        if (try name.rfind(" ")).ok() is .Some(space) {
+            if read_width(name[space + 1..].clone()) is .Some(n) {
+                width = n.0.to_f32()
+                side = n.1
+                name = fycore.text.trimmed(name[0..space])
+            }
+        }
+        let script = fycore.script.parse(fycore.text.trimmed(part[equals + 1..]), .IgnoreLayout)
+        if !script.errors.is_empty() { return .Err("$name: ${script.errors[0].message}") }
+        if script.exprs.is_empty() { return .Err("$name needs a script") }
+        out.push(Column { name, width, script, side })
+    }
+    if out.is_empty() { .Err("There has to be at least one column") } else { .Ok(out) }
+}

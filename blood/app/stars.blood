@@ -1,0 +1,72 @@
+/// Stars that a rating is given with. Which half of one is pressed matters, and they show what that would give under the
+/// pointer.
+namespace fooyin
+
+/// Whose stars they are: a row's, an entry's of a list, those of what's selected, or of what plays.
+@derive(Copy, Eq)
+pub enum StarsOf { Row(u64), Entry { list: u64, entry: u64 }, Chosen, Playing }
+
+pub enum StarMsg {
+    Set { of: StarsOf, half: u64 }
+    /// The pointer is on them there, or on none.
+    Over { of: StarsOf, half: u64 }
+    Off
+    /// Has the track that plays be loved, or not any more.
+    LovePlaying
+}
+
+/// How many half stars a place stands for, if each star is as wide as `each`.
+fn half_at(x: f32, each: f32) -> u64 { std.num.clamp(std.f32.round(x / std.num.max(each, 1.0) * 2.0), 0.0, 10.0).to_u64() }
+
+fn Player.update_stars(mut p: Player, msg: StarMsg, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    match msg {
+        .Off => { p.star_over = .None }
+        .LovePlaying => {
+            let .Some(play) = p.playing else { return }
+            let t = play.track.clone()
+            mark_some(mut p, [t.clone()], .None, .Some(!t.stats.loved), mut jobs)
+        }
+        .Over { of, half } => { p.star_over = .Some((of, half)) }
+        .Set { of, half } => {
+            p.star_over = .None
+            let new = std.num.min(half, 10)
+            match of {
+                .Chosen => mark(mut p, .Some(new), .None, mut jobs)
+                .Playing => {
+                    let .Some(play) = p.playing else { return }
+                    let t = play.track.clone()
+                    mark_some(mut p, [t], .Some(new), .None, mut jobs)
+                }
+                .Row(at) => {
+                    if at >= p.shown.len() { return }
+                    // One of several selected ones stands for all of them.
+                    let row = p.shown[at]
+                    let several = p.selected.len() > 1 && p.selected.contains(p.row_id(row))
+                    mark_some(mut p, if several { p.rated_tracks() } else { [p.row_track(row).clone()] }, .Some(new), .None, mut jobs)
+                }
+                .Entry { list, entry } => { if track_at(p, .Entry { list, entry }) is .Some(t) { mark_some(mut p, [t.clone()], .Some(new), .None, mut jobs) } }
+            }
+        }
+    }
+}
+
+/// What these show now.
+fn Player.stars_shown(p: Player, of: StarsOf, half: u64) -> u64 {
+    let .Some(over) = p.star_over else { return half }
+    if over.0 == of { return over.1 }
+    if over.0 is .Row(there) { if of is .Row(at) { if p.selected.len() > 1 && at < p.shown.len() && there < p.shown.len() && p.selected.contains(p.row_id(p.shown[at])) && p.selected.contains(p.row_id(p.shown[there])) { return over.1 } } }
+    half
+}
+
+/// Five stars, each as wide as `each`, that show `half` half stars.
+fn draw_star_set(mut v: ui.View<Msg>, key: str, of: StarsOf, half: u64, over: Option<(StarsOf, u64)>, each: f32, symbols: fycore.script.Stars, lit: ui.StyleId, faint: ui.StyleId) {
+    v.row(key, ui.Box { w: .Fixed { pt: each * 5.0 }, h: .Fixed { pt: 20.0 }, align: .Center }) { mut v =>
+        for star in 1..6 { v.text_box("star-$star", if half >= star * 2 { symbols.full.clone() } else if half == star * 2 - 1 { if symbols.half == "⯪" { "½" } else { symbols.half.clone() } } else { symbols.empty.clone() }, .Fixed { pt: each }, .Fixed { pt: 20.0 }, if half >= star * 2 - 1 { lit } else { faint }) }
+    }
+    v.on_input { move e => match e.kind {
+        .Down { button, .. } if button is .Left => ui.Reply.Send(Msg.Stars(.Set { of, half: half_at(e.x, each) }))
+        .Move if over != .Some((of, half_at(e.x, each))) => ui.Reply.Send(Msg.Stars(.Over { of, half: half_at(e.x, each) }))
+        .Leave if !(over is .None) => ui.Reply.Send(Msg.Stars(.Off))
+        _ => .Pass
+    } }
+}

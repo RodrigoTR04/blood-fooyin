@@ -1,0 +1,194 @@
+namespace fooyin
+
+/// The lines of the menu that's open, with those that can't be pressed in brackets.
+priv fn menu_lines(p: Player) -> str {
+    let .Some(m) = p.menu else { return "" }
+    std.text.join([if x.is_line() { "-" } else if x.off { "(${x.label})" } else if x.on { "✓${x.label}" } else { x.label.clone() } for x in m.items], ", ")
+}
+
+priv fn opening(mut p: Player, about: MenuAbout) { let _ = doing(mut p, .Menu(.Open { about, x: 10.0, y: 10.0 })) }
+
+/// Presses a line by its label, in the open menu or what's open next to it.
+priv fn pressing(mut p: Player, label: str) -> str {
+    let found: Option<(u64, u64)> = .None
+    if p.menu is .Some(m) {
+        for depth in 0..m.path.len() + 1 {
+            let here = m.lines(depth)
+            for i in 0..here.len() { if here[i].label == label { found = .Some((depth, i)) } }
+        }
+    }
+    let Some(at) = found else { return "no $label" }
+    doing(mut p, .Menu(.Press { depth: at.0, at: at.1 }))
+}
+
+test "the right button opens a menu for tracks" {
+    let p = with_songs()
+    opening(mut p, .Row { at: 1 })
+    // What wasn't selected is now, and what can't be done here is left out.
+    assert p.selected.len() == 1 && menu_lines(p).starts_with("Play, Stop after this, -, Copy, -, Presets, Configure…, -, Add to playback queue, Queue to play next, -, Open containing folder, Artwork, Tagging, Convert, Lyrics, File operations, Utilities, ")
+    assert pressing(mut p, "Play") == "load /Two, queue /Ten" && p.menu is .None
+    // A selection stays if it's pressed in there.
+    let _ = doing(mut p, .SelectAll)
+    opening(mut p, .Row { at: 0 })
+    assert p.selected.len() == 3
+    let _ = pressing(mut p, "Presets")
+    assert !(p.menu is .None)
+    let _ = doing(mut p, .Menu(.Close))
+    let _ = doing(mut p, .Send(.ToNamed))
+    assert p.menu is .None && p.lists.len() == 2 && p.lists[1].entries.len() == 3 && p.lists[1].name == "Playlist 1"
+    opening(mut p, .Row { at: 0 })
+    assert menu_lines(p).contains("Remove, Crop, Sort, -, Cut, Copy, -, Presets")
+    let _ = doing(mut p, .Back)
+}
+
+test "menus can be used with keys" {
+    let p = with_songs()
+    opening(mut p, .Row { at: 0 })
+    // Lines are passed over, and it goes round.
+    for x in [(1i64, "Play"), (1, "Stop after this"), (1, "Copy"), (-1, "Stop after this"), (-1, "Play"), (-1, "Properties")] {
+        let _ = doing(mut p, .Menu(.Step(x.0)))
+        assert (if p.menu is .Some(m) { m.items[m.at ?? 99].label.clone() } else { "" }) == x.1
+    }
+    while (if p.menu is .Some(m) { m.items[m.at ?? 0].label != "Tagging" } else { false }) { let _ = doing(mut p, .Menu(.Step(1))) }
+    let _ = doing(mut p, .Menu(.Into(true)))
+    while (if p.menu is .Some(m) { m.lines(1)[m.at ?? 0].label != "Rating" } else { false }) { let _ = doing(mut p, .Menu(.Step(1))) }
+    // One menu further in, the first is for no stars.
+    let _ = doing(mut p, .Menu(.Enter))
+    let _ = doing(mut p, .Menu(.Step(1)))
+    let _ = doing(mut p, .Menu(.Step(1)))
+    let _ = doing(mut p, .Menu(.Enter))
+    assert p.menu is .None && p.row_track(p.shown[0]).stats.half_stars() == 4
+    assert place_menu(500.0, 100.0, 550.0) == 446.0 && place_menu(5.0, 600.0, 550.0) == 0.0
+}
+
+test "playback can stop after one track" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    opening(mut p, .Row { at: 1 })
+    let _ = pressing(mut p, "Stop after this")
+    let _ = doing(mut p, .Next)
+    assert playing_title(p) == "Two" && p.upcoming is .None
+    let serial = if p.playing is .Some(play) { play.serial } else { 0 }
+    let _ = hearing(mut p, on(serial))
+    let _ = hearing(mut p, Heard { ended: serial, ..on(serial) })
+    assert p.playing is .None && p.stop_at is .None
+    // Another press takes it back.
+    opening(mut p, .Row { at: 1 })
+    let _ = pressing(mut p, "Stop after this")
+    opening(mut p, .Row { at: 1 })
+    assert menu_lines(p).contains("✓Stop after this")
+    let _ = pressing(mut p, "Stop after this")
+    assert p.stop_at is .None
+}
+
+test "tracks can go to playlists and the queue" {
+    let p = with_songs()
+    let _ = doing(mut p, .SelectAll)
+    let _ = doing(mut p, .Send(.ToNamed))
+    let id = p.lists[1].id
+    let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .Send(.Replace(id)))
+    assert p.lists[1].entries.len() == 1 && p.message == "Playlist 1 has 1 track now"
+    let _ = doing(mut p, .Arrange(.Undo))
+    assert p.lists[1].entries.len() == 3
+    // What plays gets more, but not if it's the library.
+    let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .Send(.ToPlaying))
+    assert p.message == "What's playing can't be added to"
+    let _ = doing(mut p, .Show(.List { id }))
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .Send(.ToPlaying))
+    assert p.lists[1].entries.len() == 4
+    let _ = doing(mut p, .Enqueue)
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: false })
+    let _ = doing(mut p, .Send(.ReplaceQueue))
+    assert p.queue.items.len() == 1 && p.queue.items[0].track.title == "Two"
+    let _ = doing(mut p, .Send(.Unqueue))
+    assert p.queue.items.is_empty()
+    let a = fycore.Track { path: "/a", title: "A", artists: ["Ada"], album: "First" }
+    let b = fycore.Track { path: "/b", title: "B", artists: ["Ada"], album: "First" }
+    let c = fycore.Track { path: "/c", title: "C", artists: ["Ada"], album: "Second" }
+    assert common_name([a.clone()]) == "Ada - A" && common_name([a.clone(), b]) == "Ada - First" && common_name([a, c]) == "Ada"
+}
+
+test "questions about playlists" {
+    let p = with_songs()
+    let _ = doing(mut p, .SelectAll)
+    let _ = doing(mut p, .Send(.ToNamed))
+    let id = p.lists[1].id
+    opening(mut p, .Tab { list: id })
+    assert menu_lines(p).starts_with("Rename playlist, Lock playlist, -, Apply preset, -, Add new playlist, Add new autoplaylist, -, (Move left), (Move right), -, Duplicate playlist, Move to group…, Clear playlist, -, Save playlist…, ")
+    let _ = pressing(mut p, "Rename playlist")
+    assert (if p.ask is .Some(a) { a.text == "Playlist 1" } else { false }) && p.focus_ask
+    let _ = doing(mut p, .Ask(.Type(" Best ")))
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.lists[1].name == "Best" && p.ask is .None
+    let _ = doing(mut p, .Ask(.Open(.Double(id))))
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.lists.len() == 3 && p.lists[2].name == "Best (copy)" && p.lists[2].entries.len() == 3
+    let _ = doing(mut p, .Ask(.Open(.Group(id))))
+    let _ = doing(mut p, .Ask(.Type("Mine/ Old")))
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.lists[1].group == "Mine/Old"
+    // Deleting asks once, even if it's another one that's shown.
+    let _ = doing(mut p, .Ask(.Open(.Delete(id))))
+    assert p.lists.len() == 3
+    let _ = doing(mut p, .Ask(.Close))
+    let _ = doing(mut p, .Ask(.Open(.Delete(id))))
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.lists.len() == 2 && p.lists[1].name == "Best (copy)"
+}
+
+test "columns can be shown and taken out from their names" {
+    let p = with_songs()
+    let before = p.shown_columns().len()
+    opening(mut p, .Heading { column: 0 })
+    let _ = pressing(mut p, "Columns")
+    let _ = pressing(mut p, "Codec")
+    assert p.shown_columns().len() == before + 1
+    opening(mut p, .Heading { column: before })
+    let _ = pressing(mut p, "Hide \"${p.shown_columns()[before].name}\"")
+    assert p.shown_columns().len() == before
+}
+
+test "the menu bar has everything that can be done" {
+    let p = with_songs()
+    assert p.bar_space() == 0.0
+    let _ = doing(mut p, .MenuBar)
+    assert p.bar_space() > 0.0 && read_session(p.session(900.0, 600.0).text()).menu_bar
+    for n in 0..BAR_NAMES.len() {
+        opening(mut p, .Bar { menu: n })
+        assert (if p.menu is .Some(m) { m.bar == .Some(n) && m.items.len() > 1 && m.y == BAR_HEIGHT } else { false })
+    }
+    // Keys go from one to the next, round and round.
+    let _ = doing(mut p, .Menu(.Into(true)))
+    assert (if p.menu is .Some(m) { m.bar == .Some(0) } else { false }) && menu_lines(p).starts_with("Add files…, Add folder…, Add stream URL…,")
+    let _ = doing(mut p, .Menu(.Into(false)))
+    assert (if p.menu is .Some(m) { m.bar == .Some(7) } else { false })
+    let edges: Vec<f32> = [0.0, 40.0, 80.0, 120.0, 160.0, 200.0, 240.0, 280.0, 320.0]
+    assert bar_at(edges, 60.0, 20.0) == .Some(1) && bar_at(edges, 60.0, 60.0) is .None && bar_at(edges, 900.0, 20.0) is .None
+    let _ = doing(mut p, .Menu(.Close))
+    // Repeating and shuffling are chosen directly.
+    opening(mut p, .Bar { menu: 4 })
+    let _ = pressing(mut p, "Order")
+    let _ = pressing(mut p, "Repeat album")
+    let _ = doing(mut p, .Order(.ShuffleTracks))
+    let _ = doing(mut p, .Order(.RepeatTrack))
+    assert p.mode.repeat_track && !p.mode.repeat_album && p.mode.shuffle_tracks
+    let _ = doing(mut p, .Order(.InOrder))
+    assert p.mode == fycore.playlist.Mode {}
+}
+
+test "addresses can be opened" {
+    let p = with_songs()
+    let _ = doing(mut p, .Ask(.Open(.Address)))
+    let _ = doing(mut p, .Ask(.Type("music.mp3")))
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.message.starts_with("music.mp3 isn't an address")
+    let _ = doing(mut p, .Ask(.Open(.About)))
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.ask is .None
+}

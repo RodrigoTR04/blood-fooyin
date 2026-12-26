@@ -1,0 +1,277 @@
+/// Text along the sides of the window, for tabs there. Nothing else can draw it turned, so its letters are filled here from
+/// the font's own outlines.
+namespace fooyin
+
+/// A TrueType font, as its file.
+pub struct FontFile {
+    priv b: Vec<u8>
+    priv tables: Map<str, u64> = Map.new()
+    priv em: f64 = 1000.0
+    priv long_places: bool = false
+    priv widths: u64 = 0
+    pub above: f64 = 0.0
+    pub below: f64 = 0.0
+}
+
+/// Something at a place in the file, where what's past its end is 0.
+priv fn FontFile.byte(f: FontFile, at: u64) -> u64 { if at < f.b.len() { f.b[at].to_u64() } else { 0 } }
+priv fn FontFile.two(f: FontFile, at: u64) -> u64 { f.byte(at) << 8 | f.byte(at + 1) }
+priv fn FontFile.four(f: FontFile, at: u64) -> u64 { f.two(at) << 16 | f.two(at + 2) }
+priv fn FontFile.signed(f: FontFile, at: u64) -> i64 {
+    let n = f.two(at).to_i64()
+    if n > 32767 { n - 65536 } else { n }
+}
+
+pub fn read_font_file(move data: Vec<u8>) -> Option<FontFile> {
+    let f = FontFile { b: move data }
+    if f.four(0) != 0x10000 && f.four(0) != 0x74727565 { return .None }
+    let count = f.two(4)
+    if count > 200 { return .None }
+    for i in 0..count {
+        let at = 12 + i * 16
+        if at + 16 > f.b.len() { return .None }
+        let name = std.text.from_utf8_lossy(f.b[at..at + 4].to_vec())
+        f.tables.insert(name, f.four(at + 8))
+    }
+    for name in ["head", "loca", "glyf", "cmap", "hhea", "hmtx"] { if f.tables.lookup(name) is .None { return .None } }
+    let head = f.table("head")
+    f.em = std.num.max(f.two(head + 18), 16).to_f64()
+    f.long_places = f.two(head + 50) == 1
+    let hhea = f.table("hhea")
+    f.widths = std.num.max(f.two(hhea + 34), 1)
+    f.above = f.signed(hhea + 4).to_f64() / f.em
+    f.below = 0.0 - f.signed(hhea + 6).to_f64() / f.em
+    .Some(f)
+}
+priv fn FontFile.table(f: FontFile, name: str) -> u64 { f.tables.lookup(name) ?? 0 }
+
+/// Which shape a character has.
+priv fn FontFile.glyph(f: FontFile, ch: u32) -> u64 {
+    let cmap = f.table("cmap")
+    let c = ch.to_u64()
+    let best: u64 = 0
+    for i in 0..std.num.min(f.two(cmap + 2), 40) {
+        let at = cmap + f.four(cmap + 4 + i * 8 + 4)
+        let kind = f.two(at)
+        if kind == 12 {
+            for g in 0..std.num.min(f.four(at + 12), 20_000) {
+                let one = at + 16 + g * 12
+                if c >= f.four(one) && c <= f.four(one + 4) { return f.four(one + 8) + c - f.four(one) }
+            }
+        }
+        if kind == 4 && c < 65536 {
+            let segments = f.two(at + 6) / 2
+            for s in 0..segments {
+                let end = f.two(at + 14 + s * 2)
+                if c > end { continue }
+                let start_at = at + 16 + segments * 2 + s * 2
+                let start = f.two(start_at)
+                if c < start { break }
+                let delta = f.two(start_at + segments * 2)
+                let offset_at = start_at + segments * 4
+                let offset = f.two(offset_at)
+                best = if offset == 0 { (c + delta) % 65536 } else { let g = f.two(offset_at + offset + (c - start) * 2); if g == 0 { 0 } else { (g + delta) % 65536 } }
+                break
+            }
+        }
+    }
+    best
+}
+
+priv fn FontFile.advance(f: FontFile, glyph: u64) -> f64 { f.two(f.table("hmtx") + std.num.min(glyph, f.widths - 1) * 4).to_f64() / f.em }
+
+/// The outlines of a shape, as points of straight lines, in parts of the font's size.
+priv fn FontFile.outlines(f: FontFile, glyph: u64, depth: u64) -> Vec<Vec<(f64, f64)>> {
+    let out: Vec<Vec<(f64, f64)>> = []
+    let loca = f.table("loca")
+    let from = if f.long_places { f.four(loca + glyph * 4) } else { f.two(loca + glyph * 2) * 2 }
+    let to = if f.long_places { f.four(loca + glyph * 4 + 4) } else { f.two(loca + glyph * 2 + 2) * 2 }
+    if to <= from || depth > 5 { return out }
+    let at = f.table("glyf") + from
+    let count = f.signed(at)
+    if count < 0 {
+        // Made of others, such as a letter and its accent.
+        let part = at + 10
+        for _ in 0..32 {
+            let flags = f.two(part)
+            let which = f.two(part + 2)
+            let words = flags & 1 != 0
+            let dx = if words { f.signed(part + 4) } else { small_signed(f.byte(part + 4)) }
+            let dy = if words { f.signed(part + 6) } else { small_signed(f.byte(part + 5)) }
+            for line in f.outlines(which, depth + 1) { out.push([(x.0 + dx.to_f64() / f.em, x.1 + dy.to_f64() / f.em) for x in line]) }
+            part += (if words { 8 } else { 6 }) + if flags & 8 != 0 { 2 } else if flags & 0x40 != 0 { 4 } else if flags & 0x80 != 0 { 8 } else { 0 }
+            if flags & 0x20 == 0 { break }
+        }
+        return out
+    }
+    if count == 0 || count > 500 { return out }
+    let n = count.to_u64()
+    let ends = [f.two(at + 10 + i * 2) for i in 0..n]
+    let points = ends[n - 1] + 1
+    if points > 5000 { return out }
+    let next = at + 10 + n * 2
+    next += 2 + f.two(next)
+    let flags: Vec<u64> = []
+    while flags.len() < points {
+        let one = f.byte(next)
+        next += 1
+        flags.push(one)
+        if one & 8 != 0 {
+            for _ in 0..f.byte(next) { flags.push(one) }
+            next += 1
+        }
+    }
+    let xs: Vec<i64> = []
+    let ys: Vec<i64> = []
+    for side in 0..2 {
+        let short: u64 = if side == 0 { 2 } else { 4 }
+        let same: u64 = if side == 0 { 16 } else { 32 }
+        let now: i64 = 0
+        for i in 0..points {
+            if flags[i] & short != 0 {
+                now += if flags[i] & same != 0 { f.byte(next).to_i64() } else { 0 - f.byte(next).to_i64() }
+                next += 1
+            } else if flags[i] & same == 0 {
+                now += f.signed(next)
+                next += 2
+            }
+            if side == 0 { xs.push(now) } else { ys.push(now) }
+        }
+    }
+    let first: u64 = 0
+    for end in ends {
+        if end < first || end >= points { break }
+        let all: Vec<(f64, f64, bool)> = [(xs[i].to_f64() / f.em, ys[i].to_f64() / f.em, flags[i] & 1 != 0) for i in first..end + 1]
+        first = end + 1
+        if all.len() < 2 { continue }
+        // Between two points off the line there's one on it, halfway.
+        let full: Vec<(f64, f64, bool)> = []
+        for i in 0..all.len() {
+            let a = all[i]
+            let b = all[(i + 1) % all.len()]
+            full.push(a)
+            if !a.2 && !b.2 { full.push(((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0, true)) }
+        }
+        let start: u64 = 0
+        for i in 0..full.len() { if full[i].2 { start = i; break } }
+        let line: Vec<(f64, f64)> = []
+        let i: u64 = 0
+        while i < full.len() {
+            let a = full[(start + i) % full.len()]
+            let b = full[(start + i + 1) % full.len()]
+            line.push((a.0, a.1))
+            if b.2 { i += 1; continue }
+            let c = full[(start + i + 2) % full.len()]
+            for k in 1..5 {
+                let t = k.to_f64() / 5.0
+                let u = 1.0 - t
+                line.push((u * u * a.0 + 2.0 * u * t * b.0 + t * t * c.0, u * u * a.1 + 2.0 * u * t * b.1 + t * t * c.1))
+            }
+            i += 2
+        }
+        out.push(line)
+    }
+    out
+}
+priv fn small_signed(n: u64) -> i64 { if n > 127 { n.to_i64() - 256 } else { n.to_i64() } }
+
+/// A picture of a text: how wide and high it is, and its dots.
+pub struct TurnedText { pub width: u64, pub height: u64, pub rgba: Vec<u8> }
+
+/// A text that's read from the bottom up, or down on the other side.
+pub fn FontFile.turned(f: FontFile, text: str, size: f64, ink: u32, up: bool) -> TurnedText {
+    let long: f64 = 1.0
+    let outlines: Vec<Vec<(f64, f64)>> = []
+    let base = f.above * size
+    for ch in text.chars() {
+        let g = f.glyph(ch)
+        for line in f.outlines(g, 0) { outlines.push([(long + x.0 * size, base - x.1 * size) for x in line]) }
+        long += f.advance(g) * size
+    }
+    let along = std.f64.ceil(long + 1.0).to_u64()
+    let across = std.f64.ceil((f.above + f.below) * size).to_u64()
+    // Turned first, so that the lines stay sharp.
+    let turned = [[if up { (x.1, along.to_f64() - x.0) } else { (across.to_f64() - x.1, x.0) } for x in line] for line in outlines]
+    TurnedText { width: across, height: along, rgba: fill_outlines(turned, across, along, ink) }
+}
+
+/// Fills outlines with a colour, as red, green, blue and alpha.
+pub fn fill_outlines(outlines: Vec<Vec<(f64, f64)>>, width: u64, height: u64, ink: u32) -> Vec<u8> {
+    let cover: Vec<f64> = [0.0 for _ in 0..width * height]
+    let edges: Vec<(f64, f64, f64, f64, i64)> = []
+    for all in outlines { for i in 0..all.len() {
+        let a = all[i]
+        let b = all[(i + 1) % all.len()]
+        if a.1 < b.1 { edges.push((a.1, b.1, a.0, (b.0 - a.0) / (b.1 - a.1), 1)) } else if a.1 > b.1 { edges.push((b.1, a.1, b.0, (a.0 - b.0) / (a.1 - b.1), -1)) }
+    } }
+    let fine: i64 = 5
+    for row in 0..height.to_i64() * fine {
+        let y = (row.to_f64() + 0.5) / fine.to_f64()
+        let hits: Vec<(f64, i64)> = []
+        for e in edges { if e.0 <= y && y < e.1 { hits.push((e.2 + (y - e.0) * e.3, e.4)) } }
+        hits.sort_by { a, b => (a.0 * 4096.0).to_i64().cmp((b.0 * 4096.0).to_i64()) }
+        let turns: i64 = 0
+        let line = (row / fine).to_u64() * width
+        for i in 0..hits.len() {
+            turns += hits[i].1
+            if i + 1 == hits.len() || turns == 0 { continue }
+            let from = std.num.clamp(hits[i].0, 0.0, width.to_f64())
+            let to = std.num.clamp(hits[i + 1].0, 0.0, width.to_f64())
+            let x = from.to_u64()
+            while x < width && x.to_f64() < to {
+                cover[line + x] += (std.num.min(to, x.to_f64() + 1.0) - std.num.max(from, x.to_f64())) / fine.to_f64()
+                x += 1
+            }
+        }
+    }
+    let out: Vec<u8> = []
+    for c in cover {
+        for shift in [16u32, 8, 0] { out.push((ink >> shift & 0xff).to_u8()) }
+        out.push((std.num.clamp(c, 0.0, 1.0) * 255.0 + 0.5).to_u8())
+    }
+    out
+}
+
+/// What a tab at the side is called among the pictures of icons.
+priv fn turned_key(label: str, up: bool) -> str { "turned:${if up { "up" } else { "down" }}:$label" }
+
+/// The names of tabs at the sides that there are no pictures of yet.
+pub fn Player.missing_turned(p: Player) -> Vec<(str, bool)> {
+    let out: Vec<(str, bool)> = []
+    if p.font_file is .None { return out }
+    let .Some(l) = p.free.layout else { return out }
+    for at in l.all() {
+        let n = l.nodes[at]
+        if n.widget != fycore.layout.TABS { continue }
+        let side = n.tabs_side()
+        if side != .Left && side != .Right { continue }
+        for c in n.children { let name = p.look.say(tab_title(l, c)); if p.signs.pictures.lookup(turned_key(name, side == .Left)) is .None { out.push((name, side == .Left)) } }
+    }
+    out
+}
+
+/// The tabs of a stack at one of its sides.
+priv fn draw_side_tabs(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u64) {
+    let n = l.nodes[at]
+    let up = n.tabs_side() == .Left
+    let look = p.look
+    let t = look.colours
+    let nothing = v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() })
+    for i in 0..n.children.len() {
+        let chosen = i == n.open
+        let name = p.look.say(tab_title(l, n.children[i]))
+        let long = std.f32.ceil(v.measure_text(name, ui.Font.sized(13.0, 0u8))) + 36.0
+        let corners = if up { ui.CornerRadii.new(5.0, 0.0, 0.0, 5.0) } else { ui.CornerRadii.new(0.0, 5.0, 5.0, 0.0) }
+        let around = v.style(ui.Style { bg: .Some(if chosen { look.window } else { ui.Color.over_srgb(look.window, ui.Color.from_rgb(0, 1.0), 0.18) }), hover_bg: .Some(if chosen { look.window } else { ui.Color.over_srgb(look.window, t.accent, 0.2) }), border: .Some(if chosen { look.line } else { ui.Color.clear() }), border_w: 1.0, radii: .Some(corners) })
+        v.stack("tab-$i", ui.Box { w: .Fixed { pt: SIDE_TAB }, h: .Fixed { pt: long }, style: around }) { mut v =>
+            if chosen { v.row("accent", ui.Box { w: .Fill, h: .Fill, justify: if up { .Start } else { .End } }) { mut v => v.rect("line", ui.Box { w: .Fixed { pt: 3.0 }, h: .Fill, style: v.style(ui.Style { bg: .Some(t.accent), radii: .Some(corners) }) }) } }
+            v.col("middle", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                if p.signs.pictures.lookup(turned_key(name, up)) is .Some(id) { if p.turned_sizes.lookup(turned_key(name, up)) is .Some(s) { v.image("name", ui.Size { w: s.0, h: s.1 }, id) } }
+            }
+            v.button_box("press", name, .Fill, .Fill, nothing, .Free(.Tab { at, open: i }))
+        }
+    }
+}
+
+/// How wide those are.
+pub const SIDE_TAB: f32 = 31.0

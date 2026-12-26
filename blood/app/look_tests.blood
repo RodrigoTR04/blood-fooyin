@@ -1,0 +1,123 @@
+namespace fooyin
+
+test "colours are chosen, made and remembered" {
+    let p = with_songs()
+    assert p.look.name == SYSTEM && look_names().len() == 15
+    for i in 0..14 {
+        let _ = doing(mut p, .Look(.Use(i)))
+        assert p.look.name == look_names()[i]
+    }
+    let _ = doing(mut p, .Look(.Use(5)))
+    assert p.look.name == "Graphite Light" && p.look.light
+    let _ = doing(mut p, .Look(.Own { at: 0, text: "#FFffff" }))
+    let _ = doing(mut p, .Look(.Own { at: 1, text: "000000" }))
+    let _ = doing(mut p, .Look(.Own { at: 2, text: "#12" }))
+    let _ = doing(mut p, .Look(.ToggleControls))
+    // A colour that's only half typed doesn't count yet.
+    assert p.look.name == OWN && p.look.light && p.look.colours.bg == rgb(0xffffff) && p.look.colours.accent == rgb(0x3daee9)
+    let _ = doing(mut p, .Look(.Face(1)))
+    let back = read_session("look=${p.wanted_look.text()}\n").look.clone()
+    assert back.face == 1 && read_look("").face == 0
+    assert back.name == OWN && back.own == ["#ffffff", "#000000", "#dc2626"] && back.controls_below && !back.artwork_left && !back.browser_right
+    assert read_session("look=x\ty\tz\t\n").look.name == SYSTEM && read_session("look=Nope\t1 2 3\tab\n").look.name == SYSTEM
+}
+
+test "colours are read and mixed" {
+    assert read_colour(" #1a2B3c ") == .Some(0x1a2b3c)
+    assert read_colour("#1a2b3") is .None && read_colour("#1a2b3g") is .None && read_colour("") is .None
+    assert blend(0x000000, 0xffffff, 50) == 0x808080 && blend(0x102030, 0xffffff, 0) == 0x102030
+}
+
+/// How far apart two colours are in brightness.
+priv fn apart(a: u32, b: u32) -> u32 { std.num.max(brightness(a), brightness(b)) - std.num.min(brightness(a), brightness(b)) }
+
+test "everything can be read with every theme" {
+    for c in colours() {
+        assert "${c.name} ${apart(c.bg, c.text) > 110} ${apart(c.bg, c.muted) > 60} ${apart(c.bg, c.subtle) > 50}" == "${c.name} true true true"
+        assert "${c.name} ${apart(c.surface, c.text) > 95} ${apart(c.accent, c.on_accent) > 85}" == "${c.name} true true"
+    }
+}
+
+test "colours from a picture can still be read" {
+    for name in look_names() {
+        let l = LookSettings { name: name.clone() }.look()
+        for colour in [0x000000u32, 0xffffff, 0x101080, 0xffee00, 0x808080] {
+            for how in [Tinting.Accent, .Tonal, .Adaptive] { for light in [0.0f64, 0.45, 0.55, 1.0] {
+                let all = how != .Accent
+                let t = l.tinted(colour, how, light)
+                assert contrast(t.raw.accent, t.raw.bg) >= 3.0 && contrast(t.raw.on_accent, t.raw.accent) >= 4.0
+                assert contrast(chosen_colour(t.raw), t.raw.text) >= 3.0
+                if all { assert contrast(t.raw.muted, t.raw.bg) >= 4.4 && contrast(t.raw.text, t.raw.bg) >= 4.4 }
+                // It gets as bright as the picture, whatever it was before.
+                if how == .Adaptive { assert t.light == (light > 0.5) }
+            } }
+        }
+    }
+    let p = with_songs()
+    p.wanted_look.tinted = 1
+    p.art_key = "x"
+    p.show_cover("x", .Some(Artwork { image: ui.ImageId.none(), width: 1, height: 1, tint: .Some(0x00cc44) }))
+    assert p.look.raw.accent == 0x00cc44 && read_look(p.wanted_look.text()).tinted == 1
+    p.show_cover("x", .None)
+    assert p.look.raw.accent == 0x3daee9
+}
+
+test "fonts are remembered" {
+    let s = LookSettings { font: "Noto Sans" }
+    assert read_look(s.text()).font == "Noto Sans" && read_look(fycore.text.trimmed(s.text())).font == "Noto Sans"
+    s.font = ""
+    s.lyrics_font = "Noto Serif"
+    assert read_look(s.text()).lyrics_font == "Noto Serif" && read_look(s.text()).font.is_empty() && read_look(LookSettings {}.text()).name == SYSTEM
+    let p = with_songs()
+    assert p.lyrics_face() == 0u8
+    let _ = doing(mut p, .Look(.LyricsFont("Noto Serif")))
+    assert p.lyrics_face() == LYRICS_FACE
+    p.no_lyrics_font = true
+    assert p.lyrics_face() == 0u8
+}
+
+test "where pictures are looked for is remembered" {
+    let p = with_songs()
+    let before = p.art_version
+    let _ = doing(mut p, .Look(.Places { cover: .Back, text: "/covers/%album% back.*" }))
+    let _ = doing(mut p, .Look(.InsideFirst))
+    assert p.art_version == before + 2
+    let back = read_session(p.session(900.0, 600.0).text())
+    assert back.places == p.places && back.places.back == "/covers/%album% back.*" && back.places.inside_first
+    p.places.front = ""
+    assert read_places(places_text(p.places)).front.is_empty()
+    let _ = doing(mut p, .Look(.UsualPlaces))
+    let usual = fylibrary.ArtPlaces {}
+    assert p.places == usual
+}
+
+test "the visuals can have colours of their own" {
+    let p = with_songs()
+    let _ = doing(mut p, .Look(.Visual { at: 1, text: "#00ff00" }))
+    let _ = doing(mut p, .Look(.Visual { at: 2, text: "nothing" }))
+    assert p.wanted_look.visual_colour(1, 5) == 0x00ff00 && p.wanted_look.visual_colour(2, 5) == 5 && p.wanted_look.visual_colour(0, 7) == 7
+    let again = read_look(p.wanted_look.text())
+    assert again.visuals == ["", "#00ff00", ""] && read_look("Blood\t- - -\t0").visuals == ["", "", ""]
+}
+
+test "themes of one's own are renamed and chosen on their page" {
+    let p = with_songs()
+    p.wanted_look.kept.push(Colours { name: "Mine", ..colours()[1] })
+    let _ = doing(mut p, .Prefs(.Go("Interface/Theme")))
+    let _ = doing(mut p, .Prefs(.Put { key: "Theme/Name", value: "Mine" }))
+    let _ = doing(mut p, .Prefs(.Apply))
+    assert p.wanted_look.name == "Mine" && !theme_items(p)[0].off
+    let _ = doing(mut p, .Ask(.Open(.ThemeName)))
+    let _ = doing(mut p, .Ask(.Type("Yours")))
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.wanted_look.name == "Yours" && p.wanted_look.kept[0].name == "Yours" && p.pref("Theme/Name") == .Some("Yours")
+    p.wanted_look.name = SYSTEM.clone()
+    assert theme_items(p)[0].off && theme_items(p)[1].off
+}
+
+test "colours go there and back between two ways of writing them" {
+    for c in [0x123456u32, 0xffee00, 0x808080, 0x00cc44, 0xffffff, 0x000000, 0xc81e28] {
+        let h = hsl_of(c)
+        assert from_hsl(h.0, h.1, h.2) == c
+    }
+}

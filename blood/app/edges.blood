@@ -1,0 +1,130 @@
+/// Windows over the window that can be moved and made larger, and edges in them that can be dragged. How they were left is
+/// remembered.
+namespace fooyin
+
+pub enum EdgeMsg {
+    /// Where an edge is now, in thousandths of what's on both sides of it.
+    Share { name: str, to: f32 }
+    /// How far the corner or the title of the window that's open was dragged since that was taken hold of.
+    Size { by: (f32, f32), starts: bool, room: (f32, f32) }
+    Move { by: (f32, f32), starts: bool, room: (f32, f32) }
+    /// As large as it is at first.
+    Usual
+}
+
+pub struct Edges {
+    priv shares: Map<str, f32> = Map.new()
+    priv sizes: Map<str, (f32, f32)> = Map.new()
+    /// How far the window that's called this is from the middle.
+    priv moved: str = ""
+    priv off: (f32, f32) = still()
+    /// What it was when it was taken hold of.
+    priv from: (f32, f32) = still()
+    priv from_off: (f32, f32) = still()
+}
+
+priv fn still() -> (f32, f32) { (0.0, 0.0) }
+
+/// How thick an edge is, which is also the space between the two.
+const EDGE: f32 = 8.0
+
+fn Player.update_edges(mut p: Player, msg: EdgeMsg) {
+    let name = p.dialog_key()
+    match msg {
+        .Share { name: edge, to } => {
+            p.edges.shares.insert(edge.clone(), std.num.clamp(to, 0.12, 0.88))
+            p.unsaved = true
+        }
+        .Usual => {
+            let _ = p.edges.sizes.remove(name)
+            p.edges.off = still()
+            p.unsaved = true
+        }
+        .Move { by, starts, room } => {
+            let (x, y) = p.dialog_off(name)
+            if starts { p.edges.from_off = (x, y) }
+            let (w, h) = p.sized_dialog(room.0, room.1)
+            // It stays where it can be reached.
+            let far = (std.num.max((room.0 - w) / 2.0, 0.0), std.num.max((room.1 - h) / 2.0, 0.0))
+            p.edges.moved = name
+            p.edges.off = (std.num.clamp(p.edges.from_off.0 + by.0, -far.0, far.0), std.num.clamp(p.edges.from_off.1 + by.1, -far.1, far.1))
+        }
+        .Size { by, starts, room } => {
+            let now = p.sized_dialog(room.0, room.1)
+            let (x, y) = p.dialog_off(name)
+            if starts {
+                p.edges.from = now
+                p.edges.from_off = (x, y)
+            }
+            let least = least_dialog(p, room.0, room.1)
+            // The other corner stays where it is.
+            let most = (room.0 / 2.0 + p.edges.from.0 / 2.0 - p.edges.from_off.0 - 4.0, room.1 / 2.0 + p.edges.from.1 / 2.0 - p.edges.from_off.1 - 4.0)
+            let w = std.num.max(std.num.min(p.edges.from.0 + by.0, most.0), least.0)
+            let h = std.num.max(std.num.min(p.edges.from.1 + by.1, most.1), least.1)
+            p.edges.sizes.insert(name.clone(), (w, h))
+            p.edges.moved = name
+            p.edges.off = (p.edges.from_off.0 + (w - p.edges.from.0) / 2.0, p.edges.from_off.1 + (h - p.edges.from.1) / 2.0)
+            p.unsaved = true
+        }
+    }
+}
+
+/// What the window that's open is remembered by.
+fn Player.dialog_key(p: Player) -> str {
+    if p.shows_properties() { return "Properties" }
+    if !p.page.out_of.is_empty() { return "Exclusions" }
+    if p.station.open { return "Station" }
+    if !(p.bars.open is .Nothing) { return "Search" }
+    p.dialog_title().replace("\t", " ").replace("\n", " ")
+}
+
+fn Player.dialog_off(p: Player, name: str) -> (f32, f32) { if p.edges.moved == name { p.edges.off } else { still() } }
+
+priv fn least_dialog(p: Player, width: f32, height: f32) -> (f32, f32) {
+    let (w, h) = dialog_size(p, width, height)
+    (std.f32.round(w * 0.75), std.f32.round(h * 0.7))
+}
+
+/// How large the window that's open is, as it was left or as usual.
+fn Player.sized_dialog(p: Player, width: f32, height: f32) -> (f32, f32) {
+    let .Some(kept) = p.edges.sizes.lookup(p.dialog_key()) else { return dialog_size(p, width, height) }
+    let (w, h) = least_dialog(p, width, height)
+    (std.num.max(std.num.min(kept.0, width - 8.0), w), std.num.max(std.num.min(kept.1, height - 8.0), h))
+}
+
+/// The first of two next to or below each other, out of `room` for both and the edge.
+fn Player.edge(p: Player, name: str, usual: f32, room: f32) -> f32 { std.f32.round((room - EDGE) * (p.edges.shares.lookup(name) ?? usual)) }
+
+/// The edge between them, with the same `name`, `usual` and `room`. It can be dragged, and goes back when it's pressed twice.
+fn draw_edge(p: Player, mut v: ui.View<Msg>, name: str, usual: f32, room: f32, upright: bool) {
+    let style = v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(p.look.colours.accent.with_alpha(0.35)), radius: 3.0 })
+    let grip = v.style(ui.Style { bg: .Some(p.look.colours.text.with_alpha(0.3)), radius: 1.0 })
+    let now = p.edge(name, usual, room)
+    v.col("edge-$name", ui.Box { w: if upright { .Fixed { pt: EDGE } } else { .Fill }, h: if upright { .Fill } else { .Fixed { pt: EDGE } }, align: .Center, justify: .Center, style }) { mut v =>
+        v.rect("mark", ui.Box { w: .Fixed { pt: if upright { 2.0 } else { 24.0 } }, h: .Fixed { pt: if upright { 24.0 } else { 2.0 } }, style: grip })
+    }
+    v.on_drag { e =>
+        if e.kind is .Cancel | .End { return .None }
+        // The edge moves along, so this is where it's been taken from there.
+        let by = if upright { e.x - e.rect.x } else { e.y - e.rect.y }
+        if e.kind is .Start { return .None }
+        .Some(Msg.Edge(.Share { name: name.clone(), to: (now + by - EDGE / 2.0) / (room - EDGE) }))
+    }
+}
+
+/// How they were left, and back.
+fn Player.edges_state(p: Player) -> str {
+    let lines: Vec<str> = []
+    for name in p.edges.shares.keys_view() { let x = p.edges.shares.lookup(name) ?? 0.5; lines.push("e\t$name\t${std.text.fmt_f64_fixed(x.to_f64() * 1000.0, 0)}") }
+    for name in p.edges.sizes.keys_view() { let x = p.edges.sizes.lookup(name) ?? still(); lines.push("s\t$name\t${std.text.fmt_f64_fixed(x.0.to_f64(), 0)}\t${std.text.fmt_f64_fixed(x.1.to_f64(), 0)}") }
+    lines.sort()
+    std.text.join(lines, "\n")
+}
+
+fn Player.use_edges_state(mut p: Player, text: str) {
+    for line in text.split("\n") {
+        let x = line.split("\t")
+        if x.len() == 3 && x[0] == "e" { p.edges.shares.insert(x[1].clone(), std.num.clamp(fycore.leading_number(x[2]).to_f32() / 1000.0, 0.12, 0.88)) }
+        if x.len() == 4 && x[0] == "s" { p.edges.sizes.insert(x[1].clone(), (fycore.leading_number(x[2]).to_f32(), fycore.leading_number(x[3]).to_f32())) }
+    }
+}

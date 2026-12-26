@@ -1,0 +1,71 @@
+namespace fylibrary
+
+/// Where each of a track's lyrics are and how they start.
+priv fn show_lyrics(list: Vec<TrackLyrics>) -> str {
+    std.text.join(["${match l.place {
+        .File { path } => stem_of(path)
+        .Tag { name } => name.clone()
+        .Online { site } => site.clone()
+    }}: ${fycore.text.trimmed(l.lyrics.lines[0].text())}" for l in list], ", ")
+}
+
+test "lyrics are in files, tags and files changed since" {
+    provide { std.sys.Host, std.tasks.PoolTasks, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let song = std.path.join(dir.path(), "a [live].flac")
+        std.sys.Fs.write(song, std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+        let t = fyaudio.read_tags(song)
+        t.modified.ms = stat_file(song)?.modified.ns / 1_000_000
+        assert lyrics_nearby(t, LyricsPlaces {}).is_empty()
+
+        t.set_tag("UNSYNCED LYRICS", ["Plain"])
+        t.set_tag("LYRICS", ["[00:01.00]In a tag"])
+        assert show_lyrics(lyrics_nearby(t, LyricsPlaces {})) == "LYRICS: In a tag, UNSYNCED LYRICS: Plain"
+        std.sys.Fs.write(std.path.join(dir.path(), "a [live].LRC"), std.bytes.of_str("[00:01.00]In a file\r[00:02.00]Two"))?
+        std.sys.Fs.write(std.path.join(dir.path(), "b.lrc"), std.bytes.of_str("Another song"))?
+        let all = lyrics_nearby(t, LyricsPlaces {})
+        assert show_lyrics(all) == "a [live]: In a file, LYRICS: In a tag, UNSYNCED LYRICS: Plain"
+        assert all[0].lyrics.lines.len() == 2
+
+        assert show_lyrics(lyrics_nearby(t, LyricsPlaces { tags_first: true })) == "LYRICS: In a tag, UNSYNCED LYRICS: Plain, a [live]: In a file"
+        let folder = std.path.join(dir.path(), "words")
+        std.sys.Fs.make_dir_all(folder)?
+        std.sys.Fs.write(std.path.join(folder, "x.txt"), std.bytes.of_str("Elsewhere"))?
+        assert show_lyrics(lyrics_nearby(t, LyricsPlaces { files: "nowhere/x.txt; %path%/words/x.*;", tags: "nothing; unsynced lyrics" })) == "x: Elsewhere, UNSYNCED LYRICS: Plain"
+
+        // What the library knows is older than the file.
+        assert fyaudio.write_tags(t, ["LYRICS"], fyaudio.TagStyle {}) == ""
+        let old = fycore.Track { path: song.clone() }
+        assert show_lyrics(lyrics_nearby(old, LyricsPlaces {})) == "a [live]: In a file, LYRICS: In a tag"
+    }
+}
+
+test "lyrics can be in UTF-16 or Windows-1252" {
+    provide { fyaudio.TagLib, std.Unsafe } {
+        assert decode_text([0xff, 0xfe, 0x48, 0x00, 0xe9, 0x00, 0x3d, 0xd8, 0x00, 0xde]) == "Hé😀"
+        assert decode_text([0xfe, 0xff, 0x00, 0x48, 0x00, 0xe9]) == "Hé"
+        assert decode_text([0x48, 0xe9]) == "Hé"
+        assert decode_text([0xef, 0xbb, 0xbf, 0x48]) == "H"
+    }
+}
+
+test "saving lyrics doesn't replace others unless asked to" {
+    provide { std.sys.Host, std.tasks.PoolTasks, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let t = fycore.Track { path: std.path.join(dir.path(), "a.b.flac") }
+        let path = std.path.join(dir.path(), "a.b.lrc")
+        let found = std.sync.Channel.new<Found>(0)
+        let _ = save_lyrics(t, "One", false, "", found)
+        let _ = save_lyrics(t, "Two", false, "", found)
+        let kept = (try std.sys.Fs.read_text(path)).ok() ?? ""
+        let _ = save_lyrics(t, "Three", true, "", found)
+        let all: Vec<Found> = []
+        let _ = found.drain(mut all)
+        std.sync.Channel.release(move found)
+        assert kept == "One"
+        assert std.sys.Fs.read_text(path)? == "Three"
+        assert messages(all) == "There's a $path already, so it stays as it is"
+    }
+}

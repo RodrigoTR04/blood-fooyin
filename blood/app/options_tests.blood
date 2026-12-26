@@ -1,0 +1,81 @@
+namespace fooyin
+
+priv fn setting(mut p: Player, key: str, value: str) { let _ = doing(mut p, .Option(.Set { at: .None, key: key.clone(), value: value.clone() })) }
+
+test "small settings are kept, and the usual ones aren't written" {
+    let p = with_songs()
+    assert !p.flag("PlaylistTabs/ShowAddButton") && p.options.lines().is_empty()
+    setting(mut p, "PlaylistTabs/ShowAddButton", "true")
+    setting(mut p, "PlaylistTabs/TitleScript", "a\tb\nc")
+    assert p.flag("PlaylistTabs/ShowAddButton")
+    let s = read_session(p.session(900.0, 600.0).text())
+    let q = with_songs()
+    q.restore(s)
+    assert q.flag("PlaylistTabs/ShowAddButton") && q.opt("PlaylistTabs/TitleScript") == "a\tb\nc"
+    setting(mut p, "PlaylistTabs/ShowAddButton", "false")
+    setting(mut p, "PlaylistTabs/TitleScript", "%playlist_name%")
+    assert p.options.lines().is_empty()
+}
+
+test "parts of a layout have settings of their own" {
+    let p = with_songs()
+    let l = provide { std.sys.Clock.Fixed } { p.take_layout("{\"Name\":\"x\",\"Widgets\":[{\"SplitterVertical\":{\"Widgets\":[{\"PlaybackQueue\":{\"ShowIcon\":false,\"DisplayMode\":1}},{\"Playlist\":{}}]}}]}") }
+    assert l == "Using x" && !p.flag("PlaybackQueue/ShowIcon") && p.num("PlaybackQueue/DisplayMode") == 1 && p.flag("PlaybackQueue/Header")
+    let queue: u64 = 0
+    if p.free.layout is .Some(now) { for i in 0..now.nodes.len() { if now.nodes[i].widget == "PlaybackQueue" { queue = i } } }
+    let _ = doing(mut p, .Option(.Open { group: "PlaybackQueue", at: .Some(queue) }))
+    let _ = doing(mut p, .Option(.Set { at: .Some(queue), key: "PlaybackQueue/Header", value: "false" }))
+    assert !p.flag("PlaybackQueue/Header") && p.shared("PlaybackQueue/Header") == "true"
+    let _ = doing(mut p, .Option(.ForAll))
+    assert p.shared("PlaybackQueue/Header") == "false" && p.shared("PlaybackQueue/DisplayMode") == "1"
+    let _ = doing(mut p, .Option(.Follow))
+    if p.free.layout is .Some(now) { assert !now.text().contains("ShowIcon") }
+    let _ = doing(mut p, .Option(.AsNew))
+    assert p.options.lines().is_empty() && p.flag("PlaybackQueue/ShowIcon")
+}
+
+test "numbers and colours stay in their bounds" {
+    let p = with_songs()
+    setting(mut p, "PlaylistWidget/ImagePadding", "9999")
+    assert p.num("PlaylistWidget/ImagePadding") == 100
+    setting(mut p, "PlaylistWidget/ImagePadding", "x")
+    assert p.num("PlaylistWidget/ImagePadding") == 0
+    assert as_colour("#ff0000") is .Some(_) && as_colour("") is .None && as_colour("#00ffffff") is .None
+}
+
+test "tabs say what a script does" {
+    let p = with_songs()
+    let id = add_list(mut p, "Mine", [song("a", "", "1"), song("b", "", "2")])
+    setting(mut p, "PlaylistTabs/TitleScript", "%playlist_name% (%trackcount%)")
+    let at = p.list_at(id) ?? 0
+    assert p.tab_label(p.lists[at]) == "Mine (2)" && p.tab_label(p.lists[0]) == "Library"
+}
+
+test "results go in a playlist, which is kept while it plays" {
+    let p = with_songs()
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    provide { std.sys.Clock.Fixed } { p.do_with(10, true, "Found", mut out, mut jobs) }
+    assert p.lists[1].name == "Found" && !(p.playing is .None)
+    let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: false })
+    provide { std.sys.Clock.Fixed } { p.do_with(11, false, "Found", mut out, mut jobs) }
+    assert [l.name.clone() for l in p.lists] == ["Library", "Found (Playback)", "Found"]
+}
+
+test "rows are selected by dragging over them" {
+    let p = with_songs()
+    setting(mut p, "Interface/DragOnlyAfterSelect", "true")
+    p.resize_list(400.0)
+    let _ = doing(mut p, .Press { at: 0, toggle: false, extend: false, x: 50.0, y: 100.0, within: 10.0, left: 0.0 })
+    let _ = doing(mut p, .Drag(.Move { x: 60.0, y: 130.0 }))
+    assert p.selected.len() == 2 && !p.drag.on
+    let _ = doing(mut p, .Drag(.Move { x: 60.0, y: 105.0 }))
+    assert p.selected.len() == 1
+    let _ = doing(mut p, .Drag(.Release))
+    // Now that it's selected it can be dragged.
+    let _ = doing(mut p, .Press { at: 0, toggle: false, extend: false, x: 50.0, y: 100.0, within: 10.0, left: 0.0 })
+    let _ = doing(mut p, .Drag(.Move { x: 60.0, y: 130.0 }))
+    assert p.drag.on
+}

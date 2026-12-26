@@ -1,0 +1,58 @@
+namespace fooyin
+
+priv fn told_to_discord(mut p: Player, at: i64) -> Option<fydesktop.Presence> { provide { std.sys.Clock.Fixed } { p.presence(at) } }
+
+test "Discord hears about changes only, and only if that's wanted" {
+    let p = with_songs()
+    // It's told once that it's off.
+    assert !(told_to_discord(mut p, 1000) is .None) && told_to_discord(mut p, 1000) is .None
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = hearing(mut p, on(1))
+    assert told_to_discord(mut p, 1000) is .None
+    let _ = doing(mut p, .Setting(.Discord))
+    p.position_ms = 4000
+    let .Some(a) = told_to_discord(mut p, 100_000) else { assert false; return }
+    assert a.on && a.shown && a.title == "One" && a.artist == "A" && a.start == 96 && a.end == 106 && !a.paused
+    p.position_ms = 5000
+    assert told_to_discord(mut p, 101_000) is .None
+    p.state = fyaudio.PAUSED
+    let .Some(b) = told_to_discord(mut p, 102_000) else { assert false; return }
+    assert b.paused && b.start == 0
+    assert read_session(p.session(900.0, 600.0).text()).discord
+}
+
+test "what Discord and notifications show can be chosen" {
+    let p = with_songs()
+    p.discord = true
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = hearing(mut p, on(1))
+    let _ = doing(mut p, .Tell(.Title("%artist%: %title%")))
+    let _ = doing(mut p, .Tell(.Icon))
+    let _ = doing(mut p, .Tell(.HidePaused))
+    let _ = doing(mut p, .Tell(.NoteStays(1)))
+    let _ = doing(mut p, .Tell(.NoteButtons))
+    let .Some(a) = told_to_discord(mut p, 1000) else { assert false; return }
+    assert a.title == "A: One" && !a.icon && a.shown
+    p.state = fyaudio.PAUSED
+    let .Some(b) = told_to_discord(mut p, 1000) else { assert false; return }
+    assert b.on && !b.shown
+    let s = read_session(p.session(900.0, 600.0).text()).telling
+    assert s.text() == p.telling.text() && s.note.stays == 3000 && !s.note.buttons && s.note.art && s.hide_paused && read_telling("junk").icon
+}
+
+test "Discord shows the album's cover once it's found" {
+    let p = with_songs()
+    p.discord = true
+    p.telling.pictures = true
+    for e in mut p.lists[0].entries { e.track.set_tag("MUSICBRAINZ_ALBUMID", ["1B0D1C2E-0000-4000-8000-0123456789AB"]) }
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = hearing(mut p, on(1))
+    let .Some(a) = told_to_discord(mut p, 1000) else { assert false; return }
+    let front = "https://coverartarchive.org/release/1b0d1c2e-0000-4000-8000-0123456789ab/front-1200"
+    assert a.picture == "" && done(mut p) == "picture $front"
+    // It's only asked for once.
+    assert told_to_discord(mut p, 1000) is .None && done(mut p) == ""
+    p.scrobbler_said([.Picture { addresses: [front.clone()], address: front.clone() }])
+    let .Some(b) = told_to_discord(mut p, 1000) else { assert false; return }
+    assert b.picture == front && read_telling(p.telling.text()).pictures
+}

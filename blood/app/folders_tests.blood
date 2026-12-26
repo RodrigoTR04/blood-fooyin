@@ -1,0 +1,137 @@
+namespace fooyin
+
+priv fn asks(mut p: Player, move msg: FolderMsg) -> str {
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } { p.update(.Folders(msg), mut out, mut jobs) }
+    let words: Vec<str> = []
+    for job in jobs {
+        words.push(match job {
+            .Open { path, .. } => "open $path"
+            .RemoveFolder { path } => "remove $path"
+            .RenameFolder { path, name } => "name $path $name"
+            .LeaveOut { paths } => "leave ${std.text.join(paths, " ")}"
+            .UseSheets { rules } => "sheets ${rules.text()}"
+            .LeaveOutTypes { types } => "types $types"
+            .TakeBack { path } => "back $path"
+            _ => "other"
+        })
+    }
+    std.text.join(words, ", ")
+}
+
+priv fn with_folder() -> Player {
+    let p = with_songs()
+    let out: Vec<fyaudio.Command> = []
+    let folders: Vec<fylibrary.Folder> = [fylibrary.Folder { path: "/music", name: "Mine", tracks: 3 }]
+    provide { std.sys.Clock.Fixed } { p.library([.Folders { folders, left_out: [], types: "wma" }], mut out) }
+    p
+}
+
+test "removing a folder takes two presses in a row" {
+    let p = with_folder()
+    assert asks(mut p, .Open) == ""
+    assert p.page.types == "wma"
+    assert asks(mut p, .Remove("/music")) == ""
+    assert asks(mut p, .TypeFolder("x")) == ""
+    assert asks(mut p, .Remove("/music")) == ""
+    assert asks(mut p, .Remove("/music")) == "remove /music"
+}
+
+test "folders are named and added" {
+    let p = with_folder()
+    let _ = asks(mut p, .Open)
+    let _ = asks(mut p, .Rename("/music"))
+    assert p.page.new_name == "Mine"
+    let _ = asks(mut p, .TypeName(" Ours "))
+    assert asks(mut p, .Rename("/music")) == "name /music Ours"
+    let _ = asks(mut p, .TypeFolder(" /more "))
+    assert asks(mut p, .Add) == "open /more"
+    assert asks(mut p, .Add) == ""
+}
+
+test "only what's in the library can be left out" {
+    let p = with_folder()
+    let _ = asks(mut p, .TypeLeaveOut("/musical"))
+    assert asks(mut p, .LeaveOut) == ""
+    assert p.message.contains("isn't in any")
+    let _ = asks(mut p, .TypeLeaveOut("/music/live"))
+    assert asks(mut p, .LeaveOut) == "leave /music/live"
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: true })
+    assert asks(mut p, .LeaveOutSelected) == "leave /One /Two"
+}
+
+test "scripts know what folders are called" {
+    let p = with_folder()
+    let t = fycore.Track { path: "/music/a/b.mp3" }
+    let script = provide { std.sys.Clock.Fixed } { fycore.script.parse("%libraryname% %relativepath%", .IgnoreLayout) }
+    assert script.evaluate(t, p.context()) == "Mine a/b.mp3"
+}
+
+test "the player rests when nothing moves" {
+    let p = with_folder()
+    p.scanning = false
+    assert p.pace() == 400
+    let _ = doing(mut p, .PlayAt(0))
+    assert p.pace() == 100
+}
+
+test "how CUE sheets are used is chosen" {
+    let p = with_folder()
+    assert asks(mut p, .Open) == ""
+    assert p.page.shared_fields == "DATE; GENRE; COMPOSER; PERFORMER; COMMENT"
+    assert asks(mut p, .SheetFirst(.Fitting)) == ""
+    assert asks(mut p, .SheetFirst(.Sheet)).starts_with("sheets sheet|fitting|ALBUM;")
+    assert asks(mut p, .SheetSave(.Sheet)).starts_with("sheets sheet|sheet|")
+    let _ = asks(mut p, .TypeAlbumFields("album; Title"))
+    assert asks(mut p, .SaveFields) == "" && p.message.contains("TITLE is always")
+    let _ = asks(mut p, .TypeAlbumFields("album; label"))
+    let _ = asks(mut p, .TypeSharedFields(""))
+    assert asks(mut p, .SaveFields) == "sheets sheet|sheet|ALBUM;LABEL|" && p.page.album_fields == "ALBUM; LABEL"
+    let _ = asks(mut p, .UsualFields)
+    let usual = fycore.cue.Rules {}
+    assert p.cue_rules.album == usual.album && p.cue_rules.shared == usual.shared
+}
+
+test "changes that wouldn't show are pointed out" {
+    assert sheet_hint(fycore.cue.Rules {}).starts_with("What fits")
+    assert sheet_hint(fycore.cue.Rules { save: .Sheet }).contains("its file goes first")
+    assert sheet_hint(fycore.cue.Rules { first: .Sheet }).contains("the sheet goes first")
+    assert sheet_hint(fycore.cue.Rules { first: .File }).contains("may not show") && sheet_hint(fycore.cue.Rules { save: .File }).contains("can't be changed")
+}
+
+test "folders of tracks are left out once that's agreed to" {
+    let p = with_songs()
+    p.lists[0].entries[0].track.path = "/m/a/One.flac"
+    p.lists[0].entries[1].track.path = "/m/a/b/Two.flac"
+    p.lists[0].entries[2].track.path = "/m/c/Ten.flac"
+    let _ = doing(mut p, .SelectAll)
+    assert chosen_folders(p) == ["/m/a", "/m/c"]
+    assert asks(mut p, .LeaveOutFolders) == "" && !(p.ask is .None)
+    assert asks(mut p, .LeaveOutNow) == "leave /m/a /m/c"
+}
+
+test "what's left out of a folder has a window of its own" {
+    let p = with_folder()
+    p.left_out = ["/music/live", "/music/x.flac", "/other/y"]
+    let jobs: Vec<fylibrary.Job> = []
+    p.update_left_out(.Open("/music"), mut jobs)
+    assert left_out_of(p, p.page.out_of) == ["/music/live", "/music/x.flac"] && p.dialog_title() == "Exclusions — Mine" && !p.on_list()
+    p.leave_out_chosen("/other/z", mut jobs)
+    assert jobs.is_empty() && p.message == "Select a file or subfolder within ‘/music’."
+    p.leave_out_chosen("/music/z", mut jobs)
+    p.update_left_out(.Pick("/music/live"), mut jobs)
+    p.update_left_out(.Remove, mut jobs)
+    assert jobs.len() == 2 && (jobs[0] is .LeaveOut { .. }) && (jobs[1] is .TakeBack { .. })
+    let _ = doing(mut p, .CloseDialog)
+    assert p.page.out_of.is_empty()
+}
+
+test "a scan says what came of it" {
+    let p = with_folder()
+    p.message = "Looking for changes…"
+    let out: Vec<fyaudio.Command> = []
+    provide { std.sys.Clock.Fixed } { p.library([.Finished { folders: 1, sums: fylibrary.Summed { added: 2, removed: 1 } }], mut out) }
+    assert p.message == "Library scan finished: 2 tracks added, 0 tracks updated, 1 track removed"
+}

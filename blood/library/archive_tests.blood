@@ -1,0 +1,201 @@
+namespace fylibrary
+
+priv fn pack(path: str, names: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError, zip.Error } {
+    let a = zip.Archive.new()
+    for name in names {
+        let data = std.bytes.of_str("notes")
+        if !name.ends_with(".txt") { data = std.sys.Fs.read("../tests/data/audio/audiotest.${name[name.len() - 3..]}")? }
+        a.put(name, data, .Deflated)?
+    }
+    std.sys.Fs.write(path, a.to_bytes())?
+}
+
+priv fn names_after(all: Vec<Found>) -> str {
+    let names: Set<str> = Set.new()
+    for e in all {
+        match e {
+            .Tracks { tracks } => { for t in tracks { let _ = names.insert("${t.folder_name()}/${t.file_name()}") } }
+            .Moved { moves } => {
+                for m in moves {
+                    let from = fycore.Track { path: m.from.clone() }
+                    let _ = names.remove("${from.folder_name()}/${from.file_name()}")
+                }
+                for m in moves { let _ = names.insert("${m.track.folder_name()}/${m.track.file_name()}") }
+            }
+            .Removed { paths } => {
+                for path in paths {
+                    let gone = fycore.Track { path: path.clone() }
+                    let _ = names.remove("${gone.folder_name()}/${gone.file_name()}")
+                }
+            }
+            _ => {}
+        }
+    }
+    let out = [name.clone() for name in names.items_view()]
+    out.sort()
+    std.text.join(out, " ")
+}
+
+test "music in archives is in the library" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        std.sys.Fs.make_dir_all(music)?
+        pack("$music/a.zip", ["one.mp3", "Disc 2/two.ogg", "notes.txt"])?
+        std.sys.Fs.write("$music/bad.zip", [80u8, 75, 3, 4, 1, 2, 3])?
+        let first = events(db, [.Open { path: music.clone() }])
+        assert names_after(first) == "Disc 2/two.ogg a.zip/one.mp3"
+        for t in found_tracks(first) { if t.file_name() == "one.mp3" { assert t.title == "MP3 Test" && t.duration_ms > 0 && t.file_size > 1000 && t.path == fycore.archive.address("$music/a.zip", "one.mp3") } }
+        // Nothing is read again while it's the same.
+        assert found_tracks(events(db, [])).len() == 2
+
+        // Something else in it.
+        std.sys.Fs.remove("$music/a.zip")?
+        pack("$music/a.zip", ["one.mp3", "Disc 3/two.ogg", "x.tta"])?
+        assert names_after(events(db, [])) == "Disc 3/two.ogg a.zip/one.mp3 a.zip/x.tta"
+
+        // One that's damaged keeps its tracks.
+        let whole = std.sys.Fs.read("$music/a.zip")?
+        std.sys.Fs.write("$music/a.zip", [whole[i] for i in 0..100])?
+        assert names_after(events(db, [])) == "Disc 3/two.ogg a.zip/one.mp3 a.zip/x.tta"
+        std.sys.Fs.write("$music/a.zip", whole)?
+
+        // Leaving out one of its tracks, and a type, until they're taken back.
+        let one = fycore.archive.address("$music/a.zip", "one.mp3")
+        assert names_after(events(db, [.LeaveOut { paths: [one.clone()] }])) == "Disc 3/two.ogg a.zip/x.tta"
+        assert names_after(events(db, [])) == "Disc 3/two.ogg a.zip/x.tta"
+        assert names_after(events(db, [.TakeBack { path: one }])) == "Disc 3/two.ogg a.zip/one.mp3 a.zip/x.tta"
+        assert names_after(events(db, [.LeaveOutTypes { types: "ogg" }])) == "a.zip/one.mp3 a.zip/x.tta"
+        assert names_after(events(db, [.LeaveOutTypes { types: "" }])) == "Disc 3/two.ogg a.zip/one.mp3 a.zip/x.tta"
+
+        std.sys.Fs.remove("$music/bad.zip")?
+        std.sys.Fs.write("$music/keep.flac", std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+        std.sys.Fs.remove("$music/a.zip")?
+        assert names_after(events(db, [])) == "music/keep.flac"
+    }
+}
+
+test "archives open like playlists, and playlists keep what's in them" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let archive = std.path.join(dir.path(), "b.zip")
+        let list = std.path.join(dir.path(), "b.m3u8")
+        pack(archive, ["one.mp3", "two.ogg"])?
+        let opened_all = events(db, [.Open { path: archive.clone() }])
+        assert opened(opened_all) == "b: MP3 Test, OGG Test"
+        let inside: Vec<fycore.Track> = []
+        for e in opened_all { if e is .Opened { tracks, .. } { inside = tracks.clone() } }
+        let saved = StoredPlaylist { name: "Kept", paths: [inside[1].path.clone()] }
+        let _ = events(db, [.Export { path: list.clone(), tracks: inside }, .SavePlaylists { playlists: [saved], queue: [], remote: [] }])
+        let again = events(db, [.Open { path: list }])
+        assert opened(again) == "b: MP3 Test, OGG Test"
+        for e in again { if e is .Playlists { playlists, .. } { assert playlists[0].tracks[0].title == "OGG Test" } }
+    }
+}
+
+/// Every sample of a file, added up in a way that depends on their order.
+priv fn sum_of(path: str) -> (u64, u64) needs { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    let .Some(d) = move fyaudio.Decoder.open(path) else { return (0, 0) }
+    let samples: Vec<f32> = [0.0 for _ in 0..1024 * d.channels]
+    let sum: u64 = 0
+    let frames: u64 = 0
+    while true {
+        let size = samples.len()
+        let n = d.read(mut samples.items.slice_mut(0, size))
+        if n == 0 { break }
+        frames += n
+        for i in 0..n * d.channels { sum = (sum * 31 + samples[i].to_bits().to_u64()) % 1_000_000_007 }
+    }
+    d.close()
+    (frames, sum)
+}
+
+test "music in archives decodes as it does outside them" {
+    provide { std.sys.Host, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let archive = std.path.join(dir.path(), "c.zip")
+        pack(archive, ["one.mp3", "a/two.ogg", "b.tta"])?
+        for name in ["one.mp3", "a/two.ogg", "b.tta"] {
+            let inside = sum_of(fycore.archive.address(archive, name))
+            assert inside.0 > 0 && inside == sum_of("../tests/data/audio/audiotest.${name[name.len() - 3..]}")
+        }
+        assert sum_of(fycore.archive.address(archive, "nothing.mp3")) == (0, 0)
+    }
+}
+
+test "a picture in the same folder of an archive is the front cover" {
+    provide { std.sys.Host, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = std.path.join(dir.path(), "d.zip")
+        let a = zip.Archive.new()
+        a.put("folder.png", std.bytes.of_str("top"), .Stored)?
+        a.put("CD/scan.jpg", std.bytes.of_str("disc"), .Deflated)?
+        a.put("CD/song.tta", std.sys.Fs.read("../tests/data/audio/audiotest.tta")?, .Deflated)?
+        a.put("top.tta", std.sys.Fs.read("../tests/data/audio/audiotest.tta")?, .Deflated)?
+        std.sys.Fs.write(path, a.to_bytes())?
+        let inside = fycore.archive.address(path, "CD/song.tta")
+        assert fyaudio.picture_of(inside, .Front) == std.bytes.of_str("disc")
+        assert fyaudio.picture_of(fycore.archive.address(path, "top.tta"), .Front) == std.bytes.of_str("top")
+        assert fyaudio.picture_of(inside, .Back).is_empty()
+        assert !fyaudio.can_write(inside)
+    }
+}
+
+/// A file for the NES with this many songs.
+priv fn quiet_songs(count: u8) -> Vec<u8> {
+    let out: Vec<u8> = [0x4eu8, 0x45, 0x53, 0x4d, 0x1a, 1, count, 1, 0, 0x80, 0, 0x80, 0x01, 0x80]
+    for name in ["Beeps", "Nobody", ""] {
+        let bytes = std.bytes.of_str(name)
+        for i in 0..32 { out.push(if i < bytes.len() { bytes[i] } else { 0u8 }) }
+    }
+    for b in [0x1au8, 0x41, 0, 0, 0, 0, 0, 0, 0, 0, 0x20, 0x4e, 0, 0, 0, 0, 0, 0, 0x60, 0x60] { out.push(b) }
+    out
+}
+
+test "every song of a game's file is there, in archives too" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        std.sys.Fs.make_dir_all(music)?
+        let a = zip.Archive.new()
+        a.put("in/b.nsf", quiet_songs(3), .Deflated)?
+        a.put("in/b.m3u", std.bytes.of_str("b.nsf::NSF,2,The Second,1:30\n"), .Deflated)?
+        std.sys.Fs.write("$music/a.zip", a.to_bytes())?
+        std.sys.Fs.write("$music/c.nsf", quiet_songs(2))?
+        let all = found_tracks(events(db, [.Open { path: music.clone() }]))
+        let inside: Vec<fycore.Track> = [t.clone() for t in all if fycore.archive.is_inside(t.path)]
+        // The list in the archive has just one of them, with a name and a length of its own.
+        assert all.len() == 3 && inside.len() == 1 && inside[0].title == "The Second" && inside[0].duration_ms == 90_000
+        assert found_tracks(events(db, [])).len() == 3
+
+        std.sys.Fs.remove("$music/a.zip")?
+        let b = zip.Archive.new()
+        b.put("in/b.nsf", quiet_songs(3), .Deflated)?
+        std.sys.Fs.write("$music/a.zip", b.to_bytes())?
+        let place = fycore.archive.address("$music/a.zip", "in/b.nsf")
+        let _ = events(db, [])
+        let some: Vec<fycore.Track> = [t.clone() for t in found_tracks(events(db, [])) if fycore.archive.is_inside(t.path)]
+        assert some.len() == 3
+        for t in some { assert t.path == place && t.duration_ms == 180_000 && fycore.key_file(t.key()) == place && fyaudio.part_of(t).song == t.cue_start }
+
+        // Other lengths are read again.
+        let shorter = fycore.songs.SongStyle { usual_ms: 60_000, fade_all: true, fade_ms: 500 }
+        let after = events(db, [.UseSongs { style: shorter }])
+        assert found_tracks(after).len() >= 5
+        for t in found_tracks(events(db, [])) { assert t.duration_ms == 60_500 }
+
+        // A playlist keeps one of them, and finds it again.
+        let saved = StoredPlaylist { name: "Kept", paths: [some[2].key()] }
+        let gone = std.path.join(dir.path(), "other.db")
+        let _ = events(gone, [.SavePlaylists { playlists: [saved], queue: [], remote: [] }])
+        for e in events(gone, []) { if e is .Playlists { playlists, .. } { assert playlists[0].tracks.len() == 1 && playlists[0].tracks[0].key() == some[2].key() && playlists[0].tracks[0].duration_ms == 180_000 } }
+    }
+}

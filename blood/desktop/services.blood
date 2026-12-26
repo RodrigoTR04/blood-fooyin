@@ -1,0 +1,297 @@
+/// What the player asks of the desktop: to stay awake while music plays, and to show what's playing.
+namespace fydesktop
+
+priv const REASON: str = "Playing music"
+
+/// Somewhere to ask for the computer not to sleep.
+priv struct Power {
+    service: str
+    path: str
+    interface: str
+    /// How to let it sleep again. Without one, there's an object to close.
+    release: str
+}
+
+/// They're tried in this order, as in the C++ version: GNOME's, KDE's and others', and the one for sandboxes.
+priv fn powers() -> Vec<Power> {
+    [
+        Power { service: "org.gnome.SessionManager", path: "/org/gnome/SessionManager", interface: "org.gnome.SessionManager", release: "Uninhibit" }
+        Power { service: "org.freedesktop.PowerManagement", path: "/org/freedesktop/PowerManagement/Inhibit", interface: "org.freedesktop.PowerManagement.Inhibit", release: "UnInhibit" }
+        Power { service: "org.freedesktop.portal.Desktop", path: "/org/freedesktop/portal/desktop", interface: "org.freedesktop.portal.Inhibit", release: "" }
+    ]
+}
+
+priv const LOGOUT: u32 = 1
+priv const SUSPEND: u32 = 4
+/// The screen going off, for GNOME and the portal.
+priv const IDLE: u32 = 8
+
+/// Where KDE and others are asked to leave the screen on, which `org.freedesktop.PowerManagement` has no way to say.
+priv fn screens() -> Vec<Power> { [Power { service: "org.freedesktop.ScreenSaver", path: "/org/freedesktop/ScreenSaver", interface: "org.freedesktop.ScreenSaver", release: "UnInhibit" }] }
+/// Doesn't start a service that isn't running.
+priv const NO_START: u8 = 2
+
+/// Keeps the computer awake while that's wanted.
+struct Awake {
+    wanted: bool = false
+    /// Whether the screen should stay on too, and whether it does by the last answer.
+    screen: bool = false
+    screen_held: bool = false
+    screen_asked: bool = false
+    /// Whether this is only about the screen, for desktops that keep it apart.
+    only_screen: bool = false
+    /// Which of the `powers` is used. Past the last one, there's none that works.
+    at: u64 = 0
+    /// The number of the question that hasn't been answered yet.
+    asked: u32 = 0
+    /// What the answer was, which is needed for letting it sleep again.
+    held: bool = false
+    cookie: u32 = 0
+    handle: str = ""
+}
+
+/// A call to make.
+struct Errand {
+    header: Header
+    body: Writer
+}
+
+fn call(service: str, path: str, interface: str, member: str, signature: str, body: Writer) -> Errand {
+    Errand { header: Header { kind: CALL, serial: 0, path: path.clone(), interface: interface.clone(), member: member.clone(), destination: service.clone(), signature: signature.clone() }, body: body.clone() }
+}
+
+/// The next thing to ask, if there's anything to change.
+fn Awake.step(mut a: Awake) -> Option<Errand> {
+    let all = if a.only_screen { screens() } else { powers() }
+    // Something else is asked for by letting go of what there is first.
+    let other = a.held && a.at != 1 && !a.only_screen && a.screen != a.screen_held
+    if a.asked != 0 || a.at >= all.len() || (a.wanted == a.held && !other) { return .None }
+    let p = all[a.at].clone()
+    let body = Writer {}
+    if a.held {
+        if p.release.is_empty() { return .Some(call(p.service, a.handle, "org.freedesktop.portal.Request", "Close", "", body)) }
+        body.u32(a.cookie)
+        return .Some(call(p.service, p.path, p.interface, p.release, "u", body))
+    }
+    a.screen_asked = a.screen
+    // Logging out asks first too, as with the C++ version.
+    let what = if a.screen { LOGOUT + SUSPEND + IDLE } else { LOGOUT + SUSPEND }
+    match if a.only_screen { 1 } else { a.at } {
+        0 => {
+            body.text("org.fooyin.fooyin")
+            body.u32(0)
+            body.text(REASON)
+            body.u32(what)
+        }
+        1 => {
+            body.text("fooyin")
+            body.text(REASON)
+        }
+        _ => {
+            body.text("")
+            body.u32(what)
+            body.value(.Dict([("reason", .Text(REASON))]))
+        }
+    }
+    let e = call(p.service, p.path, p.interface, "Inhibit", if a.only_screen { "ss" } else if a.at == 0 { "susu" } else if a.at == 1 { "ss" } else { "sua{sv}" }, body)
+    if a.at < 2 { e.header.flags = NO_START }
+    .Some(e)
+}
+
+/// Takes in the answer to the last question.
+fn Awake.answered(mut a: Awake, h: Header, mut r: Reader) {
+    a.asked = 0
+    if a.held {
+        // Whether it worked or not, there's nothing more to do about it.
+        a.held = false
+        return
+    }
+    if h.kind == ERROR {
+        a.at += 1
+        return
+    }
+    if h.signature == "o" { a.handle = r.text() } else { a.cookie = r.u32() }
+    a.held = true
+    a.screen_held = a.screen_asked
+}
+
+const NOTES: str = "org.freedesktop.Notifications"
+priv const NOTES_PATH: str = "/org/freedesktop/Notifications"
+/// How long a notification can still be there to be replaced, in milliseconds.
+priv const STAYS: i64 = 5000
+
+/// Where to go without that service, such as from a sandbox.
+const PORTAL_NOTES: str = "org.freedesktop.portal.Notification"
+
+/// Shows what's playing.
+struct Notes {
+    /// Whether it's the portal that shows them, and how many it has been given names for.
+    portal: bool = false
+    count: u64 = 0
+    /// When to take away what the portal shows, which it doesn't do by itself. 0 is for never.
+    until: i64 = 0
+    /// What the desktop can do with them, once that's known.
+    known: bool = false
+    buttons: bool = false
+    markup: bool = false
+    /// The numbers of the questions that haven't been answered yet.
+    asked_what: u32 = 0
+    asked_show: u32 = 0
+    /// What to show next.
+    waiting: Option<Note> = .None
+    /// The one that's shown, and since when.
+    id: u32 = 0
+    since: i64 = 0
+}
+
+struct Note {
+    title: str
+    body: str
+    art: str
+    buttons: Vec<str>
+    stays: i64 = -1
+}
+
+priv fn written(script: str, t: fycore.Track) -> str needs { std.sys.Clock } {
+    fycore.script.parse(script, .IgnoreLayout).evaluate(t, fycore.script.Context {}).replace(fycore.script.SEPARATOR, ", ")
+}
+
+fn note_for(s: State, art: str) -> Option<Note> needs { std.sys.Clock } {
+    let Some(t) = s.track else { return .None }
+    let buttons: Vec<str> = []
+    if !s.note.buttons { return .Some(Note { title: written(s.note.title, t), body: written(s.note.body, t), art: if s.note.art { art.clone() } else { "" }, buttons, stays: s.note.stays }) }
+    if s.can_previous && s.note.which & 1 != 0 {
+        buttons.push("previous")
+        buttons.push("Previous")
+    }
+    if s.note.which & 4 != 0 {
+        buttons.push("play-pause")
+        buttons.push(if s.status == "Playing" { "Pause" } else { "Play" })
+    }
+    if s.can_next && s.note.which & 2 != 0 {
+        buttons.push("next")
+        buttons.push("Next")
+    }
+    .Some(Note { title: written(s.note.title, t), body: written(s.note.body, t), art: if s.note.art { art.clone() } else { "" }, buttons, stays: s.note.stays })
+}
+
+/// `text` for a desktop that takes some of it as formatting.
+priv fn escaped(text: str) -> str { text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") }
+
+/// The next thing to ask, if there's anything to show. `now` is in milliseconds.
+fn Notes.step(mut n: Notes, now: i64) -> Option<Errand> {
+    if n.portal && n.waiting is .None && n.asked_show == 0 && n.until > 0 && now >= n.until { return .Some(n.take_away()) }
+    if n.waiting is .None || n.asked_what != 0 || n.asked_show != 0 { return .None }
+    if !n.known { return .Some(call(NOTES, NOTES_PATH, NOTES, "GetCapabilities", "", Writer {})) }
+    let Some(note) = move std.mem.take(mut n.waiting) else { return .None }
+    let body = Writer {}
+    if n.portal {
+        if n.until == 0 && n.id == 0 { n.count += 1 }
+        n.id = 1
+        n.until = if note.stays == 0 { 0 } else { now + if note.stays > 0 { note.stays } else { STAYS } }
+        body.text(n.name())
+        let about: Vec<(str, Value)> = [("title", .Text(note.title.clone())), ("body", .Text(note.body.clone())), ("icon", .Text("org.fooyin.fooyin"))]
+        let buttons: Vec<Value> = [.Dict([("action", .Text(note.buttons[i * 2].clone())), ("label", .Text(note.buttons[i * 2 + 1].clone()))]) for i in 0..note.buttons.len() / 2]
+        if !buttons.is_empty() { about.push(("buttons", .Dicts(buttons))) }
+        body.value(.Dict(about))
+        return .Some(call(PORTAL, PORTAL_PATH, PORTAL_NOTES, "AddNotification", "sa{sv}", body))
+    }
+    body.text("fooyin")
+    body.u32(if now - n.since < STAYS { n.id } else { 0 })
+    body.text("org.fooyin.fooyin")
+    body.text(note.title)
+    body.text(if n.markup { escaped(note.body) } else { note.body.clone() })
+    body.value(.Texts(if n.buttons { note.buttons.clone() } else { [] }))
+    let hints: Vec<(str, Value)> = [("desktop-entry", .Text("org.fooyin.fooyin"))]
+    if !note.art.is_empty() { hints.push(("image-path", .Text(note.art.clone()))) }
+    body.value(.Dict(hints))
+    body.value(.Int(note.stays.to_i32()))
+    n.since = now
+    .Some(call(NOTES, NOTES_PATH, NOTES, "Notify", "susssasa{sv}i", body))
+}
+
+/// What the portal knows the notification by. The next one replaces it while it's still there.
+priv fn Notes.name(n: Notes) -> str { "track-change${n.count}" }
+
+fn Notes.take_away(mut n: Notes) -> Errand {
+    let body = Writer {}
+    body.text(n.name())
+    n.id = 0
+    n.until = 0
+    call(PORTAL, PORTAL_PATH, PORTAL_NOTES, "RemoveNotification", "s", body)
+}
+
+/// Several texts from a message.
+fn Reader.texts(mut r: Reader) -> Vec<str> {
+    let size = r.u32().to_u64()
+    let end = r.at + size
+    let out: Vec<str> = []
+    while r.at < end && !r.broken { out.push(r.text()) }
+    out
+}
+
+/// Takes in an answer, if it's to one of its questions.
+fn Notes.answered(mut n: Notes, h: Header, mut r: Reader) {
+    if h.reply_to == n.asked_what {
+        n.asked_what = 0
+        n.known = true
+        if h.kind == ERROR {
+            // The portal may have something that shows them.
+            n.portal = true
+            n.buttons = true
+            return
+        }
+        let all = r.texts()
+        n.buttons = all.contains("actions")
+        n.markup = all.contains("body-markup")
+    } else if h.reply_to == n.asked_show {
+        n.asked_show = 0
+        if n.portal {
+            if h.kind == ERROR {
+                // There's nothing at all, though there may be by the next track.
+                n.known = false
+                n.portal = false
+                n.id = 0
+                n.until = 0
+            }
+            return
+        }
+        if h.kind == REPLY { n.id = r.u32() }
+    }
+}
+
+/// Takes in what the desktop says about notifications, such as that a button was pressed.
+fn Notes.heard(mut n: Notes, h: Header, mut r: Reader) -> Option<Ask> {
+    if h.interface == PORTAL_NOTES {
+        if h.member != "ActionInvoked" || n.id == 0 || r.text() != n.name() { return .None }
+        // It's gone once a button was pressed.
+        n.id = 0
+        n.until = 0
+        return ask_for(r.text())
+    }
+    if h.interface != NOTES { return .None }
+    let id = r.u32()
+    // Other programs have notifications too.
+    if n.id == 0 || id != n.id { return .None }
+    match h.member {
+        "ActionInvoked" => {
+            n.id = 0
+            ask_for(r.text())
+        }
+        "NotificationClosed" => {
+            n.id = 0
+            .None
+        }
+        _ => .None
+    }
+}
+
+/// What a button of a notification does.
+priv fn ask_for(button: str) -> Option<Ask> {
+    match button {
+        "previous" => .Some(Ask.Previous)
+        "play-pause" => .Some(Ask.PlayPause)
+        "next" => .Some(Ask.Next)
+        _ => .None
+    }
+}

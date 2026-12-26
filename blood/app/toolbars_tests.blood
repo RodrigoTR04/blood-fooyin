@@ -1,0 +1,73 @@
+namespace fooyin
+
+priv const WITH_BARS: str = "{\"Name\":\"Bars\",\"Toolbars\":[{\"ID\":\"one\",\"Area\":4,\"Visible\":true,\"Items\":[{\"Widget\":{\"PlayerControls\":{}}},{\"Separator\":true},{\"Widget\":{\"SeekBar\":{\"ShowLabels\":false}}}]},{\"ID\":\"two\",\"Area\":1,\"Visible\":true,\"Items\":[{\"Widget\":{\"VolumeControls\":{}}}]}],\"Widgets\":[{\"SplitterHorizontal\":{\"Widgets\":[{\"LibraryTree\":{}},{\"Playlist\":{}}]}}]}"
+
+priv fn strips(p: Player) -> str { if p.free.layout is .Some(l) { std.text.join([std.text.join([if i is .Some(at) { l.nodes[at].widget.clone() } else { "|" } for i in s.items], " ") for s in l.strips], " / ") } else { "" } }
+
+test "toolbars are around a layout, and are saved with it" {
+    provide { std.sys.Clock.Fixed } {
+        let p = Player.new(1)
+        let .Ok(l) = fycore.layout.read_layout(WITH_BARS) else { assert false; return }
+        p.use_layout(.Some(l))
+        let _ = p.fit_free(1000.0, 700.0)
+        assert strips(p) == "PlayerControls | SeekBar / VolumeControls" && p.has_part("SeekBar") && !p.flag("SeekBar/ShowLabels")
+        let .Some(now) = p.free.layout else { assert false; return }
+        let root = p.free.places[now.root]
+        // The rest is narrower and lower, and the seek bar takes what's left of the top.
+        assert root.w.to_f32() == 1000.0 - 12.0 - STRIP
+        let seek = if p.shown_part("SeekBar") is .Some(x) { x.1 } else { fycore.layout.Place {} }
+        assert seek.w > 800 && seek.y < 0 && seek.h.to_f32() == STRIP - 4.0
+        let volume = if p.shown_part("VolumeControls") is .Some(x) { x.1 } else { fycore.layout.Place {} }
+        assert volume.x < 0 && volume.h > volume.w
+        // As it's written it reads the same.
+        let .Ok(again) = fycore.layout.read_layout(now.text()) else { assert false; return }
+        assert again.text() == now.text() && now.text().contains("\"Separator\":true") && now.text().contains("\"Area\":1")
+    }
+}
+
+test "toolbars can be changed" {
+    provide { std.sys.Clock.Fixed } {
+        let p = Player.new(1)
+        let .Ok(l) = fycore.layout.read_layout(WITH_BARS) else { assert false; return }
+        p.use_layout(.Some(l))
+        p.update_strips(.New("SearchBar"))
+        p.update_strips(.Put { strip: 1, at: 0, widget: "LoveControl" })
+        assert strips(p) == "PlayerControls | SeekBar / LoveControl VolumeControls / SearchBar"
+        // Some only fit at the top and the bottom.
+        p.update_strips(.To { strip: 2, area: .Left })
+        let .Some(a) = p.free.layout else { assert false; return }
+        assert a.strips[2].area == .Top
+        p.update_strips(.Take { strip: 0, at: 0 })
+        p.update_strips(.Remove(1))
+        assert strips(p) == "| SeekBar / SearchBar"
+        let .Some(b) = p.free.layout else { assert false; return }
+        assert b.all().len() == b.nodes.len() && b.nodes[b.root].holds()
+        let _ = p.fit_free(1000.0, 700.0)
+        p.update_strips(.Drop { strip: 0, x: 500.0, y: 690.0 })
+        let .Some(c) = p.free.layout else { assert false; return }
+        assert c.strips[0].area == .Bottom
+        p.menu_bar = true
+        p.update_strips(.MenuIn)
+        assert p.menu_in_strip() && p.bar_space() == 0.0 && p.strip_room().1 == STRIP
+    }
+}
+
+test "the menu bar goes to the bottom or on its own" {
+    provide { std.sys.Clock.Fixed } {
+        let p = Player.new(1)
+        if move fycore.layout.read_layout(READY_LAYOUTS[0]) is .Ok(l) { p.use_layout(.Some(move l)) }
+        p.free.window = (1000.0, 700.0)
+        p.set_option("Interface/MenuBarMovable", "true")
+        p.set_option("Interface/ToolbarsLocked", "false")
+        p.settle_options()
+        assert p.strip_room().1 == STRIP && p.bar_origin().1 == 0.0
+        p.update_strips(.MenuTo { x: 5.0, y: 690.0, ends: true })
+        assert p.menu_place() == .Bottom && p.strip_room().1 == 0.0 && p.strip_room().3 == STRIP && p.bar_origin().1 == 700.0 - STRIP
+        p.update_strips(.MenuTo { x: 300.0, y: 316.0, ends: false })
+        assert p.menu_place() == MenuPlace.Free { x: 300.0, y: 300.0 } && p.strip_room().3 == 0.0
+        p.update_strips(.MenuTo { x: 300.0, y: 316.0, ends: true })
+        assert p.menu_place() == MenuPlace.Free { x: 300.0, y: 300.0 } && p.free.menu_drag is .None
+        p.update_strips(.MenuTo { x: 300.0, y: 10.0, ends: true })
+        assert p.menu_place() == .Top
+    }
+}

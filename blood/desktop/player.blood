@@ -1,0 +1,331 @@
+/// The player as the desktop sees it, which is called MPRIS.
+namespace fydesktop
+
+pub const OBJECT: str = "/org/mpris/MediaPlayer2"
+pub const ROOT: str = "org.mpris.MediaPlayer2"
+pub const PLAYER: str = "org.mpris.MediaPlayer2.Player"
+pub const PROPERTIES: str = "org.freedesktop.DBus.Properties"
+
+/// What a notification says, as scripts, and what else there is in it.
+@derive(Eq)
+pub struct NoteStyle {
+    pub title: str = "%title%"
+    pub body: str = "%artist%[ - %album%]"
+    pub art: bool = true
+    pub buttons: bool = true
+    /// Which of them: 1 for the previous track, 2 for the next one and 4 for playing and pausing.
+    pub which: u64 = 6
+    /// Whether a track that plays again right away is shown once more.
+    pub again: bool = true
+    /// How long it's there, in milliseconds. That's up to the desktop if it's -1, and until it's closed if it's 0.
+    pub stays: i64 = -1
+}
+
+/// Everything the desktop is told, except how far the track is.
+pub struct State {
+    /// `Playing`, `Paused` or `Stopped`.
+    pub status: str = "Stopped"
+    /// What's playing, and which time it's played, so that playing it again is something new.
+    pub track: Option<fycore.Track> = .None
+    pub play: u64 = 0
+    pub length_ms: u64 = 0
+    /// `None`, `Track` or `Playlist`.
+    pub loop_status: str = "None"
+    pub shuffle: bool = false
+    pub full_screen: bool = false
+    pub volume: f64 = 1.0
+    pub speed: f64 = 1.0
+    pub can_next: bool = false
+    pub can_previous: bool = false
+    pub can_play: bool = false
+    /// Whether the computer should stay awake while it plays, and whether to show each track that starts.
+    pub stay_awake: bool = false
+    /// Whether that's without music too.
+    pub always_awake: bool = false
+    pub screen_on: bool = false
+    pub notify: bool = false
+    pub places: fylibrary.ArtPlaces = fylibrary.ArtPlaces {}
+    pub note: NoteStyle = NoteStyle {}
+    /// What can be done from anywhere, and how many times the desktop's page for its keys was asked for.
+    pub anywhere: Vec<Anywhere> = []
+    pub choose_keys: u64 = 0
+    /// What the user is to choose, if that has another number than before.
+    pub choosing: Choosing = Choosing {}
+    /// Whether the desktop can control the player, such as with media keys.
+    pub controls: bool = true
+}
+
+/// What the desktop wants from the player.
+pub enum Ask {
+    Next
+    Previous
+    Play
+    Pause
+    PlayPause
+    Stop
+    /// Jumps forward, or back if it's negative.
+    SeekBy { ms: i64 }
+    SeekTo { ms: u64 }
+    Loop { status: str }
+    Shuffle { on: bool }
+    Volume { level: f64 }
+    Open { path: str }
+    Quit
+    /// Shows the window, or hides it if it's there.
+    ToggleWindow
+    ShowWindow
+    FullScreen { on: bool }
+    Mute
+    /// Changes the volume by part of the whole.
+    Louder { by: f64 }
+    /// Does an action whose keys were pressed anywhere.
+    Do { id: str }
+    /// The keys the desktop has for each action, and why it hasn't any.
+    /// The keys they have, and what's wrong with others.
+    AnywhereIs { keys: Vec<(str, str)>, missing: str = "" }
+    AnywhereFailed { why: str }
+    /// What was chosen, or nothing, and that the desktop has no way to choose.
+    Chosen { id: u64, paths: Vec<str> }
+    CantChoose { id: u64 }
+    /// What somebody who started the player again wants of it.
+    Wishes { text: str }
+}
+
+pub fn track_path(play: u64) -> str { if play == 0 { "/org/mpris/MediaPlayer2/TrackList/NoTrack" } else { "/org/fooyin/fooyin/track/s$play" } }
+
+/// `path` as the address of a file.
+pub fn file_address(path: str) -> str {
+    let out = "file://"
+    for b in std.bytes.of_str(path) {
+        let plain = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '/' || b == '-' || b == '_' || b == '.' || b == '~'
+        if plain { out.push_scalar(b.to_u32()) } else { out.push("%${std.text.fmt_hex_u64_upper(b.to_u64(), 2)}") }
+    }
+    out
+}
+
+priv fn hex_digit(b: u8) -> Option<u8> {
+    if b >= '0' && b <= '9' { return .Some(b - '0') }
+    if b >= 'a' && b <= 'f' { return .Some(b - 'a' + 10) }
+    if b >= 'A' && b <= 'F' { return .Some(b - 'A' + 10) }
+    .None
+}
+
+/// The path in the address of a file on this computer, or an empty one for other addresses.
+pub fn path_of(address: str) -> str {
+    let start = if address.starts_with("file:///") { 7 } else if address.starts_with("file://localhost/") { 16 } else { return "" }
+    let bytes = std.bytes.of_str(address)
+    let out: Vec<u8> = []
+    let i: u64 = start
+    while i < bytes.len() {
+        if bytes[i] == '%' && i + 2 < bytes.len() {
+            if hex_digit(bytes[i + 1]) is .Some(high) { if hex_digit(bytes[i + 2]) is .Some(low) {
+                out.push(high * 16 + low)
+                i += 3
+                continue
+            } }
+        }
+        out.push(bytes[i])
+        i += 1
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+/// A date the way ISO 8601 has it, if `date` is one: `1997`, `1997-09` or `1997-09-22`.
+priv fn created(date: str) -> str {
+    let d = fycore.text.trimmed(date)
+    if d.len() != 4 && d.len() != 7 && d.len() != 10 { return "" }
+    for i in 0..d.len() {
+        let right = if i == 4 || i == 7 { d.byte(i) == '-' } else { std.text.is_ascii_digit(d.byte(i)) }
+        if !right { return "" }
+    }
+    d
+}
+
+/// What's known about the track, by the names the desktop has for it. `art` is the address of its picture.
+pub fn metadata(s: State, art: str) -> Vec<(str, Value)> {
+    let out: Vec<(str, Value)> = []
+    let Some(t) = s.track else { return [("mpris:trackid", .Object(track_path(0)))] }
+    out.push(("mpris:trackid", .Object(track_path(s.play))))
+    let length = if s.length_ms > 0 { s.length_ms } else { t.duration_ms }
+    out.push(("mpris:length", .Long(length.to_i64() * 1000)))
+    if !art.is_empty() { out.push(("mpris:artUrl", .Text(art.clone()))) }
+    out.push(("xesam:url", .Text(if fycore.playlist.is_remote(t.path) { t.path.clone() } else { file_address(fycore.archive.on_disk(t.path)) })))
+    out.push(("xesam:title", .Text(t.display_title())))
+    if !t.album.is_empty() { out.push(("xesam:album", .Text(t.album.clone()))) }
+    let lists: Vec<(str, Vec<str>)> = [("xesam:artist", t.artists.clone()), ("xesam:albumArtist", t.album_artists.clone()), ("xesam:genre", t.genres.clone()), ("xesam:composer", t.composers.clone())]
+    for l in lists { if !l.1.is_empty() { out.push((l.0.clone(), .Texts(l.1.clone()))) } }
+    if !t.comment.is_empty() { out.push(("xesam:comment", .Texts([t.comment.clone()]))) }
+    if fycore.number.to_int(t.track_number) is .Some(n) { out.push(("xesam:trackNumber", .Int(n.to_i32()))) }
+    if fycore.number.to_int(t.disc_number) is .Some(n) { out.push(("xesam:discNumber", .Int(n.to_i32()))) }
+    let date = created(t.date)
+    if !date.is_empty() { out.push(("xesam:contentCreated", .Text(date))) }
+    out.push(("xesam:useCount", .Int(std.num.min(t.stats.play_count, 1_000_000_000).to_i32())))
+    for m in [("xesam:firstUsed", t.stats.first_played.text.clone()), ("xesam:lastUsed", t.stats.last_played.text.clone())] { if !m.1.is_empty() { out.push((m.0.clone(), .Text(m.1.replace(" ", "T")))) } }
+    if fycore.leading_number(t.date) > 0 { out.push(("xesam:year", .Int(std.num.min(fycore.leading_number(t.date), 9999).to_i32()))) }
+    if t.bitrate > 0 { out.push(("xesam:audioBitrate", .Int(std.num.min(t.bitrate, 1_000_000_000).to_i32()))) }
+    out.push(("xesam:userRating", .Double(t.stats.rating)))
+    for name in ["LYRICS", "SYNCEDLYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS"] {
+        let words = t.extra_tag(name)
+        if !words.is_empty() {
+            out.push(("xesam:asText", .Text(words[0].clone())))
+            break
+        }
+    }
+    out
+}
+
+pub fn root_properties(full_screen: bool) -> Vec<(str, Value)> {
+    [
+        ("CanQuit", .Bool(true)), ("CanRaise", .Bool(false)), ("CanSetFullscreen", .Bool(true)), ("Fullscreen", .Bool(full_screen)), ("HasTrackList", .Bool(false)),
+        ("Identity", .Text("fooyin")), ("DesktopEntry", .Text("org.fooyin.fooyin")), ("SupportedUriSchemes", .Texts(["file"])),
+        ("SupportedMimeTypes", .Texts(["audio/mpeg", "audio/flac", "audio/ogg", "audio/opus", "audio/mp4", "audio/aac", "audio/x-wav", "audio/x-aiff", "audio/x-ape", "audio/x-wavpack", "audio/x-musepack", "audio/x-ms-wma"])),
+    ]
+}
+
+pub fn player_properties(s: State, art: str, position_ms: u64) -> Vec<(str, Value)> {
+    let playing = !(s.track is .None)
+    [
+        ("PlaybackStatus", .Text(s.status.clone())), ("LoopStatus", .Text(s.loop_status.clone())), ("Rate", .Double(s.speed)), ("Shuffle", .Bool(s.shuffle)),
+        ("Metadata", .Dict(metadata(s, art))), ("Volume", .Double(s.volume)), ("Position", .Long(position_ms.to_i64() * 1000)),
+        ("MinimumRate", .Double(s.speed)), ("MaximumRate", .Double(s.speed)), ("CanGoNext", .Bool(s.can_next)), ("CanGoPrevious", .Bool(s.can_previous)),
+        ("CanPlay", .Bool(s.can_play)), ("CanPause", .Bool(playing)), ("CanSeek", .Bool(playing)), ("CanControl", .Bool(true)),
+    ]
+}
+
+/// An answer: its types and what's in it, or the name of an error and what it says.
+pub enum Answer {
+    Ok { signature: str, body: Writer }
+    Wrong { name: str, text: str }
+}
+
+priv fn nothing() -> Answer { .Ok { signature: "", body: Writer {} } }
+priv fn unknown(what: str) -> Answer { .Wrong { name: "org.freedesktop.DBus.Error.Unknown$what", text: "There's no such ${std.text.lower(what)} here" } }
+priv fn wrong_arguments() -> Answer { .Wrong { name: "org.freedesktop.DBus.Error.InvalidArgs", text: "The arguments aren't the right ones" } }
+
+/// Works out the answer to a call, and adds what it asks of the player to `asks`.
+pub fn answer(h: Header, mut r: Reader, s: State, art: str, position_ms: u64, mut asks: Vec<Ask>) -> Answer {
+    if h.interface == PROPERTIES { return about_properties(h, mut r, s, art, position_ms, mut asks) }
+    if h.interface == "org.freedesktop.DBus.Peer" && h.member == "Ping" { return nothing() }
+    if h.interface == "org.freedesktop.DBus.Introspectable" && h.member == "Introspect" {
+        let w = Writer {}
+        w.text(if h.path == OBJECT { INTROSPECTION } else { "<node><node name=\"org/mpris/MediaPlayer2\"/></node>" })
+        return .Ok { signature: "s", body: w }
+    }
+    if h.path != OBJECT { return unknown("Object") }
+    // The name of the interface can be left out.
+    let any = h.interface.is_empty()
+    if any || h.interface == ROOT {
+        match h.member {
+            "Raise" => {
+                asks.push(.ShowWindow)
+                return nothing()
+            }
+            "Quit" => {
+                asks.push(.Quit)
+                return nothing()
+            }
+            _ => {}
+        }
+    }
+    if any || h.interface == PLAYER {
+        match h.member {
+            "Next" => asks.push(.Next)
+            "Previous" => asks.push(.Previous)
+            "Play" => asks.push(.Play)
+            "Pause" => asks.push(.Pause)
+            "PlayPause" => asks.push(.PlayPause)
+            "Stop" => asks.push(.Stop)
+            "Seek" => {
+                if h.signature != "x" { return wrong_arguments() }
+                asks.push(.SeekBy { ms: signed(r.u64()) / 1000 })
+            }
+            "SetPosition" => {
+                if h.signature != "ox" { return wrong_arguments() }
+                let track = r.text()
+                let us = signed(r.u64())
+                // It's ignored if it's about a track that's over, or outside this one.
+                let length = if s.length_ms > 0 { s.length_ms } else if s.track is .Some(t) { t.duration_ms } else { 0 }
+                if !(s.track is .None) && track == track_path(s.play) && us >= 0 && us / 1000 <= length.to_i64() { asks.push(.SeekTo { ms: (us / 1000).to_u64() }) }
+            }
+            "OpenUri" => {
+                if h.signature != "s" { return wrong_arguments() }
+                let path = path_of(r.text())
+                if path.is_empty() { return wrong_arguments() }
+                asks.push(.Open { path })
+            }
+            _ => return unknown("Method")
+        }
+        return nothing()
+    }
+    unknown(if h.interface == ROOT { "Method" } else { "Interface" })
+}
+
+priv fn about_properties(h: Header, mut r: Reader, s: State, art: str, position_ms: u64, mut asks: Vec<Ask>) -> Answer {
+    if h.path != OBJECT { return unknown("Object") }
+    let count: u64 = match h.member {
+        "GetAll" => 1
+        "Get" => 2
+        "Set" => 3
+        _ => return unknown("Method")
+    }
+    if h.signature != ["", "s", "ss", "ssv"][count] { return wrong_arguments() }
+    let interface = r.text()
+    let all = if interface == ROOT { root_properties(s.full_screen) } else if interface == PLAYER { player_properties(s, art, position_ms) } else { return unknown("Interface") }
+    let w = Writer {}
+    if count == 1 {
+        w.value(.Dict(all))
+        return .Ok { signature: "a{sv}", body: w }
+    }
+    let name = r.text()
+    if count == 2 {
+        for p in all {
+            if p.0 != name { continue }
+            w.variant(p.1)
+            return .Ok { signature: "v", body: w }
+        }
+        return unknown("Property")
+    }
+    let signature = r.signature()
+    let Some(v) = r.value(signature) else { return wrong_arguments() }
+    if interface == ROOT && name == "Fullscreen" { if v is .Bool(on) {
+        asks.push(.FullScreen { on })
+        return nothing()
+    } }
+    if interface == PLAYER {
+        if name == "LoopStatus" { if v is .Text(status) {
+            if status != "None" && status != "Track" && status != "Playlist" { return wrong_arguments() }
+            asks.push(.Loop { status: status.clone() })
+            return nothing()
+        } }
+        if name == "Shuffle" { if v is .Bool(on) {
+            asks.push(.Shuffle { on })
+            return nothing()
+        } }
+        if name == "Volume" { if v is .Double(level) {
+            if !std.f64.is_finite(level) { return wrong_arguments() }
+            asks.push(.Volume { level: std.num.clamp(level, 0.0, 1.0) })
+            return nothing()
+        } }
+        // The speed is chosen in the player.
+        if name == "Rate" { return nothing() }
+    }
+    for p in all { if p.0 == name { return .Wrong { name: "org.freedesktop.DBus.Error.PropertyReadOnly", text: "$name can't be changed" } } }
+    unknown("Property")
+}
+
+/// The properties that aren't as they were, for telling everyone.
+pub fn changes(before: State, before_art: str, now: State, art: str) -> Vec<(str, Value)> {
+    let old = player_properties(before, before_art, 0)
+    let new = player_properties(now, art, 0)
+    let out: Vec<(str, Value)> = []
+    for i in 0..new.len() {
+        let a = Writer {}
+        let b = Writer {}
+        a.value(old[i].1)
+        b.value(new[i].1)
+        if a.bytes != b.bytes { out.push(new[i].clone()) }
+    }
+    out
+}
+
+priv const INTROSPECTION: str = "<!DOCTYPE node PUBLIC \"-//freedesktop//DTD D-BUS Object Introspection 1.0//EN\" \"http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd\"><node><interface name=\"org.freedesktop.DBus.Properties\"><method name=\"Get\"><arg name=\"interface\" direction=\"in\" type=\"s\"/><arg name=\"name\" direction=\"in\" type=\"s\"/><arg name=\"value\" direction=\"out\" type=\"v\"/></method><method name=\"GetAll\"><arg name=\"interface\" direction=\"in\" type=\"s\"/><arg name=\"values\" direction=\"out\" type=\"a{sv}\"/></method><method name=\"Set\"><arg name=\"interface\" direction=\"in\" type=\"s\"/><arg name=\"name\" direction=\"in\" type=\"s\"/><arg name=\"value\" direction=\"in\" type=\"v\"/></method><signal name=\"PropertiesChanged\"><arg type=\"s\"/><arg type=\"a{sv}\"/><arg type=\"as\"/></signal></interface><interface name=\"org.freedesktop.DBus.Introspectable\"><method name=\"Introspect\"><arg direction=\"out\" type=\"s\"/></method></interface><interface name=\"org.freedesktop.DBus.Peer\"><method name=\"Ping\"/></interface><interface name=\"org.mpris.MediaPlayer2\"><method name=\"Raise\"/><method name=\"Quit\"/><property name=\"CanQuit\" type=\"b\" access=\"read\"/><property name=\"CanRaise\" type=\"b\" access=\"read\"/><property name=\"CanSetFullscreen\" type=\"b\" access=\"read\"/><property name=\"Fullscreen\" type=\"b\" access=\"readwrite\"/><property name=\"HasTrackList\" type=\"b\" access=\"read\"/><property name=\"Identity\" type=\"s\" access=\"read\"/><property name=\"DesktopEntry\" type=\"s\" access=\"read\"/><property name=\"SupportedUriSchemes\" type=\"as\" access=\"read\"/><property name=\"SupportedMimeTypes\" type=\"as\" access=\"read\"/></interface><interface name=\"org.mpris.MediaPlayer2.Player\"><method name=\"Next\"/><method name=\"Previous\"/><method name=\"Pause\"/><method name=\"PlayPause\"/><method name=\"Stop\"/><method name=\"Play\"/><method name=\"Seek\"><arg name=\"Offset\" direction=\"in\" type=\"x\"/></method><method name=\"SetPosition\"><arg name=\"TrackId\" direction=\"in\" type=\"o\"/><arg name=\"Position\" direction=\"in\" type=\"x\"/></method><method name=\"OpenUri\"><arg name=\"Uri\" direction=\"in\" type=\"s\"/></method><signal name=\"Seeked\"><arg name=\"Position\" type=\"x\"/></signal><property name=\"PlaybackStatus\" type=\"s\" access=\"read\"/><property name=\"LoopStatus\" type=\"s\" access=\"readwrite\"/><property name=\"Rate\" type=\"d\" access=\"readwrite\"/><property name=\"Shuffle\" type=\"b\" access=\"readwrite\"/><property name=\"Metadata\" type=\"a{sv}\" access=\"read\"/><property name=\"Volume\" type=\"d\" access=\"readwrite\"/><property name=\"Position\" type=\"x\" access=\"read\"><annotation name=\"org.freedesktop.DBus.Property.EmitsChangedSignal\" value=\"false\"/></property><property name=\"MinimumRate\" type=\"d\" access=\"read\"/><property name=\"MaximumRate\" type=\"d\" access=\"read\"/><property name=\"CanGoNext\" type=\"b\" access=\"read\"/><property name=\"CanGoPrevious\" type=\"b\" access=\"read\"/><property name=\"CanPlay\" type=\"b\" access=\"read\"/><property name=\"CanPause\" type=\"b\" access=\"read\"/><property name=\"CanSeek\" type=\"b\" access=\"read\"/><property name=\"CanControl\" type=\"b\" access=\"read\"/></interface></node>"

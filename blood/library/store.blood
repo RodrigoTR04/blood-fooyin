@@ -1,0 +1,386 @@
+/// The library database. It's separate from the C++ version's until the port can read that one.
+namespace fylibrary
+
+/// An open library. Pass it to `close` when done.
+pub linear struct Store { priv db: bsqlite.Database }
+
+/// Joins a tag's values in one column, as the C++ version does.
+priv const SEPARATOR: str = "\u{1f}"
+/// Separates tags that share a column.
+priv const TAG_SEPARATOR: str = "\u{1e}"
+
+priv const COLUMNS: str = "FilePath, ModifiedDate, AddedDate, FileSize, Title, Artists, Album, AlbumArtist, Genres, Composer, Performer, Comment, Date, TrackNumber, TrackTotal, DiscNumber, DiscTotal, ExtraTags, Duration, BitRate, SampleRate, Channels, Cue, Codec, BitDepth, Encoding, CodecProfile, Tool, TagTypes, CreatedDate"
+
+/// The table with what's known about tracks that aren't in the library: those in playlists and the queue, and those that
+/// were in it before.
+const ELSEWHERE: str = "Elsewhere"
+
+/// How long to wait for another program that's writing in the database, in milliseconds.
+priv const MOST_WAIT: i64 = 3000
+
+pub fn Store.open(path: str) -> Store needs { std.sys.Fs } fails { bsqlite.Error, std.sys.IoError } {
+    if !std.sys.Fs.exists(path)? { std.sys.Fs.write(path, [])? }
+    let db = bsqlite.Database.open_rw(path)?
+    errdefer bsqlite.Database.close(move db)
+    // Another program may be using it for a moment.
+    db.set_busy_timeout(std.time.millis(MOST_WAIT))
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS Libraries (Path TEXT PRIMARY KEY)")?
+    // Tracks come from their files, so a table from before some columns existed is simply filled again.
+    if (try db.query("SELECT ExtraTags FROM Tracks LIMIT 1")).is_err() { let _ = db.exec("DROP TABLE IF EXISTS Tracks")? }
+    for table in ["Tracks", ELSEWHERE] {
+        let _ = db.exec("CREATE TABLE IF NOT EXISTS $table (FilePath TEXT PRIMARY KEY, ModifiedDate INTEGER, AddedDate INTEGER, FileSize INTEGER, Title TEXT, Artists TEXT, Album TEXT, AlbumArtist TEXT, Genres TEXT, Composer TEXT, Performer TEXT, Comment TEXT, Date TEXT, TrackNumber TEXT, TrackTotal TEXT, DiscNumber TEXT, DiscTotal TEXT, ExtraTags TEXT, Duration INTEGER, BitRate INTEGER, SampleRate INTEGER, Channels INTEGER)")?
+        // For a part of a file, `FilePath` is its key and `Cue` has the rest.
+        if (try db.query("SELECT Cue FROM $table LIMIT 1")).is_err() { let _ = db.exec("ALTER TABLE $table ADD COLUMN Cue TEXT")? }
+        if (try db.query("SELECT Codec FROM $table LIMIT 1")).is_err() { for column in ["Codec TEXT", "BitDepth INTEGER", "Encoding TEXT"] { let _ = db.exec("ALTER TABLE $table ADD COLUMN $column")? } }
+        if (try db.query("SELECT CodecProfile FROM $table LIMIT 1")).is_err() { for column in ["CodecProfile TEXT", "Tool TEXT", "TagTypes TEXT"] { let _ = db.exec("ALTER TABLE $table ADD COLUMN $column")? } }
+        if (try db.query("SELECT CreatedDate FROM $table LIMIT 1")).is_err() { let _ = db.exec("ALTER TABLE $table ADD COLUMN CreatedDate INTEGER")? }
+    }
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS Settings (Name TEXT PRIMARY KEY, Value TEXT)")?
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS Playlists (PlaylistIndex INTEGER PRIMARY KEY, Name TEXT)")?
+    if (try db.query("SELECT Query FROM Playlists LIMIT 1")).is_err() {
+        for column in ["IsAutoPlaylist INTEGER DEFAULT 0", "Query TEXT", "SortQuery TEXT", "ForceSorted INTEGER DEFAULT 0"] { let _ = db.exec("ALTER TABLE Playlists ADD COLUMN $column")? }
+    }
+    if (try db.query("SELECT IsLocked FROM Playlists LIMIT 1")).is_err() { let _ = db.exec("ALTER TABLE Playlists ADD COLUMN IsLocked INTEGER DEFAULT 0")? }
+    if (try db.query("SELECT InGroup FROM Playlists LIMIT 1")).is_err() { let _ = db.exec("ALTER TABLE Playlists ADD COLUMN InGroup TEXT")? }
+    if (try db.query("SELECT OwnColumns FROM Playlists LIMIT 1")).is_err() { let _ = db.exec("ALTER TABLE Playlists ADD COLUMN OwnColumns TEXT")? }
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS PlaylistTracks (PlaylistIndex INTEGER, TrackIndex INTEGER, FilePath TEXT)")?
+    // Addresses in playlists and saved stations, which have their place among those from 1 on.
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS Addresses (Url TEXT PRIMARY KEY, Title TEXT, Artists TEXT, Album TEXT, Comment TEXT, BitRate INTEGER, ExtraTags TEXT, Station INTEGER, Listed INTEGER)")?
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS PlaybackQueue (TrackIndex INTEGER PRIMARY KEY, FilePath TEXT)")?
+    create_history(mut db)?
+    create_sittings(mut db)?
+    create_folders(mut db)?
+    Store { db }
+}
+
+pub fn Store.close(move s: Store) needs { std.sys.Fs } {
+    let Store { db } = move s
+    bsqlite.Database.close(move db)
+}
+
+priv fn text_at(rows: bsqlite.RowSet, row: u64, column: u64) -> str {
+    let Some(cell) = rows.cell(row, column) else { return "" }
+    cell.as_str() ?? ""
+}
+
+priv fn int_at(rows: bsqlite.RowSet, row: u64, column: u64) -> i64 {
+    let Some(cell) = rows.cell(row, column) else { return 0 }
+    cell.as_i64() ?? 0
+}
+
+priv fn split_values(s: str) -> Vec<str> { if s.is_empty() { [] } else { s.split(SEPARATOR) } }
+
+pub fn Store.folders(mut s: Store) -> Vec<str> needs { std.sys.Fs } fails { bsqlite.Error } {
+    let rows = s.db.query("SELECT Path FROM Libraries ORDER BY Path")?
+    [text_at(rows, i, 0) for i in 0..rows.len()]
+}
+
+pub fn Store.add_folder(mut s: Store, path: str) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let _ = s.db.exec_params("INSERT OR REPLACE INTO Libraries (Path) VALUES (?)", [bsqlite.OwnedVal.text(path)])?
+}
+
+/// `ms` as a moment on the user's clock.
+pub fn moment(ms: i64) -> fycore.Moment needs { std.sys.Clock } {
+    if ms <= 0 { return fycore.Moment {} }
+    let local = (try std.time.local(std.time.Timestamp { ns: ms * 1_000_000 })).ok()
+    fycore.Moment { ms, text: if local is .Some(t) { std.time.format_civil(t, "%Y-%m-%d %H:%M:%S") } else { "" } }
+}
+
+priv fn tags_text(tags: Vec<fycore.Tag>) -> str {
+    std.text.join(["${t.name}$SEPARATOR${std.text.join(t.values, SEPARATOR)}" for t in tags], TAG_SEPARATOR)
+}
+
+priv fn read_tags_text(s: str) -> Vec<fycore.Tag> {
+    let out: Vec<fycore.Tag> = []
+    if s.is_empty() { return out }
+    for tag in s.split(TAG_SEPARATOR) {
+        let parts = tag.split(SEPARATOR)
+        out.push(fycore.Tag { name: parts[0].clone(), values: [parts[i].clone() for i in 1..parts.len()] })
+    }
+    out
+}
+
+pub fn Store.tracks(mut s: Store) -> Vec<fycore.Track> needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } { read_tracks(s.db.query("SELECT $COLUMNS FROM Tracks")?) }
+
+/// What's known about tracks that aren't in the library, or about the one with the key `only`.
+fn Store.elsewhere(mut s: Store, only: str) -> Vec<fycore.Track> needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
+    read_tracks(if only.is_empty() { s.db.query("SELECT $COLUMNS FROM $ELSEWHERE")? } else { s.db.query_params("SELECT $COLUMNS FROM $ELSEWHERE WHERE FilePath = ?", [bsqlite.OwnedVal.text(only)])? })
+}
+
+priv fn read_tracks(rows: bsqlite.RowSet) -> Vec<fycore.Track> needs { std.sys.Clock } {
+    let out: Vec<fycore.Track> = []
+    for i in 0..rows.len() {
+        let key = text_at(rows, i, 0)
+        let cue = text_at(rows, i, 22).split(SEPARATOR)
+        let part = cue.len() == 3
+        let from = key.split(SEPARATOR)
+        out.push(fycore.Track {
+            path: from[0].clone()
+            cue: fycore.key_cue(key)
+            cue_start: if part && from.len() == 3 { fycore.leading_number(from[2]) } else { 0 }
+            cue_number: if part { cue[0].clone() } else { "" }
+            cue_end: if part { fycore.leading_number(cue[1]) } else { 0 }
+            cue_own_file: part && cue[2] == "own"
+            modified: moment(int_at(rows, i, 1))
+            added: moment(int_at(rows, i, 2))
+            file_size: int_at(rows, i, 3).to_u64()
+            title: text_at(rows, i, 4)
+            artists: split_values(text_at(rows, i, 5))
+            album: text_at(rows, i, 6)
+            album_artists: split_values(text_at(rows, i, 7))
+            genres: split_values(text_at(rows, i, 8))
+            composers: split_values(text_at(rows, i, 9))
+            performers: split_values(text_at(rows, i, 10))
+            comment: text_at(rows, i, 11)
+            date: text_at(rows, i, 12)
+            track_number: text_at(rows, i, 13)
+            track_total: text_at(rows, i, 14)
+            disc_number: text_at(rows, i, 15)
+            disc_total: text_at(rows, i, 16)
+            extra: read_tags_text(text_at(rows, i, 17))
+            duration_ms: int_at(rows, i, 18).to_u64()
+            bitrate: int_at(rows, i, 19).to_u64()
+            sample_rate: int_at(rows, i, 20).to_u64()
+            channels: int_at(rows, i, 21).to_u64()
+            codec: text_at(rows, i, 23)
+            bit_depth: int_at(rows, i, 24).to_u64()
+            encoding: text_at(rows, i, 25)
+            codec_profile: text_at(rows, i, 26)
+            tool: text_at(rows, i, 27)
+            tag_types: split_values(text_at(rows, i, 28))
+            created: moment(int_at(rows, i, 29))
+        })
+    }
+    out
+}
+
+/// Finds out when the files were made that are known from before that was kept.
+fn Store.find_created(mut s: Store) needs { std.sys.Fs, fyaudio.Libarchive } fails { bsqlite.Error } {
+    for table in ["Tracks", ELSEWHERE] {
+        let rows = s.db.query("SELECT FilePath FROM $table WHERE CreatedDate IS NULL")?
+        if rows.len() == 0 { continue }
+        let _ = s.db.exec("BEGIN")?
+        for i in 0..rows.len() {
+            let key = text_at(rows, i, 0)
+            let path = fycore.key_path(key)
+            let _ = s.db.exec_params("UPDATE $table SET CreatedDate = ? WHERE FilePath = ?", [bsqlite.OwnedVal.Int(if path.starts_with("/") { fyaudio.made_ms(path) } else { 0 }), bsqlite.OwnedVal.text(key)])?
+        }
+        let _ = s.db.exec("COMMIT")?
+    }
+}
+
+pub fn Store.save(mut s: Store, t: fycore.Track) needs { std.sys.Fs } fails { bsqlite.Error } { save_in(mut s, "Tracks", t)? }
+
+/// What's stored about a track, in the order of `COLUMNS`.
+fn row_of(t: fycore.Track) -> Vec<bsqlite.OwnedVal> {
+    [
+        bsqlite.OwnedVal.text(t.key())
+        bsqlite.OwnedVal.Int(t.modified.ms)
+        bsqlite.OwnedVal.Int(t.added.ms)
+        bsqlite.OwnedVal.Int(t.file_size.to_i64())
+        bsqlite.OwnedVal.text(t.title)
+        bsqlite.OwnedVal.text(std.text.join(t.artists, SEPARATOR))
+        bsqlite.OwnedVal.text(t.album)
+        bsqlite.OwnedVal.text(std.text.join(t.album_artists, SEPARATOR))
+        bsqlite.OwnedVal.text(std.text.join(t.genres, SEPARATOR))
+        bsqlite.OwnedVal.text(std.text.join(t.composers, SEPARATOR))
+        bsqlite.OwnedVal.text(std.text.join(t.performers, SEPARATOR))
+        bsqlite.OwnedVal.text(t.comment)
+        bsqlite.OwnedVal.text(t.date)
+        bsqlite.OwnedVal.text(t.track_number)
+        bsqlite.OwnedVal.text(t.track_total)
+        bsqlite.OwnedVal.text(t.disc_number)
+        bsqlite.OwnedVal.text(t.disc_total)
+        bsqlite.OwnedVal.text(tags_text(t.extra))
+        bsqlite.OwnedVal.Int(t.duration_ms.to_i64())
+        bsqlite.OwnedVal.Int(t.bitrate.to_i64())
+        bsqlite.OwnedVal.Int(t.sample_rate.to_i64())
+        bsqlite.OwnedVal.Int(t.channels.to_i64())
+        bsqlite.OwnedVal.text(if t.cue.is_empty() { "" } else { std.text.join([t.cue_number.clone(), "${t.cue_end}", if t.cue_own_file { "own" } else { "part" }], SEPARATOR) })
+        bsqlite.OwnedVal.text(t.codec)
+        bsqlite.OwnedVal.Int(t.bit_depth.to_i64())
+        bsqlite.OwnedVal.text(t.encoding)
+        bsqlite.OwnedVal.text(t.codec_profile)
+        bsqlite.OwnedVal.text(t.tool)
+        bsqlite.OwnedVal.text(std.text.join(t.tag_types, SEPARATOR))
+        bsqlite.OwnedVal.Int(t.created.ms)
+    ]
+}
+
+fn save_in(mut s: Store, table: str, t: fycore.Track) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let _ = s.db.exec_params("INSERT OR REPLACE INTO $table ($COLUMNS) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row_of(t))?
+}
+
+pub fn Store.setting(mut s: Store, name: str) -> str needs { std.sys.Fs } fails { bsqlite.Error } {
+    let rows = s.db.query_params("SELECT Value FROM Settings WHERE Name = ?", [bsqlite.OwnedVal.text(name)])?
+    text_at(rows, 0, 0)
+}
+
+/// Takes out the room that deleted things left, and helps it find things quickly.
+pub fn Store.tidy(mut s: Store) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let _ = s.db.exec("VACUUM")?
+    let _ = s.db.exec("ANALYZE")?
+}
+
+pub fn Store.set_setting(mut s: Store, name: str, value: str) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let _ = s.db.exec_params("INSERT OR REPLACE INTO Settings (Name, Value) VALUES (?, ?)", [bsqlite.OwnedVal.text(name), bsqlite.OwnedVal.text(value)])?
+}
+
+pub fn Store.remove(mut s: Store, path: str) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let _ = s.db.exec_params("DELETE FROM Tracks WHERE FilePath = ?", [bsqlite.OwnedVal.text(path)])?
+}
+
+pub fn Store.begin(mut s: Store) needs { std.sys.Fs } fails { bsqlite.Error } { let _ = s.db.exec("BEGIN")? }
+pub fn Store.commit(mut s: Store) needs { std.sys.Fs } fails { bsqlite.Error } { let _ = s.db.exec("COMMIT")? }
+
+/// Takes back what was only half done when something went wrong, and tells the user.
+fn Store.give_up(mut s: Store, e: bsqlite.Error, found: std.sync.Channel<Found>) needs { std.sys.Fs } {
+    let _ = (try s.db.exec("ROLLBACK")).is_ok()
+    let _ = found.send(.Failed { message: "Something couldn't be saved in the library's database: ${e}" })
+}
+
+/// A playlist's name and the keys of its tracks.
+pub struct StoredPlaylist {
+    pub name: str
+    pub auto: Option<fycore.playlist.Auto> = .None
+    pub locked: bool = false
+    pub group: str = ""
+    pub columns: str = ""
+    pub paths: Vec<str> = []
+}
+
+pub fn Store.playlists(mut s: Store) -> Vec<StoredPlaylist> needs { std.sys.Fs } fails { bsqlite.Error } {
+    let out: Vec<StoredPlaylist> = []
+    let places: Map<i64, u64> = Map.new()
+    let names = s.db.query("SELECT PlaylistIndex, Name, IsAutoPlaylist, Query, SortQuery, ForceSorted, IsLocked, InGroup, OwnColumns FROM Playlists ORDER BY PlaylistIndex")?
+    for i in 0..names.len() {
+        places.insert(int_at(names, i, 0), i)
+        let auto: Option<fycore.playlist.Auto> = if int_at(names, i, 2) == 0 { .None } else {
+            .Some(fycore.playlist.Auto { query: text_at(names, i, 3), sort: text_at(names, i, 4), sorted: int_at(names, i, 5) != 0 })
+        }
+        out.push(StoredPlaylist { name: text_at(names, i, 1), auto, locked: int_at(names, i, 6) != 0, group: text_at(names, i, 7), columns: text_at(names, i, 8) })
+    }
+    let rows = s.db.query("SELECT PlaylistIndex, FilePath FROM PlaylistTracks ORDER BY PlaylistIndex, TrackIndex")?
+    for i in 0..rows.len() {
+        if places.lookup(int_at(rows, i, 0)) is .Some(at) { out[at].paths.push(text_at(rows, i, 1)) }
+    }
+    out
+}
+
+pub fn Store.queue(mut s: Store) -> Vec<str> needs { std.sys.Fs } fails { bsqlite.Error } {
+    let rows = s.db.query("SELECT FilePath FROM PlaybackQueue ORDER BY TrackIndex")?
+    [text_at(rows, i, 0) for i in 0..rows.len()]
+}
+
+/// The tags that keep what an address has no place for, for tracks on CDs.
+priv const MORE: [str; 9] = ["_ALBUM_ARTISTS", "_GENRES", "_COMPOSERS", "_DATE", "_NUMBER", "_TOTAL", "_DISC", "_DISCS", "_PLACE"]
+
+/// A track on a CD as an address with everything in its tags, and back.
+priv fn packed_track(t: fycore.Track) -> fycore.Track {
+    let out = fycore.Track { path: t.key(), title: t.title.clone(), artists: t.artists.clone(), album: t.album.clone(), comment: t.comment.clone(), bitrate: t.bitrate, extra: [x.clone() for x in t.extra] }
+    let values: Vec<Vec<str>> = [t.album_artists.clone(), t.genres.clone(), t.composers.clone(), [t.date.clone()], [t.track_number.clone()], [t.track_total.clone()], [t.disc_number.clone()], [t.disc_total.clone()], [t.cue_number.clone(), "${t.cue_end}"]]
+    for i in 0..MORE.len() { out.extra.push(fycore.Tag { name: MORE[i].clone(), values: values[i].clone() }) }
+    out
+}
+
+priv fn unpacked_track(t: fycore.Track) -> fycore.Track {
+    if !fycore.disc.is_disc(t.path) { return t.clone() }
+    let from = t.path.split(SEPARATOR)
+    let out = t.clone()
+    out.path = from[0].clone()
+    out.cue = fycore.cue.EMBEDDED
+    out.cue_start = if from.len() == 3 { fycore.leading_number(from[2]) } else { 0 }
+    out.extra = []
+    for x in t.extra {
+        let one = if x.values.is_empty() { "" } else { x.values[0].clone() }
+        match x.name.clone() {
+            "_ALBUM_ARTISTS" => { out.album_artists = [v.clone() for v in x.values if !v.is_empty()] }
+            "_GENRES" => { out.genres = [v.clone() for v in x.values if !v.is_empty()] }
+            "_COMPOSERS" => { out.composers = [v.clone() for v in x.values if !v.is_empty()] }
+            "_DATE" => { out.date = one }
+            "_NUMBER" => { out.track_number = one }
+            "_TOTAL" => { out.track_total = one }
+            "_DISC" => { out.disc_number = one }
+            "_DISCS" => { out.disc_total = one }
+            "_PLACE" => {
+                out.cue_number = one
+                out.cue_end = if x.values.len() > 1 { fycore.leading_number(x.values[1]) } else { 0 }
+            }
+            _ => out.extra.push(x.clone())
+        }
+    }
+    out.duration_ms = (out.cue_end - std.num.min(out.cue_start, out.cue_end)) * 1000 / fycore.disc.SECTORS_IN_SECOND
+    out.sample_rate = 44100
+    out.channels = 2
+    out.bit_depth = 16
+    out.codec = "CDDA"
+    out.encoding = "Lossless"
+    out
+}
+
+priv fn save_address(mut s: Store, track: fycore.Track, station: u64, listed: bool) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let on_cd = fycore.disc.is_disc(track.path)
+    let t = if on_cd { packed_track(track) } else { track.clone() }
+    // What a CD's tracks are called can be changed.
+    if on_cd { let _ = s.db.exec_params("DELETE FROM Addresses WHERE Url = ?", [bsqlite.OwnedVal.text(t.path)])? }
+    let values: Vec<bsqlite.OwnedVal> = [
+        bsqlite.OwnedVal.text(t.path), bsqlite.OwnedVal.text(t.title), bsqlite.OwnedVal.text(std.text.join(t.artists, SEPARATOR)), bsqlite.OwnedVal.text(t.album)
+        bsqlite.OwnedVal.text(t.comment), bsqlite.OwnedVal.Int(t.bitrate.to_i64()), bsqlite.OwnedVal.text(tags_text(t.extra)), bsqlite.OwnedVal.Int(station.to_i64())
+        bsqlite.OwnedVal.Int(if listed { 1 } else { 0 })
+    ]
+    let _ = s.db.exec_params("INSERT OR IGNORE INTO Addresses VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", values)?
+    let what = if listed { "Listed = 1" } else { "Station = $station" }
+    let _ = s.db.exec_params("UPDATE Addresses SET $what WHERE Url = ?", [bsqlite.OwnedVal.text(t.path)])?
+}
+
+/// What's known about addresses, only those of saved stations if `saved` is set. Those are in their order.
+pub fn Store.addresses(mut s: Store, saved: bool) -> Vec<fycore.Track> needs { std.sys.Fs } fails { bsqlite.Error } {
+    let rows = s.db.query("SELECT Url, Title, Artists, Album, Comment, BitRate, ExtraTags FROM Addresses ${if saved { "WHERE Station > 0" } else { "" }} ORDER BY Station")?
+    [unpacked_track(fycore.Track {
+        path: text_at(rows, i, 0), title: text_at(rows, i, 1), artists: split_values(text_at(rows, i, 2)), album: text_at(rows, i, 3), comment: text_at(rows, i, 4)
+        bitrate: int_at(rows, i, 5).to_u64(), extra: read_tags_text(text_at(rows, i, 6))
+    }) for i in 0..rows.len()]
+}
+
+/// Replaces the saved stations.
+pub fn Store.save_stations(mut s: Store, stations: Vec<fycore.Track>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    s.begin()?
+    let _ = s.db.exec("UPDATE Addresses SET Station = 0")?
+    for i in 0..stations.len() { save_address(mut s, stations[i], i + 1, false)? }
+    let _ = s.db.exec("DELETE FROM Addresses WHERE Station = 0 AND Listed = 0")?
+    s.commit()?
+}
+
+/// Replaces the addresses that are in playlists or the queue.
+pub fn Store.save_listed(mut s: Store, tracks: Vec<fycore.Track>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    s.begin()?
+    let _ = s.db.exec("UPDATE Addresses SET Listed = 0")?
+    for t in tracks { save_address(mut s, t, 0, true)? }
+    let _ = s.db.exec("DELETE FROM Addresses WHERE Station = 0 AND Listed = 0")?
+    s.commit()?
+}
+
+/// Replaces the saved playlists and queue.
+pub fn Store.save_playlists(mut s: Store, playlists: Vec<StoredPlaylist>, queue: Vec<str>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    s.begin()?
+    let _ = s.db.exec("DELETE FROM Playlists")?
+    let _ = s.db.exec("DELETE FROM PlaylistTracks")?
+    let _ = s.db.exec("DELETE FROM PlaybackQueue")?
+    for i in 0..playlists.len() {
+        let list = bsqlite.OwnedVal.Int(i.to_i64())
+        let a = playlists[i].auto.clone() ?? fycore.playlist.Auto { query: "" }
+        let row: Vec<bsqlite.OwnedVal> = [
+            list.clone(), bsqlite.OwnedVal.text(playlists[i].name), bsqlite.OwnedVal.Int(if playlists[i].auto is .None { 0 } else { 1 })
+            bsqlite.OwnedVal.text(a.query), bsqlite.OwnedVal.text(a.sort), bsqlite.OwnedVal.Int(if a.sorted { 1 } else { 0 }), bsqlite.OwnedVal.Int(if playlists[i].locked { 1 } else { 0 }), bsqlite.OwnedVal.text(playlists[i].group), bsqlite.OwnedVal.text(playlists[i].columns)
+        ]
+        let _ = s.db.exec_params("INSERT INTO Playlists (PlaylistIndex, Name, IsAutoPlaylist, Query, SortQuery, ForceSorted, IsLocked, InGroup, OwnColumns) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", row)?
+        for n in 0..playlists[i].paths.len() {
+            let values: Vec<bsqlite.OwnedVal> = [list.clone(), bsqlite.OwnedVal.Int(n.to_i64()), bsqlite.OwnedVal.text(playlists[i].paths[n])]
+            let _ = s.db.exec_params("INSERT INTO PlaylistTracks (PlaylistIndex, TrackIndex, FilePath) VALUES (?, ?, ?)", values)?
+        }
+    }
+    for n in 0..queue.len() {
+        let _ = s.db.exec_params("INSERT INTO PlaybackQueue (TrackIndex, FilePath) VALUES (?, ?)", [bsqlite.OwnedVal.Int(n.to_i64()), bsqlite.OwnedVal.text(queue[n])])?
+    }
+    s.commit()?
+}

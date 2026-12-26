@@ -1,0 +1,124 @@
+/// The page of the settings about layouts: which there are, what's in them, the space around each part, and what comes along when
+/// one is chosen.
+namespace fooyin
+
+/// The name of the layout that's shown there: the one in use, unless another was chosen.
+fn Player.shown_layout(p: Player) -> str { if !p.prefs.layout.is_empty() { p.prefs.layout.clone() } else if p.free.layout is .Some(l) { l.name.clone() } else { "" } }
+
+/// That layout, as it is now.
+fn Player.layout_shown(p: Player) -> Option<fycore.layout.Layout> {
+    let name = p.shown_layout()
+    if p.free.layout is .Some(l) { if l.name == name { return .Some(l.clone()) } }
+    for l in p.all_layouts() { if l.name == name { return .Some(l.clone()) } }
+    .None
+}
+
+/// Whether it's one of the user's own.
+fn Player.owns_layout(p: Player, name: str) -> bool { for k in p.free.kept { if k.name == name { return true } }; false }
+
+/// Which part of the layout in use is marked on the page.
+priv fn Player.marked_part(p: Player) -> Option<u64> {
+    let l = p.free.layout?
+    if l.name != p.shown_layout() { return .None }
+    let r = p.prefs.row?
+    let all = l.all()
+    if r < all.len() { .Some(all[r]) } else { .None }
+}
+
+fn Player.layout_pref(p: Player, key: str) -> Option<str> {
+    let l = p.layout_shown()?
+    match key[11..].clone() {
+        "Name" => .Some(l.name.clone())
+        "ShowInMenu" | "ApplyTheme" | "ApplyWindowSize" => {
+            let name = key[11..].clone()
+            let current = if p.free.layout is .Some(x) { x.name == l.name } else { false }
+            // Those that come with the player can only be changed while they're used.
+            if !current && !p.owns_layout(l.name) { return .None }
+            .Some("${l.option(name, name != "ApplyTheme")}")
+        }
+        side => {
+            let at = p.marked_part()?
+            let m = l.nodes[at].margins()
+            if side == "Margins" { return .Some("${!(m is .None)}") }
+            // They can be set along with that they're there.
+            let x = m ?? (0, 0, 0, 0)
+            .Some("${match side { "Left" => x.0, "Top" => x.1, "Right" => x.2, _ => x.3 }}")
+        }
+    }
+}
+
+fn Player.set_layout_pref(mut p: Player, key: str, value: str) needs { std.sys.Clock } {
+    let .Some(l) = p.layout_shown() else { return }
+    let what = key[11..].clone()
+    let on = value == "true"
+    let marked = p.marked_part()
+    match what {
+        "Name" => { p.prefs.layout = value.clone(); return }
+        "ShowInMenu" | "ApplyTheme" | "ApplyWindowSize" => {
+            l.set_option(what, on)
+            // There has to be something to go back to.
+            if on && what == "ApplyTheme" && l.rest_of("Theme") is .None { p.put_theme(mut l, 3) }
+            let size = p.free.window
+            if on && what == "ApplyWindowSize" && l.rest_of("WindowSize") is .None { l.set_rest("WindowSize", "{\"Width\":${size.0.to_i64()},\"Height\":${size.1.to_i64()}}") }
+        }
+        _ => {
+            let .Some(at) = marked else { return }
+            let m = l.nodes[at].margins() ?? (0, 0, 0, 0)
+            let n = fycore.number.to_int(value) ?? 0
+            match what { "Left" => { m.0 = n }, "Top" => { m.1 = n }, "Right" => { m.2 = n }, "Bottom" => { m.3 = n }, _ => {} }
+            l.nodes[at].set_margins(if what == "Margins" && !on { .None } else { .Some(m) })
+        }
+    }
+    let name = l.name.clone()
+    p.keep_layout(name, move l)
+}
+
+/// Puts a changed layout where the one with that name is.
+priv fn Player.keep_layout(mut p: Player, name: str, move l: fycore.layout.Layout) needs { std.sys.Clock } {
+    p.free.kept = [if k.name == name { l.clone() } else { k.clone() } for k in p.free.kept]
+    let current = if p.free.layout is .Some(x) { x.name == name } else { false }
+    if current {
+        before_change(mut p)
+        p.free.name = l.name.clone()
+        p.free.layout = .Some(move l)
+        follow_layout(mut p)
+    }
+}
+
+/// What to call a copy, so that no other has the name.
+fn Player.free_layout_name(p: Player, wanted: str) -> str {
+    let taken = [l.name.clone() for l in p.all_layouts()]
+    let name = wanted.clone()
+    let n: u64 = 2
+    while taken.contains(name) {
+        name = "$wanted ($n)"
+        n += 1
+    }
+    name
+}
+
+/// Renames the one that's shown, copies it, or takes it away. `name` is the new one.
+fn Player.rename_layout(mut p: Player, name: str) needs { std.sys.Clock } {
+    let old = p.shown_layout()
+    if name.is_empty() || name == old || !p.owns_layout(old) { return }
+    for l in p.all_layouts() { if l.name == name {
+        p.message = p.look.say("A layout with this name already exists.")
+        return
+    } }
+    let .Some(l) = p.layout_shown() else { return }
+    l.name = name.clone()
+    p.keep_layout(old, move l)
+    p.prefs.layout = name.clone()
+}
+fn Player.copy_layout(mut p: Player, name: str) {
+    let .Some(l) = p.layout_shown() else { return }
+    if name.is_empty() { return }
+    l.name = p.free_layout_name(name)
+    p.prefs.layout = l.name.clone()
+    p.free.kept.push(move l)
+}
+fn Player.drop_layout(mut p: Player) {
+    let name = p.shown_layout()
+    p.free.kept = [k.clone() for k in p.free.kept if k.name != name]
+    p.prefs.layout = ""
+}

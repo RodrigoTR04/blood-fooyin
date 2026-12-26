@@ -1,0 +1,91 @@
+/// The same checks as the C++ version's `lyricsparsertest.cpp`, and some of the port's own.
+namespace fycore.lyrics
+
+priv fn words_of(l: Line) -> str { std.text.join([w.text.clone() for w in l.words], "|") }
+priv fn times_of(l: Lyrics) -> str { std.text.join(["${line.at_ms}+${line.length_ms}" for line in l.lines], " ") }
+
+test "plain text has no times" {
+    let l = parse("First line\nSecond line")
+    assert l.kind == .Plain
+    assert l.lines.len() == 2
+    assert l.lines[0].text() == "First line "
+    assert l.lines[1].text() == "Second line "
+    assert times_of(l) == "0+0 0+0"
+}
+
+test "blank lines stay" {
+    let l = parse("\r")
+    assert l.kind == .Plain
+    assert l.lines.len() == 1 && l.lines[0].text() == " "
+    assert parse("").lines.is_empty()
+    let two = parse("One\n\nTwo\n")
+    assert two.lines.len() == 3
+    assert two.lines[1].text() == " "
+}
+
+test "lines have times and there are tags" {
+    let l = parse("[ti:Song]\n[ar:Artist]\n[al:Album]\n[00:01.00]Hello world\n[00:03.50]Next line")
+    assert l.kind == .Lines
+    assert l.title == "Song" && l.artist == "Artist" && l.album == "Album"
+    assert times_of(l) == "1000+2500 3500+0"
+    assert words_of(l.lines[0]) == "Hello |world "
+    assert words_of(l.lines[1]) == "Next |line "
+}
+
+test "a line can be sung more than once, in any order" {
+    assert times_of(parse("[00:01.00][00:03.00]Repeat me")) == "1000+2000 3000+0"
+    let l = parse("[00:03.00]Second\n[00:01.00]First")
+    assert l.lines[0].text() == "First " && l.lines[1].text() == "Second "
+}
+
+test "brackets that mean nothing stay" {
+    let l = parse("[ti:飒飒飒 [斯丹曼簇]]\n[ar:斯丹曼簇]\n[00:00.33]<00:00.33>飒<00:00.97>飒<00:07.24>飒 - <00:10.22>斯<00:15.63>簇 [飒飒飒]\n[00:16.07]<00:16.07>སྒྲོལ་<00:16.42>མ།")
+    assert l.kind == .Words
+    assert l.title == "飒飒飒 [斯丹曼簇]" && l.artist == "斯丹曼簇"
+    assert l.lines[0].at_ms == 330
+    assert words_of(l.lines[0]) == "飒|飒|飒 - |斯|簇 |[飒飒飒] "
+    assert words_of(l.lines[1]) == "སྒྲོལ་|མ། "
+}
+
+test "words have times" {
+    let l = parse("[00:01.00]<00:01.10>Hello <00:01.60>world\n[00:03.00]<00:03.20>Next <00:03.80>line")
+    assert l.kind == .Words
+    assert times_of(l) == "1000+2000 3000+0"
+    let w = l.lines[0].words.clone()
+    assert w[0].at_ms == 1100 && w[0].length_ms == 500
+    assert w[1].at_ms == 1600 && w[1].length_ms == 1400
+    assert w[0].is_current(1100) && !w[0].is_current(1600)
+    assert l.lines[1].words[1].length_ms == 0
+}
+
+test "an offset moves everything" {
+    let l = parse("[offset:+200]\n[00:01.00]<00:01.10>Hello <00:01.60>world")
+    assert l.offset_ms == 200
+    assert l.lines[0].at_ms == 800 && l.lines[0].words[0].at_ms == 900
+    assert times_of(parse("[offset:600]\n[00:10.00]First\n[00:12.00]Second")) == "9400+2000 11400+0"
+    assert times_of(parse("[offset:-600]\n[00:10.00]First\n[00:12.00]Second")) == "10600+2000 12600+0"
+    assert times_of(parse("[offset:600]\n[00:00.40]First")) == "0+0"
+}
+
+test "the lines being sung are found, with their translations" {
+    let l = parse("[00:01.00]One\n[00:02.00]Two\n[00:02.00]Zwei\n[00:03.00]Three")
+    assert l.lines_at(500) == (0, 0)
+    assert l.lines_at(1000) == (0, 1)
+    assert l.lines_at(2500) == (1, 3)
+    assert l.lines_at(99_000) == (3, 4)
+    assert parse("One").lines_at(5) == (0, 0)
+}
+
+test "names can be more or less alike" {
+    assert similarity("", "") == 100
+    assert similarity("Hello", "HELLO") == 100
+    assert similarity("Hello", "Hallo") == 80
+    assert similarity("abc", "") == 0
+}
+
+test "lyrics are written with lines that come again together, and with what's known" {
+    let l = fycore.lyrics.parse("[ti:Song]\n[00:01.00]La\n[00:02.00]One\n[00:03.00]La\n")
+    assert l.written(false, false) == "[00:01.00]La\n[00:02.00]One\n[00:03.00]La\n"
+    assert l.written(true, true) == "[ti:Song]\n\n[00:01.00][00:03.00]La\n[00:02.00]One\n"
+    assert fycore.lyrics.parse("One \nTwo").written(true, true) == "One\nTwo\n"
+}

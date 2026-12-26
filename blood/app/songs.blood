@@ -1,0 +1,115 @@
+/// The page for how tracker modules and music from games are played.
+namespace fooyin
+
+pub enum SongMsg {
+    Open
+    Close
+    Set(fycore.songs.SongStyle)
+}
+
+pub fn Player.update_songs(mut p: Player, msg: SongMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) {
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.songs_open = true
+        }
+        .Close => { p.songs_open = false }
+        .Set(style) => {
+            // What decodes files is chosen elsewhere.
+            let style = fycore.songs.SongStyle { by: p.songs.by, ..style }
+            if style == p.songs { return }
+            p.songs = style
+            out.push(.SetSongs { style })
+            jobs.push(.UseSongs { style })
+        }
+    }
+}
+
+/// A song that repeats has no end the engine could go on from, so it's played on and on by itself.
+priv fn play_on(mut p: Player, mut out: Vec<fyaudio.Command>) {
+    let on = false
+    let serial: u64 = 0
+    if p.playing is .Some(play) {
+        serial = play.serial
+        if p.mode.repeat_track && fycore.songs.is_song_file(play.track.path) { if p.upcoming is .Some(next) { on = next.track.key() == play.track.key() } }
+    }
+    let was = p.endless == serial && serial != 0
+    if on == was { return }
+    p.endless = if on { serial } else { 0 }
+    out.push(.PlayOn { serial, on })
+}
+
+/// Where in the song it is. The engine only counts how long it's been playing.
+priv fn place_in_song(p: Player, position_ms: u64) -> u64 {
+    let .Some(play) = p.playing else { return position_ms }
+    // Only modules go back to their beginning. Games play on from somewhere in the middle.
+    if p.endless != play.serial || p.length_ms == 0 || !fycore.songs.is_module(play.track.path) { position_ms } else { position_ms % p.length_ms }
+}
+
+priv fn stepped(value: i64, by: i64, least: i64, most: i64) -> i64 { std.num.clamp(value + by, least, most) }
+
+/// A number with buttons for less and more.
+priv fn draw_steps(mut v: ui.View<Msg>, look: Look, key: str, label: str, shown: str, less: Msg, more: Msg) {
+    let plain = v.style(ui.Style { color: .Some(look.colours.text), clip_children: true })
+    let number = v.style(ui.Style { color: .Some(look.colours.muted), text_align: .Some(.Center) })
+    v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text_box("label", label, .Fixed { pt: 300.0 }, .Hug, plain)
+        button(mut v, look, "less", "−", ui.kit.ButtonStyle { size: .Sm }, less.clone())
+        v.text_box("value", shown, .Fixed { pt: 110.0 }, .Hug, number)
+        button(mut v, look, "more", "+", ui.kit.ButtonStyle { size: .Sm }, more.clone())
+    }
+}
+
+priv fn draw_switch(mut v: ui.View<Msg>, look: Look, key: str, label: str, on: bool, other: Msg) {
+    let plain = v.style(ui.Style { color: .Some(look.colours.text), clip_children: true })
+    v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text_box("label", label, .Fixed { pt: 300.0 }, .Hug, plain)
+        checkbox(mut v, look, "switch", "", on, false, other.clone())
+    }
+}
+
+priv fn how_often(n: u64) -> str { if n == 1 { "once" } else { "$n times" } }
+
+pub fn draw_songs(p: Player, mut v: ui.View<Msg>) {
+    let s = p.songs
+    let look = p.look
+    let strong = v.style(ui.Style { color: .Some(look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let muted = v.style(ui.Style { color: .Some(look.colours.muted) })
+    let plain = v.style(ui.Style { color: .Some(look.colours.text) })
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    v.row("songs-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("title", p.look.say("Tracker and game music"), strong)
+        v.space()
+        let usual_style = fycore.songs.SongStyle { by: s.by }
+        if s != usual_style { button(mut v, look, "usual", p.look.say("Use the usual settings"), small, .Songs(.Set(usual_style))) }
+        button(mut v, look, "close", p.look.say("Close"), small, .Songs(.Close))
+    }
+    v.scroll("songs", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
+        v.text("modules-title", p.look.say("Tracker modules"), strong)
+        let gain = s.gain.to_i64()
+        draw_steps(mut v, look, "gain", p.look.say("Louder or quieter"), shown_db(.Some(s.gain.to_f64() / 100.0)), Msg.Songs(.Set(fycore.songs.SongStyle { gain: stepped(gain, -50, -1200, 1200).to_i32(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { gain: stepped(gain, 50, -1200, 1200).to_i32(), ..s })))
+        v.row("width", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+            v.text_box("label", p.look.say("How far apart left and right are"), .Fixed { pt: 300.0 }, .Hug, v.style(ui.Style { color: .Some(look.colours.text), clip_children: true }))
+            slider(mut v, look, "slider", p.look.say("How far apart left and right are"), s.width.to_f32() / 200.0, ui.kit.SliderSpec { width: 200.0, step: 0.005 }) { x => Msg.Songs(.Set(fycore.songs.SongStyle { width: (x * 200.0 + 0.5).to_u64(), ..s })) }
+            v.text("value", "${s.width}%", v.style(ui.Style { color: .Some(look.colours.muted) }))
+        }
+        let ramp = s.ramping.to_i64()
+        draw_steps(mut v, look, "ramping", p.look.say("Changes of volume take"), if ramp < 0 { "the usual time" } else if ramp == 0 { "no time" } else { "$ramp ms" }, Msg.Songs(.Set(fycore.songs.SongStyle { ramping: stepped(ramp, -1, -1, 10).to_i32(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { ramping: stepped(ramp, 1, -1, 10).to_i32(), ..s })))
+        let again = s.again.to_i64()
+        draw_steps(mut v, look, "again", p.look.say("At the end they start over"), if s.again == 0 { "never" } else { how_often(s.again) }, Msg.Songs(.Set(fycore.songs.SongStyle { again: stepped(again, -1, 0, 16).to_u64(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { again: stepped(again, 1, 0, 16).to_u64(), ..s })))
+        draw_switch(mut v, look, "amiga", p.look.say("Sound like an Amiga if they're from one"), s.amiga, Msg.Songs(.Set(fycore.songs.SongStyle { amiga: !s.amiga, ..s })))
+        v.text("smoothing-title", p.look.say("How samples are smoothed"), plain)
+        let chosen: Option<u64> = .None
+        for i in 0..fycore.songs.SMOOTHINGS.len() { if fycore.songs.SMOOTHINGS[i] == s.smoothing { chosen = .Some(i) } }
+        draw_choices(mut v, look, "smoothing", ["The usual way", "Not at all", "Linear", "Cubic", "Sinc"], chosen) { i => Msg.Songs(.Set(fycore.songs.SongStyle { smoothing: fycore.songs.SMOOTHINGS[i], ..s })) }
+        v.text("games-title", p.look.say("Music from games"), strong)
+        let usual = s.usual_ms.to_i64()
+        draw_steps(mut v, look, "usual-length", p.look.say("Songs that don't say how long they are play for"), fycore.format_duration(s.usual_ms), Msg.Songs(.Set(fycore.songs.SongStyle { usual_ms: stepped(usual, -30_000, 60_000, 3_600_000).to_u64(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { usual_ms: stepped(usual, 30_000, 60_000, 3_600_000).to_u64(), ..s })))
+        let loops = s.loops.to_i64()
+        draw_steps(mut v, look, "loops", p.look.say("The part that repeats is played"), how_often(s.loops), Msg.Songs(.Set(fycore.songs.SongStyle { loops: stepped(loops, -1, 1, 16).to_u64(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { loops: stepped(loops, 1, 1, 16).to_u64(), ..s })))
+        let fade = s.fade_ms.to_i64()
+        draw_steps(mut v, look, "fade", p.look.say("Fading out takes"), "${std.text.fmt_f64_fixed(s.fade_ms.to_f64() / 1000.0, 1)} s", Msg.Songs(.Set(fycore.songs.SongStyle { fade_ms: stepped(fade, -500, 0, 10_000).to_u64(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { fade_ms: stepped(fade, 500, 0, 10_000).to_u64(), ..s })))
+        draw_switch(mut v, look, "fade-all", p.look.say("Fade out songs that don't repeat too"), s.fade_all, Msg.Songs(.Set(fycore.songs.SongStyle { fade_all: !s.fade_all, ..s })))
+        v.text("hint", p.look.say("Repeating one track plays its song on and on, without a gap or fading out."), muted)
+    }
+}

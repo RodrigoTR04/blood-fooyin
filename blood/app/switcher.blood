@@ -1,0 +1,478 @@
+/// The page with every playlist, for finding one, putting them in order and bringing deleted ones back.
+namespace fooyin
+
+pub enum SwitcherMsg {
+    Open
+    /// Chooses a playlist to add the selected tracks to.
+    OpenToAdd
+    Close
+    Find(str)
+    Go(u64)
+    /// The same, but the page stays open.
+    See(u64)
+    Play(u64)
+    Move { id: u64, up: bool }
+    SortNames
+    /// Starts typing the group of a playlist, types it, and puts it there.
+    GroupOf(u64)
+    TypeGroup(str)
+    SetGroup
+    /// Asks for another name for a group, or whether it's really to go with its playlists.
+    AskGroup { name: str, deletes: bool }
+    /// Has those in a group be in the one around it, or in none.
+    Ungroup(str)
+    SortGroup(str)
+    /// Shows what's in a group, or not.
+    Fold(str)
+    /// Brings back the one at a place among those deleted.
+    Restore(u64)
+    /// Has another playlist be among those that are chosen, or not any more.
+    Choose(u64)
+    /// Puts the playlists in the order they had before they were ordered by name.
+    OldOrder
+    /// Takes hold of a playlist or a group, drags it over others, and lets go.
+    Hold { id: u64, group: str, x: f32, y: f32 }
+    OverList { id: u64, after: bool, x: f32, y: f32 }
+    OverGroup { group: str, x: f32, y: f32 }
+    LetGo
+}
+
+pub struct Switcher {
+    pub open: bool = false
+    pub find: str = ""
+    pub adding: bool = false
+    /// The playlist whose group is being typed.
+    pub typing: Option<u64> = .None
+    pub typed: str = ""
+    pub folded: Set<str> = Set.new()
+    /// The group that a question is about.
+    pub asked: str = ""
+    /// The ones deleted since the player started, the last one first.
+    pub gone: Vec<fycore.playlist.Playlist> = []
+    /// Those that are chosen for something to be done with all of them.
+    pub chosen: Set<u64> = Set.new()
+    /// Groups that have nothing in them yet.
+    pub empty: Vec<str> = []
+    priv order: Vec<u64> = []
+    /// What's held, and where that was pressed.
+    priv held: Option<(u64, str, f32, f32)> = .None
+}
+
+priv const MOST_GONE: u64 = 20
+
+/// Keeps a playlist that's been deleted, for bringing it back.
+fn Player.keep_gone(mut p: Player, move list: fycore.playlist.Playlist) {
+    let all: Vec<fycore.playlist.Playlist> = [move list]
+    for old in move std.mem.take(mut p.switcher.gone) { if all.len() < MOST_GONE { all.push(move old) } }
+    p.switcher.gone = all
+}
+
+pub fn Player.update_switcher(mut p: Player, msg: SwitcherMsg) {
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.switcher.open = true
+            p.switcher.adding = false
+            p.switcher.typing = .None
+            p.switcher.find = ""
+        }
+        .OpenToAdd => {
+            close_pages(mut p)
+            p.switcher.open = true
+            p.switcher.adding = true
+            p.switcher.find = ""
+        }
+        .Close => { p.switcher.open = false }
+        .Find(text) => { p.switcher.find = text.clone() }
+        .Choose(id) => { if id != LIBRARY { if !p.switcher.chosen.remove(id) { let _ = p.switcher.chosen.insert(id) } } }
+        .OldOrder => {
+            let order = p.switcher.order.clone()
+            p.lists.sort_by { a, b => place_in(order, a.id).cmp(place_in(order, b.id)) }
+            p.switcher.order = []
+            p.unsaved = true
+        }
+        .Hold { id, group, x, y } => { p.switcher.held = .Some((id, group.clone(), x, y)) }
+        .LetGo => { p.switcher.held = .None }
+        .OverList { id, after, x, y } => {
+            let .Some(held) = p.switcher.held.clone() else { return }
+            if std.f32.abs(x - held.2) < 6.0 && std.f32.abs(y - held.3) < 6.0 { return }
+            if id == LIBRARY || held.0 == id || held.0 == LIBRARY && held.1.is_empty() { return }
+            let .Some(to) = p.list_at(id) else { return }
+            let group = p.lists[to].group.clone()
+            if !held.1.is_empty() { return }
+            let .Some(from) = p.list_at(held.0) else { return }
+            let .Some(one) = move (try p.lists.remove(from)).ok() else { return }
+            one.group = group
+            let at = (p.list_at(id) ?? 0) + if after { 1 } else { 0 }
+            let _ = (try p.lists.insert(at, move one)).is_ok()
+            p.switcher.held = .Some((held.0, "", x, y))
+            p.unsaved = true
+        }
+        .OverGroup { group, x, y } => {
+            let .Some(held) = p.switcher.held.clone() else { return }
+            if std.f32.abs(x - held.2) < 6.0 && std.f32.abs(y - held.3) < 6.0 { return }
+            if !held.1.is_empty() {
+                // A group can't go in itself.
+                if held.1 == group || group.starts_with("${held.1}/") || held.1 == "$group/${group_name(held.1)}" { return }
+                let into = if group.is_empty() { group_name(held.1) } else { "$group/${group_name(held.1)}" }
+                p.move_group(held.1, into)
+                p.switcher.held = .Some((0, into, x, y))
+                return
+            }
+            if p.list_at(held.0) is .Some(at) { if at > 0 && p.lists[at].group != group {
+                p.lists[at].group = group.clone()
+                p.unsaved = true
+                p.switcher.held = .Some((held.0, "", x, y))
+            } }
+        }
+        .See(id) => {
+            p.update_switcher(.Go(id))
+            p.switcher.open = true
+        }
+        .Go(id) => {
+            p.switcher.chosen = Set.new()
+            close_pages(mut p)
+            open_tab(mut p, .List { id })
+        }
+        // The one who asks has the engine.
+        .Play(_) => {}
+        .Move { id, up } => {
+            let .Some(at) = p.list_at(id) else { return }
+            // The library is always first, and a playlist only moves in its group.
+            if at == 0 { return }
+            let to = at
+            while true {
+                if up { to -= 1 } else { to += 1 }
+                if to == 0 || to >= p.lists.len() { return }
+                if p.lists[to].group == p.lists[at].group { break }
+            }
+            p.lists.swap(at, to)
+            p.unsaved = true
+        }
+        .SortNames => {
+            if p.switcher.order.is_empty() { p.switcher.order = [l.id for l in p.lists] }
+            p.lists.sort_by { a, b =>
+                if a.id == LIBRARY { return .Less }
+                if b.id == LIBRARY { return .Greater }
+                fycore.text.compare_keys(fycore.text.sort_key(a.name), fycore.text.sort_key(b.name))
+            }
+            p.unsaved = true
+        }
+        .GroupOf(id) => {
+            p.switcher.typing = if p.switcher.typing == .Some(id) { .None } else { .Some(id) }
+            p.switcher.typed = if p.list_at(id) is .Some(at) { p.lists[at].group.clone() } else { "" }
+        }
+        .TypeGroup(text) => { p.switcher.typed = text.clone() }
+        .SetGroup => {
+            if p.switcher.typing is .Some(id) { if p.list_at(id) is .Some(at) { p.lists[at].group = tidy_group(p.switcher.typed) } }
+            p.switcher.typing = .None
+            p.unsaved = true
+        }
+        .AskGroup { name, deletes } => {
+            p.switcher.asked = name.clone()
+            p.ask = .Some(Ask { what: if deletes { .DeleteGroup } else { .NameGroup }, text: group_name(name) })
+            p.focus_ask = !deletes
+        }
+        .Ungroup(name) => {
+            let around = if (try name.rfind("/")).ok() is .Some(slash) { name[..slash].clone() } else { "" }
+            p.move_group(name, around)
+        }
+        .SortGroup(name) => {
+            let places = [i for i in 0..p.lists.len() if p.lists[i].group == name]
+            let order = [i for i in places]
+            order.sort_by { a, b => fycore.text.compare_keys(fycore.text.sort_key(p.lists[a].name), fycore.text.sort_key(p.lists[b].name)) }
+            // Each goes to the next place that one of the group had.
+            let wanted = [p.lists[i].id for i in order]
+            for n in 0..places.len() { if p.list_at(wanted[n]) is .Some(now) { if now != places[n] { p.lists.swap(now, places[n]) } } }
+            p.unsaved = true
+        }
+        .Fold(name) => { if !p.switcher.folded.remove(name) { let _ = p.switcher.folded.insert(name.clone()) } }
+        .Restore(n) => {
+            if n >= p.switcher.gone.len() { return }
+            let old = p.switcher.gone[n]
+            let id = add_list(mut p, old.name, [e.track.clone() for e in old.entries])
+            let at = p.list_at(id) ?? 0
+            p.lists[at].auto = p.switcher.gone[n].auto.clone()
+            p.lists[at].locked = p.switcher.gone[n].locked
+            p.lists[at].group = p.switcher.gone[n].group.clone()
+            let _ = (try p.switcher.gone.remove(n)).is_ok()
+            p.unsaved = true
+            p.stale = true
+        }
+    }
+}
+
+priv fn place_in(order: Vec<u64>, id: u64) -> u64 {
+    for i in 0..order.len() { if order[i] == id { return i } }
+    order.len()
+}
+
+/// Has what was drawn last be something that playlists and groups can be dragged over, and be dragged itself.
+fn holds_lists(mut v: ui.View<Msg>, id: u64, group: str, groups: bool) {
+    let name = group.clone()
+    v.on_input { move e =>
+        let x = e.rect.x + e.x
+        let y = e.rect.y + e.y
+        match e.kind {
+            .Down { button, .. } if button is .Left => ui.Reply.Send(Msg.Switcher(.Hold { id, group: if groups { name.clone() } else { "" }, x, y }))
+            .Move => ui.Reply.Send(Msg.Switcher(if groups { .OverGroup { group: name.clone(), x, y } } else { .OverList { id, after: e.y > e.rect.h / 2.0, x, y } }))
+            .Up { .. } => ui.Reply.Send(Msg.Switcher(.LetGo))
+            _ => .Pass
+        }
+    }
+}
+
+/// Has playlists in a group, or in one that's in it, be in another.
+fn Player.move_group(mut p: Player, from: str, to: str) {
+    p.switcher.empty = [if g == from { to.clone() } else if g.starts_with("$from/") { "$to/${g[from.len() + 1..]}" } else { g.clone() } for g in p.switcher.empty]
+    for list in mut p.lists {
+        if list.group == from { list.group = to.clone() } else if list.group.starts_with("$from/") {
+            let rest = list.group[from.len() + 1..].clone()
+            list.group = if to.is_empty() { rest } else { "$to/$rest" }
+        }
+    }
+    p.unsaved = true
+}
+
+/// Deletes every playlist in a group. They can be brought back.
+fn Player.delete_group(mut p: Player, name: str, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    for id in [l.id for l in p.lists if l.group == name || l.group.starts_with("$name/")] {
+        open_tab(mut p, .List { id })
+        p.list_page.deleting = id
+        p.update(.DeletePlaylist, mut out, mut jobs)
+    }
+}
+
+/// A group as it's typed, without spaces around its parts or parts without a name.
+priv fn tidy_group(text: str) -> str { std.text.join([x.clone() for x in [fycore.text.trimmed(x) for x in text.split("/")] if !x.is_empty()], "/") }
+
+/// How many others a group is in, and what it's called without them.
+pub fn group_level(group: str) -> u64 { group.split("/").len() - 1 }
+pub fn group_name(group: str) -> str { let parts = group.split("/"); parts[parts.len() - 1].clone() }
+
+/// Whether a group or one that it's in is folded.
+pub fn Player.is_shut(p: Player, group: str, itself: bool) -> bool {
+    let path = ""
+    let parts = group.split("/")
+    for i in 0..parts.len() {
+        path = if i == 0 { parts[0].clone() } else { "$path/${parts[i]}" }
+        if (itself || i + 1 < parts.len()) && p.switcher.folded.contains(path) { return true }
+    }
+    false
+}
+
+/// The places of the playlists by group: those without one first, and then each group where its first one is, with the
+/// groups inside it right after it.
+pub fn Player.lists_by_group(p: Player) -> Vec<(str, Vec<u64>)> {
+    let out: Vec<(str, Vec<u64>)> = [("", [])]
+    for i in 0..p.lists.len() {
+        let group = p.lists[i].group.clone()
+        let path = ""
+        let at: u64 = 0
+        if !group.is_empty() {
+            let level: u64 = 0
+            for part in group.split("/") {
+                path = if level == 0 { part.clone() } else { "$path/$part" }
+                let found: Option<u64> = .None
+                for g in 0..out.len() { if out[g].0 == path { found = .Some(g) } }
+                if found is .None {
+                    // After everything that's in the one it's in.
+                    let new = if level == 0 { out.len() } else { at + 1 }
+                    if level > 0 { while new < out.len() && out[new].0.starts_with("${out[at].0}/") { new += 1 } }
+                    let _ = (try out.insert(new, (path.clone(), []))).is_ok()
+                    found = .Some(new)
+                }
+                at = found ?? 0
+                level += 1
+            }
+        }
+        out[at].1.push(i)
+    }
+    for g in p.switcher.empty {
+        let there = false
+        for x in out { if x.0 == g { there = true } }
+        if there || g.is_empty() { continue }
+        // After what's in the one it's in.
+        let new = out.len()
+        for k in 0..out.len() { if (try g.rfind("/")).ok() is .Some(slash) { if out[k].0 == g[..slash] || out[k].0.starts_with("${g[..slash]}/") { new = k + 1 } } }
+        let _ = (try out.insert(new, (g.clone(), []))).is_ok()
+    }
+    out
+}
+
+/// Which groups are folded and which are empty, for the next time, and back.
+pub fn Player.lists_state(p: Player) -> str {
+    let folded = [x.clone() for x in p.switcher.folded.items_view()]
+    folded.sort()
+    if folded.is_empty() && p.switcher.empty.is_empty() { return "" }
+    let both: Vec<Vec<str>> = [folded, p.switcher.empty.clone()]
+    std.json.encode(both)
+}
+pub fn Player.use_lists_state(mut p: Player, text: str) {
+    let .Some(all) = (try std.json.decode<Vec<Vec<str>>>(text)).ok() else { return }
+    if all.len() != 2 { return }
+    for x in all[0] { let _ = p.switcher.folded.insert(x.clone()) }
+    p.switcher.empty = all[1].clone()
+}
+
+/// About how wide a tab is.
+priv fn tab_width(name: str) -> f32 { std.num.min(fycore.text.utf16_len(name).to_f32() * 7.2, 400.0) + 36.0 }
+
+/// The playlists whose tabs fit in `room`, and always the one that's shown. The library comes first.
+pub fn Player.fitting_tabs(p: Player, room: f32) -> Vec<u64> {
+    let shown = tab_list(p) ?? 0
+    let left = room - if p.free.apart { 0.0 } else { tab_width(p.tab_label(p.lists[0])) }
+    if shown != 0 { left -= tab_width(p.tab_label(p.lists[shown])) }
+    let out: Vec<u64> = []
+    for i in 0..p.lists.len() {
+        if i == 0 || i == shown {
+            if i > 0 || !p.free.apart { out.push(i) }
+            continue
+        }
+        left -= tab_width(p.tab_label(p.lists[i])) + if p.flag("PlaylistTabs/ShowCloseButton") { 30.0 } else { 0.0 }
+        // Once one doesn't fit, neither do those after it, so that they stay in order.
+        if left < 0.0 { left = -100_000.0 } else { out.push(i) }
+    }
+    out
+}
+
+pub fn draw_switcher(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    if !(p.free.layout is .None) && !p.switcher.adding {
+        draw_manager(p, mut v, width)
+        return
+    }
+    let s = p.switcher
+    let c = p.look.colours.clone()
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let strong = v.style(ui.Style { color: .Some(c.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let plain = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let playing = v.style(ui.Style { color: .Some(c.accent), font: ui.Font { face: ui.FACE_SEMIBOLD }, clip_children: true })
+    let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    let row = v.style(ui.Style { hover_bg: .Some(c.border), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
+    v.row("switcher-head", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("title", if s.adding { p.look.fill("Add %1 to", ["${if p.selected.len() == 1 { p.look.say("the selected track") } else { p.look.fill("the %1 selected tracks", ["${p.selected.len()}"]) }}"]) } else { p.look.say("Playlists") }, strong)
+        v.field("find", p.look.say("Find by name"), s.find, field) { move text => Msg.Switcher(.Find(text)) }
+        button(mut v, p.look, "sort", p.look.say("Order by name"), small, .Switcher(.SortNames))
+        if !s.order.is_empty() { button(mut v, p.look, "unsort", p.look.say("Restore playlist order"), small, .Switcher(.OldOrder)) }
+        if !s.adding { button(mut v, p.look, "group", p.look.say("New group"), small, .Ask(.Open(.NewGroup))) }
+        button(mut v, p.look, "close", p.look.say("Close"), small, .Switcher(.Close))
+    }
+    let wanted = fycore.text.upper(fycore.text.trimmed(s.find))
+    let name = std.num.max(width - 330.0, 80.0)
+    v.scroll("switcher", ui.Box { w: .Fill, h: .Fill, gap: 1.0 }) { mut v =>
+        let groups = p.lists_by_group()
+        for g in 0..groups.len() {
+            let group = groups[g].clone()
+            // While something's looked for, everything's shown.
+            if p.is_shut(group.0, false) && wanted.is_empty() { continue }
+            let shut = s.folded.contains(group.0) && wanted.is_empty()
+            if !group.0.is_empty() {
+                let label = group.0.clone()
+                v.row("group-$label", ui.Box { w: .Fixed { pt: name + 140.0 }, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center, style: row }) { mut v =>
+                    v.on_click(.Switcher(.Fold(label.clone())))
+                    opens_menu(mut v, .Group { at: g })
+                    v.spacer("inside", .Fixed { pt: group_level(label).to_f32() * 16.0 }, .Fixed { pt: 1.0 })
+                    v.text("name", "${if shut { "+" } else { "−" }} ${group_name(label)} (${group.1.len()})", strong)
+                }
+            }
+            if shut { continue }
+            for k in 0..group.1.len() {
+            let i = group.1[k]
+            let list = p.lists[i]
+            if !wanted.is_empty() && !fycore.text.upper(list.name).contains(wanted) { continue }
+            let id = list.id
+            if s.adding && (id == LIBRARY || p.is_fixed(id)) { continue }
+            v.row("list-$id", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+                v.row("open", ui.Box { w: .Fixed { pt: name + 240.0 }, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center, style: row }) { mut v =>
+                    v.on_click(if s.adding { Msg.AddTo(id) } else { Msg.Switcher(.Go(id)) })
+                    v.text_box("name", p.list_title(list), .Fixed { pt: name }, .Hug, if p.active == id && !(p.playing is .None) { playing } else { plain })
+                    v.text_box("count", "${if list.entries.len() == 1 { p.look.say("1 track") } else { p.look.fill("%1 tracks", ["${grouped(list.entries.len())}"]) }}${if !(list.auto is .None) { p.look.say(", auto") } else if list.locked { p.look.say(", locked") } else { "" }}", .Fixed { pt: 130.0 }, .Hug, muted)
+                    let long: u64 = 0
+                    for e in list.entries { long += e.track.duration_ms }
+                    v.text_box("long", fycore.format_duration(long), .Fixed { pt: 80.0 }, .Hug, muted)
+                }
+                if !s.adding { opens_menu(mut v, .Tab { list: id }) }
+                if i > 0 && !s.adding {
+                    button(mut v, p.look, "up", p.look.say("Up"), ui.kit.ButtonStyle { size: .Sm, disabled: k == 0 || (k == 1 && group.0.is_empty()) }, .Switcher(.Move { id, up: true }))
+                    button(mut v, p.look, "down", p.look.say("Down"), ui.kit.ButtonStyle { size: .Sm, disabled: k + 1 == group.1.len() }, .Switcher(.Move { id, up: false }))
+                    button(mut v, p.look, "group", p.look.say("Group"), ui.kit.ButtonStyle { kind: if s.typing == .Some(id) { .Primary } else { .Secondary }, size: .Sm }, .Switcher(.GroupOf(id)))
+                }
+            }
+            if s.typing == .Some(id) { v.row("typing-$id", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 500.0) }, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }) { mut v =>
+                v.field("group", p.look.fill("Group for %1, such as Mine or Mine/Quiet", ["${list.name}"]), s.typed, field) { move text => Msg.Switcher(.TypeGroup(text)) }
+                button(mut v, p.look, "set", p.look.say("Put it there"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Switcher(.SetGroup))
+            } }
+            }
+        }
+        if s.adding { return }
+        if !s.gone.is_empty() { v.text_box("gone-title", p.look.say("Deleted since the player started"), .Fill, .Fixed { pt: 30.0 }, strong) }
+        for i in 0..s.gone.len() {
+            v.row("gone-$i", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+                v.text_box("name", s.gone[i].name, .Fixed { pt: name }, .Hug, muted)
+                v.text_box("count", p.look.fill("%1 tracks", ["${grouped(s.gone[i].entries.len())}"]), .Fixed { pt: 120.0 }, .Hug, muted)
+                button(mut v, p.look, "back", p.look.say("Bring it back"), small, .Switcher(.Restore(i)))
+            }
+        }
+    }
+}
+
+/// All playlists as a table, as the C++ version's manager has them.
+fn draw_manager(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let l = p.look
+    let c = l.colours.clone()
+    let counts: f32 = 72.0
+    let inner = width - 2.0
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let lit = v.style(ui.Style { color: .Some(l.on_accent), clip_children: true })
+    let right = v.style(ui.Style { color: .Some(c.text), text_align: .Some(.Right) })
+    let lit_right = v.style(ui.Style { color: .Some(l.on_accent), text_align: .Some(.Right) })
+    let bare = ui.Style { radius: 5.0, border_w: 1.0, border: .Some(c.bg), clip_children: true, pad: ui.Insets.xy(6.0, 0.0) }
+    let row = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(c.bg, c.accent, 0.13)), ..bare })
+    let picked = v.style(ui.Style { bg: .Some(l.chosen), ..bare })
+    let box = ui.Box { w: .Fixed { pt: inner }, h: .Fixed { pt: 26.0 }, align: .Center }
+    let shown = tab_list(p)
+    v.col("manager", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(1.0), style: v.style(ui.Style { bg: .Some(c.bg), border: .Some(l.line), border_w: 1.0, clip_children: true }) }) { mut v =>
+        draw_heads_row(p, mut v, [HeadCell { name: l.say("Playlist name"), width: inner - counts }, HeadCell { name: l.say("Tracks"), width: counts }]) { n => if n == 0 { Option.Some(Msg.Switcher(.SortNames)) } else { Option.None } }
+        v.scroll("rows", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            let groups = p.lists_by_group()
+            for g in 0..groups.len() {
+                let label = groups[g].0.clone()
+                if p.is_shut(label, false) { continue }
+                let level = if label.is_empty() { 0 } else { group_level(label) }
+                let shut = p.switcher.folded.contains(label)
+                if !label.is_empty() {
+                    v.row("group-$label", ui.Box { style: row, ..box }) { mut v =>
+                        draw_branches(p, mut v, level, 0, true, !shut, 24.0)
+                        v.text_box("name", group_name(label), .Fill, .Fixed { pt: 20.0 }, text)
+                        v.text_box("count", "${groups[g].1.len()}", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, right)
+                    }
+                    v.on_click(.Switcher(.Fold(label.clone())))
+                    opens_menu(mut v, .Group { at: g })
+                }
+                if shut { continue }
+                for i in groups[g].1 {
+                    if i == 0 && p.free.apart { continue }
+                    let list = p.lists[i]
+                    let id = list.id
+                    let on = shown == .Some(i)
+                    v.row("list-$id", ui.Box { style: if on { picked } else { row }, ..box }) { mut v =>
+                        v.spacer("inside", .Fixed { pt: if label.is_empty() { 0.0 } else { INDENT * (level + 1).to_f32() } }, .Fixed { pt: 1.0 })
+                        v.col("mark", ui.Box { w: .Fixed { pt: 22.0 }, h: .Fixed { pt: 20.0 }, justify: .Center }) { mut v => if p.active == id && !(p.playing is .None) { sign(p, mut v, "icon", "media-playback-start", SMALL_SIGN, false) } }
+                        v.text_box("name", p.list_title(list), .Fill, .Fixed { pt: 20.0 }, if on { lit } else { text })
+                        v.text_box("count", grouped(list.entries.len()), .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, if on { lit_right } else { right })
+                    }
+                    v.on_input { move e => match e.kind {
+                        .Down { button, clicks } if button is .Left => ui.Reply.Send(if clicks == 2 { Msg.Switcher(.Play(id)) } else { Msg.Switcher(.See(id)) })
+                        _ => .Pass
+                    } }
+                    opens_menu(mut v, .Tab { list: id })
+                }
+            }
+            if !p.switcher.gone.is_empty() { v.text_box("gone-title", "  ${l.say("Deleted since the player started")}", .Fill, .Fixed { pt: 28.0 }, text) }
+            for i in 0..p.switcher.gone.len() { v.row("gone-$i", ui.Box { gap: 8.0, ..box }) { mut v =>
+                v.text_box("name", "  ${p.switcher.gone[i].name}", .Fixed { pt: inner - 150.0 }, .Fixed { pt: 20.0 }, text)
+                button(mut v, l, "back", l.say("Restore"), ui.kit.ButtonStyle { size: .Sm }, .Switcher(.Restore(i)))
+            } }
+        }
+    }
+}

@@ -1,0 +1,120 @@
+/// Works out the shape of tracks, and remembers them in a folder of the user's cache.
+namespace fylibrary
+
+pub struct WaveRequest {
+    /// What `WaveFound` is told apart by.
+    pub key: str
+    pub track: fycore.Track
+    pub songs: fycore.songs.SongStyle = fycore.songs.SongStyle {}
+    /// How a spectrogram is wanted.
+    pub gram: fyaudio.GramStyle = fyaudio.GramStyle {}
+    /// How many pieces a shape has.
+    pub pieces: u64 = fyaudio.WAVE_PIECES
+    /// The number that `turn` has while this is still wanted.
+    pub turn: u64
+}
+
+pub struct WaveFound {
+    pub key: str
+    /// `.None` if it can't be decoded.
+    pub wave: Option<fyaudio.Waveform>
+}
+
+/// How many are kept. They're about 24 kB each.
+priv const MOST_WAVES: u64 = 4000
+
+/// Does the last one of `requests` until that closes. Changing `turn` ends the one that's being done.
+pub fn run_waves(requests: std.sync.Channel<WaveRequest>, turn: Atomic<u64>, found: std.sync.Channel<WaveFound>, cache: str) needs { std.sys.Fs, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    let tidied = false
+    while (try requests.recv()).ok() is .Some(first) {
+        let waiting: Vec<WaveRequest> = [first]
+        let _ = requests.drain(mut waiting)
+        if requests.is_closed() { return }
+        let r = waiting[waiting.len() - 1]
+        let path = wave_place(cache, r)
+        if (try std.sys.Fs.read(path)).ok() is .Some(bytes) {
+            if fyaudio.read_wave_bytes(bytes) is .Some(wave) {
+                let _ = found.send(WaveFound { key: r.key.clone(), wave: .Some(wave) })
+                continue
+            }
+        }
+        if !tidied {
+            tidied = true
+            if (try std.sys.Fs.list(cache)).ok() is .Some(all) { if all.len() > MOST_WAVES { for e in all { let _ = (try std.sys.Fs.remove("$cache/${e.name}")).is_ok() } } }
+        }
+        let t = r.track
+        let wave = fyaudio.read_waveform(t.path, fyaudio.styled_part(t, r.songs), t.duration_ms, turn, r.turn, r.pieces)
+        if turn.load(.Relaxed) != r.turn { continue }
+        if wave is .Some(w) { let _ = (try std.sys.Fs.make_dir_all(cache)).is_ok() && (try std.sys.Fs.write(path, w.bytes())).is_ok() }
+        let _ = found.send(WaveFound { key: r.key.clone(), wave })
+    }
+}
+
+/// Where a shape is kept.
+priv fn wave_place(cache: str, r: WaveRequest) -> str { "$cache/${fycore.md5.hex(if r.pieces == fyaudio.WAVE_PIECES { r.key.clone() } else { "${r.pieces} ${r.key}" })}" }
+
+/// What can be done with the shapes of many tracks. Each request's `turn` counts for nothing here.
+pub enum WaveChore {
+    /// Works out those that aren't there, or all of them.
+    Make { tracks: Vec<WaveRequest>, again: bool }
+    Remove { tracks: Vec<WaveRequest> }
+    Clear
+}
+
+/// How far that is, and how much room all shapes take when it's done.
+pub struct WaveChoreSaid {
+    pub done: u64
+    pub total: u64
+    pub bytes: Option<u64> = .None
+}
+
+pub fn run_wave_chores(chores: std.sync.Channel<WaveChore>, stop: Atomic<u64>, said: std.sync.Channel<WaveChoreSaid>, cache: str) needs { std.sys.Fs, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    let _ = said.send(WaveChoreSaid { done: 0, total: 0, bytes: .Some(room_of(cache)) })
+    while (try chores.recv()).ok() is .Some(chore) {
+        let turn = stop.load(.Relaxed)
+        let total: u64 = 0
+        match chore {
+            .Clear => { if (try std.sys.Fs.list(cache)).ok() is .Some(all) { for e in all { let _ = (try std.sys.Fs.remove("$cache/${e.name}")).is_ok() } } }
+            .Remove { tracks } => { for r in tracks { let _ = (try std.sys.Fs.remove(wave_place(cache, r))).is_ok() } }
+            .Make { tracks, again } => {
+                total = tracks.len()
+                for i in 0..total {
+                    if chores.is_closed() { return }
+                    let _ = said.send(WaveChoreSaid { done: i, total })
+                    let path = wave_place(cache, tracks[i])
+                    if !again && ((try std.sys.Fs.exists(path)).ok() ?? false) { continue }
+                    let t = tracks[i].track
+                    let wave = fyaudio.read_waveform(t.path, fyaudio.styled_part(t, tracks[i].songs), t.duration_ms, stop, turn, tracks[i].pieces)
+                    if stop.load(.Relaxed) != turn { break }
+                    if wave is .Some(w) { let _ = (try std.sys.Fs.make_dir_all(cache)).is_ok() && (try std.sys.Fs.write(path, w.bytes())).is_ok() }
+                }
+            }
+        }
+        let _ = said.send(WaveChoreSaid { done: total, total, bytes: .Some(room_of(cache)) })
+    }
+}
+
+/// How much room all files in a folder take.
+priv fn room_of(folder: str) -> u64 needs { std.sys.Fs } {
+    let sum: u64 = 0
+    if (try std.sys.Fs.list(folder)).ok() is .Some(all) { for e in all { if (try std.sys.Fs.stat("$folder/${e.name}")).ok() is .Some(m) { sum += m.len } } }
+    sum
+}
+
+pub struct SpectrumFound {
+    pub key: str
+    pub spectrogram: Option<fyaudio.Spectrogram>
+}
+
+/// The same for spectrograms, which aren't kept.
+pub fn run_spectrograms(requests: std.sync.Channel<WaveRequest>, turn: Atomic<u64>, found: std.sync.Channel<SpectrumFound>) needs { std.sys.Fs, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    while (try requests.recv()).ok() is .Some(first) {
+        let waiting: Vec<WaveRequest> = [first]
+        let _ = requests.drain(mut waiting)
+        if requests.is_closed() { return }
+        let r = waiting[waiting.len() - 1]
+        let t = r.track
+        let spectrogram = fyaudio.read_spectrogram(t.path, fyaudio.styled_part(t, r.songs), t.duration_ms, r.gram, turn, r.turn)
+        if turn.load(.Relaxed) == r.turn { let _ = found.send(SpectrumFound { key: r.key.clone(), spectrogram }) }
+    }
+}

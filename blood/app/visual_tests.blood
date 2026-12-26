@@ -1,0 +1,140 @@
+namespace fooyin
+
+priv fn drawn(mut p: Player, now: i64, width: f32, scale: f32) -> Option<fyaudio.Canvas> {
+    p.arrange_shows(width)
+    if p.visual.shows.is_empty() { .None } else { p.draw_visual(0, now, scale) }
+}
+
+test "the strip follows the music and comes to rest" {
+    let p = with_songs()
+    assert drawn(mut p, 1000, 200.0, 1.0) is .None && p.visual_space() == 0.0
+    let calm = p.pace()
+    let _ = doing(mut p, .Setting(.Visual(2)))
+    p.arrange_shows(200.0)
+    assert p.visual.kind == .Loudness && p.visual_space() > 80.0 && p.pace() == calm
+    assert read_session(p.session(900.0, 600.0).text()).visual == .Loudness
+    p.state = fyaudio.PLAYING
+    assert p.pace() == 25
+    p.visual.heard.take(fyaudio.HeardPiece { samples: [0.5 for _ in 0..2000], channels: 2, rate: 1000, at_ms: 5000 })
+    let c = drawn(mut p, 5500, 200.0, 1.0)
+    assert !(c is .None) && p.visual.shows[0].meters.levels.len() == 2 && std.f32.abs(p.visual.shows[0].meters.levels[0] + 6.02) < 0.01
+    assert drawn(mut p, 5510, 200.0, 1.0) is .None
+    // Another size is drawn at once.
+    assert !(drawn(mut p, 5511, 300.0, 1.0) is .None)
+    p.state = fyaudio.PAUSED
+    assert !p.visual_moves() && drawn(mut p, 9000, 300.0, 1.0) is .None
+    // It falls then too if it's meant to be empty.
+    p.set_option("VUMeter/ClearWhenPaused", "true")
+    assert p.visual_moves()
+    p.state = fyaudio.STOPPED
+    for i in 0i64..12i64 { let _ = drawn(mut p, 10_000 + i * 1000, 300.0, 1.0) }
+    assert !p.visual_moves() && p.pace() == calm
+}
+
+test "the spectrogram is only asked for once and while it's shown" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    p.arrange_shows(100.0)
+    assert p.next_spectrogram() is .None
+    let _ = doing(mut p, .Setting(.Visual(5)))
+    p.arrange_shows(100.0)
+    let .Some(r) = p.next_spectrogram() else { assert false; return }
+    assert r.track.title == "One" && p.next_spectrogram() is .None && !p.visual_moves()
+    assert !(drawn(mut p, 1000, 100.0, 1.0) is .None) && drawn(mut p, 2000, 100.0, 1.0) is .None
+    p.spectrogram_found(fylibrary.SpectrumFound { key: "other", spectrogram: .None })
+    p.spectrogram_found(fylibrary.SpectrumFound { key: r.key.clone(), spectrogram: .Some(fyaudio.Spectrogram { columns: 1, levels: [9u8 for _ in 0..fyaudio.GRAM_ROWS] }) })
+    assert !(drawn(mut p, 3000, 100.0, 1.0) is .None) && drawn(mut p, 4000, 100.0, 1.0) is .None
+    let _ = doing(mut p, .Next)
+    assert !(p.next_spectrogram() is .None)
+    // It's worked out again when what it shows changes, and not for how it's drawn.
+    p.set_option("Spectrogram/ChannelSpacing", "4")
+    assert p.next_spectrogram() is .None
+    p.set_option("Spectrogram/TimeColumns", "2048")
+    let .Some(again) = p.next_spectrogram() else { assert false; return }
+    assert again.gram.columns == 2048
+}
+
+test "how the spectrum looks can be changed" {
+    let p = with_songs()
+    let _ = doing(mut p, .Setting(.Visual(1)))
+    let _ = doing(mut p, .Option(.Open { group: "Spectrum", at: .None }))
+    for x in [("LabelMode", "1"), ("MinNote", "24"), ("MaxNote", "71"), ("DrawStyle", "1"), ("ShowTooltip", "true")] { let _ = doing(mut p, .Option(.Set { at: .None, key: "Spectrum/${x.0}", value: x.1.clone() })) }
+    assert p.part_page.open && !p.on_list() && p.session(900.0, 600.0).options.contains("Spectrum/MaxNote")
+    let c = drawn(mut p, 1000, 400.0, 2.0)
+    assert (if c is .Some(some) { some.height == 168 && some.width == 800 } else { false }) && p.visual.shows[0].bars.levels.len() == 48
+    // Notes below, and decibels to the right of it.
+    let words = [w.text.clone() for w in p.visual.shows[0].words]
+    assert words.contains("C2") && words.contains("C5") && (words.contains("-60 dB") || p.visual.shows[0].plot.2 == 400.0)
+    let _ = doing(mut p, .Visual(.Point { at: .None, x: 5.0, y: 5.0 }))
+    assert p.visual.shows[0].pointer == .Some((5.0f32, 5.0f32))
+    let _ = doing(mut p, .Visual(.Leave))
+    assert p.visual.shows[0].pointer is .None
+    let steps: [u64; 3] = [1, 5, 10]
+    assert next_to(steps, 5, true) == 10 && next_to(steps, 10, true) == 10 && next_to(steps, 7, false) == 5 && next_to(steps, 1, false) == 1
+    assert note_name(57) == "A4" && band_label(440.4) == "440" && band_label(1530.0) == "1.5k" && band_label(16_100.0) == "16k"
+}
+
+test "labels are where there's room" {
+    let s = fyaudio.SpectrumStyle {}
+    let wide = plan_spectrum(s, 800.0, 200.0, 9.1, 1.0)
+    // There are seven decibels at the right, and the picture ends before them.
+    assert [1u8 for w in wide.words if w.text.ends_with(" dB")].len() == 7 && wide.plot.x == 0 && wide.plot.w < 770 && wide.words[0].text == "50"
+    let low = plan_spectrum(s, 800.0, 30.0, 9.1, 1.0)
+    assert low.words.is_empty() && low.plot.w == 800
+    let none = [false, false, false, false].to_vec()
+    assert plan_meters(none, false, 2, true, 1.0, 400.0, 60.0, 13.0, 1.0).plot == fyaudio.Area { w: 400, h: 60 }
+    let all = plan_meters([true, true, true, true].to_vec(), false, 2, true, 1.0, 900.0, 200.0, 13.0, 1.0)
+    assert [1u8 for w in all.words if w.text == "-60dB"].len() == 2 && [1u8 for w in all.words if w.text == "FR"].len() == 2 && all.uprights.len() == 7
+    let gram = plan_gram(fyaudio.GramStyle {}, [false, true, true, false].to_vec(), 44_100, 2, 125_000, 700.0, 300.0, 13.0, 1.0)
+    let words = [w.text.clone() for w in gram.words]
+    assert words[0] == "00:00" && words.contains("02:05") && words.contains("25 Hz") && words.contains("22 kHz") && gram.plot.x > 60
+}
+
+test "the spectrogram moves with what's playing" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = doing(mut p, .Setting(.Visual(6)))
+    let _ = doing(mut p, .Setting(.Tall(1)))
+    p.state = fyaudio.PLAYING
+    p.arrange_shows(200.0)
+    assert p.visual.kind == .Scrolling && p.visual_moves() && p.visual_space() > 140.0
+    p.set_option("Spectrogram/FftSize", "256")
+    p.set_option("Spectrogram/MinDb", "-40")
+    let saved = read_session(p.session(900.0, 600.0).text())
+    assert saved.tall == 1 && saved.visual == .Scrolling
+    p.visual.heard.take(fyaudio.HeardPiece { samples: [if i / 8 % 2 == 0 { 0.8 } else { -0.8 } for i in 0..8000], channels: 2, rate: 8000, at_ms: 5000 })
+    let .Some(c) = drawn(mut p, 5400, 200.0, 1.0) else { assert false; return }
+    assert c.width == 200 && c.height == 140
+    let .Some(d) = drawn(mut p, 5450, 200.0, 1.0) else { assert false; return }
+    let some = false
+    for x in 0..d.pixels.len() { if d.pixels[x] != d.pixels[x % 4] { some = true } }
+    assert some
+    // It stays as it is after a pause, and when nothing plays any more.
+    p.state = fyaudio.PAUSED
+    assert !p.visual_moves()
+    p.state = fyaudio.STOPPED
+    assert !p.visual_moves()
+}
+
+test "parts of a layout each have their own" {
+    provide { std.sys.Clock.Fixed } {
+        let p = with_songs()
+        let .Ok(l) = fycore.layout.read_layout("{\"Name\":\"Two\",\"Widgets\":[{\"SplitterVertical\":{\"Widgets\":[{\"Spectrum\":{\"BandCount\":20,\"UseCustomColours\":true,\"BarGradient\":{\"linearGradient\":{\"orientation\":\"horizontal\",\"stops\":[{\"position\":0,\"colour\":{\"colour\":\"#ffff0000\"}},{\"position\":1,\"colour\":{\"role\":\"Highlight\"}}]}}}},{\"PeakMeter\":{\"ShowPeaks\":true}},{\"Spectrum\":{}}]}}]}") else { assert false; return }
+        p.use_layout(.Some(l))
+        let _ = p.fit_free(1000.0, 700.0)
+        p.arrange_shows(0.0)
+        assert [s.kind for s in p.visual.shows] == [VisualKind.Spectrum, .Peaks, .Spectrum]
+        let first = p.visual.shows[0].at
+        assert p.spectrum_style(first).bands == 20 && p.spectrum_style(p.visual.shows[2].at).bands == 80 && p.meter_style(p.visual.shows[1].at, "PeakMeter").peaks
+        let .Some(b) = p.blend_at(first, "Spectrum/BarGradient") else { assert false; return }
+        let old = fycore.layout.Node { widget: "VUMeter", config: [("ShowLegend", "true"), ("PeakHoldTime", "1.5"), ("Gradient1Colour", "\"#ff0000\""), ("Gradient2Colour", "\"#00ff00\"")] }
+        assert node_value(old, "ShowLeftLabels") == .Some("true") && node_value(old, "PeakHoldTimeMs") == .Some("1500") && node_value(old, "BarGradient") == .Some("#ff0000 | #00ff00") && node_value(old, "ShowTopLabels") is .None
+        assert b.way == .Level && b.stops.len() == 2 && b.at(0.0) == 0xffff0000
+        for i in 0..3 { assert !(p.draw_visual(i, 1000, 1.0) is .None) }
+        // Colours that are chosen go into the layout as the C++ version has them.
+        if first is .Some(at) {
+            let _ = doing(mut p, .Option(.Set { at: .Some(at), key: "Spectrum/BarGradient", value: "#ff0000 | #00ff00@0.25 | #0000ff" }))
+            assert p.opt_of(at, "Spectrum/BarGradient") == "#ff0000 | #00ff00@0.2500 | #0000ff"
+        }
+    }
+}

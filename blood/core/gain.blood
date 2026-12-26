@@ -1,0 +1,160 @@
+/// ReplayGain: playing tracks at an even volume, from what their tags say about how loud they are.
+namespace fycore
+
+/// How loud a track and its album are, as the change in decibels that makes them as loud as others. A peak is the
+/// loudest sample, where 1 is as loud as there is.
+@derive(Copy, Eq, Show)
+pub struct Gains {
+    pub track: Option<f64> = .None
+    pub track_peak: Option<f64> = .None
+    pub album: Option<f64> = .None
+    pub album_peak: Option<f64> = .None
+}
+
+@derive(Copy, Eq)
+pub enum GainKind {
+    Track
+    Album
+    /// By track while tracks are shuffled, and otherwise by album.
+    PlayOrder
+}
+
+@derive(Copy, Eq)
+pub struct GainSettings {
+    pub apply: bool = false
+    /// Whether to turn a track down where its peak would be cut off.
+    pub prevent_clipping: bool = false
+    pub kind: GainKind = .Track
+    /// Decibels added for tracks that have a gain, and for those that don't.
+    pub with_gain: f64 = 0.0
+    pub without_gain: f64 = 0.0
+}
+
+/// Opus files give their gains against another loudness, and as whole numbers of 1/256 of a decibel.
+priv const OPUS_OFFSET: f64 = 5.0
+priv const OPUS_SCALE: f64 = 256.0
+
+pub fn is_opus(path: str) -> bool { std.text.lower(path).ends_with(".opus") }
+
+/// The number in a gain or peak, which may be followed by `dB`.
+priv fn gain_number(t: Track, name: str, other: str) -> Option<f64> {
+    let values = t.extra_tag(name)
+    if values.is_empty() { values = t.extra_tag(other) }
+    if values.is_empty() { return .None }
+    let text = fycore.text.trimmed(values[0])
+    if std.text.lower(text).ends_with("db") { text = fycore.text.trimmed(text[0..text.len() - 2]) }
+    let x = fycore.number.to_double(text)?
+    if std.f64.is_finite(x) { .Some(x) } else { .None }
+}
+
+priv fn opus_number(t: Track, name: str) -> Option<f64> {
+    let values = t.extra_tag(name)
+    if values.is_empty() { return .None }
+    let n = fycore.number.to_int(fycore.text.trimmed(values[0]))?
+    .Some(n.to_f64() / OPUS_SCALE + OPUS_OFFSET)
+}
+
+/// What a track's tags say about its loudness.
+pub fn Track.gains(t: Track) -> Gains {
+    let g = Gains {
+        track: gain_number(t, "REPLAYGAIN_TRACK_GAIN", "REPLAYGAIN_TRACKGAIN")
+        track_peak: gain_number(t, "REPLAYGAIN_TRACK_PEAK", "REPLAYGAIN_TRACKPEAK")
+        album: gain_number(t, "REPLAYGAIN_ALBUM_GAIN", "REPLAYGAIN_ALBUMGAIN")
+        album_peak: gain_number(t, "REPLAYGAIN_ALBUM_PEAK", "REPLAYGAIN_ALBUMPEAK")
+    }
+    if is_opus(t.path) {
+        g.track = opus_number(t, "R128_TRACK_GAIN")
+        g.album = opus_number(t, "R128_ALBUM_GAIN")
+    }
+    g
+}
+
+priv fn either(a: Option<f64>, b: Option<f64>) -> Option<f64> { if a is .None { b } else { a } }
+
+/// What to multiply a track's samples by. `shuffled` is whether tracks are played out of order.
+pub fn GainSettings.factor(s: GainSettings, g: Gains, shuffled: bool) -> f64 {
+    if !s.apply && !s.prevent_clipping { return 1.0 }
+    let by_track = s.kind is .Track || (s.kind is .PlayOrder && shuffled)
+    // A track that has only one of them uses that.
+    let gain = if by_track { either(g.track, g.album) } else { either(g.album, g.track) }
+    let peak = if by_track { either(g.track_peak, g.album_peak) } else { either(g.album_peak, g.track_peak) }
+    let db = if !s.apply { 0.0 } else if gain is .Some(x) { x + s.with_gain } else { s.without_gain }
+    let factor = std.f64.pow(10.0, db / 20.0)
+    if s.prevent_clipping { if peak is .Some(p) { if p > 0.0 && factor * p > 1.0 { factor = 1.0 / p } } }
+    factor
+}
+
+/// What's done to how loud a track is, as scripts can say.
+@derive(Copy, Eq)
+pub struct GainNow {
+    /// Whether it goes by the track or its album. It's `.None` if nothing is done.
+    pub by_track: Option<bool> = .None
+    pub applies: bool = false
+    pub prevents: bool = false
+    pub db: f64 = 0.0
+    /// The loudest sample after that.
+    pub peak: Option<f64> = .None
+}
+
+/// A number as the C++ version keeps it, in single precision.
+priv fn single(x: Option<f64>) -> Option<f64> { if x is .Some(n) { .Some(n.to_f32().to_f64()) } else { .None } }
+
+pub fn GainSettings.now(s: GainSettings, from: Gains, shuffled: bool) -> GainNow {
+    if !s.apply && !s.prevent_clipping { return GainNow {} }
+    let g = Gains { track: single(from.track), track_peak: single(from.track_peak), album: single(from.album), album_peak: single(from.album_peak) }
+    let factor = s.factor(g, shuffled)
+    let peak: Option<f64> = if either(g.track_peak, g.album_peak) is .Some(p) { .Some(p * factor) } else { .None }
+    GainNow { by_track: .Some(s.kind is .Track || (s.kind is .PlayOrder && shuffled)), applies: s.apply, prevents: s.prevent_clipping, db: 20.0 * std.f64.log10(factor), peak }
+}
+
+priv fn kind_name(k: GainKind) -> str {
+    match k {
+        .Track => "track"
+        .Album => "album"
+        .PlayOrder => "order"
+    }
+}
+
+/// The settings as text, and back.
+pub fn GainSettings.text(s: GainSettings) -> str { "${s.apply} ${s.prevent_clipping} ${kind_name(s.kind)} ${s.with_gain} ${s.without_gain}" }
+
+pub fn read_gain_settings(text: str) -> GainSettings {
+    let parts = text.split(" ")
+    if parts.len() != 5 { return GainSettings {} }
+    GainSettings {
+        apply: parts[0] == "true"
+        prevent_clipping: parts[1] == "true"
+        kind: if parts[2] == "album" { .Album } else if parts[2] == "order" { .PlayOrder } else { .Track }
+        with_gain: std.num.clamp(fycore.number.to_double(parts[3]) ?? 0.0, -20.0, 20.0)
+        without_gain: std.num.clamp(fycore.number.to_double(parts[4]) ?? 0.0, -20.0, 20.0)
+    }
+}
+
+/// Puts gains in a track's tags, and gives the names of the tags that change. Without `album`, its album's gain stays.
+/// Values that aren't known are taken out.
+pub fn Track.set_gains(mut t: Track, g: Gains, album: bool) -> Vec<str> {
+    let names: Vec<str> = []
+    let opus = is_opus(t.path)
+    set_one(mut t, mut names, "TRACK", g.track, g.track_peak, opus)
+    if album { set_one(mut t, mut names, "ALBUM", g.album, g.album_peak, opus) }
+    names
+}
+
+priv fn set_one(mut t: Track, mut names: Vec<str>, what: str, gain: Option<f64>, peak: Option<f64>, opus: bool) {
+    let gain_text = if gain is .Some(x) { "${std.text.fmt_f64_fixed(x, 2)} dB" } else { "" }
+    let peak_text = if peak is .Some(x) { fycore.number.general(x) } else { "" }
+    let raw = if gain is .Some(x) { "${std.f64.round((x - OPUS_OFFSET) * OPUS_SCALE).to_i64()}" } else { "" }
+    let all: Vec<(str, str)> = [
+        ("REPLAYGAIN_${what}_GAIN", if opus { "" } else { gain_text })
+        ("REPLAYGAIN_${what}_PEAK", if opus { "" } else { peak_text })
+        ("REPLAYGAIN_${what}GAIN", "")
+        ("REPLAYGAIN_${what}PEAK", "")
+    ]
+    if opus { all.push(("R128_${what}_GAIN", raw)) }
+    for pair in all {
+        // Tags that aren't there and don't have to be needn't be written.
+        if pair.1.is_empty() && t.extra_tag(pair.0).is_empty() { continue }
+        t.set_tag(pair.0, if pair.1.is_empty() { [] } else { [pair.1.clone()] })
+        names.push(pair.0.clone())
+    }
+}

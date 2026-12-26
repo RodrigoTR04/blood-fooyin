@@ -1,0 +1,18 @@
+namespace fycore.archive
+
+test "paths inside archives are put together and taken apart" {
+    let path = address("/m/Ä𝄞 a!b.zip", "Disc 1/Song|x.mp3")
+    assert path == "unpack://zip|14|file:///m/Ä𝄞 a!b.zip!Disc 1/Song|x.mp3"
+    assert split(path) == ("/m/Ä𝄞 a!b.zip", "Disc 1/Song|x.mp3")
+    assert on_disk(path) == "/m/Ä𝄞 a!b.zip" && on_disk("/m/a.mp3") == "/m/a.mp3"
+    assert readable(path) == "/m/Ä𝄞 a!b.zip/Disc 1/Song|x.mp3"
+    for bad in ["unpack://", "unpack://zip|3", "unpack://zip|99|file:///a.zip!b", "unpack://zip|2|file:///a.zip!b", "unpack://zip|6|/a.zip!b", "/a.zip"] { assert split(bad) == ("", "") }
+}
+
+test "tracks in archives are named by what's in them" {
+    let t = fycore.Track { path: address("/m/a.tar.gz", "Disc 1/Song.MP3") }
+    assert t.file_name() == "Song.MP3" && t.base_name() == "Song" && t.folder_name() == "Disc 1"
+    assert fycore.key_path(t.key()) == "/m/a.tar.gz"
+    let top = fycore.Track { path: address("/m/a.tar.gz", "Song.mp3") }
+    assert top.file_name() == "Song.mp3" && top.folder_name() == "a.tar.gz"
+}

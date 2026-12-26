@@ -1,0 +1,225 @@
+/// The page for how controls look: every kind, its parts and states, and what a theme says about each.
+namespace fooyin
+
+pub enum SkinMsg {
+    Open
+    Close
+    Control(u64)
+    Part(u64)
+    State(u64)
+    Find(str)
+    Set { key: str, value: str }
+    Unset(str)
+    /// Has nothing be said any more about the part and state that are shown, about the control, or about all of them.
+    ResetPart
+    ResetControl
+    ResetAll
+    /// Shows what only the C++ version draws too.
+    Others
+}
+
+pub struct SkinPage {
+    pub open: bool = false
+    pub all: Vec<SkinControl> = []
+    pub control: u64 = 0
+    pub part: u64 = 0
+    pub state: u64 = 0
+    pub find: str = ""
+    pub others: bool = false
+}
+
+/// The parts of a control, with one for what's about all of it.
+priv fn skin_parts(c: SkinControl) -> Vec<SkinPart> {
+    let out: Vec<SkinPart> = []
+    for x in c.properties { if x.page.is_empty() { out.push(SkinPart { id: "", title: "General", states: [] }); break } }
+    for x in c.parts { out.push(SkinPart { id: x.id.clone(), title: x.title.clone(), states: x.states.clone() }) }
+    out
+}
+
+/// The page of the state that's shown.
+priv fn SkinPage.page(s: SkinPage) -> str {
+    let all = skin_parts(s.all[s.control])
+    if s.part >= all.len() { return "" }
+    let part = all[s.part]
+    if part.states.is_empty() { part.id.clone() } else { part.states[std.num.min(s.state, part.states.len() - 1)].1.clone() }
+}
+
+pub fn Player.update_skin(mut p: Player, msg: SkinMsg) {
+    if p.skin_page.all.is_empty() { p.skin_page.all = skin_controls() }
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.skin_page.open = true
+        }
+        .Close => { p.skin_page.open = false }
+        .Control(n) => {
+            p.skin_page.control = std.num.min(n, p.skin_page.all.len() - 1)
+            p.skin_page.part = 0
+            p.skin_page.state = 0
+        }
+        .Part(n) => {
+            p.skin_page.part = n
+            p.skin_page.state = 0
+        }
+        .State(n) => { p.skin_page.state = n }
+        .Find(text) => { p.skin_page.find = text.clone() }
+        .Set { key, value } => { p.look.skin.said.insert(key.clone(), value.clone()) }
+        .Unset(key) => { let _ = p.look.skin.said.remove(key) }
+        .ResetPart => {
+            let page = p.skin_page.page()
+            let keys = [skin_key(x.control, x.group, x.name) for x in p.skin_page.all[p.skin_page.control].properties if x.page == page]
+            for k in keys { let _ = p.look.skin.said.remove(k) }
+        }
+        .ResetControl => {
+            let keys = [skin_key(x.control, x.group, x.name) for x in p.skin_page.all[p.skin_page.control].properties]
+            for k in keys { let _ = p.look.skin.said.remove(k) }
+        }
+        .ResetAll => { p.look.skin = Skin {} }
+        .Others => { p.skin_page.others = !p.skin_page.others }
+    }
+    let height = ui.engine.points(p.view.view)
+    p.resize_list(height)
+}
+
+pub fn draw_skin(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let s = p.skin_page
+    if s.all.is_empty() { return }
+    let c = p.look.colours.clone()
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let strong = v.style(ui.Style { color: .Some(c.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let plain = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    let looks = p.look.rows(6.0)
+    let row = v.style(looks.plain)
+    let picked = v.style(looks.chosen)
+    v.row("skin-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("title", p.look.say("Theme Editor"), strong)
+        v.space()
+        button(mut v, p.look, "all", p.look.say("Restore Defaults"), ui.kit.ButtonStyle { size: .Sm, disabled: p.look.skin.said.is_empty() }, .Skin(.ResetAll))
+        button(mut v, p.look, "colours", p.look.say("Colours"), small, .Paint(.Open))
+        button(mut v, p.look, "close", p.look.say("Close"), small, .Skin(.Close))
+    }
+    draw_presets(p, mut v, .Skin, width - 14.0, field)
+    let now = s.all[s.control]
+    v.row("skin", ui.Box { w: .Fill, h: .Fill, gap: 16.0 }) { mut v =>
+        v.col("controls", ui.Box { w: .Fixed { pt: 170.0 }, h: .Fill, gap: 4.0 }) { mut v =>
+            v.field("find", p.look.say("Filter…"), s.find, field) { move text => Msg.Skin(.Find(text)) }
+            v.scroll("list", ui.Box { w: .Fill, h: .Fill, gap: 1.0 }) { mut v =>
+                let wanted = fycore.text.folded(fycore.text.trimmed(s.find))
+                for i in 0..s.all.len() {
+                    if !wanted.is_empty() && !fycore.text.folded(p.look.say(s.all[i].title)).contains(wanted) { continue }
+                    v.row_ix(i, ui.Box { w: .Fixed { pt: 156.0 }, h: .Fixed { pt: 24.0 }, align: .Center, style: if i == s.control { picked } else { row } }) { mut v =>
+                        v.on_click(.Skin(.Control(i)))
+                        v.text_box("name", "${p.look.say(s.all[i].title)}${if p.look.dresses(s.all[i].id) { " •" } else { "" }}", .Fill, .Fixed { pt: 20.0 }, plain)
+                    }
+                }
+            }
+        }
+        let room = width - 170.0 - 16.0
+        v.scroll("properties", ui.Box { w: .Fill, h: .Fill, gap: 8.0 }) { mut v =>
+            draw_skin_preview(p, mut v, room - 14.0)
+            let parts = skin_parts(now)
+            let titles = [x.title.clone() for x in parts]
+            draw_choices(mut v, p.look, "part", titles, .Some(std.num.min(s.part, parts.len() - 1))) { i => Msg.Skin(.Part(i)) }
+            let part = parts[std.num.min(s.part, parts.len() - 1)]
+            if !part.states.is_empty() { v.row("states", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 4.0, align: .Center }) { mut v =>
+                v.text("label", p.look.say("State"), muted)
+                for i in 0..part.states.len() { button(mut v, p.look, "state-$i", p.look.say(part.states[i].0), ui.kit.ButtonStyle { kind: if i == s.state { .Secondary } else { .Ghost }, size: .Sm }, .Skin(.State(i))) }
+            } }
+            let page = s.page()
+            let kept: u64 = 0
+            for x in now.properties {
+                if x.page != page { continue }
+                if !x.used && !s.others { kept += 1; continue }
+                draw_skin_property(p, mut v, x, room - 14.0, field)
+            }
+            v.row("resets", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
+                button(mut v, p.look, "reset-part", if part.states.is_empty() { p.look.say("Reset part overrides") } else { p.look.say("Reset state overrides") }, small, .Skin(.ResetPart))
+                button(mut v, p.look, "reset-control", p.look.say("Reset component overrides"), small, .Skin(.ResetControl))
+                if kept > 0 || s.others { button(mut v, p.look, "others", if s.others { p.look.say("Hide what's only for the C++ version") } else { p.look.fill("%1 more that only the C++ version draws", ["$kept"]) }, ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Skin(.Others)) }
+            }
+        }
+    }
+}
+
+priv fn draw_skin_property(p: Player, mut v: ui.View<Msg>, x: SkinProperty, width: f32, field: ui.FieldSpec) {
+    let c = p.look.colours.clone()
+    let key = skin_key(x.control, x.group, x.name)
+    let own = p.look.skin.said.lookup(key)
+    let from = if own is .None && !x.follows.is_empty() { p.look.skin.said.lookup(skin_key(x.control, x.follows, x.name)) } else { Option<str>.None }
+    let value: str = if own is .Some(o) { o.clone() } else if from is .Some(f) { f.clone() } else { x.usual.clone() }
+    let plain = v.style(ui.Style { color: .Some(if own is .None { c.muted } else { c.text }), clip_children: true })
+    let muted = v.style(ui.Style { color: .Some(c.subtle), clip_children: true })
+    let words = x.kind.split(" ")
+    let kind = words[0].clone()
+    if !x.about.is_empty() { v.text_box("$key-about", p.look.say(x.about), .Fixed { pt: width }, .Fixed { pt: 18.0 }, muted) }
+    v.row(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
+        v.text_box("label", p.look.say(x.label), .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, plain)
+        if kind == "flag" { checkbox(mut v, p.look, "on", "", value == "true", false, .Skin(.Set { key: key.clone(), value: if value == "true" { "false" } else { "true" } })) }
+        if kind == "choice" {
+            let all = x.kind[7..].clone().split("|")
+            for i in 0..all.len() {
+                let one = all[i].split(":")
+                button(mut v, p.look, "pick-$i", p.look.say(one[1]), ui.kit.ButtonStyle { kind: if one[0] == value { .Secondary } else { .Ghost }, size: .Sm }, .Skin(.Set { key: key.clone(), value: one[0].clone() }))
+            }
+        }
+        if kind == "number" {
+            let n = fycore.number.to_double(value) ?? 0.0
+            let (least, most, step) = (fycore.number.to_double(words[1]) ?? 0.0, fycore.number.to_double(words[2]) ?? 0.0, fycore.number.to_double(words[3]) ?? 1.0)
+            let numbers = field_like(mut v, p.look, "spinBox")
+            button(mut v, p.look, "less", "−", ui.kit.ButtonStyle { size: .Sm, disabled: n <= least }, .Skin(.Set { key: key.clone(), value: fycore.number.general(std.num.max(n - step, least)) }))
+            v.col("typed", ui.Box { w: .Fixed { pt: 70.0 }, h: .Hug }) { mut v => v.field("value", x.usual, value, numbers) { move text => Msg.Skin(.Set { key: key.clone(), value: text }) } }
+            button(mut v, p.look, "more", "+", ui.kit.ButtonStyle { size: .Sm, disabled: n >= most }, .Skin(.Set { key: key.clone(), value: fycore.number.general(std.num.min(n + step, most)) }))
+            if words.len() > 4 { v.text("unit", words[4], muted) }
+        }
+        if kind == "colour" || kind == "brush" {
+            draw_swatch(mut v, "shows", as_solid(p, value), c, 34.0, 18.0)
+            v.on_click(.Pick(.Open { what: .Control(key.clone()), now: value.clone() }))
+            v.col("typed", ui.Box { w: .Fixed { pt: 190.0 }, h: .Hug }) { mut v => v.field("value", x.usual, value, field) { move text => Msg.Skin(.Set { key: key.clone(), value: text }) } }
+        }
+        if !(own is .None) { button(mut v, p.look, "unset", "×", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Skin(.Unset(key.clone()))) } else { v.text("from", if from is .None { "" } else { p.look.say("Inherited") }, muted) }
+    }
+}
+
+/// One of each control, to see how they come out.
+priv fn draw_skin_preview(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let l = p.look
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let nothing = Msg.Skin(.State(p.skin_page.state))
+    let looks = l.rows(8.0)
+    let c = l.colours.clone()
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let field = field_spec(mut v, l)
+    let around = v.style(ui.Style { bg: .Some(c.bg), border: .Some(c.border), border_w: 1.0, radius: 6.0, pad: ui.Insets.all(10.0) })
+    v.col("preview", ui.Box { w: .Fixed { pt: width }, h: .Hug, gap: 8.0, style: around }) { mut v =>
+        v.row("buttons", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
+            button(mut v, l, "normal", l.say("Normal"), small, nothing.clone())
+            button(mut v, l, "default", l.say("Default button"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, nothing.clone())
+            button(mut v, l, "off", l.say("Disabled"), ui.kit.ButtonStyle { size: .Sm, disabled: true }, nothing.clone())
+            button(mut v, l, "tool", l.say("Tool button"), ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, nothing.clone())
+            checkbox(mut v, l, "ticked", l.say("Checked checkbox"), true, false, nothing.clone())
+            checkbox(mut v, l, "not", "", false, false, nothing.clone())
+            checkbox(mut v, l, "one", l.say("First option"), true, true, nothing.clone())
+            checkbox(mut v, l, "other", "", false, true, nothing.clone())
+        }
+        v.row("fields", ui.Box { w: .Fill, h: .Hug, gap: 12.0, align: .Center }) { mut v =>
+            v.col("text-box", ui.Box { w: .Fixed { pt: 150.0 }, h: .Hug }) { mut v => v.field("text", l.say("Sample text"), "", field) { move _t => Msg.Skin(.State(0)) } }
+            slider(mut v, l, "slider", l.say("Slider"), 0.4, ui.kit.SliderSpec { width: 130.0, step: 0.05 }) { _x => nothing.clone() }
+            progress(mut v, l, "bar", 0.6, 120.0, "60%")
+            tab_button(mut v, l, "tab-1", l.say("Selected tab"), true, .Secondary, nothing.clone())
+            tab_button(mut v, l, "tab-2", l.say("Another tab"), false, .Ghost, nothing.clone())
+        }
+        v.row("lists", ui.Box { w: .Fill, h: .Hug, gap: 12.0 }) { mut v =>
+            v.col("rows", ui.Box { w: .Fixed { pt: 200.0 }, h: .Hug }) { mut v =>
+                v.row("head", ui.Box { w: .Fill, h: .Fixed { pt: 24.0 }, align: .Center, pad: ui.Insets.xy(8.0, 0.0), style: v.style(l.header_style()) }) { mut v => v.text("name", l.say("Title"), v.style(ui.Style { color: .Some(l.ink_of("header", "normal", "foregroundColour", c.subtle)) })) }
+                let some: Vec<(str, ui.Style)> = [("First item", looks.plain), ("Second item", looks.other), ("Third item", looks.chosen)]
+                for x in some { v.row("item-${x.0}", ui.Box { w: .Fill, h: .Fixed { pt: ROW_HEIGHT + p.row_padding() }, align: .Center, style: v.style(x.1) }) { mut v => v.text_box("text", l.say(x.0), .Fill, .Fixed { pt: 20.0 }, text) } }
+            }
+            let tip = l.tip_style()
+            tip.overlay = false
+            v.row("tip", ui.Box { w: .Hug, h: .Hug, style: v.style(tip) }) { mut v => v.text("text", l.say("Tooltip"), v.style(ui.Style { color: .Some(l.ink_of("toolTip", "", "foregroundColour", c.text)) })) }
+            let band = l.band_style()
+            v.rect("band", ui.Box { w: .Fixed { pt: 90.0 }, h: .Fixed { pt: 50.0 }, style: v.style(band) })
+        }
+    }
+}

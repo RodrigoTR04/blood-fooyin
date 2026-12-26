@@ -1,0 +1,22 @@
+namespace fooyin
+
+test "the page for shared statistics" {
+    let p = with_songs()
+    let _ = doing(mut p, .Sharing(.Open))
+    let _ = doing(mut p, .Sharing(.Script("%rating%")))
+    assert !p.sharing.problem.is_empty() && !p.on_list()
+    let _ = doing(mut p, .Sharing(.Look))
+    assert !p.sharing.waiting
+    let _ = doing(mut p, .Sharing(.Start))
+    let _ = doing(mut p, .Sharing(.Plays(.Added)))
+    let _ = doing(mut p, .Sharing(.Look))
+    assert p.sharing.problem.is_empty() && p.sharing.waiting && p.sharing.rules.script.is_empty()
+    p.regrouped(fycore.regroup.Outcome { tracks: 1200, merged: 2, fell_back: 1 }, p.sharing.draft.clone(), false)
+    assert (if p.sharing.counts is .Some(o) { o.tracks == 1200 } else { false }) && p.sharing.rules.script.is_empty()
+    let _ = doing(mut p, .Sharing(.WriteRatings))
+    let _ = doing(mut p, .Sharing(.Do))
+    for e in mut p.lists[0].entries { if e.track.title == "One" { e.track.stats.rating = 0.6 } }
+    p.regrouped(fycore.regroup.Outcome { tracks: 1 }, p.sharing.draft.clone(), true)
+    assert p.sharing.rules.plays == .Added && !p.sharing.open && p.message == "Track statistics updated. Affected tracks: 1"
+    assert way_of(p.sharing.rules, 0) == "Sum across groups" && fycore.regroup.read_rules(p.sharing.rules.text()).text() == p.sharing.rules.text()
+}

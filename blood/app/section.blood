@@ -1,0 +1,79 @@
+/// Repeating a section of a track, which is also called A–B repeat.
+namespace fooyin
+
+/// It belongs to one play of a track, and is over with it.
+pub struct Section {
+    pub serial: u64 = 0
+    pub start: Option<u64> = .None
+    pub end: Option<u64> = .None
+}
+
+/// A shorter one can't be told apart from a noise.
+priv const LEAST_SECTION: u64 = 100
+
+/// The section of what's playing, if there is one.
+pub fn Player.section_now(p: Player) -> Option<Section> {
+    if p.section.start is .None { return .None }
+    if p.playing is .Some(play) { if play.serial == p.section.serial { return .Some(p.section.clone()) } }
+    .None
+}
+
+/// Starts it here, then ends it here, and then stops repeating.
+pub fn Player.next_section(mut p: Player, mut out: Vec<fyaudio.Command>) {
+    let .Some(play) = p.playing else { return }
+    if p.duration_ms() == 0 { return }
+    let at = p.position_ms
+    let now = p.section_now()
+    if now is .Some(s) {
+        let start = s.start ?? 0
+        if s.end is .None && at >= start + LEAST_SECTION {
+            p.section.end = .Some(at)
+            out.push(.Repeat { serial: play.serial, from_ms: start, to_ms: at })
+            return
+        }
+        if !(s.end is .None) { out.push(.Repeat { serial: 0, from_ms: 0, to_ms: 0 }) }
+        p.section = Section {}
+        return
+    }
+    p.section = Section { serial: play.serial, start: .Some(at) }
+}
+
+@derive(Copy, Eq)
+pub enum SectionMsg { Start, End, Off }
+
+/// Sets one end of it, or takes it away.
+pub fn Player.update_section(mut p: Player, msg: SectionMsg, mut out: Vec<fyaudio.Command>) {
+    let .Some(play) = p.playing else { return }
+    if p.duration_ms() == 0 { return }
+    let serial = play.serial
+    let at = p.position_ms
+    let now = p.section_now()
+    let repeats = if now is .Some(s) { !(s.end is .None) } else { false }
+    match msg {
+        .Start => {
+            if repeats { out.push(.Repeat { serial: 0, from_ms: 0, to_ms: 0 }) }
+            let end: Option<u64> = if now is .Some(s) { s.end } else { .None }
+            // The end stays if it's still after it.
+            if end is .Some(e) { if e < at + LEAST_SECTION { end = .None } }
+            p.section = Section { serial, start: .Some(at), end }
+            if end is .Some(e) { out.push(.Repeat { serial, from_ms: at, to_ms: e }) }
+        }
+        .End => {
+            let start = if now is .Some(s) { s.start ?? 0 } else { 0 }
+            if at < start + LEAST_SECTION { return }
+            p.section = Section { serial, start: .Some(start), end: .Some(at) }
+            out.push(.Repeat { serial, from_ms: start, to_ms: at })
+        }
+        .Off => {
+            if repeats { out.push(.Repeat { serial: 0, from_ms: 0, to_ms: 0 }) }
+            p.section = Section {}
+        }
+    }
+}
+
+/// What the button for it says.
+pub fn Player.section_label(p: Player) -> str {
+    let .Some(s) = p.section_now() else { return "A–B" }
+    let start = fycore.format_duration(s.start ?? 0)
+    if s.end is .Some(end) { "$start–${fycore.format_duration(end)}" } else { "$start–…" }
+}

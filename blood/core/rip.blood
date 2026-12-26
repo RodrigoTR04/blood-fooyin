@@ -1,0 +1,220 @@
+/// Comparing a ripped CD with what others got from the same one, as AccurateRip does it. All sums are of whole numbers of
+/// 32 bits, each of which is a left and a right sample, and only their lowest 32 bits count.
+namespace fycore.rip
+
+pub const SECTOR_FRAMES: u64 = 588
+/// What's at the very start and end of a CD isn't the same for every drive, so it doesn't count.
+pub const EDGE: u64 = 5 * SECTOR_FRAMES
+/// How far apart two pressings can be, in frames.
+pub const FURTHEST: u64 = EDGE - 1
+/// The part of a track that tells pressings apart.
+priv const WINDOW_AT: u64 = 450 * SECTOR_FRAMES
+pub const WINDOW: u64 = 2 * FURTHEST + SECTOR_FRAMES
+priv const MOST_TRACKS: u64 = 99
+priv const LOW: u64 = 0xffff_ffff
+
+/// What a CD is known by.
+@derive(Copy, Eq)
+pub struct DiscId {
+    pub tracks: u64 = 0
+    pub one: u64 = 0
+    pub two: u64 = 0
+    pub cddb: u64 = 0
+}
+
+/// What others have for one track, and how many of them.
+@derive(Copy, Eq)
+pub struct Known {
+    pub count: u64
+    pub sum: u64
+    pub part: u64
+}
+
+/// The sums of a track, of the first kind and the newer one.
+@derive(Copy, Eq)
+pub struct Sums {
+    pub old: u64 = 0
+    pub new: u64 = 0
+}
+
+fn Sums.add(mut s: Sums, sample: u64, position: u64) {
+    let product = sample * position
+    s.old = (s.old + (product & LOW)) & LOW
+    s.new = (s.new + (product & LOW) + (product >> 32)) & LOW
+}
+
+priv fn digits(n: u64) -> u64 {
+    let sum: u64 = 0
+    let left = n
+    while left > 0 {
+        sum += left % 10
+        left /= 10
+    }
+    sum
+}
+
+/// The numbers of a CD whose tracks have these many frames. Gives what's wrong if it can't be a whole one.
+pub fn disc_of(frames: Vec<u64>) -> Result<DiscId, str> {
+    if frames.is_empty() || frames.len() > MOST_TRACKS { return .Err("a CD has between 1 and 99 tracks") }
+    let id = DiscId { tracks: frames.len() }
+    let at: u64 = 0
+    let seconds: u64 = 0
+    for i in 0..frames.len() {
+        if frames[i] == 0 || frames[i] % SECTOR_FRAMES != 0 { return .Err("the tracks don't fit together like those of a CD") }
+        id.one = (id.one + at) & LOW
+        id.two = (id.two + std.num.max(at, 1) * (i + 1)) & LOW
+        seconds += digits((at + 150) / 75)
+        at += frames[i] / SECTOR_FRAMES
+    }
+    if at > LOW { return .Err("it's too long for a CD") }
+    id.one = (id.one + at) & LOW
+    id.two = (id.two + at * (id.tracks + 1)) & LOW
+    id.cddb = ((seconds % 255) << 24 | (at / 75) << 8 | id.tracks) & LOW
+    .Ok(id)
+}
+
+priv fn padded(n: u64, base_16: bool, width: u64) -> str {
+    let text = if base_16 { std.text.fmt_hex_u64(n, width) } else { "$n" }
+    while text.len() < width { text = "0$text" }
+    text
+}
+
+/// Such as `dBAR-012-0014b2f6-00c1d2e3-a80d120c`.
+pub fn DiscId.name(d: DiscId) -> str { "dBAR-${padded(d.tracks, false, 3)}-${padded(d.one, true, 8)}-${padded(d.two, true, 8)}-${padded(d.cddb, true, 8)}" }
+
+pub fn DiscId.address(d: DiscId) -> str {
+    let one = padded(d.one, true, 8)
+    "https://www.accuraterip.com/accuraterip/${one[7..8]}/${one[6..7]}/${one[5..6]}/${d.name()}.bin"
+}
+
+priv fn number(data: Vec<u8>, at: u64) -> u64 { data[at].to_u64() | data[at + 1].to_u64() << 8 | data[at + 2].to_u64() << 16 | data[at + 3].to_u64() << 24 }
+
+/// What the answer says for each pressing of a CD. It's `.None` if it's damaged or about another one.
+pub fn read_answer(data: Vec<u8>, id: DiscId) -> Option<Vec<Vec<Known>>> {
+    let out: Vec<Vec<Known>> = []
+    let at: u64 = 0
+    while at < data.len() {
+        if data.len() - at < 13 { return .None }
+        let tracks = data[at].to_u64()
+        let same = DiscId { tracks, one: number(data, at + 1), two: number(data, at + 5), cddb: number(data, at + 9) } == id
+        at += 13
+        if tracks < 1 || tracks > MOST_TRACKS || data.len() - at < tracks * 9 { return .None }
+        let one: Vec<Known> = []
+        for _ in 0..tracks {
+            one.push(Known { count: data[at].to_u64(), sum: number(data, at + 1), part: number(data, at + 5) })
+            at += 9
+        }
+        if same { out.push(one) }
+    }
+    if out.is_empty() { .None } else { .Some(out) }
+}
+
+/// Adds up one track as it's read. How long the last one is only shows at its end, so its last sums are held back.
+pub struct TrackSum {
+    pub sums: Sums = Sums {}
+    pub frames: u64 = 0
+    pub window: Vec<u32> = []
+    priv first: bool
+    priv last: bool
+    priv held: Vec<Sums> = []
+}
+
+pub fn TrackSum.new(at: u64, count: u64) -> TrackSum { TrackSum { first: at == 0, last: at + 1 == count } }
+
+pub fn TrackSum.add(mut t: TrackSum, sample: u32) {
+    let at = t.frames
+    t.frames += 1
+    if at >= WINDOW_AT - FURTHEST && t.window.len() < WINDOW { t.window.push(sample) }
+    if t.first && t.frames < EDGE { return }
+    let one = Sums {}
+    one.add(sample.to_u64(), t.frames)
+    if t.last {
+        // A ring of what may turn out to be at the end.
+        if t.held.len() < EDGE {
+            t.held.push(one)
+            return
+        }
+        let place = (at - if t.first { EDGE - 1 } else { 0 }) % EDGE
+        let old = t.held[place]
+        t.held[place] = one
+        one = old
+    }
+    t.sums.old = (t.sums.old + one.old) & LOW
+    t.sums.new = (t.sums.new + one.new) & LOW
+}
+
+/// The offset at which most tracks fit one of the pressings, if any does.
+pub fn best_offset(tracks: Vec<TrackSum>, pressings: Vec<Vec<Known>>) -> Option<i64> {
+    let places = 2 * FURTHEST + 1
+    let fits: Vec<u64> = [0 for _ in 0..places]
+    let counts: Vec<u64> = [0 for _ in 0..places]
+    for n in 0..tracks.len() {
+        let w = tracks[n].window
+        if w.len() != WINDOW { continue }
+        let sum: u64 = 0
+        let plain: u64 = 0
+        for i in 0..SECTOR_FRAMES {
+            sum = (sum + w[i].to_u64() * (i + 1)) & LOW
+            plain = (plain + w[i].to_u64()) & LOW
+        }
+        for p in 0..places {
+            let count: u64 = 0
+            for one in pressings { if n < one.len() { if one[n].part != 0 && one[n].part == sum { count += one[n].count } } }
+            if count > 0 {
+                fits[p] += 1
+                counts[p] += count
+            }
+            if p + 1 == places { break }
+            // The next one starts a frame later.
+            let next = w[p + SECTOR_FRAMES].to_u64()
+            sum = (sum + LOW + 1 - plain + next * SECTOR_FRAMES) & LOW
+            plain = (plain + LOW + 1 - w[p].to_u64() + next) & LOW
+        }
+    }
+    let best: Option<u64> = .None
+    for p in 0..places {
+        if fits[p] == 0 { continue }
+        let better = if best is .Some(b) { fits[p] > fits[b] || (fits[p] == fits[b] && (counts[p] > counts[b] || (counts[p] == counts[b] && distance(p) < distance(b)))) } else { true }
+        if better { best = .Some(p) }
+    }
+    if best is .Some(p) { .Some(p.to_i64() - FURTHEST.to_i64()) } else { .None }
+}
+
+priv fn distance(p: u64) -> u64 { if p > FURTHEST { p - FURTHEST } else { FURTHEST - p } }
+
+/// Adds up all tracks again as if the CD started somewhere else.
+pub struct OffsetSum {
+    pub sums: Vec<Sums> = []
+    priv starts: Vec<u64> = []
+    priv offset: i64
+    priv at: u64 = 0
+    /// The track that the current frame is in.
+    priv track: u64 = 0
+}
+
+/// For tracks with these many frames, whose samples come one after the other.
+pub fn OffsetSum.new(frames: Vec<u64>, offset: i64) -> OffsetSum {
+    let starts: Vec<u64> = [0]
+    for f in frames { starts.push(starts[starts.len() - 1] + f) }
+    OffsetSum { sums: [Sums {} for _ in frames], starts, offset }
+}
+
+pub fn OffsetSum.add(mut s: OffsetSum, sample: u32) {
+    let place = s.at.to_i64() - s.offset
+    s.at += 1
+    let count = s.sums.len()
+    if place < 0 || place.to_u64() >= s.starts[count] { return }
+    let at = place.to_u64()
+    while at >= s.starts[s.track + 1] { s.track += 1 }
+    let position = at - s.starts[s.track] + 1
+    let length = s.starts[s.track + 1] - s.starts[s.track]
+    if (s.track == 0 && position < EDGE) || (s.track + 1 == count && position > length - std.num.min(length, EDGE)) { return }
+    s.sums[s.track].add(sample.to_u64(), position)
+}
+
+/// How many others got the same for track `at`, or 0.
+pub fn Sums.confirmed(s: Sums, pressings: Vec<Vec<Known>>, at: u64) -> u64 {
+    let count: u64 = 0
+    for one in pressings { if at < one.len() { if one[at].sum == s.old || one[at].sum == s.new { count += one[at].count } } }
+    count
+}

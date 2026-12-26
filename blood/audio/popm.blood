@@ -1,0 +1,170 @@
+/// Ratings in the `POPM` frames of ID3 tags, which TagLib's C interface can't reach.
+namespace fyaudio
+
+/// What a file's frame says, and where that is.
+pub struct Popm {
+    /// Whose rating it is.
+    pub owner: str = ""
+    pub value: u8 = 0
+    pub plays: u64 = 0
+    /// Where the byte with the rating is, and how many come after it for the plays. There's no frame if it's at 0.
+    priv at: u64 = 0
+    priv room: u64 = 0
+}
+
+/// Where a frame's body is.
+priv struct Frame {
+    name: str
+    at: u64
+    size: u64
+    /// Whether it's compressed or escaped.
+    packed: bool
+}
+
+/// The frames of an ID3v2 tag.
+priv struct Frames {
+    all: Vec<Frame> = []
+    version: u8 = 0
+    /// Where they end, and where the tag does. What's in between is empty.
+    used: u64 = 0
+    end: u64 = 0
+    /// Whether another frame can be put after them.
+    plain: bool = false
+}
+
+/// The value for each rating in half stars, which `fycore.popm_rating` reads back as the same.
+priv const POPM_VALUES: [u8; 11] = [0, 13, 1, 54, 64, 118, 128, 186, 196, 242, 255]
+
+priv fn is_mpeg(path: str) -> bool { ends_with_any(path, [".mp1", ".mp2", ".mp3"]) }
+
+/// Four bytes as a number, with `bits` used in each.
+priv fn number_at(b: std.bytes.Bytes, at: u64, bits: u64) -> u64 {
+    let n: u64 = 0
+    for i in 0..4 { n = n * (1 << bits) + b.byte(at + i).to_u64() % (1 << bits) }
+    n
+}
+
+/// Reads `count` bytes at `at`, or fewer at the end of the file.
+priv fn bytes_at(fd: std.os.Fd, at: u64, count: u64) -> std.bytes.Bytes needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out = std.bytes.Bytes.new()
+    let _ = std.sys.Fs.read_at(fd, at, count, mut out)?
+    out
+}
+
+/// Goes through the frames of an open file. It stops at anything it doesn't know.
+priv fn find_frames(fd: std.os.Fd) -> Frames needs { std.sys.Fs } fails { std.sys.IoError } {
+    let head = bytes_at(fd, 0, 10)?
+    if head.len() < 10 || head.byte(0) != 'I' || head.byte(1) != 'D' || head.byte(2) != '3' { return Frames {} }
+    let version = head.byte(3)
+    if (version != 3 && version != 4) || head.byte(5) & 0x80 != 0 { return Frames {} }
+    let out = Frames { version, end: 10 + number_at(head, 6, 7), plain: head.byte(5) == 0 }
+    let at: u64 = 10
+    let bits: u64 = if version == 4 { 7 } else { 8 }
+    if head.byte(5) & 0x40 != 0 {
+        let extra = bytes_at(fd, at, 4)?
+        if extra.len() < 4 { return Frames {} }
+        // Only the older version leaves the length itself out.
+        at += number_at(extra, 0, bits) + (if version == 3 { 4 } else { 0 })
+    }
+    while at + 10 < out.end {
+        let frame = bytes_at(fd, at, 10)?
+        if frame.len() < 10 { out.plain = false }
+        if frame.len() < 10 || frame.byte(0) == 0 { break }
+        let name = ""
+        for i in 0..4 { name.push_scalar(frame.byte(i).to_u32()) }
+        let size = number_at(frame, 4, bits)
+        out.all.push(Frame { name, at: at + 10, size, packed: frame.byte(9) & (if version == 4 { 0x0fu8 } else { 0xe0u8 }) != 0 })
+        at += 10 + size
+    }
+    out.used = at
+    out
+}
+
+/// Whether a file has frames that ID3v2.3 doesn't, which TagLib can't tell us about.
+priv fn has_newer_frames(path: str) -> bool needs { std.sys.Fs } {
+    if !is_mpeg(path) { return false }
+    try {
+        let fd = std.sys.Fs.open(path, .Read)?
+        defer { let _ = (try std.sys.Fs.close(move fd)).is_ok() }
+        let found = find_frames(fd)?
+        for f in found.all { for name in ["ASPI", "EQU2", "RVA2", "SEEK", "SIGN"] { if found.version == 4 && f.name == name { return true } } }
+        false
+    } catch { std.sys.IoError { .. } => false }
+}
+
+/// Finds the ratings in an open file.
+priv fn find_popms(fd: std.os.Fd, frames: Frames) -> Vec<Popm> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out: Vec<Popm> = []
+    for f in frames.all {
+        if f.name != "POPM" || f.packed { continue }
+        // An address, a zero, the rating and then how often it's been played, in any number of bytes.
+        let body = bytes_at(fd, f.at, std.num.min(f.size, 1024))?
+        for i in 0..body.len() {
+            if body.byte(i) != 0 { continue }
+            if i + 1 >= body.len() { break }
+            let plays: u64 = 0
+            for n in i + 2..body.len() { plays = std.num.min(plays * 256 + body.byte(n).to_u64(), 1_000_000_000) }
+            let owner: Vec<u8> = []
+            for n in 0..i { owner.push(body.byte(n)) }
+            out.push(Popm { owner: std.text.from_utf8_lossy(owner), value: body.byte(i + 1), plays, at: f.at + i + 1, room: body.len() - i - 2 })
+            break
+        }
+    }
+    out
+}
+
+/// The `POPM` frames of an MP3 file.
+pub fn read_popms(path: str) -> Vec<Popm> needs { std.sys.Fs } {
+    if !is_mpeg(path) { return [] }
+    try {
+        let fd = std.sys.Fs.open(path, .Read)?
+        defer { let _ = (try std.sys.Fs.close(move fd)).is_ok() }
+        find_popms(fd, find_frames(fd)?)?
+    } catch { std.sys.IoError { .. } => [] }
+}
+
+/// The first of those. It only has zeros if there isn't one.
+pub fn read_popm(path: str) -> Popm needs { std.sys.Fs } {
+    let all = read_popms(path)
+    if all.is_empty() { Popm {} } else { all[0].clone() }
+}
+
+/// The value that means `rating`, from 0 to 1.
+priv fn popm_value(rating: f64, whole: bool) -> u8 {
+    if !whole || rating <= 0.0 { return POPM_VALUES[std.num.min((rating * 10.0 + 0.5).to_u64(), 10)] }
+    [1u8, 64, 128, 196, 255][std.num.clamp((rating * 5.0 + 0.5).to_u64(), 1, 5) - 1]
+}
+
+/// Changes the rating and the plays in the `POPM` frame of an MP3 file. If it has none, one is put in the empty part of
+/// the tag, which TagLib leaves some of, if that's wanted. Nothing else moves.
+priv fn set_popm(path: str, rating: Option<f64>, plays: Option<u64>, style: TagStyle) needs { std.sys.Fs } {
+    if !is_mpeg(path) { return }
+    try {
+        let fd = std.sys.Fs.open(path, .ReadWrite)?
+        defer { let _ = (try std.sys.Fs.close(move fd)).is_ok() }
+        let frames = find_frames(fd)?
+        let found = Popm {}
+        for x in find_popms(fd, frames)? { if found.at == 0 && (style.owner.is_empty() || x.owner == style.owner) { found = x.clone() } }
+        let value = if rating is .Some(r) { popm_value(r, style.whole) } else { found.value }
+        let count = plays ?? found.plays
+        if found.at != 0 {
+            // One that's there already isn't left with something old.
+            let bytes: Vec<u8> = [value]
+            if found.room <= 8 { for i in 0..found.room { bytes.push((count >> ((found.room - 1 - i) * 8) & 0xff).to_u8()) } }
+            let _ = std.sys.Fs.write_at(fd, found.at, bytes.view_of())?
+            return
+        }
+        if style.owner.is_empty() { for f in frames.all { if f.name == "POPM" { return } } }
+        let owner = std.bytes.of_str(style.owner)
+        let size = 6 + owner.len()
+        if !style.popm { value = 0 }
+        if !frames.plain || (value == 0 && (count == 0 || !style.popm_plays)) || size > 120 || frames.used + 10 + size > frames.end { return }
+        // Its name, how many bytes, no flags, whose it is, the rating and the plays.
+        let bytes: Vec<u8> = ['P', 'O', 'P', 'M', 0, 0, 0, size.to_u8(), 0, 0]
+        for b in owner { bytes.push(b) }
+        bytes.push(0)
+        bytes.push(value)
+        for i in 0..4 { bytes.push((count >> ((3 - i) * 8) & 0xff).to_u8()) }
+        let _ = std.sys.Fs.write_at(fd, frames.used, bytes.view_of())?
+    } catch { std.sys.IoError { .. } => {} }
+}

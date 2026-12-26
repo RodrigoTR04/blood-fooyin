@@ -1,0 +1,234 @@
+/// The tags in WMA files that TagLib knows of but doesn't pass on: ratings, plays and those with names of their own. They
+/// are read from the file here, and changed through TagLib's C++ functions, which its C interface has nothing for.
+namespace fyaudio
+
+/// One of a file's attributes, with its name as it's written there.
+priv struct AsfTag {
+    raw: str
+    name: str
+    value: str
+}
+
+/// What the parts of a file's header start with.
+priv const ASF_HEADER: [u8; 16] = [0x30, 0x26, 0xb2, 0x75, 0x8e, 0x66, 0xcf, 0x11, 0xa6, 0xd9, 0x00, 0xaa, 0x00, 0x62, 0xce, 0x6c]
+priv const ASF_EXTENSION: [u8; 16] = [0xb5, 0x03, 0xbf, 0x5f, 0x2e, 0xa9, 0xcf, 0x11, 0x8e, 0xe3, 0x00, 0xc0, 0x0c, 0x20, 0x53, 0x65]
+priv const ASF_CONTENT: [u8; 16] = [0x40, 0xa4, 0xd0, 0xd2, 0x07, 0xe3, 0xd2, 0x11, 0x97, 0xf0, 0x00, 0xa0, 0xc9, 0x5e, 0xa8, 0x50]
+priv const ASF_METADATA: [u8; 16] = [0xea, 0xcb, 0xf8, 0xc5, 0xaf, 0x5b, 0x77, 0x48, 0x84, 0x67, 0xaa, 0x8c, 0x44, 0xfa, 0x4c, 0xca]
+priv const ASF_LIBRARY: [u8; 16] = [0x94, 0x1c, 0x23, 0x44, 0x98, 0x94, 0xd1, 0x49, 0xa1, 0x41, 0x1d, 0x13, 0x4e, 0x45, 0x70, 0x54]
+
+/// More than any header takes, even with pictures in it.
+priv const MOST_HEADER: u64 = 1 << 28
+/// Text and whole numbers, among the types of values.
+priv const ASF_TEXT: u64 = 0
+priv const ASF_NUMBER: u64 = 3
+
+/// Attributes that are about the format, and not tags.
+priv const ASF_FORMAT: [str; 4] = ["ISVBR", "DEVICECONFORMANCETEMPLATE", "WMFSDKVERSION", "WMFSDKNEEDED"]
+
+/// Those that TagLib keeps somewhere else. Some programs add them under these names too, which it doesn't look at.
+priv const ASF_ELSEWHERE: [str; 12] = ["TITLE", "ARTIST", "ALBUM", "ALBUMARTIST", "GENRE", "DATE", "COMPOSER", "COMMENT", "COPYRIGHT", "TRACKNUMBER", "DISCNUMBER", "ALBUM ARTIST"]
+
+/// A number of `count` bytes, the lowest first.
+priv fn low_first(b: std.bytes.Bytes, at: u64, count: u64) -> u64 {
+    let n: u64 = 0
+    for i in 0..count { n = n * 256 + b.byte(at + count - 1 - i).to_u64() }
+    n
+}
+
+priv fn starts_part(b: std.bytes.Bytes, at: u64, id: [u8; 16]) -> bool {
+    for i in 0..16 { if b.byte(at + i) != id[i] { return false } }
+    true
+}
+
+/// Text in UTF-16, without the zeros at its end.
+priv fn wide_text(b: std.bytes.Bytes, at: u64, size: u64) -> str {
+    let count = size / 2
+    while count > 0 && low_first(b, at + count * 2 - 2, 2) == 0 { count -= 1 }
+    let out = ""
+    let high: u64 = 0
+    for i in 0..count {
+        let unit = low_first(b, at + i * 2, 2)
+        if unit >= 0xd800 && unit < 0xdc00 {
+            high = unit
+            continue
+        }
+        let c = if unit >= 0xdc00 && unit < 0xe000 { if high == 0 { 0xfffd } else { 0x10000 + (high - 0xd800) * 0x400 + unit - 0xdc00 } } else { unit }
+        high = 0
+        out.push_char(std.text.Char(c.to_u32()))
+    }
+    out
+}
+
+/// What an attribute is called here, or nothing if it isn't for the user or TagLib gives it already.
+priv fn asf_name(raw: str) -> str {
+    match raw {
+        "FMPS/Rating" => return "FMPS_RATING"
+        "FMPS/Playcount" => return "FMPS_PLAYCOUNT"
+        "WM/SharedUserRating" => return fycore.SHARED_RATING.clone()
+        _ => {}
+    }
+    let name = fycore.text.upper(raw)
+    if raw.contains("/") { return "" }
+    for f in ASF_FORMAT { if name == f { return "" } }
+    for f in ASF_ELSEWHERE { if name == f { return "" } }
+    name
+}
+
+/// The name for a new attribute.
+priv fn asf_raw(name: str) -> str {
+    match name {
+        "FMPS_RATING" => "FMPS/Rating"
+        "FMPS_PLAYCOUNT" => "FMPS/Playcount"
+        "WM/SHAREDUSERRATING" => "WM/SharedUserRating"
+        _ => name.clone()
+    }
+}
+
+priv fn add_asf(mut out: Vec<AsfTag>, b: std.bytes.Bytes, name: (u64, u64), kind: u64, value: (u64, u64)) {
+    let raw = wide_text(b, name.0, name.1)
+    let known = asf_name(raw)
+    if known.is_empty() { return }
+    let is_shared = known == fycore.SHARED_RATING
+    if is_shared && kind == ASF_NUMBER && value.1 >= 4 {
+        out.push(AsfTag { raw, name: known, value: "${low_first(b, value.0, 4)}" })
+    } else if !is_shared && kind == ASF_TEXT {
+        let text = wide_text(b, value.0, value.1)
+        if !text.is_empty() { out.push(AsfTag { raw, name: known, value: text }) }
+    }
+}
+
+/// The attributes in the part of a header from `at` up to `end`.
+priv fn read_attributes(b: std.bytes.Bytes, from: u64, end: u64, in_content: bool, mut out: Vec<AsfTag>) {
+    if from + 2 > end { return }
+    let at = from + 2
+    for _ in 0..low_first(b, from, 2) {
+        if in_content {
+            // The name after its size, the type, and the value after its size.
+            if at + 2 > end { return }
+            let name = (at + 2, low_first(b, at, 2))
+            let kind = name.0 + name.1
+            if kind + 4 > end { return }
+            let value = (kind + 4, low_first(b, kind + 2, 2))
+            if value.0 + value.1 > end { return }
+            add_asf(mut out, b, name, low_first(b, kind, 2), value)
+            at = value.0 + value.1
+        } else {
+            // The language, the stream, the size of the name, the type and the size of the value. Then the two.
+            if at + 12 > end { return }
+            let name = (at + 12, low_first(b, at + 4, 2))
+            let value = (name.0 + name.1, low_first(b, at + 8, 4))
+            if value.0 + value.1 > end { return }
+            add_asf(mut out, b, name, low_first(b, at + 6, 2), value)
+            at = value.0 + value.1
+        }
+    }
+}
+
+/// Goes through the parts of a header, in the order they're in, as TagLib does.
+priv fn read_parts(b: std.bytes.Bytes, from: u64, end: u64, extended: bool, mut out: Vec<AsfTag>) {
+    let at = from
+    while at + 24 <= end {
+        let size = low_first(b, at + 16, 8)
+        if size < 24 || size > end - at { return }
+        let inside = at + 24
+        if starts_part(b, at, ASF_EXTENSION) {
+            // Its parts come after 22 bytes of its own. A header has one of these, and none inside that.
+            if size >= 46 && !extended { read_parts(b, inside + 22, at + size, true, mut out) }
+        } else if starts_part(b, at, ASF_CONTENT) {
+            read_attributes(b, inside, at + size, true, mut out)
+        } else if starts_part(b, at, ASF_METADATA) || starts_part(b, at, ASF_LIBRARY) {
+            read_attributes(b, inside, at + size, false, mut out)
+        }
+        at += size
+    }
+}
+
+/// The attributes of a WMA file that TagLib doesn't give. There are none if it isn't one.
+priv fn asf_tags(path: str) -> Vec<AsfTag> needs { std.sys.Fs } {
+    try {
+        let fd = std.sys.Fs.open(path, .Read)?
+        defer { let _ = (try std.sys.Fs.close(move fd)).is_ok() }
+        let start = bytes_at(fd, 0, 30)?
+        if start.len() < 30 || !starts_part(start, 0, ASF_HEADER) { return [] }
+        let size = low_first(start, 16, 8)
+        if size > MOST_HEADER { return [] }
+        let all = bytes_at(fd, 0, size)?
+        let out: Vec<AsfTag> = []
+        read_parts(all, 30, all.len(), false, mut out)
+        out
+    } catch { std.sys.IoError { .. } => [] }
+}
+
+/// The same, with the values of each name together.
+priv fn together(all: Vec<AsfTag>) -> Vec<fycore.Tag> {
+    let out: Vec<fycore.Tag> = []
+    for a in all {
+        let known = false
+        for t in mut out {
+            if t.name == a.name {
+                t.values.push(a.value.clone())
+                known = true
+            }
+        }
+        if !known { out.push(fycore.Tag { name: a.name.clone(), values: [a.value.clone()] }) }
+    }
+    out
+}
+
+/// The tag of an open WMA file, or 0 if it's another kind of file.
+priv fn asf_object(file: u64) -> u64 needs { TagLib } {
+    let object = object_of(file, c"_ZTIN6TagLib3ASF4FileE")
+    if object == 0 { 0 } else { TagLib.wma_tag(object) }
+}
+
+/// Whether an attribute can be called this. Names with a slash are for those that everybody knows.
+priv fn can_be_asf(name: str) -> bool {
+    if name == fycore.SHARED_RATING { return true }
+    !name.is_empty() && asf_name(asf_raw(name)) == name
+}
+
+/// More than the C++ objects take that are made here.
+priv const OBJECT_ROOM: u64 = 64
+priv const UTF8: i32 = 3
+
+/// Has an open WMA file have just `values` for a tag that TagLib doesn't handle. `before` is what the file has.
+priv fn set_asf(tag: u64, before: Vec<AsfTag>, name: str, values: Vec<str>) needs { TagLib, std.Unsafe } fails { std.Malformed } {
+    let raw = asf_raw(name)
+    let old: Vec<str> = [raw.clone()]
+    for b in before { if b.name == name && !old.contains(b.raw) { old.push(b.raw.clone()) } }
+    provide { std.mem.Arena } {
+        // Everything that can fail comes before what has to be freed.
+        let names: Vec<std.ffi.CStr> = []
+        for o in old { names.push(std.ffi.CStr.from_str(o)?) }
+        let texts: Vec<std.ffi.CStr> = []
+        for v in values { texts.push(std.ffi.CStr.from_str(v)?) }
+        let key = TagLib.allocate(OBJECT_ROOM)
+        for n in names {
+            TagLib.make_text(key, n, UTF8)
+            TagLib.remove_item(tag, key)
+            TagLib.end_text(key)
+        }
+        TagLib.make_text(key, names[0], UTF8)
+        let item = TagLib.allocate(OBJECT_ROOM)
+        if name == fycore.SHARED_RATING {
+            for v in values {
+                TagLib.make_number_item(item, fycore.leading_number(v).to_u32())
+                TagLib.add_item(tag, key, item)
+                TagLib.end_item(item)
+            }
+        } else {
+            let text = TagLib.allocate(OBJECT_ROOM)
+            for t in texts {
+                TagLib.make_text(text, t, UTF8)
+                TagLib.make_text_item(item, text)
+                TagLib.add_item(tag, key, item)
+                TagLib.end_item(item)
+                TagLib.end_text(text)
+            }
+            TagLib.release(text)
+        }
+        TagLib.release(item)
+        TagLib.end_text(key)
+        TagLib.release(key)
+    }
+}

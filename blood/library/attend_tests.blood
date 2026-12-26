@@ -1,0 +1,50 @@
+namespace fylibrary
+
+/// What happened, in its order, as far as it matters here.
+priv fn order_of(events: Vec<Found>) -> str {
+    let out: Vec<str> = []
+    for e in events {
+        match e {
+            .Opened { .. } => out.push("opened")
+            .Changed { .. } => out.push("changed")
+            .Listens { .. } => out.push("listens")
+            .Regrouped { .. } => out.push("regrouped")
+            .Finished { folders } => out.push("finished $folders")
+            .Note { message } => { if message.starts_with("Stopped") || message.starts_with("Everything") { out.push(message.clone()) } }
+            _ => {}
+        }
+    }
+    std.text.join(out, ", ")
+}
+
+test "what the user asks for doesn't wait for a scan, and a scan can be stopped" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let at = dir.path()
+        let db = "$at/library.db"
+        std.sys.Fs.make_dir_all("$at/music")?
+        for i in 0..12 { std.sys.Fs.write("$at/music/$i.flac", song("flac"))? }
+        std.sys.Fs.write("$at/else.mp3", song("mp3"))?
+        let t = fyaudio.read_tags("$at/music/3.flac")
+        t.set_tag("TITLE", ["While it was looking"])
+        // The other folder and regrouping have to wait, the rest is done in the middle.
+        let all = events(db, [
+            .Open { path: "$at/music" }, .Regroup { rules: fycore.regroup.Rules {}, does: false }, .Open { path: "$at/else.mp3" }
+            .Listens { find: "", most: 5 }, .WriteTags { edits: [TagEdit { track: t, names: ["TITLE"] }] }
+        ])
+        assert order_of(all) == "finished 0, opened, listens, changed, finished 1, regrouped"
+        let titles = [x.title.clone() for x in found_tracks(events(db, []))]
+        assert titles.len() == 12 && titles.contains("While it was looking")
+
+        // Stopping keeps what's there, and what isn't there yet is found the next time.
+        for i in 12..20 { std.sys.Fs.write("$at/music/$i.flac", song("flac"))? }
+        std.sys.Fs.remove("$at/music/0.flac")?
+        let stopped = events(db, [.StopLooking])
+        assert removed_count(stopped) == 0 && found_tracks(stopped).len() == 12
+        let after = events(db, [])
+        // One of the new ones is the one that's gone, moved.
+        assert removed_count(after) == 0 && found_tracks(after).len() == 12 + 7
+        assert order_of(events(db, [.LookAgain, .StopLooking])) == "finished 1, finished 1, Everything is up to date"
+    }
+}

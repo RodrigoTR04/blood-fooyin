@@ -1,0 +1,245 @@
+/// Choosing files and folders in the desktop's own window for that, wherever a path can be typed.
+namespace fooyin
+
+/// What a path is for.
+@derive(Copy, Eq)
+pub enum ChooseFor {
+    /// Music, playlists and listening histories to open.
+    Open
+    OpenFolder
+    /// A folder whose music goes in the playlist that's shown.
+    FolderToList
+    /// Where to save the list that's shown, one of the playlists, or the listening history.
+    Save
+    SaveList(u64)
+    /// The folder for a file of each playlist.
+    SaveAll
+    AddFolder
+    LeaveOut
+    LeaveOutFiles
+    /// The program of a service, and the picture for the player's icon.
+    ServicePath
+    IconPath
+    Look
+    Convert
+    /// The same, for now only.
+    ConvertInto
+    Organise
+    Mirror
+    Scenes
+    Cover
+    Behind
+    Theme
+    SaveTheme
+    Layout
+    SaveLayout
+    /// The same for the windows that say what comes along.
+    PortOpen
+    PortSave
+    Settings
+    SaveSettings
+    Bands
+    SaveBands
+    /// Where to put the picture that's inside a file, and the file of that.
+    Extract
+    Messages
+    TextFile
+    /// Lists of radio stations.
+    Stations
+    SaveStations
+    /// Presets of the converter, from and to files that the C++ version reads as well.
+    Converter
+    SaveConverter
+    /// Pictures of a year's pages, or of the charts.
+    ReviewPage
+    ReviewPages
+    Charts
+}
+
+/// Asks for a path. Only the last question's answer counts.
+pub fn Player.choose(mut p: Player, what: ChooseFor) {
+    let music: Vec<str> = fylibrary.music_endings()
+    let lists: Vec<str> = [".m3u8", ".m3u", ".pls"]
+    let pictures: Vec<str> = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"]
+    let every: Vec<str> = [""]
+    let history = p.tab is .Statistics
+    let c = fydesktop.Choosing { id: p.choosing.id + 1 }
+    match what {
+        .Open => {
+            c.choice = .Files
+            c.title = p.look.say("Open music, playlists or a listening history")
+            let all: Vec<str> = [".cue", ".zip", ".json", ".rar", ".7z"]
+            for e in music { all.push(e.clone()) }
+            for e in lists { all.push(e.clone()) }
+            c.kinds = [(p.look.say("Everything that can be opened"), all), (p.look.say("Music"), music), (p.look.say("Playlists"), lists), (p.look.say("All files"), every)]
+        }
+        .ReviewPage => { c.choice = .Save; c.title = p.look.say("Export image"); c.name = "fooyin-${p.year}-${p.review.at + 1}.png" }
+        .ReviewPages => { c.choice = .Folder; c.title = p.look.say("Export images") }
+        .Charts => { c.choice = .Save; c.title = p.look.say("Export image"); c.name = "fooyin-statistics.png" }
+        .Converter => { c.title = p.look.say("Import Converter Presets"); c.kinds = [(p.look.say("fooyin Converter Presets"), [".fycp"])] }
+        .SaveConverter => { c.choice = .Save; c.title = p.look.say("Export Converter Preset"); c.name = "${p.marked_preset().0}.fycp" }
+        .Stations => { c.title = p.look.say("Import Radio Stations"); c.kinds = [(p.look.say("Playlists"), lists), (p.look.say("All files"), every)] }
+        .SaveStations => { c.choice = .Save; c.title = p.look.say("Export Radio Stations"); c.name = "radio-stations.m3u8" }
+        .FolderToList => { c.choice = .Folder; c.title = p.look.say("Add folder") }
+        .OpenFolder | .AddFolder => { c.choice = .Folder; c.title = p.look.say("Add a folder to the library") }
+        .Save | .SaveList(_) => {
+            c.choice = .Save
+            let at = if what is .SaveList(id) { p.list_at(id) } else { tab_list(p) }
+            let name = if at is .Some(n) { p.lists[n].name.clone() } else if p.tab is .Queue { p.look.say("Queue") } else { p.look.say("Stations") }
+            c.title = if history && what == .Save { p.look.say("Save the listening history") } else { p.look.fill("Save %1", ["$name"]) }
+            c.name = if history && what == .Save { "fooyin-history.json" } else { "${name.replace("/", "-")}.m3u8" }
+        }
+        .SaveAll => { c.choice = .Folder; c.title = p.look.say("Where to save all playlists") }
+        .ServicePath => { c.title = p.look.say("Select program"); c.kinds = [(p.look.say("All files"), every)] }
+        .IconPath => { c.title = p.look.say("Select Icon"); c.kinds = [(p.look.say("Pictures"), pictures), (p.look.say("All files"), every)] }
+        .LeaveOutFiles => { c.choice = .Files; c.title = p.look.say("Exclude Files"); c.kinds = [(p.look.say("All files"), every)] }
+        .LeaveOut => { c.choice = .Folder; c.title = p.look.say("Leave a folder out of the library") }
+        .Look => { c.choice = .Folder; c.title = p.look.say("Look around in a folder") }
+        .Convert | .ConvertInto => { c.choice = .Folder; c.title = p.look.say("Where converted files go") }
+        .Organise => { c.choice = .Folder; c.title = p.look.say("Where files go") }
+        .Mirror => { c.choice = .Folder; c.title = p.look.say("Where playlists are kept") }
+        .Scenes => { c.choice = .Folder; c.title = p.look.say("The folder with projectM's presets") }
+        .Cover | .Behind => { c.title = p.look.say("Choose a picture"); c.kinds = [(p.look.say("Pictures"), pictures), (p.look.say("All files"), every)] }
+        .Theme => { c.title = p.look.say("Open a theme"); c.kinds = [(p.look.say("Themes"), [".fyt"])] }
+        .SaveTheme => { c.choice = .Save; c.title = p.look.say("Save the theme"); c.name = "theme.fyt" }
+        .Layout | .PortOpen => { c.title = p.look.say("Open a layout"); c.kinds = [(p.look.say("Layouts"), [".fyl"])] }
+        .SaveLayout | .PortSave => { c.choice = .Save; c.title = p.look.say("Save the layout"); c.name = "layout.fyl" }
+        .Bands => { c.title = p.look.say("Open an equaliser file"); c.kinds = [(p.look.say("Equaliser"), [".feq"])] }
+        .SaveBands => { c.choice = .Save; c.title = p.look.say("Save the equaliser"); c.name = "preset.feq" }
+        .Settings => { c.title = p.look.say("Open settings") }
+        .SaveSettings => { c.choice = .Save; c.title = p.look.say("Save the settings"); c.name = "fooyin-settings" }
+        .Extract => { c.choice = .Save; c.title = p.look.say("Choose where to extract this embedded artwork"); c.name = "cover" }
+        .Messages => { c.choice = .Save; c.title = p.look.say("Save the messages"); c.name = "fooyin-messages.txt" }
+        .TextFile => { c.choice = .Save; c.title = p.look.say("A file for what's playing"); c.name = "playing.txt" }
+    }
+    p.choosing = c
+    p.choosing_for = what
+}
+
+/// Takes in what was chosen, as if it had been typed.
+pub fn Player.chosen(mut p: Player, id: u64, paths: Vec<str>, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    if id != p.choosing.id || paths.is_empty() { return }
+    let path = paths[0].clone()
+    let msg: Msg = match p.choosing_for {
+        .Open => {
+            for i in 0..paths.len() { jobs.push(.Open { path: paths[i].clone() }) }
+            p.message = if paths.len() == 1 { p.look.fill("Opening %1…", ["$path"]) } else { p.look.fill("Opening %1 files…", ["${paths.len()}"]) }
+            return
+        }
+        .OpenFolder => {
+            p.message = p.look.fill("Looking through %1…", ["$path"])
+            jobs.push(.Open { path })
+            return
+        }
+        .FolderToList => {
+            jobs.push(.Gather { paths: [path.clone()], into: .Does { what: 1, plays: false, name: fycore.archive.last_name(path) } })
+            return
+        }
+        .Converter => { p.converter_file = (path, false); return }
+        .SaveConverter => { p.converter_file = (if std.text.lower(path).ends_with(".fycp") { path } else { "$path.fycp" }, true); return }
+        .Stations => {
+            p.radio.imports = true
+            p.message = p.look.say("Importing radio stations…")
+            jobs.push(.Open { path })
+            return
+        }
+        .ReviewPage | .ReviewPages => { p.save_review(path); return }
+        .Charts => { p.charts_file = if std.text.lower(path).ends_with(".png") { path } else { "$path.png" }; return }
+        .SaveStations => {
+            jobs.push(.Export { path, tracks: p.radio.saved.clone() })
+            p.message = p.look.counted("Exported %n radio station(s).", p.radio.saved.len())
+            return
+        }
+        .AddFolder => {
+            p.update(.Folders(.TypeFolder(path)), mut out, mut jobs)
+            .Folders(.Add)
+        }
+        .Save => {
+            p.entry = path
+            .ExportEntry
+        }
+        .SaveList(list) => {
+            p.ask = .Some(Ask { what: .Export(list), text: path })
+            .Ask(.Done)
+        }
+        .SaveAll => {
+            let used: Set<str> = Set.new()
+            for list in p.lists {
+                if list.id == LIBRARY { continue }
+                let name = list.name.replace("/", "-")
+                let n: u64 = 2
+                while !used.insert(fycore.text.lower(name)) {
+                    name = "${list.name.replace("/", "-")} ($n)"
+                    n += 1
+                }
+                jobs.push(.Export { path: "$path/$name.${p.save_ending}", tracks: [e.track.clone() for e in list.entries] })
+            }
+            return
+        }
+        .ServicePath => .Prefs(.Put { key: "RunServices/Services#2", value: if path.contains(" ") { "\"$path\"" } else { path } })
+        .IconPath => .Prefs(.Put { key: "Interface/CustomApplicationIcon", value: path })
+        .LeaveOutFiles => { p.leave_out_chosen(path, mut jobs); return }
+        .LeaveOut => {
+            if !p.page.out_of.is_empty() { p.leave_out_chosen(path, mut jobs); return }
+            .Folders(.TypeLeaveOut(path))
+        }
+        .Look => .Places(.Go(path))
+        .Convert => .Convert(.Folder(path))
+        .ConvertInto => .Convert(.Into(path))
+        .Organise => .Organise(.Folder(path))
+        .Mirror => .Mirror(.Folder(path))
+        .Scenes => .Scenes(.Folder(path))
+        .Cover => .CoverPath(path)
+        .Behind => .Free(.BehindPath(path))
+        .Theme => {
+            p.update(.Look(.File(path)), mut out, mut jobs)
+            .Look(.OpenFile)
+        }
+        .SaveTheme => {
+            p.update(.Look(.File(path)), mut out, mut jobs)
+            .Look(.SaveFile)
+        }
+        .PortOpen | .PortSave => .Free(.Port(.Path(path)))
+        .Layout => {
+            p.update(.Free(.File(path)), mut out, mut jobs)
+            .Free(.OpenFile)
+        }
+        .SaveLayout => {
+            p.update(.Free(.File(path)), mut out, mut jobs)
+            .Free(.SaveFile)
+        }
+        .Bands => { p.bands_wish = .Some((path, false)); return }
+        .SaveBands => { p.bands_wish = .Some((if std.text.lower(path).ends_with(".feq") { path } else { "$path.feq" }, true)); return }
+        .Settings => {
+            p.update(.SettingsFile(.Path(path)), mut out, mut jobs)
+            .SettingsFile(.Open)
+        }
+        .SaveSettings => {
+            p.update(.SettingsFile(.Path(path)), mut out, mut jobs)
+            .SettingsFile(.Save)
+        }
+        .Extract => {
+            let tracks = p.pictured_tracks()
+            if !tracks.is_empty() { jobs.push(.ExtractTo { path: tracks[0].path.clone(), cover: p.cover, to: path }) }
+            return
+        }
+        .Messages => .Messages(.Path(path))
+        .TextFile => .Texts(.Path(path))
+    }
+    p.update(msg, mut out, mut jobs)
+    // These were only for this once, so the next press asks again.
+    match p.choosing_for {
+        .Theme | .SaveTheme => { p.theme_path = "" }
+        .Layout | .SaveLayout => { p.free.path = "" }
+        .Settings | .SaveSettings => { p.settings_path = "" }
+        _ => {}
+    }
+}
+
+/// Says what to do where the desktop has no such window.
+pub fn Player.cannot_choose(mut p: Player, id: u64) {
+    if id == p.choosing.id { p.message = p.look.say("Your desktop has no window for choosing files. Type the path instead, or use Look around") }
+}
+
+/// A small button next to a field for a path.
+pub fn choose_button(p: Player, mut v: ui.View<Msg>, what: ChooseFor) { button(mut v, p.look, "choose", p.look.say("Choose…"), ui.kit.ButtonStyle { size: .Sm }, .Choose(what)) }

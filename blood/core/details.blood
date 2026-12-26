@@ -1,0 +1,201 @@
+/// Everything that's known about some tracks, for showing it.
+namespace fycore
+
+pub struct Section {
+    pub title: str
+    pub lines: Vec<(str, str)> = []
+}
+
+/// How many different values are shown next to each other.
+priv const MOST_VALUES: u64 = 40
+
+/// Each different value once, in the order they come in.
+pub struct Together {
+    priv seen: Map<str, u64> = Map.new()
+    priv order: Vec<str> = []
+    priv count: u64 = 0
+}
+
+pub fn Together.add(mut t: Together, value: str) {
+    t.count += 1
+    if value.is_empty() { return }
+    let before = t.seen.lookup(value) ?? 0
+    if before == 0 { t.order.push(value.clone()) }
+    t.seen.insert(value.clone(), before + 1)
+}
+
+priv fn cut(values: Vec<str>) -> str {
+    if values.len() <= MOST_VALUES { return std.text.join(values, "; ") }
+    "${std.text.join(values[..MOST_VALUES].to_vec(), "; ")}; and ${values.len() - MOST_VALUES} more"
+}
+
+/// The values, with ; in between.
+pub fn Together.text(t: Together) -> str { cut(t.order) }
+
+/// The values with how many of the tracks have each, the most common first.
+pub fn Together.shares(t: Together) -> str {
+    if t.order.is_empty() { return "" }
+    if t.order.len() == 1 && (t.seen.lookup(t.order[0]) ?? 0) == t.count { return t.order[0].clone() }
+    let all = [i for i in 0..t.order.len()]
+    all.sort_by { a, b =>
+        let more = (t.seen.lookup(t.order[b]) ?? 0).cmp(t.seen.lookup(t.order[a]) ?? 0)
+        if more is .Equal { a.cmp(b) } else { more }
+    }
+    cut(["${t.order[i]} (${std.text.fmt_f64_fixed((t.seen.lookup(t.order[i]) ?? 0).to_f64() * 100.0 / t.count.to_f64(), 1)}%)" for i in all])
+}
+
+priv fn push_line(mut s: Section, name: str, value: str) { if !value.is_empty() { s.lines.push((name.clone(), value.clone())) } }
+
+/// The one gain or peak that all have, or nothing.
+priv fn same_number(values: Vec<Option<f64>>) -> Option<f64> {
+    let out: Option<f64> = .None
+    for v in values {
+        let .Some(x) = v else { continue }
+        if out is .Some(before) { if before != x { return .None } }
+        out = .Some(x)
+    }
+    out
+}
+
+/// A file's name without what it ends in.
+priv fn without_ending(name: str) -> str { if (try name.rfind(".")).ok() is .Some(dot) { if dot > 0 { return name[..dot].clone() } }; name.clone() }
+/// How many of several are loved.
+priv fn shares_of(some: u64, all: u64) -> str { if some == 0 { "No" } else if some == all { "Yes" } else { "Yes ($some), No (${all - some})" } }
+priv fn db_text(v: Option<f64>) -> str { if v is .Some(x) { "${std.text.fmt_f64_fixed(x, 2)} dB" } else { "" } }
+priv fn peak_text(v: Option<f64>) -> str { if v is .Some(x) { std.text.fmt_f64_fixed(x, 6) } else { "" } }
+
+/// The tags that have names of their own, unless others are chosen.
+pub fn usual_detail_tags() -> Vec<(str, str)> { [("ARTIST", "Artist"), ("TITLE", "Title"), ("ALBUM", "Album"), ("DATE", "Date"), ("GENRE", "Genre"), ("ALBUMARTIST", "Album Artist"), ("TRACKNUMBER", "Track Number")] }
+/// Others that aren't kept with the rest.
+priv const EXTRA_TAGS: [str; 13] = ["ARTIST", "TITLE", "ALBUM", "DATE", "GENRE", "ALBUMARTIST", "TRACKNUMBER", "TRACKTOTAL", "DISCNUMBER", "DISCTOTAL", "COMPOSER", "PERFORMER", "COMMENT"]
+
+/// What's shown about `tracks`, in sections. Sections without anything aren't there. `folders` are the library's, with
+/// what they're called. `fields` are the tags that have names, in their order, and the others are there as `<TAG>`.
+pub fn details(tracks: Vec<Track>, folders: Vec<(str, str)>, fields: Vec<(str, str)> = usual_detail_tags()) -> Vec<Section> {
+    let several = tracks.len() > 1
+    let tags = Section { title: "Metadata" }
+    for f in fields {
+        let all = Together {}
+        for t in tracks { for value in t.tag(f.0) { all.add(value) } }
+        push_line(mut tags, f.1, all.text())
+    }
+    // The others, by their names.
+    let others: Map<str, Together> = Map.new()
+    let names: Vec<str> = []
+    let known: Set<str> = Set.new()
+    for f in fields { let _ = known.insert(f.0.clone()) }
+    for name in EXTRA_TAGS { if !known.contains(name) {
+        let all = Together {}
+        for t in tracks { for value in t.tag(name) { all.add(value) } }
+        push_line(mut tags, "<$name>", all.text())
+    } }
+    for t in tracks { for x in t.extra {
+        if known.contains(x.name) { continue }
+        let Some(all) = others.remove(x.name) else {
+            names.push(x.name.clone())
+            let new = Together {}
+            for value in x.values { new.add(value) }
+            others.insert(x.name.clone(), move new)
+            continue
+        }
+        for value in x.values { all.add(value) }
+        others.insert(x.name.clone(), move all)
+    } }
+    names.sort()
+    for name in names { if others.remove(name) is .Some(all) { push_line(mut tags, "<$name>", all.text()) } }
+
+    let place = Section { title: "Location" }
+    let files = Together {}
+    let dirs = Together {}
+    let libraries = Together {}
+    let bytes: u64 = 0
+    let counted: Set<str> = Set.new()
+    let changed = Moment {}
+    let duration: u64 = 0
+    let rates = Together {}
+    let channels = Together {}
+    let codecs = Together {}
+    let depths = Together {}
+    let encodings = Together {}
+    let profiles = Together {}
+    let tools = Together {}
+    let kinds = Together {}
+    let bits: u64 = 0
+    let weighed: u64 = 0
+    let plays: u64 = 0
+    let loved: u64 = 0
+    let first = Moment {}
+    let last = Moment {}
+    let ratings = Together {}
+    for t in tracks {
+        files.add(without_ending(t.file_name()))
+        let path = fycore.archive.readable(t.path)
+        dirs.add(if fycore.playlist.is_remote(t.path) { "" } else { path[0..(try path.rfind("/")).ok() ?? 0].clone() })
+        for f in folders { if t.path.starts_with("${f.0}/") { libraries.add(f.1); break } }
+        // Tracks that share a file have it between them.
+        if counted.insert(t.path.clone()) { bytes += t.file_size }
+        if t.modified.ms > changed.ms { changed = t.modified.clone() }
+        duration += t.duration_ms
+        rates.add(if t.sample_rate == 0 { "" } else { "${t.sample_rate} Hz" })
+        channels.add(if t.channels == 0 { "" } else { "${t.channels}" })
+        codecs.add(t.format())
+        depths.add(if t.bit_depth == 0 { "" } else { "${t.bit_depth}" })
+        encodings.add(t.encoding)
+        profiles.add(t.codec_profile)
+        tools.add(t.tool)
+        kinds.add(std.text.join(t.tag_types, ", "))
+        if t.bitrate > 0 {
+            bits += t.bitrate * (t.duration_ms / 1000 + 1)
+            weighed += t.duration_ms / 1000 + 1
+        }
+        plays += t.stats.play_count
+        if t.stats.loved { loved += 1 }
+        if t.stats.first_played.ms > 0 && (first.ms == 0 || t.stats.first_played.ms < first.ms) { first = t.stats.first_played.clone() }
+        if t.stats.last_played.ms > last.ms { last = t.stats.last_played.clone() }
+        let half = t.stats.half_stars()
+        ratings.add(if half == 0 { "" } else if half % 2 == 0 { "${half / 2}" } else { "${half / 2}.5" })
+    }
+    push_line(mut place, if several { "File Names" } else { "File Name" }, files.text())
+    push_line(mut place, if several { "Folder Names" } else { "Folder Name" }, dirs.text())
+    if !several { for t in tracks { push_line(mut place, if fycore.playlist.is_remote(t.path) { "URL" } else { "File Path" }, fycore.archive.readable(t.path)) } }
+    if !several { for t in tracks { if !t.cue.is_empty() { push_line(mut place, "CUE sheet", if t.cue == fycore.cue.EMBEDDED { if t.is_chapter() { "Chapter ${fycore.leading_number(t.cue_number)} of the file" } else { "In the file, track ${t.cue_number}" } } else { "${t.cue}, track ${t.cue_number}" }) } } }
+    push_line(mut place, if several { "Total Size" } else { "File Size" }, if bytes == 0 { "" } else { "${fycore.script.size_text(bytes)} ($bytes bytes)" })
+    push_line(mut place, "Last Modified", changed.text)
+    push_line(mut place, "Library", libraries.text())
+    if !several { for t in tracks { push_line(mut place, "Created", t.created.text); push_line(mut place, "Added", t.added.text) } }
+
+    let sound = Section { title: "General" }
+    if several { push_line(mut sound, "Tracks", "${tracks.len()}") }
+    push_line(mut sound, "Duration", if duration == 0 { "" } else { fycore.script.duration_text(duration) })
+    push_line(mut sound, "Channels", channels.shares())
+    push_line(mut sound, "Bit Depth", depths.shares())
+    push_line(mut sound, if several { "Avg. Bitrate" } else { "Bitrate" }, if weighed == 0 { "" } else { "${bits / weighed} kbps" })
+    push_line(mut sound, "Sample Rate", rates.shares())
+    push_line(mut sound, "Codec", codecs.shares())
+    push_line(mut sound, "Codec Profile", profiles.shares())
+    push_line(mut sound, "Encoding", encodings.shares())
+    push_line(mut sound, "Tool", tools.shares())
+    push_line(mut sound, "Tag Types", kinds.shares())
+
+    let played = Section { title: "Playback Statistics" }
+    push_line(mut played, "Loved", if tracks.is_empty() { "" } else if several { shares_of(loved, tracks.len()) } else if loved > 0 { "Yes" } else { "No" })
+    push_line(mut played, "Playcount", if plays == 0 { "" } else { "$plays" })
+    push_line(mut played, "First Played", first.text)
+    push_line(mut played, "Last Played", last.text)
+    push_line(mut played, "Rating", ratings.shares())
+
+    let gain = Section { title: "ReplayGain" }
+    let gains = [t.gains() for t in tracks]
+    push_line(mut gain, "Track Gain", db_text(same_number([g.track for g in gains])))
+    push_line(mut gain, "Track Peak", peak_text(same_number([g.track_peak for g in gains])))
+    push_line(mut gain, "Album Gain", db_text(same_number([g.album for g in gains])))
+    push_line(mut gain, "Album Peak", peak_text(same_number([g.album_peak for g in gains])))
+    if several {
+        let highest: Option<f64> = .None
+        for g in gains { if g.track_peak is .Some(x) { if x > (highest ?? 0.0) { highest = .Some(x) } } }
+        push_line(mut gain, "Total Peak", peak_text(highest))
+    }
+    let out: Vec<Section> = []
+    for s in [tags, place, sound, played, gain] { if !s.lines.is_empty() { out.push(s.clone()) } }
+    out
+}

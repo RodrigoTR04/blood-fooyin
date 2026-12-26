@@ -1,0 +1,305 @@
+namespace fooyin
+
+priv fn lyrics_from(place: fylibrary.LyricsPlace, text: str) -> fylibrary.TrackLyrics { fylibrary.TrackLyrics { place: place.clone(), text: text.clone(), lyrics: fycore.lyrics.parse(text) } }
+
+/// A player on the lyrics page that plays One, for which `found` was found nearby.
+priv fn with_lyrics(found: Vec<fylibrary.TrackLyrics>) -> Player {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = doing(mut p, .Show(.Lyrics))
+    answer(mut p, found)
+    p
+}
+
+/// Answers what the page asks for, if it asks.
+priv fn answer(mut p: Player, found: Vec<fylibrary.TrackLyrics>) {
+    if p.next_lyrics() is .Some(r) { provide { std.sys.Clock.Fixed } { p.lyrics_found(fylibrary.LyricsFound { key: r.key.clone(), found: found.clone() }) } }
+}
+
+priv fn answer_online(mut p: Player, found: Vec<fylibrary.TrackLyrics>, failed: Vec<str>) {
+    if move std.mem.take(mut p.lyrics.to_search) is .Some(r) { provide { std.sys.Clock.Fixed } { p.lyrics_found(fylibrary.LyricsFound { key: r.key.clone(), found: found.clone(), online: true, failed: failed.clone() }) } }
+}
+
+/// Every character is 10 points wide.
+priv fn measure(mut p: Player, room: f32, height: f32) {
+    let texts = p.lyrics.unmeasured()
+    if !texts.is_empty() { p.lyrics.measure([(fycore.text.utf16_len(t) * 10).to_f32() for t in texts]) }
+    let _ = p.lyrics.fit(room + 40.0 + SCROLLBAR, height)
+}
+
+priv fn rows_text(p: Player) -> str { std.text.join([std.text.join([piece.text.clone() for piece in row.pieces], "") for row in p.lyrics.rows], "/") }
+priv fn shown_text(p: Player) -> str { if p.lyrics.shown() is .Some(t) { t.text.clone() } else { "" } }
+
+priv fn jobs_for(mut p: Player, msg: Msg) -> str {
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } { p.update(msg, mut out, mut jobs) }
+    let words: Vec<str> = []
+    for job in jobs {
+        match job {
+            .SaveLyrics { track, text, replace } => words.push("${track.title}: $text${if replace { " (replacing)" } else { "" }}")
+            .Set { name, value } => words.push("$name=$value")
+            _ => words.push("other")
+        }
+    }
+    std.text.join(words, ", ")
+}
+
+test "long lines are wrapped between words, and anywhere in Chinese" {
+    let p = with_lyrics([lyrics_from(.Tag { name: "LYRICS" }, "one two three\n\n每一次都在 徘徊\nabcdefghijklmnopqrstuvwxyz")])
+    measure(mut p, 90.0, 200.0)
+    assert rows_text(p) == "one two /three / /每一次都在 徘徊 /abcdefghijkl/mnopqrstuvwx/yz "
+    measure(mut p, 60.0, 200.0)
+    assert rows_text(p).starts_with("one /two /three / /每一次都在 /徘徊 /")
+}
+
+test "the line being sung goes to the middle and the last one can too" {
+    let text = ""
+    for i in 1..21 { text.push("[00:${if i < 10 { "0" } else { "" }}$i.00]Line $i\n") }
+    let p = with_lyrics([lyrics_from(.File { path: "/One.lrc" }, text)])
+    measure(mut p, 500.0, 200.0)
+    assert !p.lyrics.follow(0, 1000)
+    assert p.lyrics.follow(1000, 1000)
+    assert p.lyrics.now == (0, 1) && p.lyrics.view.offset() == 0
+    // Halfway there it's gone most of the way.
+    assert p.lyrics.follow(10_000, 5000)
+    assert p.lyrics.view.offset() == 0 && p.lyrics.pace() == 16
+    let end = middle(p.lyrics)
+    assert end == ui.engine.height_units(138.0)
+    assert p.lyrics.follow(10_100, 5250)
+    assert p.lyrics.view.offset() > end * 8 / 10 && p.lyrics.view.offset() < end
+    assert p.lyrics.follow(10_200, 5600)
+    assert p.lyrics.view.offset() == end && p.lyrics.pace() == 100
+    assert !p.lyrics.follow(10_300, 5700)
+    // Scrolling by hand lasts until the next line.
+    let _ = doing(mut p, .Lyrics(.Scroll(-100.0)))
+    assert !p.lyrics.follow(10_400, 5800) && p.lyrics.view.offset() < end
+    let _ = p.lyrics.follow(20_000, 6000)
+    let _ = p.lyrics.follow(20_000, 7000)
+    assert p.lyrics.view.offset() == ui.engine.height_units(368.0)
+}
+
+test "clicking a line plays from there" {
+    let p = with_lyrics([lyrics_from(.File { path: "/One.lrc" }, "[00:03.00]Three")])
+    let _ = doing(mut p, .Lyrics(.Seek(3000)))
+    assert hearing(mut p, on(1)) == "seek 3000"
+}
+
+test "lyrics are looked for once for each track, and only on their page" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    assert p.next_lyrics() is .None
+    let _ = doing(mut p, .Show(.Lyrics))
+    let .Some(first) = p.next_lyrics() else { assert false }
+    assert first.track.title == "One"
+    assert p.next_lyrics() is .None
+    let _ = doing(mut p, .Next)
+    assert !(p.next_lyrics() is .None)
+    // This is late.
+    provide { std.sys.Clock.Fixed } { p.lyrics_found(fylibrary.LyricsFound { key: first.key.clone(), found: [lyrics_from(.Tag { name: "LYRICS" }, "Old")] }) }
+    assert shown_text(p) == ""
+    let _ = doing(mut p, .Stop)
+    assert p.next_lyrics() is .None && p.lyrics.key.is_empty()
+}
+
+test "nothing is looked for online unless the user wants it" {
+    let p = with_lyrics([])
+    assert p.lyrics.to_search is .None
+    let _ = doing(mut p, .Lyrics(.SearchOnline))
+    assert !(p.lyrics.to_search is .None)
+    answer_online(mut p, [], [])
+    assert p.message == "There are no lyrics online for this"
+    let _ = doing(mut p, .Lyrics(.SearchOnline))
+    answer_online(mut p, [], ["LRCLIB"])
+    assert p.message == "LRCLIB can't be reached"
+    let _ = doing(mut p, .Lyrics(.SearchOnline))
+    answer_online(mut p, [lyrics_from(.Online { site: "LRCLIB" }, "Hey")], [])
+    assert shown_text(p) == "Hey" && p.message == ""
+}
+
+test "looking by itself leaves out instrumentals and what wasn't there before" {
+    let p = with_lyrics([])
+    assert jobs_for(mut p, .Lyrics(.ToggleAuto)) == "Lyrics=online"
+    answer(mut p, [])
+    assert !(p.lyrics.to_search is .None)
+    answer_online(mut p, [], [])
+    assert !p.message.contains("online for this")
+    p.lyrics.version += 1
+    answer(mut p, [])
+    assert p.lyrics.to_search is .None
+    // Tracks with lyrics of their own have no need for others.
+    let _ = doing(mut p, .Next)
+    answer(mut p, [lyrics_from(.Tag { name: "LYRICS" }, "Mine")])
+    assert p.lyrics.to_search is .None
+    let t = song("Instrumental 5", "A", "1")
+    provide { std.sys.Clock.Fixed } {
+        assert !may_search(p, t)
+        t.title = "Song"
+        assert may_search(p, t)
+        t.genres = ["Classical"]
+        assert !may_search(p, t)
+    }
+}
+
+test "saving asks before it replaces lyrics" {
+    let p = with_lyrics([])
+    let _ = doing(mut p, .Lyrics(.SearchOnline))
+    answer_online(mut p, [lyrics_from(.Online { site: "LRCLIB" }, "[00:01.00]Hey")], [])
+    assert jobs_for(mut p, .Lyrics(.SaveFile)) == "One: [00:01.00]Hey"
+    p.lyrics.version += 1
+    answer(mut p, [lyrics_from(.File { path: "/One.lrc" }, "Mine")])
+    // The ones from online are still there and still shown.
+    assert p.lyrics.choices.len() == 2 && shown_text(p) == "[00:01.00]Hey"
+    assert jobs_for(mut p, .Lyrics(.SaveFile)) == ""
+    assert p.lyrics.is_replacing("file")
+    let _ = doing(mut p, .Lyrics(.Other))
+    assert shown_text(p) == "Mine" && !p.lyrics.is_replacing("file")
+    let _ = doing(mut p, .Lyrics(.Other))
+    let _ = jobs_for(mut p, .Lyrics(.SaveFile))
+    assert jobs_for(mut p, .Lyrics(.SaveFile)) == "One: [00:01.00]Hey (replacing)"
+}
+
+test "lyrics saved in tags wait until the file isn't playing" {
+    let p = with_songs()
+    let t = song("Tagged.mp3", "0", "1")
+    provide { std.sys.Clock.Fixed } {
+        let out: Vec<fyaudio.Command> = []
+        p.library([.Tracks { tracks: [t] }], mut out)
+    }
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = doing(mut p, .Show(.Lyrics))
+    answer(mut p, [lyrics_from(.File { path: "/Tagged.lrc" }, "Plain words")])
+    let _ = doing(mut p, .Lyrics(.SaveTag))
+    assert p.message == "This will be saved once it's not playing"
+    assert p.take_edits(false) is .None
+    let _ = doing(mut p, .Stop)
+    let .Some(job) = p.take_edits(false) else { assert false }
+    let tag = ""
+    if job is .WriteTags { edits, .. } { tag = "${edits[0].names[0]}=${edits[0].track.extra_tag("UNSYNCED LYRICS")[0]}" }
+    assert tag == "UNSYNCED LYRICS=Plain words"
+}
+
+test "what's found can be saved by itself, but never over anything" {
+    let p = with_lyrics([])
+    let _ = jobs_for(mut p, .Lyrics(.CycleSaving))
+    let _ = jobs_for(mut p, .Lyrics(.SearchOnline))
+    answer_online(mut p, [lyrics_from(.Online { site: "X" }, "la")], [])
+    assert (if p.lyrics.to_save is .Some(job) { if job is .SaveLyrics { text, replace, .. } { text == "la" && !replace } else { false } } else { false })
+    p = with_lyrics([lyrics_from(.File { path: "/One.lrc" }, "mine")])
+    p.lyrics.saving = 1
+    p.set_option("Lyrics/SkipExternal", "false")
+    p.settle_options()
+    p.lyrics.saving = 1
+    let _ = jobs_for(mut p, .Lyrics(.SearchOnline))
+    answer_online(mut p, [lyrics_from(.Online { site: "X" }, "la")], [])
+    assert p.lyrics.to_save is .None && shown_text(p) == "la"
+}
+
+test "lyrics can be searched for and picked" {
+    let p = with_lyrics([])
+    let _ = jobs_for(mut p, .Lyrics(.Find))
+    assert p.lyrics.find.title == "One" && !p.on_list()
+    let _ = jobs_for(mut p, .Lyrics(.FindTitle(" Uno ")))
+    let _ = jobs_for(mut p, .Lyrics(.FindGo))
+    let .Some(r) = p.lyrics.to_search.clone() else { assert false; return }
+    assert r.searching && r.title == "Uno" && r.artist == "A"
+    provide { std.sys.Clock.Fixed } { p.lyrics_found(fylibrary.LyricsFound { key: r.key.clone(), online: true, searched: true, found: [lyrics_from(.Online { site: "X" }, "a"), lyrics_from(.Online { site: "X" }, "b")] }) }
+    assert shown_text(p) == "" && p.lyrics.find.results.len() == 2
+    let _ = jobs_for(mut p, .Lyrics(.Pick(1)))
+    assert shown_text(p) == "b" && !p.lyrics.find.open && p.on_list()
+    let _ = jobs_for(mut p, .Lyrics(.Size(200)))
+    assert p.opt("Lyrics/BaseFont") == "Noto Sans,72"
+    let again = LyricsPage { view: rows_view(0, 0.0) }
+    again.read(p.lyrics.text())
+    assert again.saving == 0
+}
+
+test "the sites that are asked can be chosen" {
+    let l = LyricsPage { view: rows_view(0, 0.0) }
+    assert l.site_names() == "LRCLIB and lyrics.ovh"
+    l.read("20 1")
+    assert l.saving == 1 && l.sites == usual_sites()
+    l.read("20 1 2 qq,kugou,what")
+    assert l.sites == ["qq", "kugou"] && l.text() == "18 1 0 qq,kugou"
+    l.read("20 1 0 ")
+    assert l.sites.is_empty()
+    let p = with_songs()
+    let _ = doing(mut p, .Lyrics(.Site(2)))
+    let _ = doing(mut p, .Lyrics(.Site(0)))
+    assert p.lyrics.site_names() == "lyrics.ovh and QQ Music"
+}
+
+test "a column can show the line that's sung" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    assert p.next_lyrics() is .None
+    provide { std.sys.Clock.Fixed } { assert use_columns(mut p, "Title 4 = %title% | Now 4 = %lyrics_line%") }
+    let .Some(r) = p.next_lyrics() else { assert false; return }
+    let text = "[00:01.00]First words\n[00:01.00]The same in another language\n[00:03.00]Second words"
+    provide { std.sys.Clock.Fixed } { p.lyrics_found(fylibrary.LyricsFound { key: r.key.clone(), found: [fylibrary.TrackLyrics { place: .File { path: "/a.lrc" }, text, lyrics: fycore.lyrics.parse(text) }] }) }
+    let seen = ""
+    for ms in [500u64, 1500, 3500] {
+        p.position_ms = ms
+        seen.push("${p.columns[1].script.evaluate(p.row_track(p.shown[0]), p.row_context(0))}|${p.columns[1].script.evaluate(p.row_track(p.shown[1]), p.row_context(1))}/")
+    }
+    assert seen == "|/First words|/Second words|/"
+}
+
+test "where lyrics are is remembered, and sites keep their order" {
+    let p = with_songs()
+    let _ = doing(mut p, .Lyrics(.TagsFirst))
+    let _ = doing(mut p, .Lyrics(.Files("/a/*.txt")))
+    // Turning the first one off and on makes it the last.
+    let _ = doing(mut p, .Lyrics(.Site(0)))
+    let _ = doing(mut p, .Lyrics(.Site(0)))
+    assert p.lyrics.sites == ["ovh", "lrclib"] && p.lyrics.site_names() == "lyrics.ovh and LRCLIB"
+    let q = with_songs()
+    q.restore(read_session(p.session(900.0, 600.0).text()))
+    assert q.lyrics.sites == ["ovh", "lrclib"] && q.lyrics.places.tags_first && q.lyrics.places.files == "/a/*.txt" && q.lyrics.places.tags.starts_with("LYRICS;")
+    let _ = doing(mut q, .Lyrics(.UsualPlaces))
+    assert !q.lyrics.places.tags_first
+}
+
+test "how lyrics look and move can be changed" {
+    let p = with_songs()
+    for x in [("LineSpacing", "20"), ("ScrollDuration", "0"), ("ScrollMode", "0"), ("NoLyricsScript", "No words: %title%"), ("BaseFont", "Noto Sans,20"), ("CurrentLineColour", "#ff0000")] { let _ = doing(mut p, .Option(.Set { at: .None, key: "Lyrics/${x.0}", value: x.1.clone() })) }
+    let l = p.lyrics.looks
+    assert l.gap == 20 && l.glide_ms == 0 && !l.follows && l.colours[2] == "#ff0000" && l.fonts[0].size == 26.0 && std.f32.abs(l.fonts[3].size - 31.2) < 0.01
+    let _ = doing(mut p, .PlayAt(0))
+    open_tab(mut p, .Lyrics)
+    let .Some(r) = p.next_lyrics() else { assert false; return }
+    provide { std.sys.Clock.Fixed } { p.lyrics_found(fylibrary.LyricsFound { key: r.key.clone() }) }
+    assert no_lyrics_text(p) == "No words: One"
+}
+
+test "lyrics fade at the edges, and without times they go along with the track" {
+    // In the middle everything's there, and less towards an edge that there's more behind.
+    assert edge_part(100.0, 20.0, 300.0, 60.0, 500.0, 500.0) == 1.0 && edge_part(20.0, 20.0, 300.0, 60.0, 500.0, 500.0) == 0.5
+    assert edge_part(0.0, 20.0, 300.0, 60.0, 0.0, 500.0) == 1.0 && edge_part(290.0, 20.0, 300.0, 60.0, 500.0, 500.0) == 0.0
+    let p = with_lyrics([lyrics_from(.Tag { name: "LYRICS" }, std.text.join(["Line $i" for i in 0..40], "\n"))])
+    let _ = doing(mut p, .Option(.Set { at: .None, key: "Lyrics/ScrollMode", value: "2" }))
+    p.lyrics.long_ms = 100_000
+    measure(mut p, 500.0, 200.0)
+    let most = p.lyrics.view.rows.total() - p.lyrics.view.view
+    assert p.lyrics.follow(50_000, 9_000_000_000_000) && p.lyrics.view.offset() * 2 - most <= 2 && most - p.lyrics.view.offset() * 2 <= 2
+}
+
+test "songs without lyrics are remembered until they're looked for in another way" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let dir = std.r#test.TempDir.with_prefix("fooyin")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let file = std.path.join(dir.path(), "none")
+        let r = fylibrary.LyricsRequest { key: "one", track: song("One", "A", "1"), sites: ["b", "a"] }
+        let m = Missing.read(file)
+        m.goes_for(r)
+        m.add("one")
+        m.add("two")
+        m.drop("two")
+        let again = Missing.read(file)
+        // The order of the sites doesn't matter.
+        again.goes_for(fylibrary.LyricsRequest { sites: ["a", "b"], ..r.clone() })
+        assert again.has("one") && !again.has("two")
+        again.goes_for(fylibrary.LyricsRequest { alike: 50, ..r.clone() })
+        assert !again.has("one") && !Missing.read(file).has("one")
+    }
+}

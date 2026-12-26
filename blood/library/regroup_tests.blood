@@ -1,0 +1,58 @@
+namespace fylibrary
+
+/// What each track has, by its title, from the last that was said about it.
+priv fn stats_of(events: Vec<Found>) -> str {
+    let last: Map<str, str> = Map.new()
+    for e in events { if e is .Tracks { tracks } { for t in tracks { last.insert(t.title.clone(), "${t.stats.play_count} ${t.stats.half_stars()}${if t.stats.loved { " loved" } else { "" }}") } } }
+    std.text.join([last.lookup(name) ?? "-" for name in ["FLAC Test", "MP3 Test", "OGG Test"]], ", ")
+}
+
+priv fn said_of(events: Vec<Found>) -> str {
+    for e in events { if e is .Regrouped { outcome, done, .. } { return "${outcome.tracks} ${outcome.merged} ${outcome.split} ${outcome.fell_back} $done" } }
+    ""
+}
+
+test "tracks can share their statistics by a script" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let at = dir.path()
+        let db = "$at/library.db"
+        std.sys.Fs.make_dir_all("$at/music")?
+        for kind in ["flac", "mp3", "ogg"] { std.sys.Fs.write("$at/music/a.$kind", song(kind))? }
+        let tracks: Vec<fycore.Track> = []
+        for e in events(db, [.Open { path: "$at/music" }]) { if e is .Tracks { tracks: some } { for t in some { tracks.push(t.clone()) } } }
+        let by_title: Map<str, fycore.Track> = Map.new()
+        for t in tracks { by_title.insert(t.title.clone(), t.clone()) }
+        let flac = by_title.lookup("FLAC Test") ?? fycore.Track { path: "" }
+        let mp3 = by_title.lookup("MP3 Test") ?? fycore.Track { path: "" }
+        let now = fycore.date.now_ms()
+        let _ = events(db, [.Played { listen: fycore.history.Listen.of(flac, now) }, .Played { listen: fycore.history.Listen.of(flac, now) }, .Played { listen: fycore.history.Listen.of(mp3, now) }, .Rate { hashes: [mp3.hash()], rating: 0.8 }, .Love { hashes: [flac.hash()], loved: true }])
+        let reset = "$at/reset.db"
+        std.sys.Fs.write(reset, std.sys.Fs.read(db)?)?
+        assert stats_of(events(reset, [.ResetAll { plays: true, ratings: false, loves: true }])) == "0 0, 0 8, 0 0"
+        assert stats_of(events(reset, [.ResetAll { plays: false, ratings: true, loves: false }])) == "0 0, 0 0, 0 0"
+        assert stats_of(events(db, [])) == "2 0 loved, 1 8, 0 0"
+
+        // All of the same artist together. Looking changes nothing.
+        let rules = fycore.regroup.Rules { script: "%artist%", plays: .Added }
+        let looked = events(db, [.Regroup { rules: rules.clone(), does: false }])
+        assert said_of(looked) == "3 1 0 0 false" && stats_of(events(db, [])) == "2 0 loved, 1 8, 0 0"
+        assert said_of(events(db, [.Regroup { rules: rules.clone(), does: true }])) == "3 1 0 0 true"
+        let later = events(db, [])
+        assert stats_of(later) == "3 8 loved, 3 8 loved, 3 8 loved"
+        // What happens to one from then on happens to all.
+        let shared = ""
+        for e in later { if e is .Tracks { tracks: some } { if !some.is_empty() { shared = some[0].stats_hash() } } }
+        assert shared == fycore.md5.hex("Fooyin")
+        let _ = events(db, [.Rate { hashes: [shared.clone()], rating: 0.4 }, .Played { listen: fycore.history.Listen.of(mp3, now), counts_as: shared.clone() }])
+        assert stats_of(events(db, [])) == "4 4 loved, 4 4 loved, 4 4 loved"
+
+        // Back to the usual way, each keeps what they had together, or starts over.
+        let back = events(db, [.Regroup { rules: fycore.regroup.Rules { forget_split: true }, does: true }])
+        assert said_of(back) == "3 0 1 0 true" && stats_of(events(db, [])) == "0 4 loved, 0 4 loved, 0 4 loved"
+        // A script about what changes isn't used.
+        let wrong = events(db, [.Regroup { rules: fycore.regroup.Rules { script: "%playcount%" }, does: true }])
+        assert said_of(wrong).is_empty()
+    }
+}

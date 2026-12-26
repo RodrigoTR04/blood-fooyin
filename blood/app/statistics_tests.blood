@@ -1,0 +1,147 @@
+namespace fooyin
+
+/// Follows the engine through `positions` in seconds, a second apart, and returns the plays that were recorded.
+priv fn plays(mut p: Player, from: i64, positions: Vec<u64>) -> Vec<fycore.history.Listen> {
+    let out: Vec<fycore.history.Listen> = []
+    let serial = if p.playing is .Some(play) { play.serial } else { 0 }
+    for i in 0..positions.len() {
+        let commands: Vec<fyaudio.Command> = []
+        let jobs: Vec<fylibrary.Job> = []
+        let h = Heard { at: (from + i.to_i64()) * 1000, state: fyaudio.PLAYING, serial, position_ms: positions[i] * 1000, ended: 0, failed: 0 }
+        provide { std.sys.Clock.Fixed } { p.heard(h, mut commands, mut jobs) }
+        for job in jobs { if job is .Played { listen, .. } { out.push(listen.clone()) } }
+    }
+    out
+}
+
+priv fn stats_of(p: Player, title: str) -> fycore.Stats {
+    for e in p.lists[0].entries { if e.track.title == title { return e.track.stats.clone() } }
+    fycore.Stats {}
+}
+
+/// Does `msg` and says what the library is asked for.
+priv fn asking(mut p: Player, msg: Msg) -> str {
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } { p.update(msg, mut out, mut jobs) }
+    let words: Vec<str> = []
+    for job in jobs {
+        match job {
+            .Rate { hashes, rating } => words.push("rate ${hashes.len()} $rating")
+            .Love { hashes, loved } => words.push("love ${hashes.len()} $loved")
+            .Report { days, .. } => words.push("report $days")
+            .ExportHistory { path } => words.push("export $path")
+            _ => {}
+        }
+    }
+    std.text.join(words, ", ")
+}
+
+test "hearing half a track counts as one play" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    let first = plays(mut p, 1000, [0, 1, 2, 3, 4, 5])
+    assert first.len() == 1
+    assert first[0].title == "One"
+    assert first[0].at == 1_005_000
+    assert first[0].counted_after == 5000
+    assert first[0].counted_at == 5000
+    assert plays(mut p, 1006, [6, 7, 8, 9]).is_empty()
+    assert stats_of(p, "One").play_count == 1
+    assert stats_of(p, "Two").play_count == 0
+}
+
+test "jumping ahead isn't listening" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = plays(mut p, 1000, [0, 1])
+    let _ = doing(mut p, .Seek(0.8))
+    // The engine still says 2 seconds once after the jump.
+    assert plays(mut p, 1002, [2, 8, 9]).is_empty()
+    assert stats_of(p, "One").play_count == 0
+}
+
+test "stars go down by half, then off" {
+    let p = with_songs()
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .Select { at: 2, toggle: false, extend: true })
+    assert asking(mut p, .Star(4)) == "rate 3 0.8"
+    assert stats_of(p, "Ten").half_stars() == 8
+    assert asking(mut p, .Star(4)) == "rate 3 0.7"
+    assert asking(mut p, .Star(4)) == "rate 3 0.0"
+    assert asking(mut p, .ToggleLove) == "love 3 true"
+    assert stats_of(p, "Two").loved
+}
+
+test "the playing track is rated if nothing is selected" {
+    let p = with_songs()
+    assert asking(mut p, .Star(5)) == ""
+    let _ = doing(mut p, .PlayAt(1))
+    p.selected = Set.new()
+    assert asking(mut p, .Star(5)) == "rate 1 1.0"
+    assert stats_of(p, "Two").half_stars() == 10
+}
+
+test "searches follow ratings" {
+    let p = with_songs()
+    let _ = doing(mut p, .Search("%rating_stars% GREATER 3"))
+    assert titles(p) == ""
+    let _ = doing(mut p, .Search(""))
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: false })
+    let _ = asking(mut p, .Star(4))
+    let _ = doing(mut p, .Search("%playcount% IS 0"))
+    assert titles(p) == "One Two Ten"
+}
+
+test "the statistics tab asks for a report when it's opened and when a play is recorded" {
+    let p = with_songs()
+    assert asking(mut p, .Tick) == ""
+    let _ = asking(mut p, .Show(.Statistics))
+    assert asking(mut p, .Tick) == "report 0"
+    assert asking(mut p, .Tick) == ""
+    let _ = asking(mut p, .ShowDays(0))
+    assert asking(mut p, .Tick) == "report 0"
+    let _ = asking(mut p, .Entry("/tmp/a.json"))
+    assert asking(mut p, .ExportEntry) == "export /tmp/a.json"
+    let _ = asking(mut p, .RemoveSelected)
+    let _ = asking(mut p, .PlaySelected)
+    assert p.playing is .None
+}
+
+priv fn days(count: u64) -> fycore.history.Report {
+    fycore.history.Report { first_day: 20_000, last_day: 20_000 + count.to_i64() - 1, per_day: [1 for _ in 0..count] }
+}
+
+test "charts put days together when there are many" {
+    assert day_name(0) == "1 Jan 1970"
+    assert over_time(days(30)).len() == 30
+    let weeks = over_time(days(365))
+    assert weeks.len() == 53
+    assert weeks[0].count == 1
+    assert weeks[52].count == 7
+    let months = over_time(days(800))
+    assert months[1].count >= 28
+    let years = over_time(days(4000))
+    assert years[1].count >= 365
+    assert years.len() < 13
+}
+
+test "lengths of time are easy to read" {
+    assert long_time(59) == "0 min"
+    assert long_time(3700) == "1 h 1 min"
+    assert long_time(7_200_000) == "2,000 h"
+    assert time_in(7_200_000, 1) == "83.3 days" && time_in(5400, 2) == "1.5 h" && time_in(7_200_000, 3) == "120,000 min" && time_in(59, 0) == "0 min"
+    assert grouped(999) == "999"
+    assert grouped(1_234_567) == "1,234,567"
+}
+
+test "the busiest hours are the strongest" {
+    assert [heat(n, 8) for n in [0u64, 1, 2, 3, 5, 8]] == [0, 1, 1, 2, 3, 4] && heat(0, 0) == 0 && heat(1, 1) == 4
+}
+
+test "the highlights have dates" {
+    let t = fycore.history.RankedTrack { hash: "h", title: "T", artist: "A", album: "", count: 9, days: 4, at: 20_000 }
+    let r = fycore.history.Report { oldest_favourite: .Some(fycore.history.RankedTrack { at: 1_700_000_000_000, ..t.clone() }), oldest_favourite_day: 19_675, longest_track_streak: .Some(t.clone()), repeats: 2, played_once: 5 }
+    let all = std.text.join(highlights(r), "\n")
+    assert all.contains("T – A, since 14 Nov 2023") && all.contains("4 days until 4 Oct 2024") && all.contains("only once: 5")
+}

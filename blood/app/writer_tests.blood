@@ -1,0 +1,83 @@
+namespace fooyin
+
+priv fn wrote(mut w: Writer, mut text: str, msgs: Vec<WriterMsg>) -> str {
+    let copied = ""
+    for m in msgs { let _ = w.does(mut text, m, mut copied) }
+    copied
+}
+
+test "text is written and taken back" {
+    let w = Writer {}
+    let text = ""
+    let _ = wrote(mut w, mut text, [.Put("a"), .Put("b"), .Put(" "), .Put("ä"), .Break, .Put("c")])
+    assert text == "ab ä\nc" && w.caret == text.len()
+    let _ = wrote(mut w, mut text, [.Undo])
+    assert text == "ab ä\n"
+    let _ = wrote(mut w, mut text, [.Undo, .Undo])
+    assert text == "ab "
+    let _ = wrote(mut w, mut text, [.Undo, .Undo, .Undo])
+    assert text.is_empty()
+    let _ = wrote(mut w, mut text, [.Redo, .Redo, .Redo, .Redo, .Redo, .Redo])
+    assert text == "ab ä\nc"
+    // Back over the end of the line and the letter with two bytes.
+    let _ = wrote(mut w, mut text, [.Go { unit: .Grapheme, right: false, extend: false }, .Go { unit: .Grapheme, right: false, extend: false }, .Drop { unit: .Grapheme, right: false }])
+    assert text == "ab \nc" && w.caret == 3
+    assert wrote(mut w, mut text, [.Mark { from: 1, to: 4 }, .Cut]) == "b \n" && text == "ac"
+    let _ = wrote(mut w, mut text, [.All, .Put("x\r\ny\u{7}")])
+    assert text == "x\ny"
+}
+
+test "long lines go on below" {
+    let lines = writer_lines("one two\n$$up(%a%)", true, false, 5.0) { s => s.len().to_f32() }
+    assert ["${l.number}:${l.from}-${l.to}" for l in lines] == ["1:0-4", "0:4-7", "2:8-13", "0:13-16"]
+    assert lines[0].x_of(2) == 2.0 && lines[1].at_x(1.4) == 5 && line_with(lines, 4) == 1 && line_with(lines, 7) == 1 && line_with(lines, 8) == 2
+    assert [q.2 for q in lines[2].pieces] == [ScriptKind.Function, .Variable]
+    // Nothing is lost on the way.
+    let all = writer_lines("$$if(%genre%,[<b>%title%</b>],\"a, b\")\n\nend", true, true, 7.0) { s => s.len().to_f32() }
+    let at: u64 = 0
+    for l in all {
+        assert l.from == at || l.from == at + 1
+        let p = l.from
+        for q in l.pieces {
+            assert q.0 == p
+            p = q.1
+        }
+        assert p == l.to
+        at = l.to
+    }
+    assert writer_lines("", true, false, 5.0) { s => s.len().to_f32() }.len() == 1 && writer_lines("a\n", true, false, 5.0) { s => s.len().to_f32() }.len() == 2
+}
+
+test "brackets belong together" {
+    let s = "$$if(a,(b),[c)])"
+    assert bracket_pair(s, 3) == .Some((3u64, 12u64)) && bracket_pair(s, 10) == .Some((10u64, 13u64))
+    assert bracket_pair("a(b(c))", 1) == .Some((1u64, 6u64)) && bracket_pair("a(b(c))", 7) == .Some((6u64, 1u64)) && bracket_pair("ab", 1) is .None && bracket_pair("(", 0) is .None && bracket_pair("", 0) is .None
+}
+
+test "names and functions around the caret" {
+    assert started_name("%artist% - %tit x", 15) == .Some((11u64, 15u64, false)) && started_name("%artist%", 8) is .None && started_name("%ti%", 2) == .Some((0u64, 4u64, false))
+    let w = Writer {}
+    let text = "a %tit b"
+    w.caret = 6
+    w.anchor = 6
+    let some = names_for(text, 6)
+    assert fycore.script.REFERENCE[some[0]].0 == "%title%"
+    w.take(mut text, some[0])
+    assert text == "a %title% b" && w.caret == 9
+    let f = "$$uppe"
+    w.caret = 5
+    w.anchor = 5
+    let some = names_for(f, 5)
+    w.take(mut f, some[0])
+    assert f == "$$upper()" && w.caret == 7
+    assert function_at("$$if(%a%,$$num(x,[a,b],c", 22) == .Some((8u64, "$$num", 2u64)) && function_at("$$if(a)", 6) is .None && function_at("$$if(a", 5) == .Some((0u64, "$$if", 0u64))
+    let .Some(h) = function_hint("$$num", 1) else { assert false; return }
+    assert h.0 == "$$num(value," && h.1 == "length" && h.2 == ")"
+    let bold = 0u64
+    for i in 0..fycore.script.REFERENCE.len() { if fycore.script.REFERENCE[i].0 == "<b></b>" { bold = i } }
+    let m = "one two"
+    w.anchor = 0
+    w.caret = 3
+    w.insert(mut m, bold)
+    assert m == "<b>one</b> two" && w.caret == 10
+}

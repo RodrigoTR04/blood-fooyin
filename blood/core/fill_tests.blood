@@ -1,0 +1,22 @@
+namespace fycore.fill
+
+priv fn read(pattern: str, text: str) -> str {
+    let p = parse(pattern)
+    if !p.problem.is_empty() { return "wrong" }
+    if p.read(text) is .Some(all) { std.text.join(["${a.0}=${a.1}" for a in all], "|") } else { "none" }
+}
+
+test "tags are read as in the C++ version" {
+    assert read("%ARTIST% - %TITLE%", "Massive Attack - Teardrop") == "ARTIST=Massive Attack|TITLE=Teardrop"
+    assert read("%TRACK%. %% - %TITLE%", "01. Unused text - Angel") == "TRACKNUMBER=01|TITLE=Angel"
+    assert read("%TITLE%.f", "Fear of a Blank Planet.flac") == "TITLE=Fear of a Blank Planet"
+    assert read("%ARTIST% - %TITLE% [", "Porcupine Tree - Lazarus") == "ARTIST=Porcupine Tree|TITLE=Lazarus"
+    assert read("x%title%", "nothing") == "none" && read("%mood%", " calm ") == "MOOD=calm"
+    for bad in ["%ARTIST%%TITLE%", "%FILEPATH%", "", "%title", "%title% %title%"] { assert read(bad, "a b") == "wrong" }
+}
+
+test "folders count if they're in the pattern" {
+    let t = fycore.Track { path: "/m/Artist/Album/01 - Song.x.mp3" }
+    assert source_for(t, "%track% - %title%") == "01 - Song.x"
+    assert source_for(t, "%artist%/%album%/%title%") == "Artist/Album/01 - Song.x"
+}

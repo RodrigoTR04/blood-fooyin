@@ -1,0 +1,913 @@
+/// Draws the player's window.
+namespace fooyin
+
+/// The space around the window's contents.
+const MARGIN: f32 = 10.0
+/// Everything above and below the list.
+priv const CHROME_HEIGHT: f32 = 232.0
+/// What's on both sides of all columns, and before and after the text in each.
+priv const ROW_PAD: f32 = 1.0
+priv const CELL_LEFT: f32 = 5.0
+priv const CELL_RIGHT: f32 = 6.0
+/// The names of the columns, with the line below them.
+pub const HEADER_HEIGHT: f32 = 30.0
+/// The row for files and playlists, when it's open.
+priv const TOOLS_HEIGHT: f32 = 36.0
+
+pub fn list_space(p: Player, window_height: f32) -> f32 {
+    let tools = if p.tools { TOOLS_HEIGHT } else { 0.0 }
+    std.num.max(window_height - CHROME_HEIGHT - p.bar_space() - tools - p.wave_space() - p.visual_space() - p.radio_space() - p.searches_space() - p.bars_space() + (if p.shows_header() { 0.0 } else { ROW_HEIGHT + 8.0 }), ROW_HEIGHT)
+}
+
+priv fn cell(mut v: ui.View<Msg>, key: str, text: str, width: f32, height: f32, style: ui.StyleId) {
+    v.text_box(key, text, .Fixed { pt: width }, .Fixed { pt: height }, style)
+}
+
+/// A cell with several lines or marks. The first line stands out unless there are marks, which say so themselves.
+priv fn draw_lines(mut v: ui.View<Msg>, key: str, value: str, width: f32, high: f32, marked: bool, usual: ui.Color, quiet: ui.Color, face: u8, f: PartFont, families: Vec<str>, editors: Option<RowEditors> = .None) {
+    let lines: Vec<Vec<fycore.formatting.Piece>> = []
+    let size = (POINTS.to_f32() * f.times() + 0.5).to_i64()
+    if marked { lines = marked_lines(value, size) } else { for x in value.split("\n") { lines.push([fycore.formatting.Piece { text: x.clone(), format: fycore.formatting.Format { size } }]) } }
+    v.col(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: high }, justify: .Center }) { mut v =>
+        for i in 0..std.num.min(lines.len(), MOST_LINES) { draw_marks(mut v, "line-$i", lines[i], width - 6.0, if lines.len() == 1 { high } else { LINE_HEIGHT * f.times() }, .Left, if i > 0 && !marked { quiet } else { usual }, f.face_for(if i > 0 && !marked { 0u8 } else { face }), families, editors) }
+    }
+}
+
+/// What a column has that can be pressed.
+@derive(Copy, Eq)
+pub enum CellEditor { Text, Stars, Heart, Playing }
+
+pub fn Column.editor(c: Column) -> CellEditor {
+    match std.text.lower(fycore.text.trimmed(c.script.input)) { "%rating_editor%" => .Stars, "%love_editor%" => .Heart, _ => if c.script.input.contains("%playingicon%") { .Playing } else { .Text } }
+}
+
+priv const STAR_WIDTH: f32 = 15.0
+
+priv const RATING_COLOURS: [str; 5] = ["Interface/RatingOneStarColour", "Interface/RatingTwoStarColour", "Interface/RatingThreeStarColour", "Interface/RatingFourStarColour", "Interface/RatingFiveStarColour"]
+
+/// What stars and hearts look like: the user's own symbols, if those are to be used.
+pub fn Player.rating_symbols(p: Player) -> fycore.script.Stars { if p.flag("Interface/UseCustomRatingSymbols") || !p.free.apart { p.texts.texts.stars.clone() } else { fycore.script.Stars {} } }
+pub fn Player.love_symbols(p: Player) -> (str, str) { if p.flag("Interface/UseCustomLoveSymbols") { (p.opt("Interface/LovedSymbol"), p.opt("Interface/UnlovedSymbol")) } else { ("♥", "♡") } }
+
+/// The font of the user's own symbols, if there is one for those.
+fn Player.symbol_face(p: Player, what: str) -> u8 {
+    if !p.flag(if what == "Love" { "Interface/UseCustomLoveSymbols" } else { "Interface/UseCustomRatingSymbols" }) { return 0u8 }
+    face_in(p.free.families, read_qt_font(p.opt("Interface/${what}SymbolFont")).0, 400, 0u8)
+}
+
+/// The rating or heart of a row, which changes when it's pressed.
+priv fn draw_row_editor(p: Player, mut v: ui.View<Msg>, n: u64, at: u64, t: fycore.Track, editor: CellEditor, width: f32, usual: ui.StyleId, dim: ui.StyleId) {
+    let lit = usual
+    v.row("column-$n", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: ROW_HEIGHT }, align: .Center }) { mut v =>
+        if editor == .Playing {
+            let place = place_at(p, at)
+            let now = if p.playing is .Some(play) { place == .Some(play.place) } else { false }
+            let icon = if !(place is .None) && place == p.stop_at { "stop" } else if now && p.state == fyaudio.PAUSED { "pause" } else if now { "start" } else { "" }
+            if icon.is_empty() {
+                let queued = if p.row_context(at).row is .Some(info) { info.queued.clone() } else { [] }
+                if !queued.is_empty() { v.text_box("queued", "[${std.text.join(["$q" for q in queued], ", ")}]", .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(p.look.colours.text), text_align: .Some(.Center) })) }
+                return
+            }
+            v.col("middle", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => sign(p, mut v, "mark", "lit:media-playback-$icon", TOOL_SIGN, false) }
+            return
+        }
+        // What isn't set only shows under the pointer, if that's wanted.
+        let shy = p.flag(if editor == .Heart { "Playlist/LoveEditorOnlyOnHover" } else { "Playlist/RatingEditorOnlyOnHover" })
+        let faint = if shy { v.style(ui.Style { font: p.part_font("Playlist").plain(), color: .Some(p.look.colours.muted), opacity: 0.0, hover_opacity: .Some(1.0), inherit_hover: true }) } else { dim }
+        if editor == .Heart {
+            v.row("heart", ui.Box { w: .Fixed { pt: STAR_WIDTH + 4.0 }, h: .Fill, align: .Center }) { mut v =>
+                v.on_click(.LoveRow(at))
+                let font = ui.Font.sized(p.size("Interface/LoveHeartSize") * 0.9, p.symbol_face("Love"))
+                let symbols = p.love_symbols()
+                let red = v.style(ui.Style { color: .Some(p.tint("Interface/LoveHeartColour") ?? p.look.colours.text), font })
+                let none = v.style(ui.Style { color: .Some(p.tint("Interface/UnlovedHeartColour") ?? p.look.colours.muted), font, opacity: if shy { 0.0 } else { 1.0 }, hover_opacity: .Some(1.0), inherit_hover: true })
+                v.text_box("mark", if t.stats.loved { symbols.0 } else { symbols.1 }, .Fill, .Fixed { pt: 20.0 }, if t.stats.loved { red } else { none })
+            }
+            return
+        }
+        let look = p.rating_symbols()
+        let half = p.stars_shown(.Row(at), t.stats.half_stars())
+        let large = p.size("Interface/StarRatingSize")
+        let own = if half > 0 { p.tint(RATING_COLOURS[(half + 1) / 2 - 1]) } else { Option<ui.Color>.None }
+        let font = ui.Font.sized(large * 0.8, p.symbol_face("Rating"))
+        if own is .Some(ink) { lit = v.style(ui.Style { color: .Some(ink), font }) } else { lit = v.style(ui.Style { color: .Some(if p.selected.contains(p.row_id(p.shown[at])) { p.look.on_accent } else { p.look.colours.text }), font }) }
+        faint = v.style(ui.Style { font, color: .Some(p.tint("Interface/UnratedStarColour") ?? p.look.colours.muted), opacity: if shy { 0.0 } else { 1.0 }, hover_opacity: .Some(1.0), inherit_hover: true })
+        // They get narrower than usual before they'd be cut off.
+        draw_star_set(mut v, "stars", .Row(at), half, p.star_over, std.num.min(large * 0.9, width / 5.0), look, lit, faint)
+    }
+}
+
+/// How wide each column is in a list of `width`.
+priv fn column_widths(p: Player, width: f32) -> Vec<f32> {
+    let total: f32 = 0.0
+    for c in p.shown_columns() { total += c.width }
+    let room = std.num.max(width - ROW_PAD * 2.0 - (if p.tab is .Radio { 28.0 } else { 0.0 }), 120.0)
+    [room * c.width / total for c in p.shown_columns()]
+}
+
+/// How wide the seek bar is in a window with this much room.
+pub fn seek_width(width: f32) -> f32 { std.num.max(width - 128.0, 80.0) }
+
+priv fn draw_controls(p: Player, mut v: ui.View<Msg>, width: f32) {
+    v.row("controls", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
+        draw_playing_buttons(p, mut v, 0.0)
+        draw_order_buttons(p, mut v, 0.0)
+        button(mut v, p.look, "section", p.section_label(), ui.kit.ButtonStyle { kind: if p.section_now() is .None { .Secondary } else { .Primary }, size: .Sm, disabled: p.playing is .None || p.duration_ms() == 0 }, .RepeatSection)
+        v.space()
+        if p.habits.fixed_volume { return }
+        v.text("volume-label", p.look.say("Volume"), v.style(ui.Style { color: .Some(p.look.colours.muted) }))
+        v.row("volume-place", ui.Box { w: .Hug, h: .Hug }) { mut v => slider(mut v, p.look, "volume", p.look.say("Volume"), p.volume_place(), ui.kit.SliderSpec { width: 120.0, step: p.real("Controls/VolumeControlStepSmall").to_f32() / 100.0 }) { x => Msg.Volume(x) } }
+        wheel_does(mut v, "louder", "quieter")
+    }
+    let duration = p.duration_ms()
+    let ratio = if duration == 0 { 0.0 } else { (p.position_ms.to_f64() / duration.to_f64()).to_f32() }
+    v.row("seek", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
+        let time = v.style(ui.Style { color: .Some(p.look.colours.muted), text_align: .Some(.Center) })
+        if p.flag("SeekBar/ShowLabels") { v.text_box("position", fycore.format_duration(p.position_ms), .Fixed { pt: 56.0 }, .Hug, time) }
+        let labels = p.flag("SeekBar/ShowLabels")
+        let spec = ui.kit.SliderSpec { width: if labels { seek_width(width) } else { width }, step: 0.05, disabled: p.playing is .None }
+        v.stack("seek-place", ui.Box { w: .Hug, h: .Hug }) { mut v =>
+            if p.wave.on { wave_bar(p, mut v, ratio, spec.width) } else { slider(mut v, p.look, "seekbar", p.look.say("Position"), p.aim ?? ratio, spec, true) { x => Msg.Seek(x) } }
+            draw_seek_marks(p, mut v, spec.width, if p.wave.on { WAVE_HEIGHT } else { SLIDER_HEIGHT })
+        }
+        section_input(mut v)
+        wheel_does(mut v, "forward", "back")
+        if !labels { return }
+        v.text_box("duration", if duration == 0 && p.is_live() { p.look.say("Live") } else if (if p.wave.on { p.flag_at(.None, "WaveBar/ShowRemainingTime") } else { p.wave.remaining }) && duration > 0 { "−${fycore.format_duration(std.num.max(duration, p.position_ms) - p.position_ms)}" } else { fycore.format_duration(duration) }, .Fixed { pt: 56.0 }, .Hug, time)
+        v.on_click(.WaveStyle(.Remaining))
+    }
+}
+
+priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let f = p.part_font("Playlist")
+    let z = f.times()
+    let theme = p.look.colours.clone()
+    let at = p.view.shown()
+    let widths = column_widths(p, width)
+    let columns = p.shown_columns()
+    let marked = [c.has_marks() for c in columns]
+    let with_edits = [c.editor() == .Text && has_editors(c.script.input) for c in columns]
+    let high = p.track_height()
+    let row_looks = p.look.rows(ROW_PAD)
+    let plain = v.style(row_looks.plain)
+    let chosen = v.style(row_looks.chosen)
+    let striped = p.flag(p.list_key("AlternatingColours"))
+    let other = v.style(row_looks.other)
+    let own_font = !p.opt("PlaylistWidget/PlayingRowFont").is_empty()
+    let playing_font = if own_font { p.font_of("PlaylistWidget/PlayingRowFont").plain() } else { f.plain() }
+    let inset = ui.Insets { left: CELL_LEFT, top: 0.0, right: 0.0, bottom: 0.0 }
+    let found = v.style(ui.Style { bg: .Some(theme.accent.with_alpha(0.16)), radius: 5.0, pad: ui.Insets.xy(ROW_PAD, 0.0) })
+    let lit = if read_colour(p.wanted_look.playing) is .Some(c) { v.style(ui.Style { bg: .Some(ui.Color.from_rgb(c, 1.0)), radius: 5.0, pad: ui.Insets.xy(ROW_PAD, 0.0) }) } else { v.style(p.look.playing_row(ROW_PAD)) }
+    let text = v.style(ui.Style { font: f.plain(), color: .Some(p.look.colours.text), clip_children: true, pad: inset })
+    let heard = v.style(ui.Style { color: .Some(theme.text), font: playing_font, clip_children: true, pad: inset })
+    let picked = v.style(ui.Style { color: .Some(p.look.on_accent), font: f.plain(), clip_children: true, pad: inset })
+    let heard_chosen = v.style(ui.Style { color: .Some(p.look.on_accent), font: playing_font, clip_children: true, pad: inset })
+    // One that can't be played.
+    let gone = v.style(ui.Style { font: f.plain(), color: .Some(p.look.off), clip_children: true, pad: inset })
+    // The same for text that isn't on the left: gone, usual, heard and chosen, heard, and chosen.
+    let sided: Vec<ui.StyleId> = []
+    for look in [(p.look.off, false), (p.look.colours.text, false), (p.look.on_accent, true), (theme.text, true), (p.look.on_accent, false)] { for align in [ui.TextAlign.Center, ui.TextAlign.Right] {
+        sided.push(v.style(ui.Style { color: .Some(look.0), font: if look.1 { playing_font } else { f.plain() }, clip_children: true, text_align: .Some(align), pad: ui.Insets { left: 0.0, top: 0.0, right: if align == .Right { CELL_RIGHT } else { 0.0 }, bottom: 0.0 } }))
+    } }
+    let cell_field = field_spec(mut v, p.look)
+    let numbered = p.flag("Playlist/ShowQueueIndexes")
+    // Which of the found stations are the user's own already.
+    let stations_saved = (p.tab is .Radio) && !p.radio.showing_saved && p.flag("RadioBrowser/ShowSavedIcons")
+    let tells = (p.tab is .Radio) && p.flag("RadioBrowser/ShowToolTips")
+    cell_field.h = .Fixed { pt: std.num.min(high - 2.0, 24.0) }
+    let rows_end: f32 = 0.0
+    for i in at.first..at.end { rows_end += p.row_height(i) }
+    let tip_text = p.tip.text.clone()
+    let tip_row = p.tip.row
+    let tip_column = p.tip.column
+    let dragging = p.drag.on
+    let held = p.drag.held
+    let drop_mark = v.style(ui.Style { bg: .Some(theme.accent) })
+    v.list("tracks", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>
+        for i in at.first..at.end {
+            let row = p.shown[i]
+            let id = p.row_id(row)
+            let t = p.row_track(row)
+            let cx = p.row_context(i)
+            let is_playing = p.is_playing(id)
+            let is_chosen = p.selected.contains(id)
+            let main = if p.looks_gone(t) { gone } else if !is_playing { if is_chosen { picked } else { text } } else if is_chosen || !(read_colour(p.wanted_look.playing) is .None) { heard_chosen } else { heard }
+            let row_style = if is_chosen { chosen } else if p.finding.ids.contains(id) { found } else if is_playing { lit } else if striped && i % 2 == 1 { other } else { plain }
+            // Texts that don't fit, by their columns.
+            let cuts: Vec<str> = ["" for _ in 0..columns.len()]
+            let mark: Option<bool> = if p.drag.over is .Some(.Row { id: over, after }) { if over == id && p.drag.on { .Some(after) } else { .None } } else { .None }
+            let places = if cx.row is .Some(info) { info.queued.clone() } else { [] }
+            v.col_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: p.row_height(i) } }) { mut v =>
+            if !(p.list_style is .None) { draw_heads(p, mut v, i, width) } else if p.has_head(i) { draw_album(p, mut v, i, true, true) }
+            if mark == .Some(false) { v.rect("drop-mark", ui.Box { w: .Fill, h: .Fixed { pt: 2.0 }, style: drop_mark }) }
+            v.row("track", ui.Box { w: .Fill, h: .Fixed { pt: if mark is .None { high } else { high - 2.0 } }, align: .Center, style: row_style }) { mut v =>
+                if p.tab is .Radio {
+                    if stations_saved && is_saved(p, t.path) { sign(p, mut v, "kept", "favorite-favorited", SMALL_SIGN, false); v.spacer("kept-gap", .Fixed { pt: 4.0 }, .Fixed { pt: 1.0 }) }
+                    draw_icon(p, mut v, t)
+                }
+                for n in 0..columns.len() {
+                    if p.cell is .Some(c) { if c.row == id && c.column == n {
+                        draw_cell_edit(p, mut v, c, widths[n], cell_field)
+                        continue
+                    } }
+                    // Stars and hearts can be pressed.
+                    let editor = columns[n].editor()
+                    if editor != .Text && !(p.tab is .Radio) {
+                        draw_row_editor(p, mut v, n, i, t, editor, widths[n], main, gone)
+                        continue
+                    }
+                    // Those are drawn beside all the tracks that share them.
+                    if !(columns[n].picture() is .None) {
+                        v.spacer("column-$n", .Fixed { pt: widths[n] }, .Fixed { pt: 1.0 })
+                        continue
+                    }
+                    let edits = with_edits[n] && !(p.tab is .Radio)
+                    let value = (if edits { columns[n].script.evaluate(t, with_editors(cx)) } else { columns[n].script.evaluate(t, cx) }).replace(fycore.script.SEPARATOR, ", ")
+                    // The first column wide enough for a title says where the track is in the queue.
+                    if n == p.main_column() && !places.is_empty() && numbered { value.push("  [${std.text.join(["$q" for q in places], ", ")}]") }
+                    if n == p.main_column() && !(p.stop_at is .None) { if place_at(p, i) == p.stop_at { value.push("  ■") } }
+                    if marked[n] || edits || value.contains("\n") {
+                        let usual = if p.looks_gone(t) { p.look.off } else if is_chosen { p.look.on_accent } else { p.look.colours.text }
+                        let own: Option<RowEditors> = if edits { .Some(p.row_editors(mut v, i, t, usual)) } else { .None }
+                        draw_lines(mut v, "column-$n", value, widths[n], high, marked[n], usual, theme.muted, 0u8, f, p.free.families, own)
+                        continue
+                    }
+                    let kind: u64 = if p.looks_gone(t) { 0 } else if !is_playing { if is_chosen { 4 } else { 1 } } else if is_chosen || !(read_colour(p.wanted_look.playing) is .None) { 2 } else { 3 }
+                    let style = match columns[n].side { .Left => main, .Middle => sided[kind * 2], .Right => sided[kind * 2 + 1] }
+                    cell(mut v, "column-$n", value, widths[n], ROW_HEIGHT * z, style)
+                    // Letters are hardly ever wider than high, so most don't have to be measured.
+                    if value.len().to_f32() * POINTS.to_f32() * z > widths[n] { if v.measure_text(value, f.plain()) > widths[n] - CELL_RIGHT { cuts[n] = value } }
+                }
+            }
+            if tells { for n in 0..cuts.len() { cuts[n] = station_about(t) } }
+            if mark == .Some(true) { v.rect("drop-mark", ui.Box { w: .Fill, h: .Fixed { pt: 2.0 }, style: drop_mark }) }
+            v.on_input { move e =>
+                match e.kind {
+                    .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Row { at: i }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
+                    .Down { button, clicks } if button is .Left => {
+                        let toggle = e.mods.cmd || e.mods.ctrl
+                        if clicks == 2 && !toggle && !e.mods.shift { return ui.Reply.Send(Msg.PressRow { at: i, twice: true }) }
+                        let column: Option<u64> = .None
+                        let right = ROW_PAD
+                        for n in 0..widths.len() {
+                            right += widths[n]
+                            if column is .None && e.x < right { column = .Some(n) }
+                        }
+                        ui.Reply.Send(Msg.Press { at: i, toggle, extend: e.mods.shift, x: e.rect.x + e.x, y: e.rect.y + e.y, column, within: e.y, left: e.rect.x })
+                    }
+                    .Down { button, .. } if button is .Middle => ui.Reply.Send(Msg.PressRow { at: i, twice: false })
+                    .Move => {
+                        let x = e.rect.x + e.x
+                        let y = e.rect.y + e.y
+                        if dragging { ui.Reply.Send(Msg.Drag(.Over { at: .Some(DropAt.Row { id, after: e.y > e.rect.h / 2.0 }), x, y })) } else if held { ui.Reply.Send(Msg.Drag(.Move { x, y })) } else {
+                            let right = ROW_PAD
+                            let on: Option<u64> = .None
+                            for n in 0..widths.len() {
+                                right += widths[n]
+                                if on is .None && e.x < right { on = .Some(n) }
+                            }
+                            let at = on ?? 0
+                            if at < cuts.len() && !cuts[at].is_empty() { if tip_text.is_empty() || tip_row != id || tip_column != at { ui.Reply.Send(Msg.Tip(.Over { row: id, column: at, text: cuts[at].clone(), x, y })) } else { .Pass } } else if tip_text.is_empty() { .Pass } else { ui.Reply.Send(Msg.Tip(.Off)) }
+                        }
+                    }
+                    .Up { button } if button is .Left && held => ui.Reply.Send(Msg.Drag(.Release))
+                    .Leave if !tip_text.is_empty() && tip_row == id => ui.Reply.Send(Msg.Tip(.Off))
+                    _ => .Pass
+                }
+            }
+            }
+        }
+    }
+    v.on_input { move e =>
+        match e.kind {
+            .Wheel { dy, .. } => ui.Reply.Send(Msg.Scroll(dy))
+            // Rows say so themselves.
+            .Move if dragging && e.y > rows_end => ui.Reply.Send(Msg.Drag(.Over { at: .Some(DropAt.End), x: e.rect.x + e.x, y: e.rect.y + e.y }))
+            .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Space, x: e.rect.x + e.x, y: e.rect.y + e.y }))
+            .Down { button, .. } if button is .Left && e.y > rows_end => ui.Reply.Send(Msg.Drag(.Sweep { row: .None, within: e.y - rows_end, x: e.rect.x + e.x, y: e.rect.y + e.y, left: e.rect.x }))
+            .Move if held && !dragging => ui.Reply.Send(Msg.Drag(.Move { x: e.rect.x + e.x, y: e.rect.y + e.y }))
+            .Up { button } if button is .Left && held => ui.Reply.Send(Msg.Drag(.Release))
+            _ => .Pass
+        }
+    }
+}
+
+/// The widest column, which is usually the title.
+pub fn Player.main_column(p: Player) -> u64 {
+    let best: u64 = 0
+    let columns = p.shown_columns()
+    for n in 0..columns.len() { if columns[n].width > columns[best].width { best = n } }
+    best
+}
+
+priv fn draw_header(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let f = p.part_font("Playlist")
+    let l = p.look
+    let widths = column_widths(p, width)
+    let head = v.style(ui.Style { font: f.plain(), color: .Some(l.ink_of("header", "normal", "foregroundColour", l.colours.text)), hover_color: .Some(l.ink_of("header", "hovered", "foregroundColour", l.colours.text)), text_align: .Some(.Center), clip_children: true })
+    let line = v.style(ui.Style { bg: .Some(l.head_line) })
+    let h = l.head_looks()
+    let one = v.style(h.plain)
+    let sorted = v.style(h.sorted)
+    let high = HEADER_HEIGHT * f.times()
+    v.col("header", ui.Box { w: .Fill, h: .Fixed { pt: high }, style: v.style(l.header_style()) }) { mut v =>
+        v.row("names", ui.Box { w: .Fill, h: .Fixed { pt: high - 1.0 }, align: .Center }) { mut v =>
+            let columns = p.shown_columns()
+            if p.tab is .Radio { v.spacer("icon-gap", .Fixed { pt: 28.0 }, .Fixed { pt: 1.0 }) }
+            for n in 0..columns.len() {
+                let mark = p.sorted_by == .Some(n)
+                let wide = widths[n] + if n == 0 { ROW_PAD } else { 0.0 }
+                v.row("head-$n", ui.Box { w: .Fixed { pt: wide - 1.0 }, h: .Fill, align: .Center, style: if mark { sorted } else { one } }) { mut v =>
+                    let said = p.look.say(columns[n].name)
+                    let ink = l.ink_of("header", "normal", "foregroundColour", l.colours.text)
+                    let room = std.num.max(wide - 5.0 - if mark { 14.0 } else { 0.0 }, 4.0)
+                    v.spacer("before", .Fixed { pt: 2.0 }, .Fixed { pt: 1.0 })
+                    v.text_box("name", cut_to(mut v, said, f.plain(), room), .Fixed { pt: room }, .Fixed { pt: 20.0 * f.times() }, head)
+                    if mark { draw_order(mut v, l, !p.descending, ink) }
+                }
+                v.on_click(.SortBy(n))
+                opens_menu(mut v, .Heading { column: n })
+                draw_head_line(mut v, l, "line-$n", high - 1.0)
+            }
+        }
+        v.rect("below", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: line })
+    }
+}
+
+/// `text` with an ellipsis at its end if it's wider than `room`.
+pub fn cut_to(mut v: ui.View<Msg>, text: str, font: ui.Font, room: f32) -> str {
+    if v.measure_text(text, font) <= room { return text.clone() }
+    let letters = [c for c in text.chars()]
+    let n = letters.len()
+    while n > 0 {
+        n -= 1
+        let out = ""
+        for i in 0..n { out.push_char(letters[i]) }
+        out = "${fycore.text.trimmed(out)}…"
+        if v.measure_text(out, font) <= room { return out }
+    }
+    "…"
+}
+
+/// Whether the row `id` in the current tab is the track that's playing.
+pub fn Player.is_playing(p: Player, id: u64) -> bool {
+    let .Some(play) = p.playing else { return false }
+    if play.place is .Station { entry } { return (p.tab is .Radio) && entry == id }
+    if play.place is .Queued { item } {
+        if !p.queue.keeps { return false }
+        if p.tab is .Queue { return item == id }
+        let Some(at) = p.list_at(p.active) else { return false }
+        return p.tab == Tab.List { id: p.active } && p.lists[at].current == .Some(id)
+    }
+    if play.place is .Entry { list, entry } { (p.tab == Tab.List { id: list }) && entry == id } else { false }
+}
+
+/// What the status bar says about the tracks that are selected, or else about the playlist.
+pub fn Player.status_tracks(p: Player) -> str {
+    let some = p.flag("StatusWidget/ShowSelection") && p.selected.len() > 0
+    if !some && !p.flag("StatusWidget/ShowPlaylist") { return "" }
+    let own: Map<str, str> = Map.new()
+    own.insert("TRACKCOUNT", "${if some { p.selected.len() } else { p.shown.len() }}")
+    let long = p.shown_ms
+    if some { long = if p.selected.len() > 1 { p.chosen_ms } else if p.first_selected() is .Some(t) { t.duration_ms } else { 0 } }
+    own.insert("PLAYTIME", fycore.format_duration(long))
+    without_marks(p.scripted(p.opt(if some { "StatusWidget/SelectionScript" } else { "StatusWidget/PlaylistScript" }), fycore.Track { path: "" }, fycore.script.Context { own, ..p.context() }))
+}
+
+/// What the bottom of the window says.
+pub fn Player.status(p: Player) -> str {
+    if p.free.apart {
+        if p.free.editing && !p.message_fresh { return p.look.say("Layout Editing Mode") }
+        if !p.message.is_empty() && p.message_fresh { return p.message.clone() }
+        if p.to_look > 0 { return p.look.fill("Scanning library: %1 of %2 files", ["${grouped(p.looked)}", "${grouped(p.to_look)}"]) }
+        return p.texts.bottom_now.clone()
+    }
+    if !p.message.is_empty() { return p.message.clone() }
+    let total = p.shown_ms
+    let count = p.shown.len()
+    let tracks = if p.tab is .Radio { if count == 1 { p.look.say("1 station") } else { p.look.fill("%1 stations", ["${count}"]) } } else { "${if count == 1 { p.look.say("1 track") } else { p.look.fill("%1 tracks", ["${count}"]) }}, ${fycore.format_duration(total)}" }
+    // It's worked out a moment after they're selected.
+    if p.selected.len() > 1 && p.on_list() && !(p.tab is .Radio) && p.chosen_ms > 0 { tracks = p.look.fill("%1 of %2 tracks selected, %3 of %4", ["${p.selected.len()}", "${count}", "${fycore.format_duration(p.chosen_ms)}", "${fycore.format_duration(total)}"]) }
+    if p.to_look > 0 { return p.look.fill("%1. Looking through files, %2 of %3", ["$tracks", "${grouped(p.looked)}", "${grouped(p.to_look)}"]) }
+    if p.scanning { return if p.tab is .Statistics || p.tab is .Lyrics { p.look.say("Looking for more music…") } else { p.look.fill("%1, looking for more…", ["${tracks}"]) } }
+    let here = if p.tab is .Statistics || p.tab is .Lyrics { "" } else { "   ·   ${tracks}" }
+    let .Some(play) = p.playing else { return if here.is_empty() { "" } else { tracks } }
+    if !p.texts.bottom_now.is_empty() { return "${p.texts.bottom_now}${here}" }
+    let t = play.track
+    let who = if t.artists.is_empty() { t.display_title() } else { "${t.artist()} – ${t.display_title()}" }
+    let format = if t.sample_rate == 0 { "" } else { "   ·   ${t.sample_rate} Hz${if t.bitrate > 0 { ", ${t.bitrate} kbps" } else { "" }}" }
+    "${who}${format}${here}"
+}
+
+/// How much room everything but the playlists needs in the row of tabs.
+priv const OTHER_TABS: f32 = 640.0
+
+priv fn draw_tabs(p: Player, mut v: ui.View<Msg>, width: f32) {
+    v.row("tabs", ui.Box { w: .Fill, gap: 6.0, align: .Center }) { mut v =>
+        let some = p.fitting_tabs(width - OTHER_TABS)
+        draw_tabs_of_lists(p, mut v, width - OTHER_TABS, false)
+        if p.lists.len() > 2 || some.len() < p.lists.len() || !p.switcher.gone.is_empty() { button(mut v, p.look, "all-lists", p.look.fill("All (%1)", ["${p.lists.len() - 1}"]), ui.kit.ButtonStyle { kind: if p.switcher.open { .Primary } else { .Secondary }, size: .Sm }, .Switcher(.Open)) }
+        draw_tab_buttons(p, mut v)
+        button(mut v, p.look, "new-auto", p.look.say("+ Auto"), ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Auto(.New))
+        v.space()
+        if p.free.layout is .None {
+        let browse: ui.kit.ButtonKind = if p.browse.open { .Primary } else { .Secondary }
+        button(mut v, p.look, "browse", p.look.say("Browse"), ui.kit.ButtonStyle { kind: browse, size: .Sm }, .Browse(.Toggle))
+        let filters: ui.kit.ButtonKind = if p.filters.open { .Primary } else { .Secondary }
+        button(mut v, p.look, "filter-toggle", p.look.say("Filters"), ui.kit.ButtonStyle { kind: filters, size: .Sm }, .Filter(.Toggle))
+        }
+        let queue: ui.kit.ButtonKind = if p.tab is .Queue { .Primary } else { .Secondary }
+        button(mut v, p.look, "queue", p.look.fill("Queue (%1)", ["${p.queue.items.len()}"]), ui.kit.ButtonStyle { kind: queue, size: .Sm }, .Show(.Queue))
+        takes_drops(p, mut v, .Queue)
+        let radio: ui.kit.ButtonKind = if p.tab is .Radio { .Primary } else { .Secondary }
+        button(mut v, p.look, "radio-tab", p.look.say("Radio"), ui.kit.ButtonStyle { kind: radio, size: .Sm }, .Show(.Radio))
+        let lyrics: ui.kit.ButtonKind = if p.tab is .Lyrics { .Primary } else { .Secondary }
+        button(mut v, p.look, "lyrics-tab", p.look.say("Lyrics"), ui.kit.ButtonStyle { kind: lyrics, size: .Sm }, .Show(.Lyrics))
+        let statistics: ui.kit.ButtonKind = if p.tab is .Statistics { .Primary } else { .Secondary }
+        button(mut v, p.look, "statistics", p.look.say("Statistics"), ui.kit.ButtonStyle { kind: statistics, size: .Sm }, .Show(.Statistics))
+        let artwork: ui.kit.ButtonKind = if p.artwork { .Primary } else { .Secondary }
+        button(mut v, p.look, "artwork", p.look.say("Artwork"), ui.kit.ButtonStyle { kind: artwork, size: .Sm }, .ToggleArtwork)
+        let tools: ui.kit.ButtonKind = if p.tools { .Primary } else { .Secondary }
+        button(mut v, p.look, "tools", p.look.say("Files"), ui.kit.ButtonStyle { kind: tools, size: .Sm }, .ToggleTools)
+    }
+}
+
+/// The rating of the selected tracks, or else of the one that's playing.
+priv fn draw_rating(p: Player, mut v: ui.View<Msg>) {
+    let t = p.first_rated()
+    let stats = if t is .Some(first) { first.stats.clone() } else { fycore.Stats {} }
+    let loved = stats.loved
+    let style = ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: t is .None }
+    v.row("rating", ui.Box { w: .Hug, align: .Center }) { mut v =>
+        draw_stars(p, mut v)
+        button(mut v, p.look, "love", if loved { p.look.say("♥ Loved") } else { p.look.say("♡ Love") }, style, .ToggleLove)
+    }
+}
+
+/// Stars for what's selected or what plays, which can also be set with keys. They're below each other if they stand.
+priv fn draw_stars(p: Player, mut v: ui.View<Msg>, stands: bool = false, of: StarsOf = .Chosen) {
+    let t = if of != .Playing { p.first_rated() } else if p.playing is .Some(play) { Option<fycore.Track>.Some(play.track.clone()) } else { Option<fycore.Track>.None }
+    let now = if t is .Some(first) { first.stats.half_stars() } else { 0 }
+    let look = p.rating_symbols()
+    let over = p.stars_shown(of, now)
+    let large = p.size("Interface/StarRatingSize")
+    let each = large * 0.9 + 1.0
+    let font = ui.Font.sized(large * 0.8, p.symbol_face("Rating"))
+    let own = if over > 0 { p.tint(RATING_COLOURS[(over + 1) / 2 - 1]) } else { Option<ui.Color>.None }
+    let lit = v.style(ui.Style { color: .Some(own ?? p.look.colours.text), font, text_align: .Some(.Center) })
+    let faint = v.style(ui.Style { color: .Some(if t is .None { p.look.off } else { p.tint("Interface/UnratedStarColour") ?? p.look.colours.muted }), font, text_align: .Some(.Center) })
+    let bare = v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() })
+    let seen = p.star_over
+    for k in 0..5 {
+        let n = if stands { 5 - k } else { k + 1 }
+        v.stack("star-$n", ui.Box { w: .Fixed { pt: each }, h: .Fixed { pt: if stands { each } else { 24.0 } } }) { mut v =>
+            v.col("shown", ui.Box { w: .Fill, h: .Fill, justify: .Center }) { mut v =>
+                v.decorative()
+                v.text_box("mark", if over >= n * 2 { look.full.clone() } else if over == n * 2 - 1 { if look.half == "⯪" { "½" } else { look.half.clone() } } else { look.empty.clone() }, .Fill, .Fixed { pt: 20.0 }, if over >= n * 2 - 1 { lit } else { faint })
+            }
+            if t is .None { return }
+            v.button_box("action", "$n", .Fill, .Fill, bare, .Stars(.Off))
+            for key in [(ui.KeyIn.Left, false), (.Down, false), (.Right, true), (.Up, true)] { v.on_key(key.0, ui.Mods {}, .Stars(.Set { of, half: if key.1 { now + 1 } else { std.num.max(now, 1) - 1 } })) }
+            for key in [ui.KeyIn.Delete, .Char { ch: '0' }] { v.on_key(key, ui.Mods {}, .Stars(.Set { of, half: 0 })) }
+            v.on_input { move e => {
+                let part = if stands { 1.0 - e.y / std.num.max(e.rect.h, 1.0) } else { e.x / std.num.max(e.rect.w, 1.0) }
+                let half = n * 2 - 2 + std.f32.round(std.num.clamp(part, 0.0, 1.0) * 2.0).to_u64()
+                match e.kind {
+                    .Down { button, .. } if button is .Left => ui.Reply.Send(Msg.Stars(.Set { of, half }))
+                    .Move if seen != .Some((of, half)) => ui.Reply.Send(Msg.Stars(.Over { of, half }))
+                    .Leave if !(seen is .None) => ui.Reply.Send(Msg.Stars(.Off))
+                    _ => .Pass
+                }
+            } }
+        }
+    }
+}
+
+/// What can be done with the selected tracks.
+priv fn draw_actions(p: Player, mut v: ui.View<Msg>) {
+    let none = p.selected.len() == 0
+    let style = ui.kit.ButtonStyle { size: .Sm, disabled: none }
+    button(mut v, p.look, "edit", p.look.say("Edit tags"), ui.kit.ButtonStyle { size: .Sm, disabled: p.first_rated() is .None }, .EditTags)
+    button(mut v, p.look, "details", p.look.say("Details"), ui.kit.ButtonStyle { size: .Sm, disabled: p.first_rated() is .None }, .Details(.Open))
+    button(mut v, p.look, "quick", p.look.say("Quick"), ui.kit.ButtonStyle { size: .Sm, disabled: p.first_rated() is .None }, .Quick(.Open))
+    button(mut v, p.look, "enqueue", p.look.say("Add to queue"), style, .Enqueue)
+    let others = [i for i in 0..p.lists.len() if p.lists[i].id != LIBRARY && !p.is_fixed(p.lists[i].id) && p.tab != (Tab.List { id: p.lists[i].id })]
+    if others.len() == 1 {
+        let list = p.lists[others[0]]
+        button(mut v, p.look, "add-${list.id}", p.look.fill("Add to %1", ["${list.name}"]), style, .AddTo(list.id))
+    } else if others.len() > 1 { button(mut v, p.look, "add-to", p.look.say("Add to…"), style, .Switcher(.OpenToAdd)) }
+    if p.tab is .List { id } { if p.is_auto(id) { button(mut v, p.look, "edit-auto", p.look.say("Edit autoplaylist"), ui.kit.ButtonStyle { size: .Sm }, .Auto(.Edit)) } }
+    if p.can_move() {
+        button(mut v, p.look, "up", p.look.say("Up"), style, .ShiftSelected { down: false })
+        button(mut v, p.look, "down", p.look.say("Down"), style, .ShiftSelected { down: true })
+    }
+    if p.has_playlist() { if tab_list(p) is .Some(at) { if p.lists[at].auto is .None {
+        button(mut v, p.look, "lock", if p.lists[at].locked { p.look.say("Unlock") } else { p.look.say("Lock") }, ui.kit.ButtonStyle { kind: if p.lists[at].locked { .Primary } else { .Secondary }, size: .Sm }, .LockPlaylist)
+    } } }
+    button(mut v, p.look, "more", p.look.say("More"), ui.kit.ButtonStyle { size: .Sm }, .Arrange(.Open))
+    if p.can_edit() { button(mut v, p.look, "remove", p.look.say("Remove"), style, .RemoveSelected) }
+}
+
+/// Opening and saving files, and renaming and deleting the playlist.
+priv fn draw_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
+    let style = ui.kit.ButtonStyle { size: .Sm }
+    let list = p.has_playlist()
+    v.row("tools-row", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
+        let history = p.tab is .Statistics
+        let label = if history { "Path of a listening history or Namida backup" } else if list { "Path, new name or columns" } else { "Path, columns or order" }
+        v.field("entry", p.look.say(label), p.entry, field) { move text => Msg.Entry(text) }
+        button(mut v, p.look, "open", p.look.say("Open"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .OpenEntry)
+        if !history { button(mut v, p.look, "places", p.look.say("Look around"), style, .Places(.Open)) }
+        if !(p.tab is .Lyrics) { button(mut v, p.look, "export", p.look.say("Save as"), style, .ExportEntry) }
+        if history { return }
+        button(mut v, p.look, "columns", p.look.say("Columns"), style, .SetColumns)
+        if !list { button(mut v, p.look, "sort", p.look.say("Library order"), style, .SortLibrary) }
+        button(mut v, p.look, "folders", p.look.say("Folders"), style, .Folders(.Open))
+        button(mut v, p.look, "organise", p.look.say("Organise"), style, .Organise(.Open))
+        button(mut v, p.look, "convert", p.look.say("Convert"), style, .Convert(.Open))
+        button(mut v, p.look, "equaliser", p.look.say("Sound"), style, .Equaliser(.Open))
+        button(mut v, p.look, "settings", p.look.say("Settings"), style, .Setting(.Open))
+        if list {
+            button(mut v, p.look, "rename", p.look.say("Rename"), style, .RenamePlaylist)
+            button(mut v, p.look, "delete", if p.is_deleting() { p.look.say("Really delete?") } else { p.look.say("Delete playlist") }, ui.kit.ButtonStyle { kind: .Danger, size: .Sm }, .DeletePlaylist)
+        }
+    }
+}
+
+priv fn field_spec(mut v: ui.View<Msg>, look: Look) -> ui.FieldSpec { field_like(mut v, look, "lineEdit") }
+
+/// A field, as the theme has those for text or for numbers.
+priv fn field_like(mut v: ui.View<Msg>, look: Look, control: str) -> ui.FieldSpec { field_sized(mut v, look, control, std.num.clamp(look.size_of(control, "", "minimumHeight", 30.0), 20.0, 40.0)) }
+
+/// One that's this high, with its text in the middle.
+pub fn field_sized(mut v: ui.View<Msg>, look: Look, control: str, high: f32) -> ui.FieldSpec { field_inked(mut v, look, control, high, look.colours.text) }
+
+/// One for a text that can be empty.
+pub fn field_for(mut v: ui.View<Msg>, look: Look, _text: str) -> ui.FieldSpec { field_inked(mut v, look, "lineEdit", 30.0, look.colours.text) }
+
+fn field_inked(mut v: ui.View<Msg>, look: Look, control: str, high: f32, ink: ui.Color) -> ui.FieldSpec {
+    let theme = look.colours.clone()
+    let usual = ui.Style { bg: .Some(theme.bg), color: .Some(ink), border: .Some(look.line), hover_border: .Some(theme.accent), pressed_border: .Some(theme.accent), border_w: 1.0, radius: 5.0, pad: ui.Insets.xy(look.size_of(control, "", "horizontalPadding", 6.0), std.num.max((high - 20.0) / 2.0, 0.0)) }
+    let style = v.style(look.input_style(control, "normal", usual))
+    ui.FieldSpec { h: .Fixed { pt: high }, style }
+}
+
+priv fn draw_bottom(p: Player, mut v: ui.View<Msg>, width: f32) {
+    // Pages that are windows of their own don\'t repeat what the status bar says.
+    if !(p.free.layout is .None) { return }
+    v.row("bottom", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
+        let style = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+        let shows = p.to_look > 0 && width > 640.0
+        v.text_box("status", p.status(), .Fixed { pt: std.num.max(width - 270.0 - if shows { 150.0 } else { 0.0 }, 80.0) }, .Hug, style)
+        if shows { progress(mut v, p.look, "how-far", p.looked.to_f32() / std.num.max(p.to_look, 1).to_f32(), 142.0, "${p.looked * 100 / std.num.max(p.to_look, 1)}%") }
+        v.space()
+        draw_rating(p, mut v)
+    }
+}
+
+priv fn draw_keys(p: Player, mut v: ui.View<Msg>) {
+    v.key(.Enter, ui.Mods {}, if p.tab is .Radio { Msg.Radio(.Enter) } else { Msg.PlaySelected })
+    if p.seek_focus {
+        for k in [ui.KeyIn.Right, .Up] { v.key(k, ui.Mods {}, .StepFocused(1)) }
+        for k in [ui.KeyIn.Left, .Down] { v.key(k, ui.Mods {}, .StepFocused(-1)) }
+    } else {
+        v.key(.Down, ui.Mods {}, .MoveCursor(1))
+        v.key(.Up, ui.Mods {}, .MoveCursor(-1))
+    }
+    v.key(.PageDown, ui.Mods {}, .MoveCursor(15))
+    v.key(.PageUp, ui.Mods {}, .MoveCursor(-15))
+}
+
+pub fn draw(p: Player, mut v: ui.View<Msg>) {
+    let width = v.width() - MARGIN * 2.0
+    let theme = p.look.colours.clone()
+    draw_shortcuts(p, mut v)
+    // While something is typed on another page, keys such as Enter mustn't reach the list.
+    if p.on_list() && p.cell is .None { draw_keys(p, mut v) }
+    if p.scenes.whole {
+        v.stack("whole-scene", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0, 1.0)) }) }) { mut v =>
+            v.key(.Escape, ui.Mods {}, .FullScenes)
+            draw_strip(p, mut v, .Some(WHOLE_WINDOW))
+        }
+        return
+    }
+    let whole = v.style(ui.Style { bg: .Some(if p.free.layout is .None { theme.bg } else { p.look.window }) })
+    let page = v.style(ui.Style { pad: ui.Insets.all(MARGIN) })
+    v.stack("window", ui.Box { w: .Fill, h: .Fill, style: whole }) { mut v =>
+        draw_behind(p, mut v)
+        if !(p.free.layout is .None) {
+            v.col("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                draw_bar(p, mut v)
+                draw_strips(p, mut v, .Top)
+                v.row("between", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                    draw_strips(p, mut v, .Left)
+                    v.col("below", ui.Box { w: .Fill, h: .Fill, gap: 8.0, pad: ui.Insets { left: p.free_margin(), right: p.free_margin(), top: p.free_above(), bottom: p.free_margin() } }) { mut v => let room = v.width() - p.free_sides(); draw_free(p, mut v, room) }
+                    draw_strips(p, mut v, .Right)
+                }
+                draw_strips(p, mut v, .Bottom)
+            }
+            draw_palette(p, mut v)
+            draw_carried(p, mut v)
+            draw_loose_menu(p, mut v)
+            if !p.is_free() { draw_dialog(p, mut v) }
+            draw_switching(p, mut v)
+            draw_joining(p, mut v)
+            draw_tip(p, mut v)
+            draw_volume_popup(p, mut v)
+            draw_drag(p, mut v)
+            draw_open_menu(p, mut v)
+            draw_writing(p, mut v)
+            draw_ask(p, mut v)
+            draw_picker(p, mut v)
+            draw_font_page(p, mut v)
+            draw_values(p, mut v)
+            draw_aim_tip(p, mut v)
+            draw_command_picker(p, mut v)
+            draw_filter_panel(p, mut v)
+            return
+        }
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, style: page }) { mut v =>
+            draw_bar(p, mut v)
+            if p.is_free() {
+                draw_free(p, mut v, width)
+                return
+            }
+            draw_control_bars(p, mut v, true)
+            let usual = !p.bars_play()
+            if usual && !p.wanted_look.controls_below { draw_controls(p, mut v, width) }
+            v.col("body", ui.Box { w: .Fill, h: .Fill, gap: 8.0 }) { mut v => draw_body(p, mut v, width) }
+            if p.free.layout is .None { draw_strip(p, mut v, .None) }
+            if usual && p.wanted_look.controls_below { draw_controls(p, mut v, width) }
+            draw_control_bars(p, mut v, false)
+        }
+        draw_tip(p, mut v)
+            draw_volume_popup(p, mut v)
+        draw_drag(p, mut v)
+        draw_open_menu(p, mut v)
+        draw_writing(p, mut v)
+        draw_ask(p, mut v)
+        draw_picker(p, mut v)
+            draw_font_page(p, mut v)
+            draw_values(p, mut v)
+        draw_aim_tip(p, mut v)
+        draw_command_picker(p, mut v)
+        draw_filter_panel(p, mut v)
+    }
+    // Alt by itself shows the menu bar while it's hidden, and hides it again.
+    if p.menu_bar && !p.alt_menu { return }
+    let armed = p.alt_down
+    v.on_input { move e => match e.kind {
+        .Mods => {
+            let alone = e.mods.opt && !e.mods.ctrl && !e.mods.shift
+            if alone && !armed { ui.Reply.Send(Msg.Alt(.Down)) } else if armed && !e.mods.opt { ui.Reply.Send(Msg.Alt(.Up)) } else { .Pass }
+        }
+        _ => .Pass
+    } }
+}
+
+/// Alt was pressed, or let go.
+@derive(Copy, Eq)
+pub enum AltMsg { Down, Up }
+
+/// Everything but the controls for playback.
+priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let theme = p.look.colours.clone()
+    let field = field_spec(mut v, p.look)
+    if p.free.layout is .None { draw_tabs(p, mut v, width) }
+    // An empty library needs a folder, so the row for that is always there.
+    let empty = p.lists[0].entries.is_empty() && !p.scanning && (p.free.layout is .None)
+    if p.tools || empty { draw_tools(p, mut v, field) }
+    if p.edits_script() {
+        let high = std.num.min(v.height() - 20.0, 640.0) - TITLE_BAR - MARGIN * 2.0
+        draw_scripts(p, mut v, width, high, field)
+        return
+    }
+    if p.equaliser_open {
+        draw_equaliser(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.skin_page.open {
+        draw_skin(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.station.open {
+        draw_station_page(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.part_page.open {
+        draw_part_page(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.menu_page_open {
+        draw_menu_page(p, mut v, width)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.paint.open {
+        draw_paint(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.filter_columns.open {
+        draw_filter_columns(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.columns_page.open {
+        draw_columns(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.scripts.open {
+        let high = std.num.min(v.height() - 20.0, 640.0) - TITLE_BAR - MARGIN * 2.0
+        draw_scripts(p, mut v, width, high, field)
+        return
+    }
+    if p.messages.open {
+        draw_messages(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.sharing.open {
+        draw_sharing(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.free.open {
+        draw_layouts(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.switcher.open {
+        draw_switcher(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.places_page.open {
+        draw_places(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.arrange.open {
+        draw_arrange(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.details.open {
+        draw_details(p, mut v, width)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.quick.open {
+        draw_quick(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.texts.open {
+        draw_texts(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.list_page.page_open {
+        draw_lists_page(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.playback_open {
+        draw_playback(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.settings_open {
+        draw_settings(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.convert_page.open {
+        let high = std.num.min(v.height() - 20.0, 640.0) - TITLE_BAR - MARGIN * 2.0
+        draw_convert(p, mut v, width, high, field)
+        return
+    }
+    if p.organise.open {
+        draw_organise(p, mut v, width, field)
+        return
+    }
+    if p.covers.open {
+        draw_covers(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.check_page.open {
+        draw_check(p, mut v, width)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.keys.open {
+        draw_key_page(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.scrobble.open {
+        draw_scrobble(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.auto_page.open {
+        let high = std.num.min(v.height() - 20.0, 640.0) - TITLE_BAR - MARGIN * 2.0
+        draw_auto(p, mut v, width, high, field)
+        return
+    }
+    if p.cds.open {
+        draw_cds(p, mut v, width)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.scenes.open {
+        draw_scenes_page(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.songs_open {
+        draw_songs(p, mut v)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.gain_open {
+        draw_gain(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.folders_open {
+        draw_folders(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.tab is .Statistics {
+        draw_statistics(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.editor is .Some(e) && !p.editor_here {
+        draw_editor(e, mut v, p.look, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.words.open && (p.tab is .Lyrics) {
+        draw_words(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.tab is .Lyrics {
+        draw_lyrics_head(p, mut v, width)
+        if p.lyrics.find.open {
+            draw_find_lyrics(p, mut v, width, field)
+            draw_bottom(p, mut v, width)
+            return
+        }
+        if p.enlarged {
+            let height = v.height()
+            draw_enlarged(p, mut v, width, list_space(p, height) + ROW_HEIGHT)
+        } else {
+            v.row("lyrics-content", ui.Box { w: .Fill, h: .Fill, gap: PANEL_GAP }) { mut v =>
+                if p.has_panel(width) && p.wanted_look.artwork_left { draw_panel(p, mut v, field) }
+                draw_lyrics(p, mut v, p.list_width(width))
+                if p.has_panel(width) && !p.wanted_look.artwork_left { draw_panel(p, mut v, field) }
+            }
+        }
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.tab is .Radio { draw_radio_head(p, mut v, field) } else { v.row("search-row", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
+        v.field("search", p.look.say("Search"), p.search, field) { move text => Msg.Search(text) }
+        draw_actions(p, mut v)
+    } }
+    if p.has_searches() { draw_searches(p, mut v, width, field) }
+    if p.enlarged {
+        let height = v.height()
+        draw_enlarged(p, mut v, width, list_space(p, height) + ROW_HEIGHT)
+    } else if p.shown.is_empty() && !p.scanning && !p.has_browser(width) && !p.has_guide(width) && p.filter_height(v.height()) == 0.0 {
+        v.text("hint", p.empty_hint(), v.style(ui.Style { color: .Some(theme.muted) }))
+        v.spacer("rest", .Fill, .Fill)
+    } else {
+        v.row("content", ui.Box { w: .Fill, h: .Fill, gap: PANEL_GAP }) { mut v =>
+            let room = p.list_width(width)
+            let sides = p.wanted_look
+            if p.has_browser(width) && !sides.browser_right { draw_browser(p, mut v, BROWSE_WIDTH, field) }
+            if p.has_guide(width) && !sides.browser_right { draw_guide(p, mut v, BROWSE_WIDTH) }
+            if p.has_panel(width) && sides.artwork_left { draw_panel(p, mut v, field) }
+            v.col("list-side", ui.Box { w: .Fixed { pt: room }, h: .Fill, gap: 8.0 }) { mut v =>
+                let filters = p.filter_height(v.height())
+                if filters > 0.0 { draw_filters(p, mut v, room, filters - 8.0, field) }
+                draw_track_list(p, mut v, room)
+            }
+            if p.has_panel(width) && !sides.artwork_left { draw_panel(p, mut v, field) }
+            if p.has_browser(width) && sides.browser_right { draw_browser(p, mut v, BROWSE_WIDTH, field) }
+            if p.has_guide(width) && sides.browser_right { draw_guide(p, mut v, BROWSE_WIDTH) }
+        }
+    }
+    draw_bottom(p, mut v, width)
+}

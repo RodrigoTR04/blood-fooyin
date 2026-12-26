@@ -1,0 +1,363 @@
+/// Tags and programs that are one press away, for the selected tracks or else the one that's playing.
+namespace fooyin
+
+pub enum QuickMsg {
+    Open
+    Close
+    Edit
+    Tag { at: u64, value: str }
+    /// Takes the tag away.
+    Untag(u64)
+    Run(u64)
+    /// Presses a button by its place on the page, from 1 on: those of the tags, and then the pages and programs.
+    Press(u64)
+    /// One of the three texts of a tag, or the two of a service.
+    TagText { at: u64, part: u64, text: str }
+    ServiceText { at: u64, part: u64, text: str }
+    Runs { at: u64, most: u64 }
+    Switch(u64)
+    AddTag
+    AddService
+    DropTag(u64)
+    DropService(u64)
+    Ask(u64)
+}
+
+pub struct QuickTag {
+    pub name: str = ""
+    pub field: str = ""
+    /// The values, with ; in between. Each is one button.
+    pub values: str = ""
+}
+
+pub struct Service {
+    pub name: str = ""
+    /// A script for an address, a file or a program with what it's given.
+    pub script: str = ""
+    pub on: bool = true
+    /// For how many of the selected tracks it runs at most.
+    pub most: u64 = 1
+}
+
+pub struct Quick {
+    pub open: bool = false
+    pub editing: bool = false
+    pub tags: Vec<QuickTag> = [QuickTag { name: "Rating", field: "rating", values: "1; 2; 3; 4; 5" }]
+    pub services: Vec<Service> = usual_services()
+    /// More tracks than this take two presses. 0 never asks.
+    pub ask: u64 = 1
+    priv sure: str = ""
+    pub to_run: Vec<str> = []
+}
+
+priv fn usual_services() -> Vec<Service> {
+    [
+        Service { name: "Open folder", script: "\\\"%path%\\\"", on: false }
+        Service { name: "Google artist", script: "https://www.google.com/search?q=$$replace(%artist%, ,+)&ie=utf-8", on: false }
+        Service { name: "Google artist and title", script: "https://www.google.com/search?q=$$replace(%artist%+%title%, ,+)&ie=utf-8", on: false }
+        Service { name: "Wikipedia artist", script: "https://en.wikipedia.org/wiki/Special:Search?search=$$replace(%artist%, ,_)", on: false }
+    ]
+}
+
+priv const PART: str = "\u{1f}"
+
+/// The settings as lines of the session file, and back. The first line of each has them start from nothing.
+pub fn Quick.lines(q: Quick) -> str {
+    let out = "quick=${q.ask}\n"
+    for t in q.tags { out.push("quick-tag=:${t.name}$PART${t.field}$PART${t.values}:\n") }
+    for s in q.services { out.push("service=:${s.name}$PART${s.script}$PART${if s.on { "on" } else { "off" }}$PART${s.most}:\n") }
+    out
+}
+
+pub fn Quick.read_line(mut q: Quick, name: str, value: str) -> bool {
+    if name == "quick" {
+        q.ask = fycore.leading_number(value)
+        q.tags = []
+        q.services = []
+        return true
+    }
+    if name != "quick-tag" && name != "service" { return false }
+    if value.len() < 2 { return true }
+    let a = value[1..value.len() - 1].clone().split(PART)
+    if name == "quick-tag" {
+        if a.len() == 3 { q.tags.push(QuickTag { name: a[0].clone(), field: a[1].clone(), values: a[2].clone() }) }
+    } else if a.len() == 4 {
+        q.services.push(Service { name: a[0].clone(), script: a[1].clone(), on: a[2] == "on", most: fycore.leading_number(a[3]) })
+    }
+    true
+}
+
+pub fn QuickTag.choices(t: QuickTag) -> Vec<str> { [fycore.text.trimmed(x) for x in t.values.split(";") if !fycore.text.trimmed(x).is_empty()] }
+
+/// What the button at a place on the page does, counting from 1.
+pub fn Quick.button_at(q: Quick, n: u64) -> Option<QuickMsg> {
+    if n == 0 { return .None }
+    let left = n
+    for i in 0..q.tags.len() {
+        if fycore.text.trimmed(q.tags[i].field).is_empty() { continue }
+        for value in q.tags[i].choices() {
+            left -= 1
+            if left == 0 { return .Some(.Tag { at: i, value: value.clone() }) }
+        }
+    }
+    for i in 0..q.services.len() {
+        if !q.services[i].on || q.services[i].name.is_empty() || q.services[i].script.is_empty() { continue }
+        left -= 1
+        if left == 0 { return .Some(.Run(i)) }
+    }
+    .None
+}
+
+/// How many half stars a value stands for, if the field is one for ratings.
+priv fn stars_of(field: str, value: str) -> Option<u64> {
+    let name = fycore.text.upper(fycore.text.trimmed(field))
+    let times: f64 = match name { "RATING" | "STARS" => 2.0, "RATING_NORMALIZED" => 10.0, "RATING_EDITOR" => 1.0, _ => return .None }
+    let x = (try std.num.parse_f64(value)).ok() ?? 0.0
+    if x != x { return .Some(0) }
+    .Some(std.f64.round(std.num.clamp(x * times, 0.0, 10.0)).to_u64())
+}
+
+/// Splits a command where there are spaces, except between quotes. Three quotes stand for one.
+pub fn split_command(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let part = ""
+    let quoted = false
+    let quotes: u64 = 0
+    for c in text.chars() {
+        if c == '"' {
+            quotes += 1
+            if quotes == 3 {
+                // The first two came to nothing.
+                quotes = 0
+                part.push("\"")
+            }
+            continue
+        }
+        if quotes == 1 { quoted = !quoted }
+        quotes = 0
+        if !quoted && (c == ' ' || c == '\t' || c == '\n') {
+            if !part.is_empty() { out.push(std.mem.take(mut part)) }
+        } else {
+            part.push_char(c)
+        }
+    }
+    if !part.is_empty() { out.push(part) }
+    out
+}
+
+pub fn Player.update_quick(mut p: Player, msg: QuickMsg, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let sure = std.mem.take(mut p.quick.sure)
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.quick.open = true
+            p.quick.editing = false
+        }
+        .Close => { p.quick.open = false }
+        .Edit => { p.quick.editing = !p.quick.editing }
+        .Tag { at, value } => p.quick_tag(at, value, sure, mut jobs)
+        .Untag(at) => p.quick_tag(at, "", sure, mut jobs)
+        .Run(at) => p.run_service(at)
+        .Press(n) => {
+            let .Some(button) = p.quick.button_at(n) else {
+                p.message = p.look.fill("There's no quick button %1", ["${n}"])
+                return
+            }
+            match button {
+                .Tag { at, value } => p.quick_tag(at, value, sure, mut jobs)
+                .Run(at) => p.run_service(at)
+                _ => {}
+            }
+        }
+        .TagText { at, part, text } => {
+            if at >= p.quick.tags.len() { return }
+            if part == 0 { p.quick.tags[at].name = text.clone() } else if part == 1 { p.quick.tags[at].field = text.clone() } else { p.quick.tags[at].values = text.clone() }
+        }
+        .ServiceText { at, part, text } => {
+            if at >= p.quick.services.len() { return }
+            if part == 0 { p.quick.services[at].name = text.clone() } else { p.quick.services[at].script = text.clone() }
+        }
+        .Runs { at, most } => { if at < p.quick.services.len() { p.quick.services[at].most = most } }
+        .Switch(at) => { if at < p.quick.services.len() { p.quick.services[at].on = !p.quick.services[at].on } }
+        .AddTag => p.quick.tags.push(QuickTag {})
+        .AddService => p.quick.services.push(Service {})
+        .DropTag(at) => { let _ = (try p.quick.tags.remove(at)).is_ok() }
+        .DropService(at) => { let _ = (try p.quick.services.remove(at)).is_ok() }
+        .Ask(n) => { p.quick.ask = n }
+    }
+}
+
+/// Gives the tracks a value, or takes the tag away if that's empty. Many tracks take a second press.
+priv fn Player.quick_tag(mut p: Player, at: u64, value: str, sure: str, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    if at >= p.quick.tags.len() { return }
+    let t = p.quick.tags[at].clone()
+    let tracks = p.rated_tracks()
+    if tracks.is_empty() { return }
+    let key = "$at $value"
+    if p.quick.ask > 0 && tracks.len() > p.quick.ask && sure != key {
+        p.quick.sure = key
+        p.message = p.look.fill("Press it again to change %1 tracks", ["${tracks.len()}"])
+        return
+    }
+    if stars_of(t.field, value) is .Some(n) {
+        p.message = ""
+        mark(mut p, .Some(n), .None, mut jobs)
+        return
+    }
+    let name = fycore.text.upper(fycore.text.trimmed(t.field))
+    // These are about the track, and no tags.
+    if name == "LOVED" {
+        let said = fycore.text.lower(fycore.text.trimmed(value))
+        p.message = ""
+        mark(mut p, .None, .Some(said == "1" || said == "true"), mut jobs)
+        return
+    }
+    if name == "PLAYCOUNT" {
+        p.message = ""
+        for old in tracks { jobs.push(.CountPlays { hash: old.stats_hash(), plays: fycore.leading_number(fycore.text.trimmed(value)) }) }
+        return
+    }
+    let problem = tag_name_problem(name)
+    if !problem.is_empty() {
+        p.message = problem
+        return
+    }
+    let edits: Vec<fylibrary.TagEdit> = []
+    for old in tracks {
+        if is_remote(old) { continue }
+        let track = with_waiting(p, old)
+        let before = track.tag(name)
+        track.set_tag(name, if value.is_empty() { [] } else { [value.clone()] })
+        if track.tag(name) != before { edits.push(fylibrary.TagEdit { track, names: [name.clone()] }) }
+    }
+    if edits.is_empty() { p.message = p.look.say("That's how it is already") } else { save_soon(mut p, edits) }
+}
+
+/// Has a service look at the tracks, as far as it's for that many.
+priv fn Player.run_service(mut p: Player, at: u64) needs { std.sys.Clock } {
+    if at >= p.quick.services.len() { return }
+    let s = p.quick.services[at].clone()
+    let script = fycore.script.parse(s.script, .IgnoreLayout)
+    if !script.errors.is_empty() {
+        p.message = p.look.fill("Something's wrong with the script of %1", ["${s.name}"])
+        return
+    }
+    let done: u64 = 0
+    for t in p.rated_tracks() {
+        if s.most > 0 && done >= s.most { break }
+        done += 1
+        let command = fycore.text.trimmed(script.evaluate(t, fycore.script.Context {}).replace(fycore.script.SEPARATOR, ", "))
+        if !command.is_empty() { p.quick.to_run.push(command) }
+    }
+}
+
+/// What the tracks are, for the top of the page.
+priv fn quick_about(p: Player) -> str {
+    let first = p.first_rated()
+    let .Some(t) = first else { return "Select some tracks first" }
+    if p.selected.len() < 2 { return t.display_title() }
+    "${p.selected.len()} tracks, such as ${t.display_title()}"
+}
+
+pub fn draw_quick(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+    let plain = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let none = p.first_rated() is .None
+    let line = ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }
+    v.row("quick-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("title", p.look.say("Quick"), strong)
+        v.text_box("about", quick_about(p), .Fixed { pt: std.num.max(width - 260.0, 80.0) }, .Fixed { pt: 20.0 }, muted)
+        v.space()
+        button(mut v, p.look, "edit", if p.quick.editing { p.look.say("Done") } else { p.look.say("Change these") }, small, .Quick(.Edit))
+        button(mut v, p.look, "close", p.look.say("Close"), small, .Quick(.Close))
+    }
+    v.scroll("quick-page", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
+        if !p.quick.editing {
+            for i in 0..p.quick.tags.len() {
+                let t = p.quick.tags[i]
+                let values = t.choices()
+                if fycore.text.trimmed(t.field).is_empty() || values.is_empty() { continue }
+                // Long lists go on in more rows.
+                for row in 0..(values.len() + QUICK_ROW - 1) / QUICK_ROW {
+                    v.row("tag-$i-$row", line) { mut v =>
+                        v.text_box("name", if row > 0 { "" } else if t.name.is_empty() { t.field.clone() } else { t.name.clone() }, .Fixed { pt: 130.0 }, .Fixed { pt: 20.0 }, plain)
+                        for n in row * QUICK_ROW..std.num.min((row + 1) * QUICK_ROW, values.len()) { button(mut v, p.look, "value-$n", values[n], ui.kit.ButtonStyle { size: .Sm, disabled: none }, .Quick(.Tag { at: i, value: values[n].clone() })) }
+                        if row == 0 { button(mut v, p.look, "away", p.look.say("None"), ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: none }, .Quick(.Untag(i))) }
+                    }
+                }
+            }
+            for i in 0..p.quick.services.len() {
+                let s = p.quick.services[i]
+                if !s.on || s.name.is_empty() || s.script.is_empty() { continue }
+                v.row("service-$i", line) { mut v => button(mut v, p.look, "run", s.name, ui.kit.ButtonStyle { size: .Sm, disabled: none }, .Quick(.Run(i))) }
+            }
+            return
+        }
+        v.text("tags-title", p.look.say("Tags"), strong)
+        for i in 0..p.quick.tags.len() {
+            let t = p.quick.tags[i]
+            v.row("edit-tag-$i", line) { mut v =>
+                v.field("name", p.look.say("Name"), t.name, field) { move text => Msg.Quick(.TagText { at: i, part: 0, text }) }
+                v.field("field", p.look.say("Tag, such as MOOD"), t.field, field) { move text => Msg.Quick(.TagText { at: i, part: 1, text }) }
+                v.field("values", p.look.say("Values, with ; in between"), t.values, field) { move text => Msg.Quick(.TagText { at: i, part: 2, text }) }
+                button(mut v, p.look, "drop", p.look.say("Remove"), small, .Quick(.DropTag(i)))
+            }
+        }
+        v.row("add-tag", line) { mut v => button(mut v, p.look, "add", p.look.say("Add a tag"), small, .Quick(.AddTag)) }
+        let counts: [u64; 8] = [0, 1, 5, 10, 25, 50, 100, 500]
+        draw_steps(mut v, p.look, "ask", p.look.say("Ask before changing more than"), if p.quick.ask == 0 { "Never" } else if p.quick.ask == 1 { "1 track" } else { "${p.quick.ask} tracks" }, .Quick(.Ask(next_to(counts, p.quick.ask, false))), .Quick(.Ask(next_to(counts, p.quick.ask, true))))
+        v.text("services-title", p.look.say("Pages and programs"), strong)
+        for i in 0..p.quick.services.len() {
+            let s = p.quick.services[i]
+            let runs: [u64; 5] = [1, 2, 5, 10, 0]
+            let next: u64 = 1
+            for n in 0..runs.len() - 1 { if runs[n] == s.most { next = runs[n + 1] } }
+            v.row("edit-service-$i", line) { mut v =>
+                button(mut v, p.look, "on", if s.on { p.look.say("On") } else { p.look.say("Off") }, ui.kit.ButtonStyle { kind: if s.on { .Primary } else { .Secondary }, size: .Sm }, .Quick(.Switch(i)))
+                v.field("name", p.look.say("Name"), s.name, field) { move text => Msg.Quick(.ServiceText { at: i, part: 0, text }) }
+                v.field("script", p.look.say("Address, file or program"), s.script, field) { move text => Msg.Quick(.ServiceText { at: i, part: 1, text }) }
+                button(mut v, p.look, "most", if s.most == 0 { p.look.say("For all") } else if s.most == 1 { p.look.say("For one") } else { p.look.fill("For up to %1", ["${s.most}"]) }, small, .Quick(.Runs { at: i, most: next }))
+                button(mut v, p.look, "drop", p.look.say("Remove"), small, .Quick(.DropService(i)))
+            }
+        }
+        v.row("add-service", line) { mut v => button(mut v, p.look, "add", p.look.say("Add one"), small, .Quick(.AddService)) }
+        v.text("hint", "These are scripts, so they can have things like %artist%. A program gets what comes after its name. With \\\"%filepath%\\\", spaces stay.", muted)
+        v.text("keys-hint", p.look.say("The first nine buttons can have keyboard shortcuts."), muted)
+    }
+}
+
+/// How many values go next to each other.
+priv const QUICK_ROW: u64 = 8
+
+/// What a service is called for the selected track, since its name can be a script.
+pub fn Player.service_label(p: Player, at: u64) -> str {
+    let name = p.quick.services[at].name.clone()
+    if !name.contains("%") && !name.contains("$") { return name }
+    let Some(t) = p.first_rated() else { return name }
+    let said = provide { std.sys.Clock.Fixed } { fycore.text.trimmed(fycore.script.parse(name, .IgnoreLayout).evaluate(t, fycore.script.Context {}).replace(fycore.script.SEPARATOR, ", ")) }
+    if said.is_empty() { name } else { said }
+}
+
+/// What's missing in the tables of tags and services, or nothing.
+pub fn Player.quick_problem(p: Player, path: str) -> str {
+    if path == "Tagging/Quick Tagger" {
+        for i in 0..p.quick.tags.len() {
+            let t = p.quick.tags[i]
+            let n = "${i + 1}"
+            if fycore.text.trimmed("${t.name}${t.field}${t.values}").is_empty() { continue }
+            if fycore.text.trimmed(t.field).is_empty() { return p.look.fill("Row %1: Field is required.", [n]) }
+            if t.choices().is_empty() { return p.look.fill("Row %1: At least one value is required.", [n]) }
+        }
+    }
+    if path == "Integrations/Run Services" {
+        for i in 0..p.quick.services.len() {
+            let s = p.quick.services[i]
+            let n = "${i + 1}"
+            if fycore.text.trimmed(s.name).is_empty() { return p.look.fill("Service %1: Name is required.", [n]) }
+            if fycore.text.trimmed(s.script).is_empty() { return p.look.fill("Service %1: Path is required.", [n]) }
+        }
+    }
+    ""
+}

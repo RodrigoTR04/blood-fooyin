@@ -1,0 +1,203 @@
+/// Showing which album tracks belong to, with its cover, above the first of them in the list.
+namespace fooyin
+
+pub const ALBUM_HEAD: f32 = 68.0
+priv const COVER_SIDE: f32 = 56.0
+
+/// Tracks of the same album after each other. It's kept with the first of them, and the others have a `count` of 0.
+@derive(Copy)
+pub struct AlbumRun {
+    pub count: u64 = 0
+    pub total_ms: u64 = 0
+}
+
+/// A small cover. There's no picture while it's being looked for, or if there's none.
+pub struct Thumb {
+    pub art: Option<Artwork> = .None
+    pub used: u64 = 0
+    /// What's shown below it, if covers have reflections.
+    pub mirror: ui.ImageId = no_picture()
+}
+
+priv fn is_same_album(a: fycore.Track, b: fycore.Track) -> bool { a.album == b.album && a.album_artists == b.album_artists && (!a.album.is_empty() || a.artists == b.artists) }
+
+/// Whether albums are shown in the current tab.
+pub fn Player.has_albums(p: Player) -> bool { p.show_albums && (p.tab is .List { .. }) }
+
+/// Finds where each album starts among the rows that are shown.
+priv fn find_albums(p: Player) -> Vec<AlbumRun> {
+    if !p.has_albums() { return [] }
+    let .Some(list) = tab_list(p) else { return [] }
+    let out: Vec<AlbumRun> = [AlbumRun {} for _ in p.shown]
+    let first: u64 = 0
+    for i in 0..p.shown.len() {
+        let row = p.shown[i]
+        if i > 0 {
+            let before = p.shown[i - 1]
+            if !is_same_album(p.lists[list].entries[row].track, p.lists[list].entries[before].track) { first = i }
+        }
+        let ms = p.lists[list].entries[row].track.duration_ms
+        out[first].count += 1
+        out[first].total_ms += ms
+    }
+    out
+}
+
+pub fn Player.has_head(p: Player, at: u64) -> bool { at < p.albums.len() && p.albums[at].count > 0 }
+
+/// The most lines a track can have.
+priv const MOST_LINES: u64 = 6
+/// How high each line is when there are several.
+priv const LINE_HEIGHT: f32 = 19.0
+
+/// How many lines the columns need for a track, which goes by the line breaks in their scripts.
+pub fn lines_of(columns: Vec<Column>) -> u64 {
+    let most: u64 = 1
+    for c in columns { most = std.num.max(most, std.text.lower(c.script.input).split("$$crlf").len()) }
+    std.num.min(most, MOST_LINES)
+}
+
+/// How high a track is, without what's above it.
+pub fn Player.track_height(p: Player) -> f32 {
+    if (p.tab is .Radio) && p.num("RadioBrowser/RowHeight") > 0 { return p.size("RadioBrowser/RowHeight") }
+    if p.track_high > 0 && (p.tab is .List { .. }) { return p.track_high.to_f32() * p.part_font("Playlist").times() }
+    std.num.max(track_height_of(lines_of(p.shown_columns())) * p.part_font("Playlist").times() + p.row_padding(), 14.0)
+}
+/// What the theme adds to each row above and below its text.
+fn Player.row_padding(p: Player) -> f32 { (std.num.clamp(p.look.size_of("itemView", "", "verticalPadding", 5.0), 0.0, 40.0) - 5.0) * 2.0 }
+priv fn track_height_of(lines: u64) -> f32 { if lines == 1 { ROW_HEIGHT } else { lines.to_f32() * LINE_HEIGHT + 8.0 } }
+
+/// How high a row is.
+pub fn Player.row_height(p: Player, at: u64) -> f32 { p.track_height() + p.head_height(at) + (p.run_ends.lookup(at) ?? 0.0) }
+
+/// The rows of the list, `height` points of which are shown.
+priv fn list_view(p: Player, height: f32) -> ui.VList {
+    let high = p.track_height()
+    if p.albums.is_empty() && high == ROW_HEIGHT && p.run_ends.len() == 0 { return rows_view(p.shown.len(), height) }
+    ui.VList.from(p.shown.len(), 0, [ui.engine.height_units(high + p.head_height(i) + (p.run_ends.lookup(i) ?? 0.0)) for i in 0..p.shown.len()], [false for _ in p.shown], height, (high + std.num.max(ALBUM_HEAD, p.ready_style.high)) * 2.0)
+}
+
+/// Which small cover a row's album has.
+priv fn thumb_key(p: Player, t: fycore.Track) -> str {
+    // Tracks that are the same by a script of the user's share one.
+    let group = p.opt("Artwork/ThumbnailGroupScript")
+    if group.is_empty() { "${p.art_version} ${t.modified.ms} ${t.path}" } else { "${p.art_version} group ${p.scripted(group, t, fycore.script.Context {})}" }
+}
+
+/// The covers to look for, of the albums that can be seen.
+pub fn Player.wanted_thumbs(mut p: Player, scale: f32) -> Vec<fylibrary.CoverRequest> {
+    let out: Vec<fylibrary.CoverRequest> = []
+    if p.albums.is_empty() || p.shown.is_empty() { return out }
+    p.thumb_turn += 1
+    if p.list_style is .Some(s) { if !s.cover { return out } }
+    let room = (std.num.max(COVER_SIDE, p.ready_style.high) * std.num.max(scale, 1.0)).to_u64()
+    let at = p.view.shown()
+    for i in at.first..std.num.min(at.end, p.shown.len()) {
+        if !p.has_head(i) { continue }
+        let t = p.row_track(p.shown[i])
+        if is_remote(t) { continue }
+        let key = thumb_key(p, t)
+        if p.thumbs.remove(key) is .Some(old) {
+            p.thumbs.insert(key, Thumb { used: p.thumb_turn, ..old })
+            continue
+        }
+        p.thumbs.insert(key.clone(), Thumb { used: p.thumb_turn })
+        out.push(fylibrary.CoverRequest { key, track: t, cover: .Front, room, places: p.places.clone() })
+    }
+    out
+}
+
+/// Takes the covers that haven't been seen for longest away if there are too many, and gives their pictures.
+pub fn Player.old_thumbs(mut p: Player) -> Vec<ui.ImageId> {
+    let out: Vec<ui.ImageId> = []
+    // Those of a flow of covers have room of their own.
+    let flows = false
+    for c in p.filters.columns { if c.flows { flows = true } }
+    let most = (p.num("Interface/PixmapCacheSize").to_u64() + if flows { p.num("Interface/CoverFlowCacheSize").to_u64() } else { 0 }) * 1_048_576
+    let sizes = [(t.used, if t.art is .Some(a) { a.width * a.height * 4 } else { 512 }) for t in p.thumbs.values_view()]
+    let all: u64 = 0
+    for x in sizes { all += x.1 }
+    if all <= most && p.thumbs.len() < 4000 { return out }
+    sizes.sort_by { a, b => a.0.cmp(b.0) }
+    let limit: u64 = 0
+    // Until there's a third of the room again.
+    for x in sizes {
+        if all <= most * 2 / 3 && p.thumbs.len() < 4000 { break }
+        limit = x.0
+        all -= std.num.min(all, x.1)
+        if all == 0 { break }
+    }
+    for key in [k.clone() for k in p.thumbs.keys_view()] {
+        let old = if p.thumbs.lookup(key) is .Some(t) { t.used <= limit && t.used < p.thumb_turn } else { false }
+        if !old { continue }
+        if p.thumbs.remove(key) is .Some(t) { if t.art is .Some(art) { out.push(art.image) }; if !t.mirror.is_none() { out.push(t.mirror) } }
+    }
+    out
+}
+
+/// Selects every track of the album that starts at a row.
+pub fn Player.select_album(mut p: Player, at: u64, toggle: bool) {
+    if !p.has_head(at) { return }
+    if !toggle { p.selected = Set.new() }
+    for i in at..at + p.albums[at].count { let _ = p.selected.insert(p.row_id(p.shown[i])) }
+    p.cursor = .Some(p.row_id(p.shown[at]))
+}
+
+/// How far the text of a header is from its cover.
+fn Player.cover_gap(p: Player) -> f32 { p.size("PlaylistWidget/ImagePadding") + 5.0 }
+
+/// The cover in a header, which has `side` for it and what's around it.
+priv fn draw_head_cover(p: Player, mut v: ui.View<Msg>, t: fycore.Track, side: f32) {
+    let found: Option<Thumb> = p.thumbs.lookup(thumb_key(p, t))
+    let art: Option<Artwork> = if found is .Some(thumb) { thumb.art } else { .None }
+    let mirror: ui.ImageId = if found is .Some(thumb) { thumb.mirror } else { ui.ImageId.none() }
+    let radius = p.size("PlaylistWidget/ArtworkCornerRadius")
+    let empty = v.style(ui.Style { bg: .Some(p.look.colours.surface), radius: std.num.max(radius, 4.0) })
+    let shaped = v.style(ui.Style { radius, clip_children: radius > 0.0 })
+    let below = if p.flag("PlaylistWidget/ArtworkReflection") { p.size("PlaylistWidget/ArtworkReflectionHeight") / 100.0 } else { 0.0 }
+    let gap = if below > 0.0 { p.size("PlaylistWidget/ArtworkReflectionGap") } else { 0.0 }
+    let top = p.size("PlaylistWidget/ImagePaddingTop")
+    // The cover gets smaller for its reflection to fit.
+    let whole = std.num.max((side - top - gap) / (1.0 + below), 8.0)
+    v.col("cover", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side }, align: .Center, justify: if below > 0.0 || top > 0.0 { .Start } else { .Center }, style: if art is .None { empty } else { v.style(ui.Style {}) } }) { mut v =>
+        let .Some(a) = art else { return }
+        let part = whole / std.num.max(a.width, a.height).to_f32()
+        let size = ui.Size { w: a.width.to_f32() * part, h: a.height.to_f32() * part }
+        if top > 0.0 { v.spacer("top", .Fixed { pt: 1.0 }, .Fixed { pt: top }) }
+        v.col("shape", ui.Box { w: .Fixed { pt: size.w }, h: .Fixed { pt: size.h }, style: shaped }) { mut v => v.image_styled("picture", size, a.image, shaped) }
+        if below > 0.0 && !mirror.is_none() {
+            v.spacer("gap", .Fixed { pt: 1.0 }, .Fixed { pt: gap })
+            v.image("mirror", ui.Size { w: size.w, h: size.h * below }, mirror)
+        }
+    }
+}
+
+priv fn draw_album(p: Player, mut v: ui.View<Msg>, at: u64, says: bool, covered: bool) {
+    let t = p.row_track(p.shown[at])
+    let run = p.albums[at]
+    let c = p.look.colours.clone()
+    let strong = v.style(ui.Style { color: .Some(c.text), font: ui.Font { face: ui.FACE_SEMIBOLD }, clip_children: true })
+    let plain = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    let who = if t.album_artists.is_empty() && p.various && t.is_compilation() { "Various Artists" } else if t.album_artists.is_empty() { t.artist() } else { t.album_artist() }
+    let details: Vec<str> = []
+    if t.date.len() >= 4 { details.push(t.date[0..4].clone()) }
+    if !t.genres.is_empty() { details.push(t.genres[0].clone()) }
+    details.push(if run.count == 1 { "1 track" } else { "${run.count} tracks" })
+    details.push(fycore.format_duration(run.total_ms))
+    v.row("album", ui.Box { w: .Fill, h: .Fixed { pt: ALBUM_HEAD }, gap: p.cover_gap(), align: .Center, pad: ui.Insets.xy(MARGIN, 0.0) }) { mut v =>
+        if covered { draw_head_cover(p, mut v, t, COVER_SIDE) }
+        if !says { return }
+        v.col("about", ui.Box { w: .Fill, h: .Hug, gap: 1.0 }) { mut v =>
+            v.text_box("title", if t.album.is_empty() { p.look.say("Unknown album") } else { t.album.clone() }, .Fill, .Fixed { pt: 19.0 }, strong)
+            v.text_box("who", if who.is_empty() { p.look.say("Unknown artist") } else { who }, .Fill, .Fixed { pt: 18.0 }, plain)
+            v.text_box("details", std.text.join(details, " · "), .Fill, .Fixed { pt: 18.0 }, muted)
+        }
+    }
+    v.on_input { move e =>
+        match e.kind {
+            .Down { button, clicks } if button is .Left => if clicks == 2 { ui.Reply.Send(Msg.PlayAt(at)) } else { ui.Reply.Send(Msg.SelectAlbum { at, toggle: e.mods.cmd || e.mods.ctrl }) }
+            _ => .Pass
+        }
+    }
+}

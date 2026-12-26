@@ -1,0 +1,26 @@
+namespace fycore.rip
+
+test "a CD is known by where its tracks start" {
+    let id = match disc_of([15_750 * SECTOR_FRAMES, 15_750 * SECTOR_FRAMES, 15_750 * SECTOR_FRAMES]) { .Ok(id) => id, .Err(why) => { assert why == ""; return } }
+    assert id.tracks == 3 && id.one == 94_500 && id.two == 315_001
+    assert id.address() == "https://www.accuraterip.com/accuraterip/4/2/1/${id.name()}.bin" && id.name().starts_with("dBAR-003-00017124-")
+    let all: Vec<Vec<u64>> = [[0], [589], []]
+    for wrong in all { assert (match disc_of(wrong) { .Ok(_) => false, .Err(_) => true }) }
+    assert read_answer([0u8 for _ in 0..12], id) is .None && read_answer([], id) is .None
+}
+
+test "another pressing is found by a part of the track" {
+    let t = TrackSum.new(0, 1)
+    let frames = 460 * SECTOR_FRAMES
+    for i in 0..frames { t.add((i * 2_654_435_761 & 0xffff_ffff).to_u32()) }
+    let part: u64 = 0
+    for i in 0..SECTOR_FRAMES { part = (part + ((450 * SECTOR_FRAMES + 102 + i) * 2_654_435_761 & 0xffff_ffff) * (i + 1)) & 0xffff_ffff }
+    let known: Vec<Vec<Known>> = [[Known { count: 2, sum: 1, part }], [Known { count: 9, sum: 2, part }], [Known { count: 50, sum: 3, part: 0 }]]
+    let sums = t.sums
+    let tracks: Vec<TrackSum> = [t]
+    assert best_offset(tracks, known) == .Some(102) && best_offset(tracks, []) is .None
+    // Without an offset both ways of adding up are the same.
+    let again = OffsetSum.new([frames], 0)
+    for i in 0..frames { again.add((i * 2_654_435_761 & 0xffff_ffff).to_u32()) }
+    assert again.sums[0] == sums && Sums { old: 1, new: 2 }.confirmed(known, 0) == 11 && sums.confirmed(known, 5) == 0
+}

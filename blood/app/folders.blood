@@ -1,0 +1,332 @@
+/// The page for the library's folders and what's left out of them.
+namespace fooyin
+
+/// What's typed on the page, and what's waiting for a second press.
+pub struct FolderPage {
+    pub new_folder: str = ""
+    pub new_name: str = ""
+    pub leave_out: str = ""
+    pub types: str = ""
+    pub only: str = ""
+    /// The fields of CUE sheets that belong to the album, and those that may.
+    pub album_fields: str = ""
+    pub shared_fields: str = ""
+    /// The folder whose window for what's left out is open, and what's chosen there.
+    pub out_of: str = ""
+    pub picked: str = ""
+    /// The folder being given a name.
+    pub naming: str = ""
+    /// The folder that removing was pressed once for.
+    pub removing: str = ""
+}
+
+/// The files of the selected tracks, if they're in the library.
+fn chosen_files(p: Player) -> Vec<str> {
+    let known: Set<str> = Set.new()
+    for e in p.lists[0].entries { let _ = known.insert(e.track.path.clone()) }
+    [t.path.clone() for t in selected_tracks(p) if known.contains(t.path)]
+}
+
+pub enum FolderMsg {
+    Open
+    Close
+    TypeFolder(str)
+    TypeName(str)
+    TypeLeaveOut(str)
+    TypeTypes(str)
+    Add
+    /// Starts giving a folder a name, or saves the one that's typed.
+    Rename(str)
+    Remove(str)
+    LeaveOut
+    LeaveOutSelected
+    /// The same for the folders they're in, with everything below those. It's asked about first.
+    LeaveOutFolders
+    LeaveOutNow
+    TakeBack(str)
+    SaveTypes
+    TypeOnly(str)
+    /// Whether the folders are looked through when the player starts.
+    AtStart
+    LookAgain
+    /// The same for one folder, and reading the tags of everything in it again.
+    LookIn(str)
+    ReadIn(str)
+    StopLooking
+    ReadAgain
+    Tidy
+    /// What goes first, and where changes go.
+    SheetFirst(fycore.cue.Side)
+    SheetSave(fycore.cue.Side)
+    TypeAlbumFields(str)
+    TypeSharedFields(str)
+    SaveFields
+    UsualFields
+}
+
+priv fn show_fields(mut p: Player) {
+    p.page.album_fields = std.text.join(p.cue_rules.album, "; ")
+    p.page.shared_fields = std.text.join(p.cue_rules.shared, "; ")
+}
+
+pub fn Player.update_folders(mut p: Player, msg: FolderMsg, mut jobs: Vec<fylibrary.Job>) {
+    let was_removing = p.page.removing.clone()
+    p.page.removing = ""
+    match msg {
+        .Open => {
+            p.folders_open = true
+            p.editor = .None
+            p.enlarged = false
+            p.page = FolderPage { types: p.left_types.clone(), only: p.only_types.clone() }
+            show_fields(mut p)
+        }
+        .Close => { p.folders_open = false }
+        .TypeFolder(text) => { p.page.new_folder = text.clone() }
+        .TypeName(text) => { p.page.new_name = text.clone() }
+        .TypeLeaveOut(text) => { p.page.leave_out = text.clone() }
+        .TypeTypes(text) => { p.page.types = text.clone() }
+        .Add => {
+            let path = fycore.text.trimmed(p.page.new_folder)
+            if path.is_empty() {
+                p.choose(.AddFolder)
+                return
+            }
+            p.page.new_folder = ""
+            p.message = p.look.fill("Looking through %1…", ["${path}"])
+            jobs.push(.Open { path })
+        }
+        .Rename(path) => {
+            if p.page.naming == path {
+                jobs.push(.RenameFolder { path: path.clone(), name: fycore.text.trimmed(p.page.new_name) })
+                p.page.naming = ""
+            } else {
+                p.page.naming = path.clone()
+                p.page.new_name = ""
+                for f in p.folders { if f.path == path { p.page.new_name = f.name.clone() } }
+            }
+        }
+        .Remove(path) => { if was_removing == path { jobs.push(.RemoveFolder { path: path.clone() }) } else { p.page.removing = path.clone() } }
+        .LeaveOut => {
+            let path = fycore.text.trimmed(p.page.leave_out)
+            if path.is_empty() { return }
+            // A typing mistake here would seem to work, so it's only taken for something that's in the library.
+            let inside = path.starts_with("~/")
+            for f in p.folders { if fylibrary.is_in(path, f.path) { inside = true } }
+            if !inside {
+                p.message = p.look.fill("%1 isn't in any of the library's folders", ["${path}"])
+                return
+            }
+            p.page.leave_out = ""
+            jobs.push(.LeaveOut { paths: [path] })
+        }
+        .LeaveOutSelected => {
+            let paths = chosen_files(p)
+            if !paths.is_empty() { jobs.push(.LeaveOut { paths }) }
+        }
+        .LeaveOutFolders => { if !chosen_folders(p).is_empty() { p.ask = .Some(question(.LeaveOut)) } }
+        .LeaveOutNow => {
+            let paths = chosen_folders(p)
+            if !paths.is_empty() { jobs.push(.LeaveOut { paths }) }
+        }
+        .TakeBack(path) => jobs.push(.TakeBack { path: path.clone() })
+        .SaveTypes => jobs.push(.LeaveOutTypes { types: p.page.types.clone(), only: p.page.only.clone() })
+        .TypeOnly(text) => { p.page.only = text.clone() }
+        .AtStart => {
+            p.looks_at_start = !p.looks_at_start
+            jobs.push(.Set { name: "LooksAtStart", value: if p.looks_at_start { "on" } else { "off" } })
+        }
+        .SheetFirst(side) => {
+            if side == p.cue_rules.first { return }
+            p.cue_rules.first = side
+            p.message = p.look.say("Reading what has CUE sheets again…")
+            jobs.push(.UseSheets { rules: p.cue_rules.clone() })
+        }
+        .SheetSave(side) => {
+            p.cue_rules.save = side
+            jobs.push(.UseSheets { rules: p.cue_rules.clone() })
+        }
+        .TypeAlbumFields(text) => { p.page.album_fields = text.clone() }
+        .TypeSharedFields(text) => { p.page.shared_fields = text.clone() }
+        .SaveFields => {
+            let album = fycore.cue.read_fields(p.page.album_fields)
+            let shared = fycore.cue.read_fields(p.page.shared_fields)
+            let problem = fycore.cue.problem_with(album)
+            if problem.is_empty() { problem = fycore.cue.problem_with(shared) }
+            if !problem.is_empty() {
+                p.message = problem
+                return
+            }
+            p.cue_rules.album = album
+            p.cue_rules.shared = shared
+            show_fields(mut p)
+            jobs.push(.UseSheets { rules: p.cue_rules.clone() })
+        }
+        .UsualFields => {
+            let usual = fycore.cue.Rules {}
+            p.cue_rules.album = usual.album.clone()
+            p.cue_rules.shared = usual.shared.clone()
+            show_fields(mut p)
+            jobs.push(.UseSheets { rules: p.cue_rules.clone() })
+        }
+        .LookIn(path) => {
+            p.looks = true
+            p.message = p.look.say("Looking for changes…")
+            jobs.push(.LookIn { path: path.clone() })
+        }
+        .ReadIn(path) => {
+            let tracks = [e.track.clone() for e in p.lists[0].entries if e.track.path.starts_with("$path/")]
+            if tracks.is_empty() { return }
+            p.message = p.look.say("Reading all tags again…")
+            jobs.push(.ReadAgain { tracks })
+        }
+        .LookAgain => {
+            p.looks = true
+            p.message = p.look.say("Looking for changes…")
+            jobs.push(.LookAgain)
+        }
+        .StopLooking => jobs.push(.StopLooking)
+        .ReadAgain => {
+            p.message = p.look.say("Reading all tags again…")
+            jobs.push(.ReadAgain { tracks: [] })
+        }
+        .Tidy => jobs.push(.Tidy)
+    }
+}
+
+/// What the choices mean, above all if a change would be saved where it doesn't show.
+pub fn sheet_hint(r: fycore.cue.Rules) -> str {
+    // A track that has a file of its own.
+    if (r.save == .Sheet) != (r.first == .Sheet) { return "Changes to a track with a file of its own go in the ${if r.save == .Sheet { "sheet, but its file goes" } else { "file, but the sheet goes" }} first, so they may not show." }
+    if r.save == .File { return "Tracks that share a file can't be changed then." }
+    if r.first == .File { return "Changes to tracks that share a file go in the sheet, but the file goes first, so they may not show." }
+    "What fits is the file for a track that has one of its own, and the sheet for tracks that share one."
+}
+
+priv fn side_row(p: Player, mut v: ui.View<Msg>, key: str, label: str, now: fycore.cue.Side, line: ui.Box, saving: bool) {
+    let quiet = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+    let choices: Vec<(str, fycore.cue.Side)> = [("What fits", .Fitting), ("The files", .File), ("The sheet", .Sheet)]
+    v.row(key, line) { mut v =>
+        v.text_box("label", label, .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, quiet)
+        for i in 0..choices.len() {
+            let side = choices[i].1
+            button(mut v, p.look, "side-$i", p.look.say(choices[i].0), ui.kit.ButtonStyle { kind: if side == now { .Secondary } else { .Ghost }, size: .Sm }, .Folders(if saving { .SheetSave(side) } else { .SheetFirst(side) }))
+        }
+    }
+}
+
+pub fn draw_folders(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let theme = p.look.colours.clone()
+    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let muted = v.style(ui.Style { color: .Some(theme.muted) })
+    let clipped = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
+    let quiet = v.style(ui.Style { color: .Some(theme.muted), clip_children: true })
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let room = width - 14.0
+    let line = ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }
+    v.row("folders-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("folders-title", p.look.say("Library folders"), strong)
+        v.space()
+        button(mut v, p.look, "watching", p.look.fill("Notice changes: %1", ["${if p.watching { p.look.say("on") } else { p.look.say("off") }}"]), small, .ToggleWatching)
+        if p.to_look > 0 { button(mut v, p.look, "again", p.look.say("Stop looking for changes"), small, .Folders(.StopLooking)) } else { button(mut v, p.look, "again", p.look.say("Look for changes now"), small, .Folders(.LookAgain)) }
+        button(mut v, p.look, "close", p.look.say("Close"), small, .Folders(.Close))
+    }
+    v.scroll("folders", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
+        if p.folders.is_empty() { v.text("no-folders", p.look.say("There are no folders yet."), muted) }
+        for i in 0..p.folders.len() {
+            let f = p.folders[i].clone()
+            v.row_at("folder", i, line) { mut v =>
+                if p.page.naming == f.path {
+                    v.field("name", p.look.say("Name"), p.page.new_name, field) { move text => Msg.Folders(.TypeName(text)) }
+                    button(mut v, p.look, "save-name", p.look.say("Save name"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Folders(.Rename(f.path.clone())))
+                    return
+                }
+                let count = if !f.present { "Not there now" } else if f.tracks == 1 { "1 track" } else { "${grouped(f.tracks)} tracks" }
+                v.text_box("name", f.name, .Fixed { pt: 170.0 }, .Fixed { pt: 20.0 }, clipped)
+                v.text_box("path", f.path, .Fixed { pt: std.num.max(room - 540.0, 80.0) }, .Fixed { pt: 20.0 }, quiet)
+                v.text_box("count", count, .Fixed { pt: 110.0 }, .Fixed { pt: 20.0 }, quiet)
+                v.space()
+                let sure = p.page.removing == f.path
+                let kind: ui.kit.ButtonKind = if sure { .Danger } else { .Secondary }
+                button(mut v, p.look, "remove", if sure { p.look.say("Really remove?") } else { p.look.say("Remove") }, ui.kit.ButtonStyle { kind, size: .Sm }, .Folders(.Remove(f.path.clone())))
+                // This one is last, so that it stays where it is when the other gets wider to ask.
+                button(mut v, p.look, "rename", p.look.say("Rename"), small, .Folders(.Rename(f.path.clone())))
+            }
+        }
+        v.row("add-folder", line) { mut v =>
+            v.field("new-folder", p.look.say("Path of a folder with music"), p.page.new_folder, field) { move text => Msg.Folders(.TypeFolder(text)) }
+            button(mut v, p.look, "add", p.look.say("Add folder"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Folders(.Add))
+        }
+        v.row("care", line) { mut v =>
+            v.text_box("label", p.look.say("If something seems wrong or slow"), .Fixed { pt: 230.0 }, .Fixed { pt: 20.0 }, quiet)
+            button(mut v, p.look, "read-again", p.look.say("Read all tags again"), ui.kit.ButtonStyle { size: .Sm, disabled: p.folders.is_empty() }, .Folders(.ReadAgain))
+            button(mut v, p.look, "tidy", p.look.say("Tidy the database"), small, .Folders(.Tidy))
+            button(mut v, p.look, "gone", p.look.say("Forget what has no file"), small, .Arrange(.DropAllUnavailable))
+        }
+        v.text("left-title", p.look.say("Left out"), strong)
+        v.text("left-hint", p.look.say("Removing a folder or leaving something out never deletes files, and keeps ratings and listening history."), muted)
+        for i in 0..p.left_out.len() {
+            v.row_at("left", i, line) { mut v =>
+                v.text_box("path", p.left_out[i], .Fixed { pt: std.num.max(room - 130.0, 80.0) }, .Fixed { pt: 20.0 }, quiet)
+                v.space()
+                button(mut v, p.look, "back", p.look.say("Take back in"), small, .Folders(.TakeBack(p.left_out[i].clone())))
+            }
+        }
+        v.row("leave-out", line) { mut v =>
+            v.field("leave-path", p.look.say("Path of a file or folder to leave out"), p.page.leave_out, field) { move text => Msg.Folders(.TypeLeaveOut(text)) }
+            choose_button(p, mut v, .LeaveOut)
+            button(mut v, p.look, "leave", p.look.say("Leave out"), small, .Folders(.LeaveOut))
+            let count = p.selected.len()
+            let style = ui.kit.ButtonStyle { size: .Sm, disabled: count == 0 }
+            button(mut v, p.look, "leave-selected", if count == 0 { p.look.say("Leave out selected tracks") } else if count == 1 { p.look.say("Leave out the selected track") } else { p.look.fill("Leave out the %1 selected tracks", ["${count}"]) }, style, .Folders(.LeaveOutSelected))
+        }
+        v.row("types", line) { mut v =>
+            v.field("types-field", p.look.say("File types to leave out, such as wma; ogg"), p.page.types, field) { move text => Msg.Folders(.TypeTypes(text)) }
+            v.field("only-field", p.look.say("The only types to take in, or all"), p.page.only, field) { move text => Msg.Folders(.TypeOnly(text)) }
+            button(mut v, p.look, "save-types", p.look.say("Use these types"), ui.kit.ButtonStyle { size: .Sm, disabled: p.page.types == p.left_types && p.page.only == p.only_types }, .Folders(.SaveTypes))
+        }
+        let r = p.cue_rules
+        v.text("sheets-title", p.look.say("CUE Sheets"), strong)
+        side_row(p, mut v, "sheets-first", p.look.say("What goes first"), r.first, line, false)
+        side_row(p, mut v, "sheets-save", p.look.say("Changes are saved in"), r.save, line, true)
+        v.text("sheets-hint", p.look.say(sheet_hint(r)), muted)
+        v.row("sheets-album", line) { mut v =>
+            v.text_box("label", p.look.say("Always the album's"), .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, quiet)
+            v.field("album-fields", p.look.say("Fields, such as ALBUM; DISCNUMBER"), p.page.album_fields, field) { move text => Msg.Folders(.TypeAlbumFields(text)) }
+        }
+        v.row("sheets-shared", line) { mut v =>
+            v.text_box("label", p.look.say("The album's if it has them"), .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, quiet)
+            v.field("shared-fields", p.look.say("Fields, such as DATE; GENRE"), p.page.shared_fields, field) { move text => Msg.Folders(.TypeSharedFields(text)) }
+        }
+        v.row("sheets-buttons", line) { mut v =>
+            v.text_box("rest", p.look.say("Changes to other fields are for the one track."), .Fixed { pt: std.num.max(room - 260.0, 100.0) }, .Fixed { pt: 20.0 }, quiet)
+            v.space()
+            let same = fycore.cue.read_fields(p.page.album_fields) == r.album && fycore.cue.read_fields(p.page.shared_fields) == r.shared
+            button(mut v, p.look, "usual-fields", p.look.say("Use the usual ones"), small, .Folders(.UsualFields))
+            button(mut v, p.look, "save-fields", p.look.say("Save fields"), ui.kit.ButtonStyle { size: .Sm, disabled: same }, .Folders(.SaveFields))
+        }
+    }
+}
+
+/// The folders that the selected tracks are in, without those in another one of them. A whole folder of the library stays.
+fn chosen_folders(p: Player) -> Vec<str> {
+    let all: Vec<str> = []
+    for path in chosen_files(p) {
+        let at = (try path.rfind("/")).ok() ?? continue
+        let folder = path[..at].clone()
+        let whole = folder.is_empty()
+        for f in p.folders { if f.path == folder { whole = true } }
+        if !whole && !all.contains(folder) { all.push(folder) }
+    }
+    all.sort()
+    let out: Vec<str> = []
+    for x in all { if out.is_empty() || !x.starts_with("${out[out.len() - 1]}/") { out.push(x.clone()) } }
+    out
+}
+
+/// What can be done with one of the library's folders.
+fn library_folder_items(p: Player, row: u64) -> Vec<MenuItem> {
+    if row >= p.folders.len() { return [] }
+    let path = p.folders[row].path.clone()
+    let off = p.scanning || p.to_look > 0
+    [worded(p, "Scan for changes", .Folders(.LookIn(path.clone()))).off_if(off), worded(p, "Reload tracks", .Folders(.ReadIn(path))).off_if(off)]
+}

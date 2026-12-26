@@ -1,0 +1,300 @@
+/// Which frequencies there are in the music as time goes by: in a whole track, or in what's playing.
+namespace fyaudio
+
+/// Which channels are looked at. Left and right can be above each other.
+@derive(Copy, Eq)
+pub enum GramChannels { Both, Mixed, Left, Right }
+
+/// How a spectrogram looks and what it's of. Without changes it's as in the C++ version.
+@derive(Copy, Eq)
+pub struct GramStyle {
+    pub channels: GramChannels = .Both
+    /// Whether each octave is as high as the next.
+    pub octaves: bool = true
+    /// How many samples are looked at together, which is a power of 2, and how many pieces a whole track is in.
+    pub size: u64 = 8192
+    pub columns: u64 = 1024
+    pub min_db: i64 = -70
+    pub max_db: i64 = 0
+    pub window: Window = .BlackmanHarris
+    /// Whether new sound is written over the oldest, and nothing moves.
+    pub still: bool = false
+    /// Whether another track starts with nothing.
+    pub fresh: bool = false
+    /// How many points are between two channels.
+    pub apart: u64 = 0
+}
+
+pub const GRAM_SIZES: [u64; 7] = [256, 512, 1024, 2048, 4096, 8192, 16_384]
+/// The lowest frequency, with octaves of the same height.
+priv const GRAM_LOWEST_HZ: f64 = 25.0
+/// How many steps there are from the lowest frequency to the highest in a whole track.
+pub const GRAM_ROWS: u64 = 240
+
+pub fn GramStyle.text(s: GramStyle) -> str {
+    let channels = match s.channels { .Both => 0u64, .Mixed => 1, .Left => 2, .Right => 3 }
+    let window = match s.window { .BlackmanHarris => 0u64, .Hann => 1, .None => 2 }
+    let bits = std.text.join([if on { "1" } else { "0" } for on in [s.octaves, s.still, s.fresh, true]], " ")
+    "$bits $channels ${s.size} ${s.columns} ${s.min_db + 120} ${s.max_db + 120} $window"
+}
+
+pub fn read_gram_style(text: str) -> GramStyle {
+    let n = [fycore.leading_number(x) for x in text.split(" ")]
+    if n.len() != 10 { return GramStyle {} }
+    let size: u64 = 8192
+    for x in GRAM_SIZES { if x == n[5] { size = x } }
+    let quiet = std.num.min(n[7], 119)
+    GramStyle {
+        octaves: n[0] == 1
+        still: n[1] == 1
+        fresh: n[2] == 1
+        channels: if n[4] == 1 { .Mixed } else if n[4] == 2 { .Left } else if n[4] == 3 { .Right } else { .Both }
+        size
+        columns: std.num.clamp(n[6], 256, 8192)
+        min_db: quiet.to_i64() - 120
+        max_db: std.num.clamp(n[8], quiet + 1, 120).to_i64() - 120
+        window: if n[9] == 1 { .Hann } else if n[9] == 2 { .None } else { .BlackmanHarris }
+    }
+}
+
+/// How many spectrograms are above each other.
+pub fn GramStyle.parts(s: GramStyle, channels: u64) -> u64 { if s.channels == .Both && channels >= 2 { 2 } else { 1 } }
+
+pub struct Spectrogram {
+    pub columns: u64 = 0
+    pub parts: u64 = 1
+    /// For each column, and each part of it, how strong each step is, starting with the highest frequency. 0 is too weak to show.
+    pub levels: Vec<u8> = []
+}
+
+/// The one or two sounds that are looked at, from samples of all channels.
+priv fn GramStyle.sounds(s: GramStyle, samples: Vec<f32>, channels: u64) -> (Vec<f32>, Vec<f32>) {
+    let frames = samples.len() / channels
+    if s.channels == .Mixed && channels > 1 {
+        let out: Vec<f32> = [0.0 for _ in 0..frames]
+        for f in 0..frames { for c in 0..channels { out[f] += samples[f * channels + c] / channels.to_f32() } }
+        return (out, [])
+    }
+    let first: u64 = if s.channels == .Right && channels > 1 { 1 } else { 0 }
+    let two: Vec<f32> = if s.parts(channels) == 2 { [samples[f * channels + 1] for f in 0..frames] } else { [] }
+    ([samples[f * channels + first] for f in 0..frames], two)
+}
+
+/// Where in the strengths `ratio` of the way from the bottom to the top is.
+priv fn GramStyle.place(s: GramStyle, last: f64, rate: u64, ratio: f64) -> f64 {
+    if !s.octaves { return ratio * last }
+    let lowest = std.num.clamp(GRAM_LOWEST_HZ * s.size.to_f64() / rate.to_f64(), 1.0, last)
+    lowest * std.f64.exp(std.f64.ln(last / lowest) * ratio)
+}
+
+/// How strong each of `rows` steps is, for the strengths of an `Analyser`.
+pub fn GramStyle.levels(s: GramStyle, strengths: Vec<f32>, rate: u64, rows: u64, mut out: Vec<u8>) {
+    let last = (strengths.len() - 1).to_f64()
+    let range = (s.max_db - s.min_db).to_f64()
+    let top = s.place(last, rate, 1.0)
+    for row in 0..rows {
+        let bottom = s.place(last, rate, 1.0 - (row + 1).to_f64() / rows.to_f64())
+        let most = 0.0
+        if top - bottom < 1.0 {
+            let middle = std.num.clamp((top + bottom) * 0.5, 0.0, last)
+            let at = middle.to_u64()
+            let part = middle - at.to_f64()
+            most = strengths[at].to_f64() * (1.0 - part) + strengths[std.num.min(at + 1, strengths.len() - 1)].to_f64() * part
+        } else {
+            let from = std.num.min(std.f64.ceil(bottom).to_u64(), strengths.len() - 1)
+            for k in from..std.num.clamp(std.f64.ceil(top).to_u64(), from + 1, strengths.len()) { most = std.num.max(most, strengths[k].to_f64()) }
+        }
+        let db = 20.0 * std.f64.log10(std.num.max(most, 1e-12))
+        out.push(if db < s.min_db.to_f64() { 0 } else { (1.5 + std.num.min((db - s.min_db.to_f64()) / range, 1.0) * 254.0).to_u8() })
+        top = bottom
+    }
+}
+
+/// Works it out for part of a file that lasts `ms`, or as long as the file says if that's 0. It's `.None` if it can't be
+/// decoded, or once `turn` isn't `mine` any more.
+pub fn read_spectrogram(path: str, part: Part, ms: u64, style: GramStyle, turn: Atomic<u64>, mine: u64) -> Option<Spectrogram> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let .Some(d) = move Decoder.open_from(path, part, 0) else { return .None }
+    let first = frame_of(part.start, d.rate)
+    if first > 0 { let _ = d.seek(first) }
+    let length = if part.end > part.start { frame_of(part.end, d.rate) - first } else if part.start > 0 && ms > 0 { ms * d.rate / 1000 } else { d.duration_ms * d.rate / 1000 }
+    if length == 0 {
+        d.close()
+        return .None
+    }
+    let channels = d.channels
+    let a = Analyser.with_window(style.size, style.window)
+    let parts = style.parts(channels)
+    let out = Spectrogram { columns: std.num.min(style.columns, length), parts }
+    let hop = std.num.clamp(length / out.columns, 1, style.size / 2)
+    let size = 4096 * channels
+    let samples: Vec<f32> = [0.0 for _ in 0..size]
+    // The last ones that were heard, twice over, so that there's always a whole piece in a row.
+    let ring: Vec<f32> = [0.0 for _ in 0..style.size * channels * 2]
+    let head: u64 = 0
+    let half = style.size / 2 + 1
+    let powers: Vec<f64> = [0.0 for _ in 0..half * parts]
+    let count: u64 = 0
+    let frames: u64 = 0
+    let column: u64 = 0
+    let end = length / out.columns
+    while column < out.columns {
+        let n = d.read(mut samples.items.slice_mut(0, size))
+        if turn.load(.Relaxed) != mine {
+            d.close()
+            return .None
+        }
+        for f in 0..n {
+            for c in 0..channels {
+                ring[head * channels + c] = samples[f * channels + c]
+                ring[(head + style.size) * channels + c] = samples[f * channels + c]
+            }
+            head = (head + 1) % style.size
+            frames += 1
+            if frames % hop == 0 || (frames >= end && count == 0) {
+                let sounds = style.sounds([ring[head * channels + i] for i in 0..style.size * channels], channels)
+                let strengths = a.pair(sounds.0, sounds.1)
+                for k in 0..half {
+                    powers[k] += strengths.0[k].to_f64() * strengths.0[k].to_f64()
+                    if parts == 2 { powers[half + k] += strengths.1[k].to_f64() * strengths.1[k].to_f64() }
+                }
+                count += 1
+            }
+            if frames >= end {
+                for part in 0..parts { style.levels([std.f64.sqrt(powers[part * half + k] / count.to_f64()).to_f32() for k in 0..half], d.rate, GRAM_ROWS, mut out.levels) }
+                for k in 0..powers.len() { powers[k] = 0.0 }
+                count = 0
+                column += 1
+                end = length / out.columns * (column + 1) + length % out.columns * (column + 1) / out.columns
+                if column == out.columns { break }
+            }
+        }
+        if n == 0 { break }
+    }
+    d.close()
+    if column == 0 { return .None }
+    // It can be a little shorter than it says.
+    while out.levels.len() < out.columns * parts * GRAM_ROWS { out.levels.push(0) }
+    .Some(out)
+}
+
+/// The C++ version's colours, from silence to the loudest.
+pub fn gram_blend() -> Blend { Blend { stops: [(0.0, 0xff000000u32), (1.0 / 6.0, 0xff002064), (2.0 / 6.0, 0xff0094a0), (0.5, 0xff80ff78), (4.0 / 6.0, 0xffffff00), (5.0 / 6.0, 0xffff8000), (1.0, 0xffff0000)] } }
+
+/// The colours of all levels. What's too weak to show has the first.
+priv fn gram_colours(b: Blend) -> Vec<u32> { [if level == 0 { b.at(0.0) } else { b.at((level - 1).to_f64() / 254.0) } for level in 0u64..256u64] }
+
+/// How high each channel is, and what's between two, in a picture that's `high` pixels high.
+pub fn GramStyle.rooms(s: GramStyle, parts: u64, high: u64, sharp: f32) -> (u64, u64) {
+    let gap = if parts == 2 && high > 2 { std.num.min((s.apart.to_f32() * sharp).to_u64(), high - 2) } else { 0 }
+    ((high - gap) / parts, gap)
+}
+
+/// Draws it in a part of a picture.
+pub fn Spectrogram.draw(s: Spectrogram, mut c: Canvas, plot: Area, blend: Blend, style: GramStyle, sharp: f32) {
+    if s.columns == 0 { return }
+    let colours = gram_colours(blend)
+    let (each, gap) = style.rooms(s.parts, plot.h, sharp)
+    if each == 0 { return }
+    let rows = s.parts * GRAM_ROWS
+    for x in 0..plot.w {
+        let left = x * s.columns / plot.w
+        let right = std.num.max((x + 1) * s.columns / plot.w, left + 1)
+        for part in 0..s.parts { for y in 0..each {
+            // The strongest of everything that ends up in this place, so that thin lines stay whole.
+            let top = part * GRAM_ROWS + y * GRAM_ROWS / each
+            let level: u8 = 0
+            for column in left..right { for row in top..std.num.max(part * GRAM_ROWS + (y + 1) * GRAM_ROWS / each, top + 1) { level = std.num.max(level, s.levels[column * rows + row]) } }
+            c.over(plot.x + x, plot.y + part * (each + gap) + y, colours[level.to_u64()])
+        } }
+    }
+}
+
+/// How far apart two columns of one that moves are, in milliseconds.
+priv const ROLL_MS: i64 = 25
+/// How many can be worked out at once after a pause in drawing.
+priv const ROLL_CATCH_UP: i64 = 16
+
+/// A spectrogram of what's playing, which goes on and on.
+pub struct Roll {
+    pub style: GramStyle = GramStyle {}
+    priv analyser: Option<Analyser> = .None
+    priv width: u64 = 0
+    priv height: u64 = 0
+    /// The strength of each place, column by column. The next column goes to `head`.
+    priv levels: Vec<u8> = []
+    priv head: u64 = 0
+    priv last_ms: i64 = 0
+    /// How much of a pixel is still to come.
+    priv rest: f32 = 0.0
+}
+
+pub fn Roll.new(style: GramStyle) -> Roll { Roll { style } }
+
+pub fn Roll.clear(mut r: Roll) {
+    for i in 0..r.levels.len() { r.levels[i] = 0 }
+    r.head = 0
+}
+
+/// Makes room for a picture of this size. What's there already stays.
+pub fn Roll.fit(mut r: Roll, width: u64, height: u64) {
+    if r.width == width && r.height == height { return }
+    let old = std.mem.take(mut r.levels)
+    r.levels = [0u8 for _ in 0..width * height]
+    if r.width > 0 && r.height > 0 {
+        for i in 0..std.num.min(width, r.width) {
+            // Back from the newest.
+            let from = (r.head + r.width - 1 - i) % r.width
+            for y in 0..height { r.levels[(width - 1 - i) * height + y] = old[from * r.height + y * r.height / height] }
+        }
+    }
+    r.head = 0
+    r.width = width
+    r.height = height
+}
+
+/// Adds what has been heard until `now_ms`, with `sharp` pixels for each point. Gives whether there's anything new.
+pub fn Roll.follow(mut r: Roll, heard: Listener, now_ms: i64, sharp: f32) -> bool {
+    let channels = heard.channels
+    let rate = heard.rate
+    if channels == 0 || rate == 0 || r.width == 0 { return false }
+    if now_ms < r.last_ms || now_ms - r.last_ms > ROLL_MS * ROLL_CATCH_UP { r.last_ms = now_ms - ROLL_MS }
+    let s = r.style
+    let fits = if r.analyser is .Some(a) { a.size == s.size && a.kind == s.window } else { false }
+    if !fits { r.analyser = .Some(Analyser.with_window(s.size, s.window)) }
+    let any = false
+    while r.last_ms + ROLL_MS <= now_ms {
+        r.last_ms += ROLL_MS
+        let .Some(samples) = heard.window(r.last_ms, s.size, false) else { continue }
+        let .Some(a) = r.analyser else { return any }
+        let sounds = s.sounds(samples, channels)
+        let strengths = a.pair(sounds.0, sounds.1)
+        let column: Vec<u8> = []
+        if s.parts(channels) == 2 && r.height >= 2 {
+            let (each, _) = s.rooms(2, r.height, sharp)
+            s.levels(strengths.0, rate, each, mut column)
+            while column.len() < r.height - each { column.push(0) }
+            s.levels(strengths.1, rate, each, mut column)
+        } else {
+            s.levels(strengths.0, rate, r.height, mut column)
+        }
+        r.rest += sharp
+        let wide = std.num.max(r.rest.to_u64(), 1)
+        r.rest = std.num.max(r.rest - wide.to_f32(), 0.0)
+        for _ in 0..wide {
+            for y in 0..r.height { r.levels[r.head * r.height + y] = column[y] }
+            r.head = (r.head + 1) % r.width
+        }
+        any = true
+    }
+    any
+}
+
+pub fn Roll.draw(r: Roll, mut c: Canvas, blend: Blend) {
+    if r.width != c.width || r.height != c.height { return }
+    let colours = gram_colours(blend)
+    let from = if r.style.still { 0 } else { r.head }
+    for x in 0..c.width {
+        let column = (from + x) % r.width * r.height
+        for y in 0..c.height { c.over(x, y, colours[r.levels[column + y].to_u64()]) }
+    }
+}

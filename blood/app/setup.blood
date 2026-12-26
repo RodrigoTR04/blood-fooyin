@@ -1,0 +1,156 @@
+/// The page for choosing how everything looks at once, and dialogs over the window.
+namespace fooyin
+
+/// A list in a frame to choose one of, with a title above it, as the C++ version's boxes are.
+priv fn choice_box(p: Player, mut v: ui.View<Msg>, key: str, title: str, names: Vec<str>, now: Option<u64>, width: f32, height: f32, does: |u64| -> Msg) {
+    let l = p.look
+    let c = l.colours.clone()
+    let around = v.style(ui.Style { border: .Some(l.line), border_w: 1.0, radius: 5.0, bg: .Some(ui.Color.over_srgb(l.window, c.bg, 0.2)) })
+    let head = v.style(ui.Style { color: .Some(c.text), text_align: .Some(.Center) })
+    let plain = v.style(ui.Style { radius: 5.0, hover_bg: .Some(c.accent.with_alpha(0.2)), pad: ui.Insets.xy(6.0, 0.0) })
+    let picked = v.style(ui.Style { radius: 5.0, bg: .Some(c.accent), pad: ui.Insets.xy(6.0, 0.0) })
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let lit = v.style(ui.Style { color: .Some(l.on_accent), clip_children: true })
+    v.col(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, pad: ui.Insets.all(7.0), gap: 6.0, style: around }) { mut v =>
+        v.text_box("title", title, .Fill, .Fixed { pt: 20.0 }, head)
+        v.col("frame", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(2.0), style: v.style(l.frame(false)) }) { mut v =>
+            v.scroll("rows", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                for i in 0..names.len() {
+                    let is_now = now == .Some(i)
+                    v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: 24.0 }, align: .Center, style: if is_now { picked } else { plain } }) { mut v => v.text_box("name", names[i], .Fill, .Fixed { pt: 20.0 }, if is_now { lit } else { text }) }
+                    v.on_click(does(i))
+                }
+            }
+        }
+    }
+}
+
+priv fn place_of_name(names: Vec<str>, name: str) -> Option<u64> {
+    for i in 0..names.len() { if names[i] == name { return .Some(i) } }
+    .None
+}
+
+/// How large the dialog is that's open.
+priv fn dialog_size(p: Player, width: f32, height: f32) -> (f32, f32) {
+    if p.free.port is .Some(o) { return (520.0, if o.saves { 230.0 } else { 260.0 }) }
+    if p.opus.open { return (560.0, 420.0) }
+    if p.equaliser_open && p.sound_copy > 0 { return (std.num.min(width - 20.0, 820.0), std.num.min(height - 20.0, if p.kind_shown() == .Some(.Equaliser) { 640.0 } else { 330.0 })) }
+    if !p.page.out_of.is_empty() { return (std.num.min(width - 20.0, 680.0), std.num.min(height - 20.0, 420.0)) }
+    if p.edits_script() { return (std.num.min(width - 20.0, 1000.0), std.num.min(height - 20.0, 640.0)) }
+    if p.radio.guide.editing { return (620.0, std.num.min(height - 20.0, 540.0)) }
+    if p.free.quick { return (620.0, 440.0) }
+    if p.looks_up() { return (std.num.min(width - 20.0, 1050.0), std.num.min(height - 20.0, 730.0)) }
+    if p.filter_columns.open { return (std.num.min(width - 20.0, 950.0), std.num.min(height - 20.0, 500.0)) }
+    if p.organise.open { return (std.num.min(width - 20.0, 860.0), std.num.min(height - 20.0, 510.0)) }
+    if p.auto_page.open { return (std.num.min(width - 20.0, 960.0), std.num.min(height - 20.0, 640.0)) }
+    if p.scripts.open { return (std.num.min(width - 20.0, 1000.0), std.num.min(height - 20.0, 640.0)) }
+    if p.sharing.open { return (std.num.min(width - 20.0, 640.0), std.num.min(height - 20.0, 700.0)) }
+    if p.convert_page.open { return (std.num.min(width - 20.0, 920.0), std.num.min(height - 20.0, 640.0)) }
+    if p.fills() { return (std.num.min(width - 20.0, 960.0), std.num.min(height - 20.0, 492.0)) }
+    if p.shows_properties() { return (std.num.min(width - 20.0, 640.0 + if p.shows_scope() { SCOPE_WIDTH } else { 0.0 }), std.num.min(height - 20.0, 600.0)) }
+    if p.bars.open is .Quick { return (460.0, TITLE_BAR + BUTTON_HEIGHT + MARGIN * 2.0 + 2.0) }
+    if !(p.bars.open is .Nothing) { return (std.num.min(width - 20.0, 800.0), std.num.min(height - 20.0, 510.0)) }
+    if p.switcher.open && !p.switcher.adding { return (std.num.min(width - 20.0, 740.0), std.num.min(height - 20.0, 450.0)) }
+    if !p.free.floating.is_empty() { return (FLOAT_WIDTH + MARGIN * 2.0 + 2.0, FLOAT_HEIGHT + MARGIN * 2.0 + TITLE_BAR + 2.0) }
+    if (p.tab is .Statistics) && (p.records.library || p.records.listens) { return (std.num.min(width - 20.0, 760.0), std.num.min(height - 20.0, 590.0)) }
+    if p.reviews() { return (std.num.min(width - 20.0, 580.0), std.num.min(height - 20.0, 940.0)) }
+    if p.tab is .Statistics { return (std.num.min(width - 20.0, 1200.0), std.num.min(height - 20.0, 880.0)) }
+    if p.settings_open { return (std.num.min(width - 20.0, 1002.0), std.num.min(height - 20.0, 792.0)) }
+    (std.num.min(width - 40.0, 980.0), height - 60.0)
+}
+
+/// The bar that names a dialog, where the desktop would have its own.
+const TITLE_BAR: f32 = 30.0
+
+fn Player.dialog_title(p: Player) -> str {
+    if p.free.port is .Some(o) { return p.look.say(if o.saves { "Export Layout" } else { "Import Layout" }) }
+    if p.opus.open { return p.look.say("Opus Header Gain") }
+    if !p.page.out_of.is_empty() { return p.look.fill("Exclusions — %1", [p.folder_called(p.page.out_of)]) }
+    if p.edits_script() { return p.look.say("Script Editor") }
+    if p.radio.guide.editing { return p.look.say("Radio Guide Settings") }
+    if p.free.quick { return p.look.say("Quick Setup") }
+    if p.seeker is .Some(e) { return p.look.say(if e.lookup.changes { "Metadata Changes" } else { "Metadata Lookup" }) }
+    if p.fills() { return p.look.say("Automatically Fill Values") }
+    if p.shows_properties() { return p.properties_title() }
+    if !(p.bars.open is .Nothing) { return p.found_title() }
+    if !p.free.floating.is_empty() { return p.look.say(part_name(p.free.floating)) }
+    if p.station.open { return p.station_title() }
+    let all: Vec<(bool, str)> = [
+        (p.settings_open || p.playback_open || p.texts.open || p.list_page.page_open || p.menu_page_open || p.keys.open || p.folders_open || p.gain_open || p.songs_open || p.scrobble.open, "Settings"), (p.skin_page.open || p.paint.open, "Theme Editor")
+        (p.part_page.open, "Configure"), (p.columns_page.open, "Columns"), (p.filter_columns.open, "Manage Filter Columns"), (p.scripts.open, "Script Editor"), (p.messages.open, "Log"), (p.sharing.open, "Rebuild track statistics"), (p.free.open, "Layouts"), (p.switcher.open, "Playlist Manager"), (p.places_page.open, "Directory Browser")
+        (p.arrange.open, "Sort"), (p.details.open, "Properties"), (p.quick.open, "Quick Tagger"), (p.equaliser_open && p.sound_copy > 0, "DSP Settings"), (p.equaliser_open, "Equaliser"), (p.convert_page.open, "Converter Setup"), (p.organise.open, "File Operations"), (p.covers.open, "Artwork Finder"), (p.check_page.open, "Verify file integrity")
+        (p.auto_page.open, "Autoplaylist"), (p.cds.open, "Open audio CD"), (p.scenes.open, "projectM"), (!(p.editor is .None) && !p.editor_here, "Tag Editor"), (p.reviews(), "Year in review"), (p.tab is .Statistics, "Statistics"), (p.tab is .Lyrics, "Lyrics")
+    ]
+    for x in all { if x.0 { return p.look.say(x.1) } }
+    "fooyin"
+}
+
+/// A page over the window's parts, as a window of its own would be.
+priv fn draw_dialog(p: Player, mut v: ui.View<Msg>) {
+    let room = (v.width(), v.height())
+    let (wide, high) = p.sized_dialog(room.0, room.1)
+    let off = p.dialog_off(p.dialog_key())
+    let left = std.num.max(std.f32.round((room.0 - wide) / 2.0 + off.0), 0.0)
+    let top = std.num.max(std.f32.round((room.1 - high) / 2.0 + off.1), 0.0)
+    let l = p.look
+    let c = l.colours.clone()
+    let cover = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
+    let panel = v.style(ui.Style { bg: .Some(l.window), border: .Some(l.line), border_w: 1.0, radius: 6.0, shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.5, clip_children: true })
+    let bar = v.style(ui.Style { bg: .Some(c.surface) })
+    let inner = wide - MARGIN * 2.0 - 2.0
+    v.col("dialog", ui.Box { w: .Fill, h: .Fill, style: cover }) { mut v =>
+        if p.keys.changing is .None { v.key(.Escape, ui.Mods {}, .CloseDialog) } else { draw_recorder(p, mut v) }
+        v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: top })
+        v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+        v.spacer("before", .Fixed { pt: left }, .Fixed { pt: 1.0 })
+        v.stack("panel", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: high }, style: panel }) { mut v =>
+        v.col("all", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            v.row("title-bar", ui.Box { w: .Fill, h: .Fixed { pt: TITLE_BAR }, align: .Center, style: bar }) { mut v =>
+                v.spacer("before", .Fixed { pt: 30.0 }, .Fixed { pt: 1.0 })
+                v.row("name", ui.Box { w: .Fixed { pt: wide - 66.0 }, h: .Fill, align: .Center }) { mut v => v.text_box("title", p.dialog_title(), .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(c.text), text_align: .Some(.Center), clip_children: true })) }
+                v.on_drag { e => if e.kind is .Cancel { .None } else { .Some(Msg.Edge(.Move { by: (e.x - e.start_x, e.y - e.start_y), starts: if e.kind is .Start { true } else { false }, room })) } }
+                v.stack("close", ui.Box { w: .Fixed { pt: 26.0 }, h: .Fixed { pt: 26.0 } }) { mut v =>
+                    v.col("middle", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => sign(p, mut v, "icon", "window-close", SMALL_SIGN, false) }
+                    v.button_box("press", l.say("Close"), .Fill, .Fill, v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), hover_bg: .Some(c.accent.with_alpha(0.25)), radius: 13.0, pad: ui.Insets.zero() }), .CloseDialog)
+                }
+            }
+            v.col("body", ui.Box { w: .Fill, h: .Fill, gap: 8.0, pad: ui.Insets.all(MARGIN) }) { mut v =>
+                if !(p.free.port is .None) { draw_port(p, mut v, inner) } else if p.edits_script() { draw_body(p, mut v, inner) } else if p.opus.open { draw_opus_page(p, mut v, inner) } else if !p.page.out_of.is_empty() { draw_left_out(p, mut v, inner) } else if p.radio.guide.editing { draw_guide_page(p, mut v, inner) } else if p.free.quick { draw_quick_setup(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if p.looks_up() { draw_lookup(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if p.fills() { draw_fill(p, mut v, inner) } else if p.shows_properties() { draw_properties(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if !(p.bars.open is .Nothing) { draw_found(p, mut v, inner) } else if !p.free.floating.is_empty() { draw_floating(p, mut v) } else if p.settings_open { draw_prefs(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else { draw_body(p, mut v, inner) }
+            }
+        }
+        if p.free.floating.is_empty() { v.col("corner", ui.Box { w: .Fill, h: .Fill, align: .End, justify: .End }) { mut v =>
+            v.col("size", ui.Box { w: .Fixed { pt: 13.0 }, h: .Fixed { pt: 13.0 }, style: v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(c.accent.with_alpha(0.45)), radius: 3.0 }) }) { mut v => v.spacer("in", .Fill, .Fill) }
+            v.on_drag { e => if e.kind is .Cancel { .None } else { .Some(Msg.Edge(.Size { by: (e.x - e.start_x, e.y - e.start_y), starts: if e.kind is .Start { true } else { false }, room })) } }
+        } }
+        }
+        }
+    }
+}
+
+/// A part in a window of its own.
+priv fn draw_floating(p: Player, mut v: ui.View<Msg>) {
+    let field = field_spec(mut v, p.look)
+    match p.free.floating.clone() {
+        "WaveBar" => v.row("wave", ui.Box { w: .Fixed { pt: FLOAT_WIDTH }, h: .Fixed { pt: FLOAT_HEIGHT }, gap: SEEK_GAP, align: .Center }) { mut v => draw_free_seek(p, mut v, FLOAT_WIDTH, true) }
+        "LibraryTree" => draw_browser(p, mut v, FLOAT_WIDTH, field)
+        "PlaybackQueue" => draw_free_queue(p, mut v, FLOAT_WIDTH)
+        _ => draw_strip(p, mut v, .None)
+    }
+}
+
+priv fn draw_quick_setup(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
+    let half = (width - 7.0) / 2.0
+    let high = height - BUTTON_HEIGHT - 8.0
+    let layouts = [l.name.clone() for l in p.all_layouts()]
+    let themes = p.wanted_look.names()
+    let presets = [x.name.clone() for x in p.all_views()]
+    let preset = place_of_name(presets, p.view_now().0)
+    v.row("boxes", ui.Box { w: .Fill, h: .Fixed { pt: high }, gap: 7.0 }) { mut v =>
+        choice_box(p, mut v, "layouts", p.look.say("Layout"), layouts, place_of_name(layouts, if p.free.layout is .Some(l) { l.name.clone() } else { "" }), half, high) { i => Msg.Free(.Use(i)) }
+        v.col("right", ui.Box { w: .Fixed { pt: half }, h: .Fill, gap: 7.0 }) { mut v =>
+            choice_box(p, mut v, "colours", p.look.say("Colours"), [p.look.say(x) for x in themes], place_of_name(themes, p.wanted_look.name), half, (high - 7.0) / 2.0) { i => Msg.Look(.Use(i)) }
+            choice_box(p, mut v, "presets", p.look.say("Playlist Layout"), [p.look.say(x) for x in presets], preset, half, (high - 7.0) / 2.0) { i => Msg.Views(.Use(presets[i].clone())) }
+        }
+    }
+    v.row("below", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, justify: .End }) { mut v => button(mut v, p.look, "ok", p.look.say("OK"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .CloseDialog) }
+}

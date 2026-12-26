@@ -1,0 +1,469 @@
+/// Writing text over several lines, with its parts in colours: the caret, what's selected, taking back, and names that are offered.
+namespace fooyin
+
+/// The text as it was before something was done to it.
+struct Written { text: str, anchor: u64, caret: u64 }
+
+pub struct Writer {
+    /// What's selected is between these two, by bytes. The caret is where it's written.
+    pub anchor: u64 = 0
+    pub caret: u64 = 0
+    /// The first line that's seen.
+    pub top: u64 = 0
+    /// How far right the caret stays while it's moved over shorter lines.
+    goal: Option<f32> = .None
+    /// Whether a button is held since it was pressed in the text.
+    held: bool = false
+    pub focused: bool = false
+    /// What's being composed, such as with an input method, and isn't in the text yet.
+    pub composing: str = ""
+    back: Vec<Written> = []
+    forward: Vec<Written> = []
+    /// Whether what's typed next belongs to what was typed last, for taking both back at once.
+    typing: bool = false
+    /// Whether names are offered, and which one is chosen. The function whose hint was sent away.
+    pub offers: bool = false
+    pub chosen: u64 = 0
+    pub dismissed: Option<u64> = .None
+    pub wants_paste: bool = false
+    /// Whether it was scrolled away from the caret.
+    free: bool = false
+    /// How often to ask for the keyboard yet.
+    pub wants_focus: u64 = 0
+}
+
+pub enum WriterMsg {
+    /// Text in place of what's selected.
+    Put(str)
+    Break
+    Place { at: u64, extend: bool }
+    /// The same with a place that the caret keeps to on its way up or down.
+    Over { at: u64, goal: f32, extend: bool }
+    Mark { from: u64, to: u64 }
+    Press { at: u64, extend: bool }
+    Release
+    Go { unit: ui.CaretUnit, right: bool, extend: bool }
+    Drop { unit: ui.CaretUnit, right: bool }
+    All
+    Copy
+    Cut
+    Paste
+    Undo
+    Redo
+    Composing(str)
+    Focus(bool)
+    Wheel(i64)
+    /// Goes through what's offered, takes the chosen one or one that was pressed, and sends the list or the hint away.
+    Next(i64)
+    Take
+    Offer(u64)
+    Dismiss
+}
+
+pub fn Writer.first(w: Writer) -> u64 { std.num.min(w.anchor, w.caret) }
+pub fn Writer.last(w: Writer) -> u64 { std.num.max(w.anchor, w.caret) }
+
+priv const MOST_BACK: u64 = 200
+
+priv fn Writer.keep(mut w: Writer, text: str) {
+    w.back.push(Written { text: text.clone(), anchor: w.anchor, caret: w.caret })
+    if w.back.len() > MOST_BACK { let _ = (try w.back.remove(0)).is_ok() }
+    w.forward = []
+}
+
+/// Puts `new` in place of the bytes from `from` to `to`, with the caret after it.
+fn Writer.replace(mut w: Writer, mut text: str, from: u64, to: u64, new: str) {
+    let all = "${text[..from]}$new${text[to..]}"
+    text = all
+    w.caret = from + new.len()
+    w.anchor = w.caret
+    w.goal = .None
+}
+
+/// Text without what can't be written, and with one kind of line ends.
+priv fn clean_text(text: str) -> str {
+    let out = ""
+    for c in text.replace("\r\n", "\n").replace("\r", "\n").chars() { if c == '\n' || c == '\t' || (c >= 32 && c != 127) { out.push_scalar(c) } }
+    out
+}
+
+/// Whether anything in the text changed is what comes back. What needs a clipboard is in `copied` and `wants_paste`.
+pub fn Writer.does(mut w: Writer, mut text: str, msg: WriterMsg, mut copied: str) -> bool {
+    let before = text.clone()
+    let typed = w.typing
+    w.typing = false
+    if !(msg is .Focus(_) || msg is .Release) { w.free = msg is .Wheel(_) }
+    if w.caret > text.len() || w.anchor > text.len() {
+        w.caret = text.len()
+        w.anchor = w.caret
+    }
+    match msg {
+        .Put(new) => {
+            let new = clean_text(new)
+            w.composing = ""
+            if new.is_empty() { return false }
+            // Letters that are typed after each other are taken back together, a word at a time.
+            let one = new.len() < 5 && new != " " && new != "\n" && w.first() == w.last()
+            if !(typed && one) { w.keep(text) }
+            w.typing = one
+            w.replace(mut text, w.first(), w.last(), new)
+            w.offers = one
+            w.chosen = 0
+        }
+        .Break => {
+            w.keep(text)
+            w.replace(mut text, w.first(), w.last(), "\n")
+            w.offers = false
+        }
+        .Place { at, extend } => {
+            w.caret = std.num.min(at, text.len())
+            if !extend { w.anchor = w.caret }
+            w.goal = .None
+            w.offers = false
+        }
+        .Over { at, goal, extend } => {
+            w.caret = std.num.min(at, text.len())
+            if !extend { w.anchor = w.caret }
+            w.goal = .Some(goal)
+            w.offers = false
+        }
+        .Mark { from, to } => {
+            w.anchor = std.num.min(from, text.len())
+            w.caret = std.num.min(to, text.len())
+            w.offers = false
+            w.held = false
+        }
+        .Press { at, extend } => {
+            w.caret = std.num.min(at, text.len())
+            if !extend { w.anchor = w.caret }
+            w.held = true
+            w.focused = true
+            w.goal = .None
+            w.offers = false
+        }
+        .Release => { w.held = false }
+        .Go { unit, right, extend } => {
+            // What's selected ends at the side that's gone to.
+            let to = if !extend && unit is .Grapheme && w.first() != w.last() { if right { w.last() } else { w.first() } } else { ui.edit_step(std.bytes.of_str(text), 0, text.len(), w.caret, right, unit) }
+            w.caret = to
+            if !extend { w.anchor = to }
+            w.goal = .None
+            w.offers = false
+        }
+        .Drop { unit, right } => {
+            let from = w.first()
+            let to = w.last()
+            if from == to {
+                let other = ui.edit_step(std.bytes.of_str(text), 0, text.len(), w.caret, right, unit)
+                from = std.num.min(other, w.caret)
+                to = std.num.max(other, w.caret)
+            }
+            if from == to { return false }
+            w.keep(text)
+            w.replace(mut text, from, to, "")
+            w.chosen = 0
+            w.offers = true
+        }
+        .All => {
+            w.anchor = 0
+            w.caret = text.len()
+            w.offers = false
+        }
+        .Copy | .Cut => {
+            if w.first() == w.last() { return false }
+            copied = text[w.first()..w.last()].clone()
+            if msg is .Cut {
+                w.keep(text)
+                w.replace(mut text, w.first(), w.last(), "")
+            }
+            w.offers = false
+        }
+        .Paste => { w.wants_paste = true }
+        .Undo => {
+            if move (try w.back.pop()).ok() is .Some(x) {
+                w.forward.push(Written { text: text.clone(), anchor: w.anchor, caret: w.caret })
+                text = x.text.clone()
+                w.anchor = x.anchor
+                w.caret = x.caret
+            }
+            w.offers = false
+        }
+        .Redo => {
+            if move (try w.forward.pop()).ok() is .Some(x) {
+                w.back.push(Written { text: text.clone(), anchor: w.anchor, caret: w.caret })
+                text = x.text.clone()
+                w.anchor = x.anchor
+                w.caret = x.caret
+            }
+            w.offers = false
+        }
+        .Composing(now) => {
+            w.composing = now.clone()
+            w.typing = typed
+        }
+        .Focus(on) => {
+            w.focused = on
+            w.wants_focus = 0
+            if !on {
+                w.held = false
+                w.offers = false
+                w.composing = ""
+            }
+        }
+        .Wheel(by) => { w.top = std.num.max(w.top.to_i64() + by, 0).to_u64() }
+        .Next(by) => { w.chosen = std.num.max(w.chosen.to_i64() + by, 0).to_u64() }
+        .Take | .Offer(_) => {}
+        .Dismiss => { w.offers = false }
+    }
+    text != before
+}
+
+/// A line that's seen. Long ones of the text are several, of which only the first has a number.
+struct WriterLine {
+    number: u64
+    from: u64
+    to: u64
+    /// The pieces of it: from which byte to which, what they are, and where and how wide they are.
+    pieces: Vec<(u64, u64, ScriptKind, f32, f32)> = []
+    /// Where the caret can be, by its byte and place.
+    stops: Vec<(u64, f32)> = []
+}
+
+fn WriterLine.x_of(l: WriterLine, at: u64) -> f32 {
+    let x: f32 = 0.0
+    for s in l.stops { if s.0 <= at { x = s.1 } }
+    x
+}
+
+/// The byte that's the nearest to a place in the line.
+fn WriterLine.at_x(l: WriterLine, x: f32) -> u64 {
+    let best = l.from
+    let far: f32 = 1.0e9
+    for s in l.stops { if std.f32.abs(s.1 - x) < far {
+        far = std.f32.abs(s.1 - x)
+        best = s.0
+    } }
+    best
+}
+
+/// The line that a byte is in. At the place where a long one goes on it's the next.
+fn line_with(lines: Vec<WriterLine>, at: u64) -> u64 {
+    let out: u64 = 0
+    for i in 0..lines.len() { if lines[i].from <= at { out = i } }
+    out
+}
+
+/// Breaks a text into the lines that are seen. `measure` says how wide a text is.
+fn writer_lines(text: str, wraps: bool, spaces: bool, room: f32, measure: |str| -> f32) -> Vec<WriterLine> {
+    let out: Vec<WriterLine> = []
+    let kinds: Vec<(u64, ScriptKind)> = []
+    let at: u64 = 0
+    for x in script_pieces(text) {
+        at += x.text.len()
+        kinds.push((at, x.kind))
+    }
+    let bytes = std.bytes.of_str(text)
+    let number: u64 = 0
+    let from: u64 = 0
+    while from <= text.len() {
+        let end = from
+        while end < text.len() && text.byte(end) != '\n' { end += 1 }
+        number += 1
+        let start = from
+        let shown = number
+        loop {
+            let line = WriterLine { number: shown, from: start, to: end, stops: [(start, 0.0)] }
+            shown = 0
+            let run = start
+            let run_x: f32 = 0.0
+            let x: f32 = 0.0
+            let gap = start
+            let next = end
+            let p = start
+            while p < end {
+                let kind = kind_of(kinds, p)
+                let q = std.num.max(ui.edit_step(bytes, 0, text.len(), p, true, .Grapheme), p + 1)
+                if p > run && kind_of(kinds, run) != kind {
+                    line.pieces.push((run, p, kind_of(kinds, run), run_x, x - run_x))
+                    run = p
+                    run_x = x
+                }
+                let wide = run_x + measure(seen_text(text[run..q].clone(), spaces))
+                if wraps && wide > room && p > start {
+                    next = if gap > start { gap } else { p }
+                    break
+                }
+                x = wide
+                line.stops.push((q, x))
+                if text.byte(p) == ' ' { gap = q }
+                p = q
+            }
+            if next < end || p < end {
+                // What comes after the gap is on the next line.
+                line.to = next
+                line.stops.retain({ s => s.0 <= next })
+                let all = move line.pieces
+                line.pieces = [(a.0, std.num.min(a.1, next), a.2, a.3, a.4) for a in all if a.0 < next]
+                if run < next && !(line.pieces.len() > 0 && line.pieces[line.pieces.len() - 1].0 >= run) { line.pieces.push((run, next, kind_of(kinds, run), run_x, line.x_of(next) - run_x)) }
+                out.push(line)
+                start = next
+                continue
+            }
+            if run < end { line.pieces.push((run, end, kind_of(kinds, run), run_x, x - run_x)) }
+            out.push(line)
+            break
+        }
+        from = end + 1
+    }
+    out
+}
+
+priv fn kind_of(kinds: Vec<(u64, ScriptKind)>, at: u64) -> ScriptKind {
+    for k in kinds { if at < k.0 { return k.1 } }
+    .Plain
+}
+
+priv fn seen_text(text: str, spaces: bool) -> str { if spaces { text.replace(" ", "·").replace("\t", "→   ") } else { text.replace("\t", "    ") } }
+
+/// The bracket at the caret or before it, and the one that belongs to it.
+fn bracket_pair(text: str, caret: u64) -> Option<(u64, u64)> {
+    let marks = "()[]"
+    let at = caret
+    if at >= text.len() || !(is_bracket(text.byte(at))) { if at == 0 { return .None } else { at -= 1 } }
+    if at >= text.len() || !is_bracket(text.byte(at)) { return .None }
+    let one = text.byte(at)
+    let n: u64 = 0
+    for i in 0..4 { if marks.byte(i) == one { n = i } }
+    let opens = n % 2 == 0
+    let other = marks.byte(if opens { n + 1 } else { n - 1 })
+    let depth: i64 = 0
+    let i = at.to_i64()
+    while i >= 0 && i < text.len().to_i64() {
+        let c = text.byte(i.to_u64())
+        if c == one { depth += 1 } else if c == other {
+            depth -= 1
+            if depth == 0 { return .Some((at, i.to_u64())) }
+        }
+        i += if opens { 1 } else { -1 }
+    }
+    .None
+}
+
+priv fn is_bracket(c: u8) -> bool { c == '(' || c == ')' || c == '[' || c == ']' }
+
+/// What a caret is in the middle of typing: from where to where a name goes, and whether it's a function.
+fn started_name(text: str, caret: u64) -> Option<(u64, u64, bool)> {
+    let start = caret
+    while start > 0 && is_word(text.byte(start - 1)) { start -= 1 }
+    if start == 0 { return .None }
+    start -= 1
+    let sign = text.byte(start)
+    if sign != '%' && sign != '$' { return .None }
+    if sign == '%' {
+        // The end of a variable isn't the start of another.
+        let count: u64 = 0
+        let i = start
+        while i > 0 && text.byte(i - 1) != '\n' {
+            if text.byte(i - 1) == '%' { count += 1 }
+            i -= 1
+        }
+        if count % 2 == 1 { return .None }
+    }
+    let end = caret
+    while end < text.len() && is_word(text.byte(end)) { end += 1 }
+    if sign == '%' && end < text.len() && text.byte(end) == '%' { end += 1 }
+    .Some((start, end, sign == '$'))
+}
+
+/// The names that could be meant.
+fn names_for(text: str, caret: u64) -> Vec<u64> {
+    let .Some(s) = started_name(text, caret) else { return [] }
+    let wanted = std.text.lower(text[s.0..caret].clone())
+    [i for i in 0..fycore.script.REFERENCE.len() if std.text.lower(fycore.script.REFERENCE[i].0).starts_with(wanted)]
+}
+
+/// What's put into a script for one of the reference, and how far before its end the caret goes then.
+fn inserted(at: u64) -> (str, u64) {
+    let whole = fycore.script.REFERENCE[at].0
+    if whole.byte(0) == '$' { if (try whole.find("(")).ok() is .Some(open) { return ("${whole[..open]}()", 1) } }
+    if whole.starts_with("<") { if (try whole.rfind("</")).ok() is .Some(close) { return (whole.clone(), whole.len() - close) } }
+    (whole.clone(), 0)
+}
+
+/// Puts one of the reference in at the caret, around what's selected if it's a pair of marks.
+fn Writer.insert(mut w: Writer, mut text: str, at: u64) {
+    let (new, before) = inserted(at)
+    w.keep(text)
+    w.typing = false
+    w.offers = false
+    if new.starts_with("<") && before > 0 && w.first() != w.last() {
+        let inner = text[w.first()..w.last()].clone()
+        w.replace(mut text, w.first(), w.last(), "${new[..new.len() - before]}$inner${new[new.len() - before..]}")
+        return
+    }
+    w.replace(mut text, w.first(), w.last(), new)
+    w.caret -= before
+    w.anchor = w.caret
+}
+
+/// The same for a name in place of what was started.
+fn Writer.take(mut w: Writer, mut text: str, at: u64) {
+    let .Some(s) = started_name(text, w.caret) else { return }
+    let (new, before) = inserted(at)
+    w.keep(text)
+    w.typing = false
+    w.offers = false
+    // The brackets may be there already.
+    if s.2 && s.1 < text.len() && text.byte(s.1) == '(' && new.ends_with("()") {
+        w.replace(mut text, s.0, s.1, new[..new.len() - 2].clone())
+        w.caret += 1
+        w.anchor = w.caret
+        return
+    }
+    w.replace(mut text, s.0, s.1, new)
+    w.caret -= before
+    w.anchor = w.caret
+}
+
+/// The function that a caret is among the arguments of: where it starts, its name, and which argument it is.
+fn function_at(text: str, caret: u64) -> Option<(u64, str, u64)> {
+    let open: Vec<(u64, str, u64, u64)> = []
+    let inner: u64 = 0
+    let at: u64 = 0
+    for x in script_pieces(text) {
+        if at >= caret { break }
+        if x.kind == .Function && x.text.ends_with("(") {
+            if at + x.text.len() > caret { break }
+            open.push((at, x.text[..x.text.len() - 1].clone(), 0, inner))
+        } else if x.kind == .Function && x.text == ")" { let _ = (try open.pop()).ok() } else if x.kind == .Conditional { if x.text == "[" { inner += 1 } else { inner -= std.num.min(inner, 1) } } else if x.kind == .Plain && !open.is_empty() {
+            let last = open.len() - 1
+            for i in 0..x.text.len() { if at + i < caret && x.text.byte(i) == ',' && open[last].3 == inner { open[last].2 += 1 } }
+        }
+        at += x.text.len()
+    }
+    if open.is_empty() { return .None }
+    let o = open[open.len() - 1]
+    .Some((o.0, o.1.clone(), o.2))
+}
+
+/// How a function is used, in three parts of which the one in the middle is the argument at `which`, and what it does.
+fn function_hint(name: str, which: u64) -> Option<(str, str, str, str)> {
+    for r in fycore.script.REFERENCE {
+        if !std.text.lower(r.0).starts_with("${std.text.lower(name)}(") { continue }
+        let sign = r.0.clone()
+        let close = (try sign.rfind(")")).ok() ?? sign.len()
+        let start = name.len() + 1
+        let n: u64 = 0
+        while n < which {
+            let .Some(comma) = (try sign[start..].find(",")).ok() else { break }
+            if start + comma >= close || sign[start..start + comma].contains("…") { break }
+            start += comma + 1
+            n += 1
+        }
+        let end = if (try sign[start..].find(",")).ok() is .Some(c) { std.num.min(start + c, close) } else { close }
+        while start < end && sign.byte(start) == '[' { start += 1 }
+        while end > start && (sign.byte(end - 1) == '[' || sign.byte(end - 1) == ']') { end -= 1 }
+        return .Some((sign[..start].clone(), sign[start..end].clone(), sign[end..].clone(), r.2.clone()))
+    }
+    .None
+}

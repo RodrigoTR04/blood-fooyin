@@ -1,0 +1,172 @@
+/// The panel with the picture of what's playing.
+namespace fooyin
+
+pub const PANEL_WIDTH: f32 = 240.0
+/// Between the list and the panel.
+priv const PANEL_GAP: f32 = 14.0
+/// The panel is left out of windows narrower than this, so the list keeps some room.
+priv const PANEL_NEEDS: f32 = 700.0
+/// More than this can't be told apart on most screens, and takes long to load.
+priv const MOST_PIXELS: u64 = 2048
+
+/// A picture that's ready to be drawn.
+@derive(Copy)
+pub struct Artwork {
+    pub image: ui.ImageId
+    pub width: u64
+    pub height: u64
+    /// The colour that stands out in it.
+    pub tint: Option<u32> = .None
+    /// How bright it is, from 0 to 1.
+    pub light: f64 = 0.0
+    /// A tiny blurred one, for behind the window.
+    pub soft: ui.ImageId = no_picture()
+}
+
+/// The track whose artwork is shown: the one that's playing, or else the first one selected.
+pub fn Player.pictured(p: Player) -> Option<fycore.Track> {
+    if p.playing is .Some(play) { return .Some(play.track.clone()) }
+    p.first_selected()
+}
+
+pub fn Player.has_panel(p: Player, width: f32) -> bool { p.artwork && !p.enlarged && !(p.tab is .Statistics) && width >= PANEL_NEEDS }
+
+/// How much of `width` is left for the list.
+pub fn Player.list_width(p: Player, width: f32) -> f32 {
+    let left = if p.has_panel(width) { width - PANEL_WIDTH - PANEL_GAP } else { width }
+    if p.has_browser(width) || p.has_guide(width) { left - BROWSE_WIDTH - PANEL_GAP } else { left }
+}
+
+/// Works out which picture should be shown in a window of this size, and gives a request for it if it isn't the one
+/// that was last asked for.
+pub fn Player.next_cover(mut p: Player, width: f32, height: f32, scale: f32) -> Option<fylibrary.CoverRequest> {
+    let inner = width - MARGIN * 2.0
+    let part: Option<(u64, fycore.layout.Place)> = if p.is_free() { p.shown_part("ArtworkPanel") } else { .None }
+    let behind = p.wanted_look.behind > 0
+    if !p.enlarged && !behind && part is .None && (p.is_free() || !p.has_panel(inner)) { return .None }
+    let .Some(t) = p.pictured() else {
+        let had = !(p.art is .None)
+        p.art = .None
+        p.disc.still = .None
+        if had && p.wanted_look.tinted > 0 { p.dress() }
+        p.art_key = ""
+        p.loading_art = false
+        return .None
+    }
+    if p.enlarged { if p.art is .Some(a) { p.fitted = std.num.min(inner / a.width.to_f32(), (list_space(p, height) + ROW_HEIGHT - 34.0) / a.height.to_f32()) } }
+    let points = if p.enlarged { std.num.min(inner, list_space(p, height)) } else if part is .Some(x) { std.num.min(x.1.w, x.1.h).to_f32() } else { PANEL_WIDTH }
+    // A sharp one behind the window is as large as that.
+    if p.wanted_look.is_sharp() { points = std.num.max(points, std.num.max(width, height)) }
+    // In steps, so that resizing the window doesn't load it again each time.
+    let pixels = (points * std.num.max(scale, 1.0)).to_u64()
+    let room = std.num.clamp((pixels + 79) / 80 * 80, 80, MOST_PIXELS)
+    let kind = match p.cover {
+        .Front => "front"
+        .Back => "back"
+        .Artist => "artist"
+    }
+    // The sharp picture behind the window has nothing to do with how large a disc is.
+    let disc = p.disc_now().style
+    let square: u64 = if disc == 0 { 0 } else { disc_side(if part is .Some(x) { std.num.min(x.1.w, x.1.h).to_f32() } else { picture_room(list_space(p, height) + ROW_HEIGHT) }, scale) }
+    let key = "$kind $room ${if square > 0 { "$disc/$square " } else { "" }}${t.modified.ms}${if p.art_version == 0 { "" } else { ".${p.art_version}" }} ${t.path}"
+    if key == p.art_key { return .None }
+    p.art_key = key.clone()
+    p.loading_art = true
+    .Some(fylibrary.CoverRequest { key, track: t, cover: p.cover, room, places: p.places.clone(), square, disc })
+}
+
+/// Shows a picture that was asked for, unless another one has been since.
+pub fn Player.show_cover(mut p: Player, key: str, art: Option<Artwork>) {
+    if key != p.art_key { return }
+    p.art = art
+    p.loading_art = false
+    if p.wanted_look.tinted > 0 { p.dress() }
+}
+
+/// The tracks whose pictures the buttons change: the selected ones, or else the one that's playing.
+pub fn Player.pictured_tracks(p: Player) -> Vec<fycore.Track> { p.rated_tracks() }
+
+/// Changes the picture that's chosen in every such track's file.
+pub fn Player.change_covers(mut p: Player, picture: fylibrary.NewPicture) {
+    // Tracks that share a file share its pictures.
+    let once: Set<str> = Set.new()
+    let edits = [fylibrary.TagEdit { track: t.clone(), covers: [fylibrary.CoverEdit { cover: p.cover, picture: picture.clone() }] } for t in p.pictured_tracks() if once.insert(t.path.clone())]
+    save_soon(mut p, edits)
+}
+
+/// Takes the pictures of every kind out of the files.
+fn Player.remove_all_covers(mut p: Player) {
+    let once: Set<str> = Set.new()
+    let kinds: Vec<fyaudio.Cover> = [.Front, .Back, .Artist]
+    let edits = [fylibrary.TagEdit { track: t.clone(), covers: [fylibrary.CoverEdit { cover: k, picture: .Nothing } for k in kinds] } for t in p.pictured_tracks() if once.insert(t.path.clone())]
+    save_soon(mut p, edits)
+}
+
+/// What can be done with the pictures inside files.
+priv fn draw_cover_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
+    let count = if p.selected.len() > 0 { p.selected.len() } else if p.playing is .None { 0 } else { 1 }
+    let small = ui.kit.ButtonStyle { size: .Sm, disabled: count == 0 }
+    let files = if count == 1 { "1 file" } else { "$count files" }
+    v.field("cover-path", p.look.say("Path of a picture"), p.cover_path, field) { move text => Msg.CoverPath(text) }
+    choose_button(p, mut v, .Cover)
+    v.row("cover-buttons", ui.Box { w: .Fill, gap: 4.0, justify: .Center }) { mut v =>
+        button(mut v, p.look, "embed", p.look.fill("Put in %1", ["${files}"]), small, .EmbedCover)
+        button(mut v, p.look, "extract", p.look.say("Extract"), small, .ExtractCover)
+    }
+    v.row("cover-remove", ui.Box { w: .Fill, gap: 4.0, justify: .Center }) { mut v =>
+        let sure = p.is_removing()
+        if !sure { button(mut v, p.look, "find-covers", p.look.say("Find online"), small, .Covers(.Open)) }
+        let label = if sure { "Really remove from $files?" } else { "Remove from $files" }
+        let kind: ui.kit.ButtonKind = if sure { .Danger } else { .Secondary }
+        button(mut v, p.look, "remove-cover", p.look.say(label), ui.kit.ButtonStyle { kind, size: .Sm, disabled: count == 0 }, .RemoveCover)
+    }
+}
+
+/// Draws the player's own picture in a `width` by `height` box.
+priv fn draw_picture(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
+    if !p.enlarged && p.disc_now().style > 0 && !(p.disc.still is .None) && !p.disc.picture.is_none() {
+        let side = std.num.min(width, height)
+        v.col("picture", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, align: .Center, justify: .Center }) { mut v => v.image("disc", ui.Size { w: side, h: side }, p.disc.picture) }
+    } else { draw_art(p, mut v, reading(if p.is_free() { if p.shown_part("ArtworkPanel") is .Some(x) { .Some(x.0) } else { .None } } else { .None }), p.art, width, height) }
+    art_input(mut v, .None)
+}
+
+pub fn draw_enlarged(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) { v.col("enlarged", ui.Box { w: .Fill, h: .Fixed { pt: height }, gap: 6.0 }) { mut v => draw_zoomed(p, mut v, width, height) } }
+
+/// What the panel has below the picture.
+priv const PANEL_REST: f32 = 116.0
+priv const LEAST_PICTURE: f32 = 48.0
+
+/// How high the picture in the panel can be, with `room` for all of it.
+pub fn picture_room(room: f32) -> f32 { std.num.clamp(room - PANEL_REST, LEAST_PICTURE, PANEL_WIDTH) }
+
+pub fn draw_panel(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
+    let theme = p.look.colours.clone()
+    let whole = v.style(ui.Style { clip_children: true })
+    let high = picture_room(list_space(p, v.height()) + ROW_HEIGHT)
+    v.col("panel", ui.Box { w: .Fixed { pt: PANEL_WIDTH }, h: .Fill, gap: 6.0, style: whole }) { mut v =>
+        draw_picture(p, mut v, PANEL_WIDTH, high)
+        v.row("kinds", ui.Box { w: .Fill, gap: 4.0, justify: .Center }) { mut v =>
+            let kinds: Vec<(str, fyaudio.Cover)> = [("Front", .Front), ("Back", .Back), ("Artist", .Artist)]
+            for k in kinds {
+                let kind: ui.kit.ButtonKind = if p.cover == k.1 { .Secondary } else { .Ghost }
+                button(mut v, p.look, "kind-${k.0}", p.look.say(k.0), ui.kit.ButtonStyle { kind, size: .Sm }, .ShowCover(k.1))
+            }
+            let kind: ui.kit.ButtonKind = if p.cover_tools { .Secondary } else { .Ghost }
+            button(mut v, p.look, "cover-tools", p.look.say("Change"), ui.kit.ButtonStyle { kind, size: .Sm }, .ToggleCoverTools)
+        }
+        if p.cover_tools {
+            // There's no room for both in a low window.
+            draw_cover_tools(p, mut v, field)
+            return
+        }
+        if p.pictured() is .Some(t) {
+            let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD }, text_align: .Some(.Center), clip_children: true })
+            let plain = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(.Center), clip_children: true })
+            let year = if t.date.len() >= 4 { " (${t.date[0..4]})" } else { "" }
+            v.text_box("title", t.display_title(), .Fill, .Fixed { pt: 20.0 }, strong)
+            v.text_box("artist", t.artist(), .Fill, .Fixed { pt: 20.0 }, plain)
+            v.text_box("album", if t.album.is_empty() { "" } else { "${t.album}${year}" }, .Fill, .Fixed { pt: 20.0 }, plain)
+        }
+    }
+}

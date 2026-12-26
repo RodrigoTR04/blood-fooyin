@@ -1,0 +1,39 @@
+namespace fooyin
+
+test "the shape of what's playing is asked for once" {
+    let p = with_songs()
+    assert p.next_wave() is .None
+    let _ = doing(mut p, .PlayAt(0))
+    let .Some(r) = p.next_wave() else { assert false; return }
+    assert r.turn == 1 && p.next_wave() is .None
+    // Without a shape there's nothing to draw.
+    assert p.draw_wave(100.0, 1.0) is .None
+    let ones: Vec<f32> = [1.0, 0.5]
+    let wave = fyaudio.Waveform { channels: [fyaudio.WaveChannel { max: ones.clone(), min: [-1.0, -0.5], rms: ones }] }
+    p.wave_found(fylibrary.WaveFound { key: "another", wave: .Some(wave.clone()) })
+    assert p.draw_wave(100.0, 1.0) is .None
+    p.wave_found(fylibrary.WaveFound { key: r.key.clone(), wave: .Some(wave) })
+    let .Some(d) = p.draw_wave(100.0, 2.0) else { assert false; return }
+    assert d.width == 200 && d.height == 92 && d.played.len() == 200 * 92 * 4 && d.played != d.unplayed
+    assert p.draw_wave(100.0, 2.0) is .None
+    let _ = doing(mut p, .Look(.Use(1)))
+    assert !(p.draw_wave(100.0, 2.0) is .None)
+    let _ = doing(mut p, .Setting(.Wave))
+    assert !p.wave.on && p.next_wave() is .None && read_session(p.session(900.0, 600.0).text()).wave == false
+    let .Some(gone) = p.draw_wave(100.0, 2.0) else { assert false; return }
+    assert gone.width == 0
+}
+
+test "how the shape is drawn is remembered" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    p.set_option("WaveBar/BarWidth", "3")
+    p.set_option("WaveBar/MaxScale", "2")
+    p.set_option("WaveBar/Mode", "5")
+    let _ = doing(mut p, .WaveStyle(.Remaining))
+    let q = with_songs()
+    q.restore(read_session(p.session(900.0, 600.0).text()))
+    let s = q.wave_style(.None)
+    assert s.bar == 3 && s.most == 2.0 && s.peaks && !s.body && s.silence && q.flag_at(.None, "WaveBar/ShowRemainingTime")
+    assert q.wave_colours(.None, false).max.at(0.0) == 0xff8c8c8c && q.wave_colours(.None, true).max.at(0.5) == fyaudio.solid(q.look.role("Highlight") ?? 0)
+}

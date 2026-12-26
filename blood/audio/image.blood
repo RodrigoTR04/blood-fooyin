@@ -1,0 +1,165 @@
+/// Decoding pictures, such as album covers, through FFmpeg.
+namespace fyaudio
+
+/// A picture as rows of red, green, blue and opacity, from the top.
+pub struct Image {
+    pub width: u64
+    pub height: u64
+    pub rgba: Vec<u8>
+}
+
+priv const PACKET_DATA: u64 = 24
+priv const FRAME_LINE_SIZE: u64 = 64
+priv const FRAME_WIDTH: u64 = 104
+priv const FRAME_HEIGHT: u64 = 108
+priv const RGBA: i32 = 26
+/// Averages every pixel that ends up in the same place, and rounds colours exactly.
+priv const SCALING: i32 = 0x20 | 0x2000 | 0x4000 | 0x40000
+
+/// No cover is larger than this, but a damaged file could say it is.
+priv const MAX_PIXELS: u64 = 100_000_000
+pub const MAX_IMAGE_BYTES: u64 = 100_000_000
+
+priv fn starts_with(data: Vec<u8>, at: u64, text: str) -> bool {
+    if data.len() < at + text.len() { return false }
+    for i in 0..text.len() { if data[at + i] != text.byte(i) { return false } }
+    true
+}
+
+/// The FFmpeg decoder for a picture, going by how the file starts. It's `.None` for anything else.
+priv fn picture_decoder(data: Vec<u8>) -> Option<std.ffi.CStr> {
+    if data.len() < 12 { return .None }
+    if data[0] == 0xff && data[1] == 0xd8 && data[2] == 0xff { return .Some(c"mjpeg") }
+    if data[0] == 0x89 && starts_with(data, 1, "PNG") { return .Some(c"png") }
+    if starts_with(data, 0, "GIF8") { return .Some(c"gif") }
+    if starts_with(data, 0, "RIFF") && starts_with(data, 8, "WEBP") { return .Some(c"webp") }
+    if starts_with(data, 0, "BM") { return .Some(c"bmp") }
+    .None
+}
+
+/// Whether `data` is a kind of picture that can be shown.
+pub fn is_image(data: Vec<u8>) -> bool { !(picture_decoder(data) is .None) }
+
+/// The size of a `width` by `height` picture made to fit in a square of `room`. It's never made larger.
+pub fn fitted(width: u64, height: u64, room: u64) -> (u64, u64) {
+    if width <= room && height <= room { return (width, height) }
+    if width > height { (room, std.num.max(room * height / width, 1)) } else { (std.num.max(room * width / height, 1), room) }
+}
+
+priv fn number_in(data: Vec<u8>, at: u64, size: u64) -> u64 {
+    let n: u64 = 0
+    for i in 0..size { if at + i < data.len() { n = n | data[at + i].to_u64() << (i * 8) } }
+    n
+}
+
+/// The largest picture in an icon file, as a file of its own. It's empty if it isn't one.
+pub fn largest_in_icon(data: Vec<u8>) -> Vec<u8> {
+    if data.len() < 22 || number_in(data, 0, 4) != 0x10000 { return [] }
+    let best: u64 = 0
+    let from: u64 = 0
+    let size: u64 = 0
+    for i in 0..std.num.min(number_in(data, 4, 2), 64) {
+        let at = 6 + i * 16
+        if at + 16 > data.len() { break }
+        // A width of 0 stands for 256.
+        let wide = if data[at] == 0 { 256 } else { data[at].to_u64() }
+        let worth = wide * 64 + std.num.min(number_in(data, at + 6, 2), 63)
+        let length = number_in(data, at + 8, 4)
+        let start = number_in(data, at + 12, 4)
+        if worth > best && length > 40 && start + length <= data.len() {
+            best = worth
+            from = start
+            size = length
+        }
+    }
+    if size == 0 { return [] }
+    let one = [data[i] for i in from..from + size]
+    if starts_with(one, 1, "PNG") { return one }
+    // A bitmap without the start of its file. What it says is twice as high, since a mask follows.
+    let head = number_in(one, 0, 4)
+    let bits = number_in(one, 14, 2)
+    if head < 40 || head > 200 { return [] }
+    let colours = number_in(one, 32, 4)
+    let palette = if bits > 8 { 0 } else if colours > 0 { std.num.min(colours, 256) } else { 1 << bits }
+    let high = number_in(one, 8, 4) / 2
+    for i in 0..4 { one[8 + i] = (high >> (i * 8) & 0xff).to_u8() }
+    let out = std.bytes.of_str("BM")
+    for n in [size + 14, 0, 14 + head + palette * 4] { for i in 0..4 { out.push((n >> (i * 8) & 0xff).to_u8()) } }
+    for b in one { out.push(b) }
+    out
+}
+
+/// Decodes a small picture from a stranger, which can be an icon file too.
+pub fn decode_icon(data: Vec<u8>, room: u64) -> Option<Image> needs { Ffmpeg, std.Unsafe } {
+    let inner = largest_in_icon(data)
+    decode_up_to(if inner.is_empty() { data.clone() } else { inner }, room, c"4194304")
+}
+
+/// Decodes a picture, made smaller if it doesn't fit in a square of `room` pixels.
+pub fn decode_image(data: Vec<u8>, room: u64) -> Option<Image> needs { Ffmpeg, std.Unsafe } {
+    provide { std.mem.Arena } { decode_up_to(data, room, std.ffi.CStr.from_str("${Ffmpeg.most_pixels(0)}") catch { _ => c"67108864" }) }
+}
+
+/// Doesn't open pictures from now on that take more memory than so many megabytes, or opens all of them if it's 0.
+pub fn limit_pictures(mb: u64) needs { Ffmpeg } { let _ = Ffmpeg.most_pixels(if mb == 0 { 2_147_483_647 } else { mb * 262_144 }) }
+
+/// The same, for pictures of up to `most` pixels.
+priv fn decode_up_to(data: Vec<u8>, room: u64, most: std.ffi.CStr) -> Option<Image> needs { Ffmpeg, std.Unsafe } { decode_picture_as(picture_decoder(data)?, data, room, most, 0) }
+
+/// Decodes an SVG file from this computer, `side` dots wide or high.
+pub fn decode_drawing(data: Vec<u8>, side: u64) -> Option<Image> needs { Ffmpeg, std.Unsafe } {
+    if data.len() < 12 || side > 4096 { return .None }
+    decode_picture_as(c"librsvg", data, side, c"16777216", side)
+}
+
+priv fn decode_picture_as(name: std.ffi.CStr, data: Vec<u8>, room: u64, most: std.ffi.CStr, drawn: u64) -> Option<Image> needs { Ffmpeg, std.Unsafe } {
+    if !is_supported() || data.len() > MAX_IMAGE_BYTES || room == 0 { return .None }
+    Ffmpeg.set_log_level(LOG_FATAL)
+    let kind = Ffmpeg.find_decoder(name)
+    if kind == 0 { return .None }
+    let codec = Ffmpeg.alloc_codec(kind)
+    let packet = Ffmpeg.alloc_packet()
+    let frame = Ffmpeg.alloc_frame()
+    let out = Ffmpeg.alloc_frame()
+    defer {
+        Ffmpeg.free_frame(mut out)
+        Ffmpeg.free_frame(mut frame)
+        Ffmpeg.free_packet(mut packet)
+        Ffmpeg.free_codec(mut codec)
+    }
+    if codec == 0 || packet == 0 || frame == 0 || out == 0 { return .None }
+    let _ = Ffmpeg.set_option(codec, c"max_pixels", most, 0)
+    if drawn > 0 { provide { std.mem.Arena } {
+        // The other side follows from what the drawing is like.
+        let size = std.ffi.CStr.from_str("$drawn") catch { _ => c"16" }
+        for side in [c"width", c"height"] { let _ = Ffmpeg.set_option(codec, side, size, 1) }
+    } }
+    if Ffmpeg.open_codec(codec, kind, 0) < 0 || Ffmpeg.new_packet(packet, data.len().to_i32()) < 0 { return .None }
+    let _ = Ffmpeg.copy_in(field<u64>(packet, PACKET_DATA), data.view_of(), data.len())
+    if Ffmpeg.send_packet(codec, packet) < 0 { return .None }
+    // Nothing follows, so the decoder has to give back the picture without waiting for more.
+    let _ = Ffmpeg.send_packet(codec, 0)
+    if Ffmpeg.receive_frame(codec, frame) < 0 { return .None }
+    convert(frame, out, room)
+}
+
+priv fn convert(frame: u64, out: u64, room: u64) -> Option<Image> needs { Ffmpeg, std.Unsafe } {
+    let width = field<i32>(frame, FRAME_WIDTH)
+    let height = field<i32>(frame, FRAME_HEIGHT)
+    if width <= 0 || height <= 0 || width.to_u64() * height.to_u64() > MAX_PIXELS { return .None }
+    let size = fitted(width.to_u64(), height.to_u64(), room)
+    std.ffi.MutPtr.from_raw<i32>(out + FRAME_WIDTH).write(size.0.to_i32())
+    std.ffi.MutPtr.from_raw<i32>(out + FRAME_HEIGHT).write(size.1.to_i32())
+    std.ffi.MutPtr.from_raw<i32>(out + FRAME_FORMAT).write(RGBA)
+    let scaler = Ffmpeg.scaler(width, height, field<i32>(frame, FRAME_FORMAT), size.0.to_i32(), size.1.to_i32(), RGBA, SCALING, 0, 0, 0)
+    if scaler == 0 { return .None }
+    let done = Ffmpeg.scale_frame(scaler, out, frame)
+    Ffmpeg.free_scaler(scaler)
+    if done < 0 { return .None }
+    let from = field<u64>(out, 0)
+    let step = field<i32>(out, FRAME_LINE_SIZE).to_u64()
+    let row = size.0 * 4
+    let rgba: Vec<u8> = [0 for _ in 0..row * size.1]
+    for y in 0..size.1 { let _ = Ffmpeg.copy_out(mut rgba.items.slice_mut(y * row, (y + 1) * row), from + y * step, row) }
+    .Some(Image { width: size.0, height: size.1, rgba })
+}

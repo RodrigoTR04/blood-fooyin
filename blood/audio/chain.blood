@@ -1,0 +1,258 @@
+/// The effects one after the other, in the order that's chosen, for what's heard and for files that are made.
+namespace fyaudio
+
+/// What one part of the chain does, and the sample rates before and after it.
+@derive(Eq)
+priv struct Step {
+    what: Effect
+    /// Which one of its kind it is.
+    copy: u64 = 0
+    rate: u64
+    out_rate: u64
+    speed: f64 = 1.0
+    keep_pitch: bool = true
+    pitch: f64 = 0.0
+    precision: u64 = 0
+    soxr: SoxrStyle = SoxrStyle {}
+    silence: SilenceRule = SilenceRule {}
+    /// What an equaliser that isn't the first does.
+    curve: Curve = Curve {}
+}
+
+priv struct Stage {
+    step: Step
+    silence: SilenceSkipper = SilenceSkipper {}
+    speeder: Option<Speeder> = .None
+    equaliser: Option<Equaliser> = .None
+}
+
+/// Whoever made one calls `close`, once.
+pub struct Chain {
+    pub channels: u64
+    priv curve: Curve
+    priv stages: Vec<Stage> = []
+}
+
+pub fn Chain.new(channels: u64, curve: Curve) -> Chain { Chain { channels, curve: curve.clone() } }
+
+/// What has to be done to a track of `rate`.
+priv fn steps_of(e: Effects, flat: bool, rate: u64, channels: u64) -> Vec<Step> {
+    let out: Vec<Step> = []
+    let now = rate
+    for i in 0..e.links.len() {
+        let l = e.links[i]
+        let first = OwnEffect {
+            id: 0, on: match l.what { .Silence => e.skip_silence, .Swap => e.swapped, .Mono => e.mono, .Equaliser => !flat, _ => true }
+            speed: e.speed, keep_pitch: e.keep_pitch, pitch: e.pitch, precision: e.precision, soxr: e.soxr, silence: e.silence_rule()
+        }
+        let o = if l.copy == 0 { first } else { e.own_for(l) ?? OwnEffect { id: l.copy, on: false } }
+        if !o.on { continue }
+        let plain = Step { what: l.what, copy: l.copy, rate: now, out_rate: now }
+        match l.what {
+            .Silence => out.push(Step { silence: o.silence, ..plain })
+            .Swap | .Mono => { if channels > 1 { out.push(plain) } }
+            .Speed => {
+                if o.speed != 1.0 || o.pitch != 0.0 {
+                    // Changing the sample rate straight after it can be done along with it.
+                    let to = if i + 1 < e.links.len() && e.links[i + 1].what == .Rate { rate_after(e, e.links[i + 1], now) } else { now }
+                    out.push(Step { out_rate: to, speed: o.speed, keep_pitch: o.keep_pitch, pitch: o.pitch, precision: o.precision, soxr: o.soxr, ..plain })
+                    now = to
+                }
+            }
+            .Rate => {
+                let to = rate_after(e, l, now)
+                if now != to {
+                    out.push(Step { out_rate: to, precision: o.precision, soxr: o.soxr, ..plain })
+                    now = to
+                }
+            }
+            .Equaliser => { if l.copy == 0 || !o.curve.is_flat() { out.push(Step { curve: o.curve.clone(), ..plain }) } }
+        }
+    }
+    out
+}
+
+priv fn Stage.new(step: Step, channels: u64, curve: Curve) -> Stage needs { Ffmpeg } {
+    let s = Stage { step: step.clone() }
+    if step.what == .Speed || step.what == .Rate { s.speeder = .Some(Speeder.new(step.rate, step.out_rate, channels, step.speed, step.keep_pitch, step.pitch, step.precision, step.soxr)) }
+    if step.what == .Equaliser { s.equaliser = .Some(Equaliser.new(step.rate, channels, if step.copy == 0 { curve } else { step.curve })) }
+    s
+}
+
+priv fn Stage.process(mut s: Stage, channels: u64, mut samples: Vec<f32>, mut out: Vec<f32>) needs { Ffmpeg } {
+    let frames = samples.len() / channels
+    match s.step.what {
+        .Silence => s.silence.process(s.step.silence, s.step.rate, channels, samples, frames, mut out)
+        .Swap => {
+            swap_sides(mut samples, frames, channels)
+            for x in samples { out.push(x) }
+        }
+        .Mono => {
+            make_mono(mut samples, frames, channels)
+            for x in samples { out.push(x) }
+        }
+        .Speed | .Rate => {
+            if move std.mem.take(mut s.speeder) is .Some(x) {
+                x.process(mut samples, mut out)
+                s.speeder = .Some(move x)
+            }
+        }
+        .Equaliser => {
+            if move std.mem.take(mut s.equaliser) is .Some(q) {
+                q.process(samples.view_of(), mut out)
+                s.equaliser = .Some(move q)
+            }
+        }
+    }
+}
+
+/// Lets go of everything it holds. After that it's ready for something else.
+priv fn Stage.finish(mut s: Stage, channels: u64, mut out: Vec<f32>) needs { Ffmpeg } {
+    s.silence.finish(mut out)
+    if move std.mem.take(mut s.speeder) is .Some(x) {
+        x.finish(mut out)
+        x.close()
+        let t = s.step
+        s.speeder = .Some(Speeder.new(t.rate, t.out_rate, channels, t.speed, t.keep_pitch, t.pitch, t.precision, t.soxr))
+    }
+    if move std.mem.take(mut s.equaliser) is .Some(q) {
+        q.finish(mut out)
+        s.equaliser = .Some(move q)
+    }
+}
+
+priv fn Stage.close(mut s: Stage) needs { Ffmpeg } { if move std.mem.take(mut s.speeder) is .Some(x) { x.close() } }
+
+/// Puts samples through the stages from `first` on.
+priv fn Chain.pass(mut c: Chain, e: Effects, first: u64, move samples: Vec<f32>, mut out: Vec<f32>) needs { Ffmpeg } {
+    let now = move samples
+    for i in first..c.stages.len() {
+        if now.is_empty() { return }
+        let next: Vec<f32> = []
+        c.stages[i].process(c.channels, mut now, mut next)
+        now = move next
+    }
+    for x in now { out.push(x) }
+}
+
+/// Lets go of what a stage holds, which goes through the ones after it.
+priv fn Chain.empty(mut c: Chain, e: Effects, at: u64, mut out: Vec<f32>) needs { Ffmpeg } {
+    let rest: Vec<f32> = []
+    c.stages[at].finish(c.channels, mut rest)
+    c.pass(e, at + 1, move rest, mut out)
+}
+
+/// Gets ready for sound of `rate` with these effects. Those that go on as they were aren't interrupted, and what others
+/// still held goes in `out`.
+priv fn Chain.tune(mut c: Chain, e: Effects, rate: u64, mut out: Vec<f32>) needs { Ffmpeg } {
+    let steps = steps_of(e, c.curve.is_flat(), rate, c.channels)
+    let same = steps.len() == c.stages.len()
+    if same { for i in 0..steps.len() { if steps[i] != c.stages[i].step { same = false } } }
+    if same { return }
+    // Where the ones that stay are now has to be the order they'll be in.
+    let stays: Vec<bool> = [false for _ in 0..c.stages.len()]
+    let from: u64 = 0
+    for step in steps {
+        for i in from..c.stages.len() {
+            if c.stages[i].step == step {
+                stays[i] = true
+                from = i + 1
+                break
+            }
+        }
+    }
+    for i in 0..stays.len() { if !stays[i] { c.empty(e, i, mut out) } }
+    let old = std.mem.take(mut c.stages)
+    let kept: Vec<Option<Stage>> = []
+    let at: u64 = 0
+    for s in move old {
+        let one = move s
+        if stays[at] { kept.push(.Some(move one)) } else { one.close() }
+        at += 1
+    }
+    let next: u64 = 0
+    for step in steps {
+        let fits = if next < kept.len() { if kept[next] is .Some(k) { k.step == step } else { false } } else { false }
+        if fits {
+            if move std.mem.take(mut kept[next]) is .Some(k) { c.stages.push(move k) }
+            next += 1
+        } else { c.stages.push(Stage.new(step, c.channels, c.curve)) }
+    }
+}
+
+/// Puts samples of a track of `rate` through it.
+pub fn Chain.process(mut c: Chain, e: Effects, rate: u64, move samples: Vec<f32>, mut out: Vec<f32>) needs { Ffmpeg } {
+    c.tune(e, rate, mut out)
+    c.pass(e, 0, move samples, mut out)
+}
+
+/// Changes the equaliser from the next samples on.
+pub fn Chain.set_curve(mut c: Chain, curve: Curve) {
+    c.curve = curve.clone()
+    if curve.is_flat() { return }
+    for i in 0..c.stages.len() {
+        if c.stages[i].step.copy > 0 { continue }
+        if move std.mem.take(mut c.stages[i].equaliser) is .Some(q) {
+            q.set(curve)
+            c.stages[i].equaliser = .Some(move q)
+        }
+    }
+}
+
+/// Lets go of silence that was held back, since another track starts.
+pub fn Chain.end_track(mut c: Chain, e: Effects, mut out: Vec<f32>) needs { Ffmpeg } {
+    for i in 0..c.stages.len() { if c.stages[i].step.what == .Silence { c.empty(e, i, mut out) } }
+}
+
+/// Forgets silence that was held back.
+pub fn Chain.drop_silence(mut c: Chain) { for i in 0..c.stages.len() { c.stages[i].silence.reset() } }
+
+/// Lets go of everything that's left.
+pub fn Chain.finish(mut c: Chain, e: Effects, mut out: Vec<f32>) needs { Ffmpeg } { for i in 0..c.stages.len() { c.empty(e, i, mut out) } }
+
+/// Forgets what it holds, for going on somewhere else.
+pub fn Chain.clear(mut c: Chain) needs { Ffmpeg } {
+    for i in 0..c.stages.len() {
+        c.stages[i].silence.reset()
+        if move std.mem.take(mut c.stages[i].speeder) is .Some(x) {
+            x.close()
+            let t = c.stages[i].step
+            c.stages[i].speeder = .Some(Speeder.new(t.rate, t.out_rate, c.channels, t.speed, t.keep_pitch, t.pitch, t.precision, t.soxr))
+        }
+        if move std.mem.take(mut c.stages[i].equaliser) is .Some(q) {
+            q.clear()
+            c.stages[i].equaliser = .Some(move q)
+        }
+    }
+}
+
+/// How many frames of the track are in it and in `after` frames that came out of it. Those can last longer or shorter.
+pub fn Chain.waiting(c: Chain, after: u64) -> u64 needs { Ffmpeg } {
+    let n = after
+    let left = c.stages.len()
+    while left > 0 {
+        left -= 1
+        let t = c.stages[left].step
+        n += c.stages[left].silence.waiting(c.channels)
+        if c.stages[left].equaliser is .Some(q) { n += q.held }
+        if c.stages[left].speeder is .Some(x) { n = (n.to_f64() * t.rate.to_f64() * t.speed / t.out_rate.to_f64()).to_u64() + x.waiting() }
+    }
+    n
+}
+
+pub fn Chain.close(mut c: Chain) needs { Ffmpeg } { for i in 0..c.stages.len() { c.stages[i].close() } }
+
+/// All of some sound with these effects, for trying them out.
+pub fn shaped(samples: Vec<f32>, channels: u64, rate: u64, s: Sound) -> Vec<f32> needs { Ffmpeg } {
+    let c = Chain.new(channels, s.curve)
+    let out: Vec<f32> = []
+    let at: u64 = 0
+    while at < samples.len() {
+        let some: Vec<f32> = [samples[i] for i in at..std.num.min(at + 1024 * channels, samples.len())]
+        c.process(s.effects, rate, move some, mut out)
+        at += 1024 * channels
+    }
+    c.finish(s.effects, mut out)
+    c.close()
+    out
+}

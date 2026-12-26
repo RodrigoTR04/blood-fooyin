@@ -1,0 +1,25 @@
+namespace fooyin
+
+test "a track that can't be played is asked about" {
+    let p = with_songs()
+    p.habits.stops_at_bad = true
+    let _ = doing(mut p, .PlayAt(0))
+    let serial = if p.playing is .Some(x) { x.serial } else { 0 }
+    let _ = hearing(mut p, Heard { failed: serial, ..on(1) })
+    assert p.playing is .None && (if p.ask is .Some(a) { a.what == .Unavailable && !a.text.is_empty() } else { false })
+    let _ = doing(mut p, .Ask(.Never))
+    let _ = doing(mut p, .Ask(.Done))
+    assert !p.habits.stops_at_bad && !(p.playing is .None) && p.ask is .None
+}
+
+test "playlists get names of their own" {
+    let p = with_songs()
+    let other = p.lists[0].entries[0].track.clone()
+    other.album_artists = ["Ada"]
+    other.album = "First"
+    let tracks: Vec<fycore.Track> = [other.clone(), other.clone()]
+    let new = p.list_for(tracks)
+    let again = p.list_for(tracks)
+    assert new == again && (if p.list_at(new) is .Some(at) { p.lists[at].name == "Ada - First" } else { false })
+    assert p.free_name("Ada - First", 0) == "Ada - First (1)" && p.free_name("Ada - First", new) == "Ada - First" && p.free_name("New", 0) == "New"
+}

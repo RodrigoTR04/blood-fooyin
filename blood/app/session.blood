@@ -1,0 +1,417 @@
+/// What the player remembers from one time to the next. It's in a small file of its own, since the window opens before the
+/// library is loaded.
+namespace fooyin
+
+pub struct Session {
+    pub width: f32 = WIDTH
+    pub height: f32 = HEIGHT
+    pub volume: f32 = 1.0
+    pub mode: fycore.playlist.Mode = fycore.playlist.Mode {}
+    /// `queue`, `lyrics`, `statistics`, or which playlist it is, where 0 is the library.
+    pub tab: str = "0"
+    /// Whether the panel for browsing is open, and how it groups the library.
+    pub browsing: bool = false
+    pub group: u64 = 0
+    /// Whether the filters are open, and their columns.
+    pub filtering: bool = false
+    pub filters: str = fycore.filter.DEFAULT_FILTERS
+    pub stop_after: bool = false
+    pub menu_bar: bool = true
+    pub finds_covers: bool = false
+    pub closes_to_tray: bool = true
+    pub desktop_controls: bool = true
+    pub menu_hides: str = ""
+    /// The smaller settings that were changed, as lines, and what they say.
+    pub options: str = ""
+    pub option_values: Vec<(str, str)> = []
+    /// How parts were left, as lines, and what those say.
+    pub states: str = ""
+    /// What the theme says about controls, as in its file, and colours that were kept.
+    pub skin: str = ""
+    pub palette: str = ""
+    pub custom: str = ""
+    pub state_values: Vec<(str, str)> = []
+    pub only_finds: bool = false
+    pub use_queue: bool = false
+    pub rewind: bool = false
+    pub resume: bool = false
+    pub resume_paused: bool = false
+    pub habits: Habits = Habits {}
+    pub ask_first: bool = true
+    pub place: str = ""
+    pub album_group: str = ""
+    pub album_sort: str = ""
+    pub texts: Texts = Texts {}
+    pub quick: Quick = Quick {}
+    pub various: bool = false
+    pub no_duplicates: bool = false
+    pub mirror: fylibrary.Mirror = fylibrary.Mirror {}
+    pub stay_awake: bool = true
+    pub always_awake: bool = false
+    pub screen_on: bool = false
+    pub guide: bool = true
+    pub station_pictures: bool = true
+    pub station_counts: bool = true
+    pub notify: bool = false
+    pub discord: bool = false
+    pub tray: bool = false
+    pub wave: bool = true
+    pub plays_in_files: bool = false
+    pub places: fylibrary.ArtPlaces = fylibrary.ArtPlaces {}
+    pub cover_sites: Vec<str> = usual_cover_sites()
+    /// What pictures that are found are turned into.
+    pub picture: str = "same 90"
+    pub tag_style: fyaudio.TagStyle = fyaudio.TagStyle {}
+    pub true_peak: bool = false
+    pub scanner: fyaudio.Scanner = .Library
+    pub album_script: str = ALBUM_SCRIPT
+    pub albums: bool = false
+    pub list_pictures: bool = false
+    pub visual: VisualKind = .Off
+    /// How high the strip that moves is.
+    pub tall: u64 = 0
+    pub disc: DiscSettings = DiscSettings {}
+    /// The layout that's used, or nothing for the usual window, and the user's own ones.
+    pub layout: str = ""
+    pub layouts: Vec<str> = []
+    pub edges_held: bool = false
+    pub scenes: SceneSettings = SceneSettings {}
+    pub drives: Vec<DriveKept> = []
+    pub list_style: Option<ListStyle> = .None
+    pub starts_hidden: bool = false
+    pub search_rules: fycore.script.SearchRules = fycore.script.usual_rules()
+    pub favourite_scenes: Vec<str> = []
+    pub only_favourites: bool = false
+    /// The code of the language, or empty for English.
+    pub language: str = ""
+    /// The keys of each shortcut.
+    pub keys: Vec<str> = usual_keys()
+    /// The names of the actions that work everywhere.
+    pub anywhere: str = ""
+    pub equaliser: EqualiserSettings = EqualiserSettings {}
+    pub convert: ConvertSettings = ConvertSettings {}
+    pub scrobble: ScrobbleSettings = ScrobbleSettings {}
+    pub telling: TellSettings = TellSettings {}
+    pub lyrics: str = ""
+    pub lyrics_places: fylibrary.LyricsPlaces = fylibrary.LyricsPlaces {}
+    pub waveform: str = ""
+    pub sound: SoundSettings = SoundSettings {}
+    pub look: LookSettings = LookSettings {}
+    pub presets: Vec<Preset> = []
+    /// Searches for stations.
+    pub searches: Vec<str> = []
+    /// The user's own way of grouping the library, as a script.
+    pub tree: str = OWN_GROUPING
+    /// What was playing, if that's to be remembered.
+    pub playing: Option<Resumption> = .None
+}
+
+priv const WIDTH: f32 = 980.0
+priv const HEIGHT: f32 = 640.0
+
+/// The session as lines of `name=value`, and back. Lines that make no sense are passed over.
+pub fn Session.text(s: Session) -> str {
+    let m = s.mode
+    let modes: Vec<str> = []
+    if m.repeat_playlist { modes.push("repeat-all") }
+    if m.repeat_album { modes.push("repeat-album") }
+    if m.repeat_track { modes.push("repeat-track") }
+    if m.shuffle_tracks { modes.push("shuffle-tracks") }
+    if m.shuffle_albums { modes.push("shuffle-albums") }
+    if m.random { modes.push("random") }
+    let options: Vec<str> = []
+    if s.stop_after { options.push("stop-after") }
+    if !s.menu_bar { options.push("no-menu-bar") }
+    if s.finds_covers { options.push("finds-covers") }
+    if !s.closes_to_tray { options.push("close-quits") }
+    if !s.desktop_controls { options.push("no-controls") }
+    if s.only_finds { options.push("only-finds") }
+    if s.rewind { options.push("rewind") }
+    if s.use_queue { options.push("play-from-queue") }
+    if s.resume { options.push("resume") }
+    if !s.ask_first { options.push("delete-at-once") }
+    if s.various { options.push("various") }
+    if s.no_duplicates { options.push("no-duplicates") }
+    if s.resume_paused { options.push("resume-paused") }
+    if !s.stay_awake { options.push("may-sleep") }
+    if s.always_awake { options.push("always-awake") }
+    if s.screen_on { options.push("screen-on") }
+    if !s.guide { options.push("no-guide") }
+    if !s.station_pictures { options.push("no-station-pictures") }
+    if !s.station_counts { options.push("no-station-counts") }
+    if s.notify { options.push("notify") }
+    if s.discord { options.push("discord") }
+    if s.tray { options.push("tray") }
+    if s.starts_hidden { options.push("start-hidden") }
+    if !s.wave { options.push("no-wave") }
+    if s.plays_in_files { options.push("plays-in-files") }
+    if s.true_peak { options.push("true-peak") }
+    if s.scanner == .Ffmpeg { options.push("ffmpeg-scanner") }
+    if s.albums { options.push("albums") }
+    if s.list_pictures { options.push("list-pictures") }
+    if s.edges_held { options.push("edges-held") }
+    let scenes = if s.scenes == (SceneSettings {}) { "" } else { "projectm=${s.scenes.text()}\n" }
+    let drives = std.text.join([d.line() for d in s.drives], "")
+    let liked = "${std.text.join(["scene=$x\n" for x in s.favourite_scenes], "")}${if s.only_favourites { "only-scenes=1\n" } else { "" }}"
+    let rules = if s.search_rules == fycore.script.usual_rules() { "" } else { "searching=${if s.search_rules.starts { "starts" } else { "anywhere" }} ${s.search_rules.script}\n" }
+    let heads = if s.list_style is .Some(x) { "heads=${x.text()}\n" } else { "" }
+    let layouts = "${s.options}${s.states}${if s.skin.is_empty() { "" } else { "skin=${s.skin}\n" }}${if s.palette.is_empty() { "" } else { "palette=${s.palette}\n" }}${if s.custom.is_empty() { "" } else { "custom-colours=${s.custom}\n" }}$heads$rules$liked$scenes$drives${if s.language.is_empty() { "" } else { "language=${s.language}\n" }}disc=${s.disc.text()}\n${if s.layout.is_empty() { "" } else { "layout=${s.layout}\n" }}${std.text.join(["own-layout=$l\n" for l in s.layouts], "")}"
+    let playing = if s.playing is .Some(r) { "playing=${r.text()}\n" } else { "" }
+    "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${std.text.fmt_f64_fixed(s.volume.to_f64(), 7)}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\noptions=${std.text.join(options, " ")}\nequaliser=${s.equaliser.text()}\nsound=${s.sound.text()}\n${s.sound.own_lines()}convert=${s.convert.text()}\nscrobble=${s.scrobble.text()}\nwaveform=${s.waveform}\nlyrics=${s.lyrics}\nwords=${lyrics_places_text(s.lyrics_places)}\ntell=${s.telling.text()}\nlook=${s.look.text()}\n${std.text.join(["theme=${c.line()}\n" for c in s.look.kept], "")}visual=${s.visual.name()}\nhabits=${s.habits.text()}\nmirror=${s.mirror.text()}\nplace=${s.place}\nalbum-group=${s.album_group}\nalbum-order=${s.album_sort}\n${s.texts.lines()}${s.quick.lines()}strip=${s.tall}\nmenus=${s.menu_hides}\nkeys=${KeysPage { chords: s.keys.clone() }.text()}\nart=${places_text(s.places)}\ncovers=${std.text.join(s.cover_sites, " ")}\npictures=${s.picture}\ntagging=${tag_style_text(s.tag_style)}\nanywhere=${s.anywhere}\nalbums=${s.album_script}\ntree=${s.tree}\n${std.text.join(["preset=${x.line()}\n" for x in s.presets], "")}${std.text.join(["stations=$x\n" for x in s.searches], "")}filters=${if s.filtering { "open" } else { "closed" }} ${s.filters}\n$playing$layouts"
+}
+
+pub fn read_session(text: str) -> Session {
+    let s = Session {}
+    for line in text.split("\n") {
+        let .Some(equals) = (try line.find("=")).ok() else { continue }
+        let value = fycore.text.trimmed(line[equals + 1..])
+        match line[0..equals].clone() {
+            "window" => {
+                let sides = value.split("x")
+                if sides.len() != 2 { continue }
+                let w = fycore.leading_number(sides[0])
+                let h = fycore.leading_number(sides[1])
+                // One that's hardly there or larger than any screen can't be meant.
+                if w >= 300 && h >= 200 && w <= 16_000 && h <= 16_000 {
+                    s.width = w.to_f32()
+                    s.height = h.to_f32()
+                }
+            }
+            "volume" => { if !value.is_empty() { 
+                // It was in thousandths before.
+                s.volume = if value.contains(".") { std.num.clamp(fycore.number.to_double(value) ?? 1.0, 0.0, 1.0).to_f32() } else { std.num.min(fycore.leading_number(value), 1000).to_f32() / 1000.0 }
+            } }
+            "modes" => {
+                for m in value.split(" ") {
+                    match m.clone() {
+                        "repeat-all" => { s.mode.repeat_playlist = true }
+                        "repeat-album" => { s.mode.repeat_album = true }
+                        "repeat-track" => { s.mode.repeat_track = true }
+                        "shuffle-tracks" => { s.mode.shuffle_tracks = true }
+                        "shuffle-albums" => { s.mode.shuffle_albums = true }
+                        "random" => { s.mode.random = true }
+                        _ => {}
+                    }
+                }
+            }
+            "tab" => { s.tab = value }
+            "equaliser" => { s.equaliser = read_equaliser(value) }
+            // Tabs at its end count.
+            "convert" => { s.convert = read_convert(line[equals + 1..].clone()) }
+            "lyrics" => { s.lyrics = value }
+            "words" => { s.lyrics_places = read_lyrics_places(line[equals + 1..].clone()) }
+            "waveform" => { s.waveform = value }
+            "art" => { s.places = read_places(value) }
+            "pictures" => { s.picture = value }
+            "projectm" => { s.scenes = read_scenes(line[equals + 1..].clone()) }
+            "scene" => s.favourite_scenes.push(line[equals + 1..].clone())
+            "only-scenes" => { s.only_favourites = true }
+            "searching" => { if (try value.find(" ")).ok() is .Some(space) { s.search_rules = fycore.script.SearchRules { starts: value.starts_with("starts"), script: value[space + 1..].clone() } } }
+            "heads" => { s.list_style = read_list_style(line[equals + 1..].clone()) }
+            "drive" => { if read_drive_kept(line[equals + 1..].clone()) is .Some(d) { s.drives.push(d) } }
+            "language" => { if !(language_code("fooyin_$value.ts") is .None) { s.language = value } }
+            "covers" => { s.cover_sites = read_cover_sites(value) }
+            "menus" => { s.menu_hides = value.clone() }
+            "tagging" => { s.tag_style = read_tag_style(value) }
+            "tell" => { s.telling = read_telling(line[equals + 1..].clone()) }
+            "scrobble" => { s.scrobble = read_scrobble(line[equals + 1..].clone()) }
+            "filters" => {
+                s.filtering = value.starts_with("open ")
+                if (try value.find(" ")).ok() is .Some(space) { s.filters = value[space + 1..].clone() }
+            }
+            "sound" => {
+                let own = std.mem.take(mut s.sound.own)
+                s.sound = read_sound(line[equals + 1..].clone())
+                s.sound.own = own
+            }
+            "own-device" => { if read_own_device(line[equals + 1..].clone()) is .Some(o) { s.sound.own.push(o) } }
+            "look" => {
+                let kept = std.mem.take(mut s.look.kept)
+                s.look = read_look(line[equals + 1..].clone())
+                s.look.kept = kept
+            }
+            "theme" => { if read_colours_line(value) is .Some(c) { s.look.kept.push(c) } }
+            "options" => {
+                let on = value.split(" ")
+                s.stop_after = on.contains("stop-after")
+                s.menu_bar = !on.contains("no-menu-bar")
+                s.finds_covers = on.contains("finds-covers")
+                s.closes_to_tray = !on.contains("close-quits")
+                s.desktop_controls = !on.contains("no-controls")
+                s.only_finds = on.contains("only-finds")
+                s.rewind = on.contains("rewind")
+                s.use_queue = on.contains("play-from-queue")
+                s.resume = on.contains("resume")
+                s.ask_first = !on.contains("delete-at-once")
+                s.various = on.contains("various")
+                s.no_duplicates = on.contains("no-duplicates")
+                s.resume_paused = on.contains("resume-paused")
+                s.stay_awake = !on.contains("may-sleep")
+                s.starts_hidden = on.contains("start-hidden")
+                s.always_awake = on.contains("always-awake")
+                s.screen_on = on.contains("screen-on")
+                s.guide = !on.contains("no-guide")
+                s.station_pictures = !on.contains("no-station-pictures")
+                s.station_counts = !on.contains("no-station-counts")
+                s.notify = on.contains("notify")
+                s.wave = !on.contains("no-wave")
+                s.plays_in_files = on.contains("plays-in-files")
+                s.true_peak = on.contains("true-peak")
+                s.scanner = if on.contains("ffmpeg-scanner") { .Ffmpeg } else { .Library }
+                s.albums = on.contains("albums")
+                s.list_pictures = on.contains("list-pictures")
+                s.discord = on.contains("discord")
+                s.tray = on.contains("tray")
+                s.edges_held = on.contains("edges-held")
+            }
+            "visual" => { s.visual = read_visual(value) }
+            "strip" => { s.tall = std.num.min(fycore.leading_number(value), 2) }
+            "disc" => { s.disc = read_disc(value) }
+            "layout" => { s.layout = value }
+            "own-layout" => { if !value.is_empty() { s.layouts.push(value) } }
+            "option" => { if read_option(line[equals + 1..].clone()) is .Some(o) { s.option_values.push(o) } }
+            "state" => { if read_option(line[equals + 1..].clone()) is .Some(o) { s.state_values.push(o) } }
+            "skin" => { s.skin = value }
+            "palette" => { s.palette = value }
+            "custom-colours" => { s.custom = value }
+            "place" => { s.place = value }
+            "album-group" => { s.album_group = value }
+            "album-order" => { s.album_sort = value }
+            "mirror" => { s.mirror = fylibrary.read_mirror(value) }
+            "habits" => { s.habits = read_habits(value) }
+            "albums" => { if !value.is_empty() { s.album_script = value } }
+            "tree" => { if !value.is_empty() { s.tree = value } }
+            "preset" => { if read_preset(line[equals + 1..].clone()) is .Some(x) { s.presets.push(x) } }
+            "stations" => { if !value.is_empty() { s.searches.push(value) } }
+            "keys" => { s.keys = read_keys(value) }
+            "anywhere" => { s.anywhere = KeysPage { anywhere: read_anywhere(value) }.anywhere_text() }
+            "playing" => { s.playing = read_resumption(line[equals + 1..].clone()) }
+            "browse" => {
+                s.group = std.num.min(fycore.leading_number(value), fycore.tree.groupings().len())
+                s.browsing = value.ends_with(" open")
+            }
+            _ => { let _ = s.texts.read_line(line[0..equals].clone(), value) || s.quick.read_line(line[0..equals].clone(), value) }
+        }
+    }
+    s.look.fall_back()
+    s
+}
+
+/// What to remember, with the window at this size.
+pub fn Player.session(p: Player, width: f32, height: f32) -> Session {
+    let tab = match p.tab {
+        .Queue => "queue"
+        .Radio => "radio"
+        .Lyrics => "lyrics"
+        .Statistics => "statistics"
+        // The one from last time is kept until the playlists are here.
+        .List { id } => if p.wanted_list is .Some(n) { "$n" } else { "${p.list_at(id) ?? 0}" }
+    }
+    // A layout has panels of its own, and the usual window keeps those it had.
+    let usual = if p.free.layout is .None { UsualWindow { browsing: p.browse.open, filtering: p.filters.open, filters: p.filters.text.clone(), visual: p.visual.kind, guide: p.radio.guide.open } } else { p.free.usual.clone() }
+    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: usual.browsing, group: p.browse.group, stop_after: p.stop_after, menu_bar: p.menu_bar && !p.alt_menu, finds_covers: p.covers.by_itself, closes_to_tray: p.closes_to_tray, desktop_controls: p.desktop_controls, menu_hides: hides_text(p.menu_hides), options: p.options.lines(), only_finds: p.finding.on, use_queue: p.queue.keeps, rewind: p.rewind, resume: p.resume, resume_paused: p.resume_paused, habits: p.habits, ask_first: p.list_page.ask_first, place: p.places_page.folder.clone(), album_group: p.albums_used.0.clone(), album_sort: p.albums_used.1.clone(), texts: p.texts.texts.clone(), quick: Quick { tags: p.quick.tags.clone(), services: p.quick.services.clone(), ask: p.quick.ask }, various: p.various, no_duplicates: p.list_page.no_duplicates, mirror: p.mirroring.mirror.clone(), stay_awake: p.stay_awake, always_awake: p.always_awake, screen_on: p.screen_on, guide: usual.guide, station_pictures: p.radio.pictures, station_counts: p.radio.counts, notify: p.notify, discord: p.discord, tray: p.tray, wave: p.wave.on, plays_in_files: p.plays_in_files, tag_style: p.tag_style.clone(), cover_sites: p.covers.sites.clone(), picture: picture_text(p.covers.kind_out, p.covers.quality), places: p.places.clone(), true_peak: p.true_peak, album_script: p.album_script.clone(), albums: p.show_albums, list_pictures: p.list_pictures, visual: usual.visual, tall: p.visual.tall, keys: p.keys.chords.clone(), anywhere: p.keys.anywhere_text(), presets: p.presets.clone(), searches: p.radio.searches.clone(), tree: p.browse.own.text(), states: p.states_text(), skin: if p.look.skin.said.is_empty() && p.look.skin.widgets.is_empty() { "" } else { p.look.skin.json() }, palette: p.look.skin.palette(), custom: std.text.join([std.text.fmt_hex_u64(c.to_u64(), 6) for c in p.paint.custom], " "), equaliser: p.equaliser.clone(), convert: p.convert.clone(), scrobble: p.scrobble.settings.clone(), telling: p.telling.clone(), lyrics: p.lyrics.text(), lyrics_places: p.lyrics.places.clone(), waveform: p.wave.text(), sound: p.sound.clone(), look: p.wanted_look.clone(), filtering: usual.filtering, filters: usual.filters.clone(), playing: p.resumption(), scanner: p.scanner, disc: p.disc.settings, layout: if p.free.layout is .Some(l) { l.text() } else { "" }, layouts: [l.text() for l in p.free.kept], edges_held: p.free.held, language: p.language.clone(), scenes: p.scenes.settings.clone(), search_rules: p.search_rules.clone(), starts_hidden: p.starts_hidden, list_style: p.list_style.clone(), drives: p.cds.kept.clone(), favourite_scenes: p.scenes.favourites.clone(), only_favourites: p.scenes.only_favourites }
+}
+
+pub fn Player.restore(mut p: Player, s: Session) {
+    p.volume = s.volume
+    p.mode = s.mode
+    p.browse.open = s.browsing
+    p.browse.group = s.group
+    p.stop_after = s.stop_after
+    p.menu_bar = s.menu_bar
+    p.covers.by_itself = s.finds_covers
+    p.closes_to_tray = s.closes_to_tray
+    p.desktop_controls = s.desktop_controls
+    p.menu_hides = read_hides(s.menu_hides)
+    p.finding.on = s.only_finds
+    p.take_steps()
+    // What presses did had other numbers before.
+    let presses: [i64; 7] = [0, 5, 6, 8, 2, 12, 13]
+    if s.habits.twice != 1 { p.set_option("PlaylistWidget/DoubleClickBehaviour", "${presses[s.habits.twice]}") }
+    if s.habits.middle != 0 { p.set_option("PlaylistWidget/MiddleClickBehaviour", "${presses[s.habits.middle]}") }
+    for o in s.option_values { p.set_option(o.0, o.1) }
+    p.settle_options()
+    for o in s.state_values { p.use_state(o.0, o.1) }
+    p.queue.keeps = s.use_queue
+    p.rewind = s.rewind
+    p.resume = s.resume
+    p.resume_paused = s.resume_paused
+    p.habits = s.habits
+    p.list_page.ask_first = s.ask_first
+    p.places_page.folder = s.place.clone()
+    if !s.album_group.is_empty() || !s.album_sort.is_empty() { let _ = p.use_albums(s.album_group, s.album_sort) }
+    p.texts.texts = s.texts.clone()
+    p.quick = s.quick.clone()
+    p.various = s.various
+    p.list_page.no_duplicates = s.no_duplicates
+    p.mirroring.mirror = s.mirror.clone()
+    p.stay_awake = s.stay_awake
+    p.starts_hidden = s.starts_hidden
+    p.language = s.language.clone()
+    p.scenes.settings = s.scenes.clone()
+    p.cds.kept = s.drives.clone()
+    p.list_style = s.list_style.clone()
+    p.search_rules = s.search_rules.clone()
+    p.scenes.favourites = s.favourite_scenes.clone()
+    p.scenes.only_favourites = s.only_favourites
+    p.wants_language = true
+    p.always_awake = s.always_awake
+    p.screen_on = s.screen_on
+    p.radio.guide.open = s.guide
+    p.radio.pictures = s.station_pictures
+    p.radio.counts = s.station_counts
+    if !s.station_counts { p.set_option("RadioBrowser/SendClicks", "false") }
+    p.notify = s.notify
+    p.discord = s.discord
+    p.tray = s.tray
+    p.wave.on = s.wave
+    p.plays_in_files = s.plays_in_files
+    p.tag_style = s.tag_style.clone()
+    p.covers.sites = s.cover_sites.clone()
+    let picture = read_picture(s.picture)
+    p.covers.kind_out = picture.0
+    p.covers.quality = picture.1
+    p.places = s.places.clone()
+    p.true_peak = s.true_peak
+    p.scanner = s.scanner
+    p.album_script = s.album_script.clone()
+    p.show_albums = s.albums
+    p.start_view()
+    p.list_pictures = s.list_pictures
+    p.visual.kind = s.visual
+    p.visual.tall = s.tall
+    p.keys.chords = s.keys.clone()
+    p.keys.anywhere = read_anywhere(s.anywhere)
+    p.presets = s.presets.clone()
+    p.disc.settings = s.disc
+    p.radio.searches = s.searches.clone()
+    p.browse.own = read_grouping(s.tree)
+    p.browse.typed = read_grouping(s.tree)
+    p.equaliser = s.equaliser.clone()
+    p.convert = s.convert.clone()
+    p.scrobble.settings = s.scrobble.clone()
+    if s.scrobble.wait > 0 { p.scrobble.to_do.push(.Wait { seconds: s.scrobble.wait }) }
+    p.telling = s.telling.clone()
+    p.lyrics.read(s.lyrics)
+    p.lyrics.places = s.lyrics_places.clone()
+    p.wave.read(s.waveform)
+    p.sound = s.sound.clone()
+    p.wanted_look = s.look.clone()
+    if !s.skin.is_empty() { p.look.skin = read_skin(s.skin) }
+    p.look.skin.read_palette(s.palette)
+    for x in s.custom.split(" ") { if read_colour(x) is .Some(c) { p.paint.custom.push(c) } }
+    p.dress()
+    p.filters.text = s.filters.clone()
+    p.filters.open = s.filtering
+    if s.resume { p.wanted_play = s.playing.clone() }
+    match s.tab {
+        "queue" => open_tab(mut p, .Queue)
+        "lyrics" => open_tab(mut p, .Lyrics)
+        "radio" => open_tab(mut p, .Radio)
+        "statistics" => open_tab(mut p, .Statistics)
+        _ => {
+            let n = fycore.leading_number(s.tab)
+            if n > 0 { p.wanted_list = .Some(n) }
+        }
+    }
+}

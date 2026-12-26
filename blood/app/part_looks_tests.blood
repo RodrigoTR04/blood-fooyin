@@ -1,0 +1,27 @@
+namespace fooyin
+
+test "parts have fonts, sizes and pictures of their own" {
+    assert read_qt_font("Noto Sans,12,-1,5,400") == ("Noto Sans", 12u64) && read_qt_font(", 9") == ("", 9u64) && read_qt_font("Serif") == ("Serif", 0u64)
+    let p = with_songs()
+    let _ = doing(mut p, .Free(.Edit))
+    let _ = p.fit_free(1000.0, 700.0)
+    let usual = p.view.rows.height(0)
+    let at = if p.shown_part("Playlist") is .Some(x) { x.0 } else { 0 }
+    let _ = doing(mut p, .Free(.Choose(at)))
+    let _ = doing(mut p, .Free(.Font("Noto Serif, 20")))
+    let _ = p.fit_free(1000.0, 700.0)
+    let f = p.part_font("Playlist")
+    assert f.size == 26.0 && f.face == 20u8 && f.strong == 21u8 && p.free.families == ["Noto Serif"] && p.view.rows.height(0) == usual * 2
+    // Other parts and the usual window keep theirs.
+    assert p.part_font("StatusBar") == PartFont {}
+    let _ = doing(mut p, .Free(.Behind(1)))
+    assert p.fit_free(1000.0, 700.0) && p.part_backdrop(at).mode == 1
+    let _ = doing(mut p, .Free(.Behind(2)))
+    let _ = doing(mut p, .Free(.BehindPath("/a.png")))
+    let _ = p.fit_free(1000.0, 700.0)
+    let wanted = p.wanted_list_pictures(1.0)
+    assert wanted.len() == 1 && wanted[0].places.no_front == "/a.png" && p.wanted_list_pictures(1.0).is_empty() && p.part_backdrop(at).mode == 2
+    let _ = doing(mut p, .Free(.Usual))
+    p.resize_list(300.0)
+    assert p.view.rows.height(0) == usual && read_look(LookSettings { scale: 130 }.text()).scale == 130 && read_look(LookSettings { scale: 900 }.text()).scale == 100
+}

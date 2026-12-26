@@ -1,0 +1,42 @@
+namespace fooyin
+
+test "a year is shown page by page" {
+    let p = with_songs()
+    let _ = doing(mut p, .Show(.Statistics))
+    p.year = 2025
+    assert p.review_count() == 0
+    let t = fycore.history.RankedTrack { hash: p.lists[0].entries[0].track.hash(), title: "One", artist: "A", album: "", count: 3 }
+    p.report = .Some(fycore.history.Report { total: 3, top_tracks: [t], months: [1u64, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] })
+    // An introduction, the tracks, the clock, days, habits and a summary.
+    assert p.reviews() && p.review_count() == 6
+    let _ = doing(mut p, .Review(.Turn(-1)))
+    let _ = doing(mut p, .Review(.Turn(1)))
+    assert p.review.at == 1
+    let _ = doing(mut p, .Review(.Go(9)))
+    assert p.review.at == 1
+    p.find_ranked()
+    assert p.review.tracks.len() == 1 && p.review.never == 3
+    // All of them are saved, and then it's where it was.
+    let _ = doing(mut p, .Review(.Save { every: true }))
+    assert choosing(mut p, ["/x"]) == ""
+    let files: Vec<str> = []
+    for _ in 0..9 { if p.review_file() is .Some(f) { files.push(f); p.review_saved(true) } }
+    assert files.len() == 6 && files[0] == "/x/fooyin-2025-1.png" && files[5] == "/x/fooyin-2025-6.png" && p.review.at == 1 && p.review.saves.is_empty()
+    let _ = doing(mut p, .Review(.Save { every: false }))
+    let _ = choosing(mut p, ["/x/y"])
+    assert p.review_file() == .Some("/x/y.png")
+}
+
+test "colours of a story and days that are typed" {
+    // Nearly black with a hint of the colour, and a light one of it.
+    assert story_colours(0xCC2222) == (0x1A0F0F, 0xF56565)
+    assert to_hsv(0x00FF00).0 == 120.0 && from_hsv(120.0, 1.0, 1.0) == 0x00FF00 && from_hsv(240.0, 1.0, 1.0) == 0x0000FF
+    assert read_day("1970-01-02") == .Some(1) && read_day("2025-02-30") is .None && read_day("2025-1") is .None && read_day("x") is .None
+    let p = with_songs()
+    let _ = doing(mut p, .Chart(.From("2025-03-02")))
+    assert p.range == (0, 0)
+    let _ = doing(mut p, .Chart(.To("2025-03-01")))
+    assert p.range.1 - p.range.0 == 1
+    let _ = doing(mut p, .ShowDays(7))
+    assert p.range == (0, 0)
+}

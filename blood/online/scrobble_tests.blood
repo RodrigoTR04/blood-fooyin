@@ -1,0 +1,105 @@
+namespace fyonline
+
+priv fn heard(title: str, at: i64) -> Scrobble { Scrobble { artist: "Björk & co", title: title.clone(), album: "A/B", number: "3", seconds: 200, at } }
+
+test "only whole songs are told" {
+    let t = fycore.Track { path: "/m/a.mp3", title: "Song", artists: ["A", "B"], duration_ms: 30_000 }
+    assert can_scrobble(t) && Scrobble.of(t, 5).artist == "A, B" && Scrobble.of(t, 5).seconds == 30
+    let short = t.clone()
+    short.duration_ms = 29_999
+    let nameless = t.clone()
+    nameless.title = " "
+    let radio = t.clone()
+    radio.path = "http://x/y"
+    radio.duration_ms = 0
+    let unknown = t.clone()
+    unknown.duration_ms = 0
+    assert !can_scrobble(short) && !can_scrobble(nameless) && !can_scrobble(unknown) && can_scrobble(radio)
+}
+
+test "forms are sorted and signed" {
+    // Checked against the C++ version's way to do it.
+    let form = signed_form("lastfm", fm_fields("KEY", [heard("Jóga", 1700000000)]))
+    assert form.starts_with("album[0]=A%2FB&api_key=b2d57c978a22be279cc3be6d67627fea&api_sig=")
+    assert form.ends_with("&artist[0]=Bj%C3%B6rk%20%26%20co&duration[0]=200&format=json&method=track.scrobble&sk=KEY&timestamp[0]=1700000000&trackNumber[0]=3&track[0]=J%C3%B3ga")
+    let signed = "album[0]A/Bapi_keyb2d57c978a22be279cc3be6d67627feaartist[0]Björk & coduration[0]200methodtrack.scrobbleskKEYtimestamp[0]1700000000trackNumber[0]3track[0]Jóga863d0b5b43b66d52ed9584ab9bbe7706"
+    assert form.contains("api_sig=${fycore.md5.hex(signed)}&")
+}
+
+priv fn said(s: Sent) -> str {
+    match s {
+        .Taken { kept, wait_s } => "taken ${std.text.join(["$k" for k in kept], ",")} $wait_s"
+        .Refused { why } => "refused $why"
+        .Later { why, wait_s } => "later $why $wait_s"
+        .LoggedOut => "logged out"
+    }
+}
+
+test "answers from Last.fm are only believed if they fit" {
+    let all: Vec<Scrobble> = [heard("a", 1), heard("b", 2)]
+    let row = "{\"timestamp\":\"1\",\"ignoredMessage\":{\"code\":\"0\",\"#text\":\"\"}}"
+    let other = "{\"timestamp\":2,\"ignoredMessage\":{\"code\":\"CODE\"}}"
+    let whole = "{\"scrobbles\":{\"@attr\":{\"accepted\":OK,\"ignored\":NO},\"scrobble\":[$row,$other]}}"
+    assert said(fm_result(200, whole.replace("OK", "2").replace("NO", "0").replace("CODE", "0"), all, .None)) == "taken  0"
+    assert said(fm_result(200, whole.replace("OK", "1").replace("NO", "1").replace("CODE", "3"), all, .None)) == "taken  0"
+    assert said(fm_result(200, whole.replace("OK", "1").replace("NO", "1").replace("CODE", "5"), all, .None)) == "taken 1 3600"
+    assert said(fm_result(200, whole.replace("OK", "2").replace("NO", "0").replace("CODE", "1"), all, .None)).starts_with("later")
+    assert said(fm_result(200, whole.replace("OK", "2").replace("NO", "0").replace("CODE", "0"), [all[1].clone(), all[0].clone()], .None)).starts_with("later")
+    let one = "{\"scrobbles\":{\"@attr\":{\"accepted\":1,\"ignored\":0},\"scrobble\":$row}}"
+    assert said(fm_result(200, one, [all[0].clone()], .None)) == "taken  0"
+    assert said(fm_result(403, "{\"error\":9,\"message\":\"Invalid session key\"}", all, .None)) == "logged out"
+    assert said(fm_result(403, "{\"error\":13,\"message\":\"Bad signature\"}", all, .None)) == "refused Bad signature"
+    assert said(fm_result(200, "{\"error\":29,\"message\":\"Slow\"}", all, .None)) == "later Slow 360"
+    assert said(fm_result(503, "", all, .None)) == "later it answered 503 0" && said(fm_result(200, "<html>", all, .None)).starts_with("later")
+}
+
+test "listens are written for ListenBrainz" {
+    let s = heard("Say \"hi\"", 7)
+    s.track_id = "{1B0D1C2E-0000-4000-8000-0123456789AB}"
+    s.album_id = "nonsense"
+    let text = listens_json([s])
+    let v = as_json(text)
+    let .List { items } = inside(v, ["payload"]) else { assert false; return }
+    assert number_at(inside(items[0], ["listened_at"])) == .Some(7)
+    let about = inside(items[0], ["track_metadata"])
+    assert inside(about, ["track_name"]) is .Str { .. } && text.contains("\"track_name\":\"Say \\\"hi\\\"\"")
+    assert text.contains("\"recording_mbid\":\"1b0d1c2e-0000-4000-8000-0123456789ab\"") && !text.contains("release_mbid")
+    assert text.contains("\"duration_ms\":200000") && text.contains("\"release_name\":\"A/B\"")
+    assert said(brainz_result(200, "{\"status\":\"ok\"}", .None)) == "taken  0"
+    assert said(brainz_result(400, "{\"code\":400,\"error\":\"No\"}", .None)) == "refused No"
+    assert said(brainz_result(401, "{}", .None)) == "logged out" && said(brainz_result(429, "{}", .Some(9))) == "later it answered 429 9"
+}
+
+test "loves wait for services, and only the last word counts" {
+    let all: Vec<Love> = []
+    keep_love(mut all, Love { artist: "A", title: "T", loved: true })
+    keep_love(mut all, Love { artist: "B", title: "T", loved: true })
+    keep_love(mut all, Love { artist: "a", title: "t", loved: false })
+    assert all.len() == 2 && all[0].artist == "B" && !all[1].loved
+    // What was kept before there were loves can still be read.
+    let old = try { std.json.decode<Kept>("{\"accounts\":[],\"waiting\":[{\"service\":\"lastfm\",\"user\":\"me\",\"items\":[]}]}")? } catch { _ => Kept {} }
+    assert old.waiting.len() == 1 && old.waiting[0].loves.is_empty()
+    assert said(love_result("librefm", 200, "{\"status\":\"ok\"}", .None)) == "taken  0" && said(love_result("librefm", 200, "", .None)) == "taken  0"
+    assert said(love_result("librefm", 403, "{\"error\":9}", .None)) == "logged out" && said(love_result("librefm", 400, "{\"error\":6}", .None)) == "refused error 6"
+    assert said(love_result("librefm", 200, "{\"error\":29}", .Some(7))) == "later error 29 7" && said(love_result("listenbrainz", 400, "{}", .None)).starts_with("refused")
+    assert takes_loves("librefm") && takes_loves("listenbrainz") && !takes_loves("lastfm")
+}
+
+test "services say what they know of a track" {
+    let love = Love { artist: "A & B", title: "T", track_id: "1b0d1c2e-0000-4000-8000-0123456789ab", loved: true }
+    provide { http.Client.Stub(http.ClientStubConfig.empty()) } {
+        http.ClientStubCtrl.on(.Get, .Prefix { prefix: "/2.0/" }, 200, "{\"track\":{\"name\":\"T\",\"userplaycount\":\"12\",\"userloved\":\"1\"}}")
+        http.ClientStubCtrl.on(.Post, .Prefix { prefix: "/1/feedback" }, 200, "{\"feedback\":[{\"recording_mbid\":\"1b0d1c2e-0000-4000-8000-0123456789ab\",\"score\":0}]}")
+        assert known_of(Account { service: "lastfm", user: "me", key: "k" }, love) == .Some(Known { plays: 12, loved: true })
+        assert known_of(Account { service: "listenbrainz", user: "me", key: "k" }, love) == .Some(Known {})
+        let url = http.ClientStubCtrl.requests()[0].url
+        assert url.contains("artist=A%20%26%20B") && url.contains("username=me") && !url.contains("sk=")
+    }
+}
+
+test "a number is only taken for the same track" {
+    let body = "{\"artist_credit_name\":\"Massive  Attack\",\"recording_name\":\"angel\",\"release_name\":\"Mezzanine\",\"recording_mbid\":\"1b0d1c2e-0000-4000-8000-0123456789ab\"}"
+    assert recording_in(body, Love { artist: "Massive Attack", title: "Angel", loved: true }) == "1b0d1c2e-0000-4000-8000-0123456789ab"
+    assert recording_in(body, Love { artist: "Massive Attack", title: "Angel", album: "mezzanine", loved: true }) != "" && recording_in(body, Love { artist: "Massive Attack", title: "Angel", album: "Live", loved: true }).is_empty()
+    assert recording_in(body, Love { artist: "Robbie", title: "Angel", loved: true }).is_empty() && recording_in("{}", Love { artist: "A", title: "B", loved: true }).is_empty()
+}

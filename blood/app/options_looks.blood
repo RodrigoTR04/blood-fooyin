@@ -1,0 +1,77 @@
+/// The settings of artwork: how it's shown, what's behind parts and the window, and how pictures are found and saved.
+namespace fooyin
+
+priv const WHICH_TRACK: str = "pick Playing track|Selected track|Playing (or selected when stopped)|Playing (blank at startup)|Playing (blank when stopped)"
+priv const PLACES_IN: str = "pick Top left|Top|Top right|Left|Middle|Right|Bottom left|Bottom|Bottom right"
+
+/// What's behind something, where a layout has it either on the part itself or in a member of it.
+priv fn backdrop_rows(key: str, inside: str, first: str) -> Vec<(str, str, str, str, str, str)> {
+    [
+        ("$key/ImageMode", "${inside}BackgroundImageMode", first.clone(), "0", "Background image", "Select which image source to use for the background")
+        ("$key/CustomImage", "${inside}BackgroundCustomImage", "text", "", "File", "Path to the custom background image")
+        ("$key/CoverType", "${inside}BackgroundCoverType", "pick Front|Back|Artist", "0", "Artwork type", "Select which artwork type to use for current track artwork")
+        ("$key/TrackPreference", "${inside}BackgroundTrackPreference", WHICH_TRACK, "0", "Preferred track", "Select which track supplies the background artwork")
+        ("$key/Scaling", "${inside}BackgroundScaling", "pick Scaled and cropped|Scaled|Scaled, keep proportions|Original size", "0", "Scaling", "Controls how the background image is scaled to the panel area")
+        ("$key/Position", "${inside}BackgroundPosition", PLACES_IN, "4", "Position", "Alignment for original-size background images")
+        ("$key/MaxSize", "${inside}BackgroundMaxSize", "number 0 4096 32 px", "0", "Maximum size", "Maximum width or height for original-size background images")
+        ("$key/Blur", "${inside}BackgroundBlur", "number 0 100 5", "0", "Blur", "Applies blur to the background image")
+        ("$key/Opacity", "${inside}BackgroundOpacity", "number 0 100 5 %", "40", "Opacity", "Controls how strongly the background image is shown")
+        ("$key/FadeDuration", "${inside}BackgroundFadeDuration", "number 0 5000 100 ms", "0", "Fade length", "Duration for fading between background images; set to 0 to disable")
+    ]
+}
+
+/// How pictures of one kind that were found are saved.
+priv fn saving_rows(kind: str, title: str, name: str) -> Vec<(str, str, str, str, str, str)> {
+    [
+        ("Artwork/Save$kind", "", "title", "", title.clone(), "")
+        ("Artwork/SaveMethods/$kind/Method", "", "pick Embed in file|Save to directory", "0", "Save Method", "")
+        ("Artwork/SaveMethods/$kind/Directory", "", "script", "%path%", "Directory", "")
+        ("Artwork/SaveMethods/$kind/Filename", "", "script", name.clone(), "Filename", "")
+    ]
+}
+
+priv fn look_option_rows(group: str) -> Vec<(str, str, str, str, str, str)> {
+    let modes = "pick No background image|Track artwork|Custom image|Global background"
+    match group.clone() {
+        "Background" => backdrop_rows("Background", "", modes)
+        // The C++ version has them one level down for these parts.
+        "BackgroundIn" => backdrop_rows("BackgroundIn", "Background.", modes)
+        "Window" => backdrop_rows("Interface/Background", "", "pick As chosen above|Track artwork|Custom image")
+        "ArtworkPanel" => [
+            ("ArtworkPanel/CoverType", "CoverType", "pick Front cover|Back cover|Artist", "0", "Artwork type", "")
+            ("ArtworkPanel/TrackPreference", "TrackPreference", WHICH_TRACK, "0", "Preferred track", "")
+            ("ArtworkPanel/ArtworkScaling", "ArtworkScaling", "pick Fit|Fill (crop)|Stretch", "0", "Artwork scaling", "")
+            ("ArtworkPanel/CoverAlignment", "CoverAlignment", "word 132:Centre|129:Left|130:Right|36:Top|68:Bottom|33:Top left|34:Top right|65:Bottom left|66:Bottom right", "132", "Alignment", "")
+            ("ArtworkPanel/Style", "Style", "pick Cover|Disc|Vinyl", "0", "Style", "")
+            ("ArtworkPanel/SpinDisc", "SpinDisc", "flag", "true", "Spin disc during playback", "")
+            ("ArtworkPanel/SpinSpeedRpm", "SpinSpeedRpm", "number 0 300 1 rpm", "6", "Speed", "")
+            ("ArtworkPanel/SpinRampDurationMs", "SpinRampDurationMs", "number 0 10000 100 ms", "1000", "Start and stop duration", "")
+            ("ArtworkPanel/FadeCoverChanges", "FadeCoverChanges", "flag", "false", "Fade cover changes", "")
+            ("ArtworkPanel/FadeDurationMs", "FadeDurationMs", "number 0 5000 100 ms", "1000", "Duration", "")
+            ("ArtworkPanel/DoubleClickAction", "DoubleClickAction", "pick None|View full size|Open containing folder|Next available artwork type|Show track|Open properties", "1", "Double-click", "")
+            ("ArtworkPanel/MiddleClickAction", "MiddleClickAction", "pick None|View full size|Open containing folder|Next available artwork type|Show track|Open properties", "3", "Middle-click", "")
+        ]
+        "ArtworkSaving" => {
+            let out: Vec<(str, str, str, str, str, str)> = []
+            for x in saving_rows("Front", "Front Cover", "cover") { out.push(x.clone()) }
+            for x in saving_rows("Back", "Back Cover", "back") { out.push(x.clone()) }
+            for x in saving_rows("Artist", "Artist", "artist") { out.push(x.clone()) }
+            out
+        }
+        "ArtworkSearch" => [
+            ("Artwork/MatchThreshold", "", "number 0 100 5 %", "0", "Minimum match threshold", "Pictures whose artist and album are less like those that were looked for are left out.")
+            ("Artwork/ArtistField", "", "script", "%albumartist%", "Artist", "What the search is for")
+            ("Artwork/AlbumField", "", "script", "%album%", "Album", "")
+            ("Artwork/TitleField", "", "script", "%title%", "Title", "")
+            ("Artwork/DownloadThumbSize", "", "number 60 400 10 px", "150", "Finder thumbnail size", "Size of thumbnails in Artwork Finder when searching for artwork")
+        ]
+        "ArtworkCache" => [
+            ("Artwork/PixmapCache", "", "number 50 5000 50", "300", "Small pictures that are kept", "The ones that weren't seen for longest go first.")
+            ("Artwork/ThumbnailGroupScript", "", "script", "", "Grouping script", "Groups artwork thumbnails that should share the same cached image")
+        ]
+        _ => []
+    }
+}
+
+/// Parts whose layouts have the background one level down.
+pub fn backdrop_key(part: str) -> str { match part.clone() { "LibraryTree" | "DirectoryBrowser" | "LibraryFilter" | "Spectrum" | "VUMeter" | "PeakMeter" | "Oscilloscope" | "WaveBar" | "Lyrics" => "BackgroundIn", _ => "Background" } }

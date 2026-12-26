@@ -1,0 +1,191 @@
+/// A button for any command, with an icon or a text of its own, and the lists that a command and an icon are chosen from.
+namespace fooyin
+
+pub enum CommandMsg {
+    /// Does what the button at a place in the layout is for.
+    Press(u64)
+    /// Chooses a command or an icon for a setting.
+    Choose { icons: bool, at: Option<u64>, key: str }
+    Find(str)
+    Take(str)
+    Close
+}
+
+pub struct CommandPicker {
+    pub icons: bool = false
+    pub at: Option<u64> = .None
+    pub key: str = ""
+    pub find: str = ""
+}
+
+fn command_rows() -> Vec<(str, str, str, str, str, str)> {
+    [
+        ("CommandButton/Title1", "", "title", "", "Button", ""), ("CommandButton/CommandId", "CommandId", "pickers command", "", "Command", "Select a command, or enter a raw `$$cmdlink` id or alias."), ("CommandButton/Text", "Text", "text", "", "Text", "")
+        ("CommandButton/ToolButtonStyle", "ToolButtonStyle", "pick Icon only|Text only|Text beside icon|Text under icon", "0", "Display", ""), ("CommandButton/Target", "Target", "pick Focused widget|Now playing track|Current playlist|Current playlist selection|Active selection", "0", "Target", "")
+        ("CommandButton/Title2", "", "title", "", "Icon", ""), ("CommandButton/IconName", "IconName", "pickers icon", "", "Selection", "Choose a built-in icon or custom image. If none is set, the button uses the command’s default icon.")
+        ("CommandButton/IconPath", "IconPath", "text", "", "Custom image", "")
+    ]
+}
+
+/// The icons of commands, by their names here.
+priv const COMMAND_ICONS: [(str, str); 28] = [
+    ("play", "media-playback-start"), ("only-play", "media-playback-start"), ("only-pause", "media-playback-pause"), ("stop", "media-playback-stop"), ("next", "media-skip-forward"), ("previous", "media-skip-backward"), ("mute", "audio-volume-muted")
+    ("louder", "audio-volume-high"), ("quieter", "audio-volume-low"), ("any-track", "media-playlist-random-play"), ("shuffle-tracks", "media-playlist-shuffle"), ("shuffle-albums", "media-playlist-shuffle"), ("random", "media-playlist-shuffle")
+    ("repeat-list", "media-playlist-repeat"), ("repeat-track", "media-playlist-repeat-song"), ("repeat-album", "media-playlist-repeat"), ("quit", "application-exit"), ("settings", "preferences-system"), ("folders", "preferences-system"), ("look-again", "view-refresh")
+    ("read-all", "view-refresh"), ("messages", "view-log"), ("scripts", "view-scripteditor"), ("search", "edit-find"), ("search-library", "edit-find"), ("love", "love"), ("enqueue", "list-add"), ("play-next", "media-skip-forward")
+]
+
+priv fn Player.command_icon(p: Player, at: u64) -> str {
+    let own = p.opt_of(at, "CommandButton/IconName")
+    if !own.is_empty() { return own }
+    let .Some(w) = p.button_for(p.opt_of(at, "CommandButton/CommandId")) else { return "" }
+    let id = ACTIONS[w.0].0
+    if id == "play" && p.state == fyaudio.PLAYING { return "media-playback-pause" }
+    for x in COMMAND_ICONS { if x.0 == id { return x.1.clone() } }
+    ""
+}
+
+/// The picture of a button that has one of its own, as something behind a part would have it.
+fn Player.command_picture(p: Player, at: u64) -> Backdrop {
+    let path = fycore.text.trimmed(p.opt_of(at, "CommandButton/IconPath"))
+    if path.is_empty() { Backdrop {} } else { Backdrop { mode: 2, path, opacity: 1.0 } }
+}
+
+pub fn Player.update_command(mut p: Player, msg: CommandMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    match msg {
+        .Press(at) => {
+            let .Some(w) = p.button_for(p.opt_of(at, "CommandButton/CommandId")) else {
+                p.update_command(.Choose { icons: false, at: .Some(at), key: "CommandButton/CommandId" }, mut out, mut jobs)
+                return
+            }
+            let run = Msg.Keys(.Run(w.0))
+            match p.num_of(at, "CommandButton/Target") {
+                1 => {
+                    // What plays stands in for what's selected.
+                    let .Some(play) = p.playing else { return }
+                    p.picked = [play.track.clone()]
+                    p.update(run, mut out, mut jobs)
+                }
+                2 => {
+                    let tracks: Vec<fycore.Track> = [p.row_track(row) for row in p.shown]
+                    if tracks.is_empty() { return }
+                    p.picked = tracks
+                    p.update(run, mut out, mut jobs)
+                }
+                3 => {
+                    p.picked = []
+                    p.update(run, mut out, mut jobs)
+                }
+                _ => p.update(run, mut out, mut jobs)
+            }
+        }
+        .Choose { icons, at, key } => { p.command_picker = .Some(CommandPicker { icons, at, key: key.clone() }); p.focus_ask = true }
+        .Find(text) => { if move std.mem.take(mut p.command_picker) is .Some(k) { k.find = text.clone(); p.command_picker = .Some(move k) } }
+        .Close => { p.command_picker = .None }
+        .Take(value) => {
+            let .Some(k) = move std.mem.take(mut p.command_picker) else { return }
+            p.update_options(.Set { at: k.at, key: k.key.clone(), value: value.clone() })
+            // One of them counts, and that's the last.
+            if k.icons && !value.is_empty() { p.update_options(.Set { at: k.at, key: "CommandButton/IconPath", value: "" }) }
+        }
+    }
+}
+
+/// Draws the button.
+fn draw_command(p: Player, mut v: ui.View<Msg>, at: u64, width: f32, height: f32) {
+    let what = p.button_for(p.opt_of(at, "CommandButton/CommandId"))
+    let own = p.opt_of(at, "CommandButton/Text")
+    let text = if !own.is_empty() { own } else if what is .Some(w) { p.look.say(w.1) } else if p.opt_of(at, "CommandButton/CommandId").is_empty() { p.look.say("No command selected") } else { p.look.fill("No %1", [p.opt_of(at, "CommandButton/CommandId")]) }
+    let icon = p.command_icon(at)
+    let picture = p.command_picture(at)
+    let art: Option<Artwork> = if picture.mode == 0 { .None } else if p.backdrop_key_of(picture) is .Some(key) { if p.thumbs.lookup(key) is .Some(t) { t.art } else { .None } } else { .None }
+    let has = !icon.is_empty() || !(art is .None)
+    let kind = if has { p.num_of(at, "CommandButton/ToolButtonStyle") } else { 1 }
+    let off = if what is .Some(w) { !w.2 && p.num_of(at, "CommandButton/Target") == 0 } else { false }
+    let t = p.look.colours
+    let clear = ui.Color.clear()
+    let raised = p.num("Interface/ToolButtonStyle") & 1 == 1
+    let side = if kind == 3 { std.num.min(TOOL_SIGN, height - 20.0) } else { std.num.min(TOOL_SIGN, height - 4.0) }
+    let ink = v.style(ui.Style { color: .Some(if off { t.muted } else { t.text }), font: p.part_font("$at").plain(), text_align: .Some(if kind == 2 { .Left } else { .Center }), clip_children: true })
+    v.stack("command", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height } }) { mut v =>
+        if !off { v.button_box("press", text, .Fill, .Fill, v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(if raised { t.surface } else { clear }), hover_bg: .Some(ui.Color.over_srgb(p.look.window, t.accent, 0.2)), pressed_bg: .Some(ui.Color.over_srgb(p.look.window, t.accent, 0.33)), radius: 5.0, pad: ui.Insets.zero() }), .Command(.Press(at))) }
+        if off { v.rect("under", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(clear) }) }) }
+        v.on_input { move e => match e.kind { .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Commander { at }, x: e.rect.x + e.x, y: e.rect.y + e.y })), _ => .Pass } }
+        v.col("middle", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.decorative()
+            if kind != 1 { v.row("icon-row", ui.Box { w: if kind == 2 { .Fill } else { .Hug }, h: .Hug, gap: 6.0, align: .Center, pad: ui.Insets.xy(if kind == 2 { 6.0 } else { 0.0 }, 0.0) }) { mut v =>
+                if art is .Some(a) {
+                    let part = side / std.num.max(a.width, a.height).to_f32()
+                    v.image("own", ui.Size { w: a.width.to_f32() * part, h: a.height.to_f32() * part }, a.image)
+                } else { sign(p, mut v, "icon", if icon.starts_with("media") || icon.starts_with("audio") { icon } else { "$icon:16" }, if icon.starts_with("media") || icon.starts_with("audio") { TOOL_SIGN } else { SMALL_SIGN }, off) }
+                if kind == 2 { v.text_box("name", text, .Fill, .Fixed { pt: 20.0 }, ink) }
+            } }
+            if kind == 1 || kind == 3 { v.text_box("name", text, .Fixed { pt: width }, .Fixed { pt: 20.0 }, ink) }
+        }
+    }
+}
+
+/// The list of commands, or the icons, to choose from.
+pub fn draw_command_picker(p: Player, mut v: ui.View<Msg>) {
+    let .Some(k) = p.command_picker else { return }
+    let l = p.look
+    let c = l.colours.clone()
+    let cover = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.25)) })
+    let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(c.surface), border_w: 1.0, border: .Some(l.head_line), radius: 6.0, pad: ui.Insets.all(12.0), shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4 })
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let quiet = v.style(ui.Style { color: .Some(c.muted), clip_children: true, text_align: .Some(.Right) })
+    let line = v.style(ui.Style { hover_bg: .Some(c.accent.with_alpha(0.2)), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
+    let field = field_spec(mut v, l)
+    let wanted = fycore.text.lower(fycore.text.trimmed(k.find))
+    v.stack("command-picker", ui.Box { w: .Fill, h: .Fill, style: cover }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .Command(.Close))
+        v.rect("rest", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(ui.Color.clear()) }) })
+        v.on_input { move e => match e.kind { .Down { .. } => ui.Reply.Send(Msg.Command(.Close)), .Wheel { .. } => .Take, _ => .Pass } }
+        v.col("place", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.col("panel", ui.Box { w: .Fixed { pt: 520.0 }, h: .Fixed { pt: 520.0 }, gap: 8.0, style: panel }) { mut v =>
+                v.row("head", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
+                    v.col("find", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("text", if k.icons { l.say("Choose an icon") } else { l.say("Search commands") }, k.find, field) { move t => Msg.Command(.Find(t)) } }
+                    button(mut v, l, "none", if k.icons { l.say("Use command icon") } else { l.say("None") }, ui.kit.ButtonStyle { size: .Sm }, .Command(.Take("")))
+                    button(mut v, l, "close", l.say("Close"), ui.kit.ButtonStyle { size: .Sm }, .Command(.Close))
+                }
+                if k.icons {
+                    let names = [x.0.clone() for x in ICON_SHAPES if x.0 != "nocover" && (wanted.is_empty() || x.0.contains(wanted))]
+                    v.scroll("icons", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                        for r in 0..(names.len() + 11) / 12 { v.row("row-$r", ui.Box { w: .Fill, h: .Fixed { pt: 40.0 } }) { mut v =>
+                            for i in r * 12..std.num.min(r * 12 + 12, names.len()) {
+                                v.col("icon-$i", ui.Box { w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 40.0 }, align: .Center, justify: .Center, style: line }) { mut v => sign(p, mut v, "sign", "${names[i]}:16", SMALL_SIGN, false) }
+                                v.on_click(.Command(.Take(names[i].clone())))
+                            }
+                        } }
+                    }
+                    return
+                }
+                v.scroll("commands", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                    for i in 0..ACTIONS.len() {
+                        let group = group_of_action(ACTIONS[i].0)
+                        let name = l.say(ACTIONS[i].1)
+                        if !wanted.is_empty() && !fycore.text.lower("$name $group").contains(wanted) { continue }
+                        v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: 26.0 }, align: .Center, style: line }) { mut v =>
+                            v.on_click(.Command(.Take(cpp_name_of(ACTIONS[i].0))))
+                            v.text_box("name", name, .Fill, .Fixed { pt: 20.0 }, text)
+                            v.text_box("group", group, .Fixed { pt: 170.0 }, .Fixed { pt: 20.0 }, quiet)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The C++ version's name for an action, which is what its layouts have.
+priv fn cpp_name_of(id: str) -> str {
+    for x in CPP_ACTIONS { if x.0 == id { return x.1.clone() } }
+    id.clone()
+}
+priv fn group_of_action(id: str) -> str {
+    for x in ACTION_GROUPS { if x.0 == id { return x.1.clone() } }
+    ""
+}
+
+/// The menu of a button.
+fn commander_items(p: Player, at: u64) -> Vec<MenuItem> { [worded(p, "Configure…", .Option(.Open { group: "CommandButton", at: .Some(at) }))] }

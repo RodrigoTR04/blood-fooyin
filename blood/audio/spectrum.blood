@@ -1,0 +1,277 @@
+/// How the spectrum looks, and what it's of.
+namespace fyaudio
+
+@derive(Copy, Eq)
+pub enum Window { BlackmanHarris, Hann, None }
+
+@derive(Copy, Eq)
+pub struct SpectrumStyle {
+    pub bands: u64 = 80
+    pub lowest_hz: u64 = 50
+    pub highest_hz: u64 = 25_000
+    /// Whether each band is a note, counted from the C sixteen Hertz high.
+    pub notes: bool = false
+    pub lowest_note: u64 = 0
+    pub highest_note: u64 = 125
+    /// How high the A above middle C is, and how many halftones all are moved by.
+    pub pitch_hz: u64 = 440
+    pub transpose: i64 = 0
+    pub min_db: i64 = -60
+    pub max_db: i64 = 0
+    pub window: Window = .BlackmanHarris
+    /// Whether low bands that share a frequency are on a curve.
+    pub smooth: bool = true
+    /// How much sound it's of.
+    pub ms: u64 = 100
+    /// Whether bars take their time to fall, after waiting. They do that when nothing plays any more in any case.
+    pub falls: bool = false
+    pub hold_ms: u64 = 0
+    pub fall_db: u64 = 100
+    pub peaks: bool = true
+    pub peak_hold_ms: u64 = 500
+    pub peak_fall_db: u64 = 50
+    pub curve: bool = false
+    pub filled: bool = true
+    /// How many pieces a bar has, and what's between two bars or pieces.
+    pub sections: u64 = 1
+    pub gap: u64 = 1
+    pub section_gap: u64 = 1
+    /// On which sides something's written, and which lines are behind it.
+    pub top: bool = false
+    pub bottom: bool = true
+    pub left: bool = false
+    pub right: bool = true
+    pub level_lines: bool = true
+    pub upright_lines: bool = false
+    /// Whether the colours of the bars go to the right, or from the top down.
+    pub level: bool = false
+    /// Whether it's always of `samples` samples, and not as many as `ms` have.
+    pub counted: bool = false
+    pub samples: u64 = 8192
+    /// Which piano keys are behind the notes.
+    pub white_keys: bool = false
+    pub black_keys: bool = false
+}
+
+/// Which note the A above middle C is.
+priv const A4: i64 = 57
+
+pub fn SpectrumStyle.text(s: SpectrumStyle) -> str {
+    let window = match s.window { .BlackmanHarris => "0", .Hann => "1", .None => "2" }
+    let bits = std.text.join([if on { "1" } else { "0" } for on in [s.notes, s.smooth, s.falls, s.peaks, s.curve, s.filled, s.bottom, s.level_lines]], " ")
+    let more = std.text.join([if on { "1" } else { "0" } for on in [s.right, s.white_keys, s.black_keys]], " ")
+    "$bits ${s.bands} ${s.lowest_hz} ${s.highest_hz} ${s.lowest_note} ${s.highest_note} ${s.pitch_hz} ${s.transpose + 24} ${s.min_db + 120} ${s.max_db + 120} $window ${s.ms} ${s.hold_ms} ${s.fall_db} ${s.peak_hold_ms} ${s.peak_fall_db} ${s.sections} ${s.gap} ${s.section_gap} $more"
+}
+
+pub fn read_spectrum_style(text: str) -> SpectrumStyle {
+    let n = [fycore.leading_number(x) for x in text.split(" ")]
+    // The last three came later.
+    if n.len() != 26 && n.len() != 29 { return SpectrumStyle {} }
+    let low = std.num.clamp(n[9], 20, 24_999)
+    let note = std.num.min(n[11], 113)
+    let quiet = std.num.min(n[15], 131)
+    SpectrumStyle {
+        notes: n[0] == 1
+        smooth: n[1] == 1
+        falls: n[2] == 1
+        peaks: n[3] == 1
+        curve: n[4] == 1
+        filled: n[5] == 1
+        bottom: n[6] == 1
+        level_lines: n[7] == 1
+        right: n.len() <= 26 || n[26] == 1
+        white_keys: n.len() > 26 && n[27] == 1
+        black_keys: n.len() > 26 && n[28] == 1
+        bands: std.num.clamp(n[8], 1, 2048)
+        lowest_hz: low
+        highest_hz: std.num.clamp(n[10], low + 1, 25_000)
+        lowest_note: note
+        highest_note: std.num.clamp(n[12], note + 12, 125)
+        pitch_hz: std.num.clamp(n[13], 220, 880)
+        transpose: std.num.min(n[14], 48).to_i64() - 24
+        min_db: quiet.to_i64() - 120
+        max_db: std.num.clamp(n[16], quiet + 1, 132).to_i64() - 120
+        window: if n[17] == 1 { .Hann } else if n[17] == 2 { .None } else { .BlackmanHarris }
+        ms: std.num.clamp(n[18], 6, 372)
+        hold_ms: std.num.min(n[19], 5000)
+        fall_db: std.num.min(n[20], 500)
+        peak_hold_ms: std.num.min(n[21], 5000)
+        peak_fall_db: std.num.min(n[22], 500)
+        sections: std.num.clamp(n[23], 1, 200)
+        gap: std.num.min(n[24], 20)
+        section_gap: std.num.clamp(n[25], 1, 20)
+    }
+}
+
+pub fn SpectrumStyle.count(s: SpectrumStyle) -> u64 { if s.notes { s.highest_note - s.lowest_note + 1 } else { s.bands } }
+
+/// The frequency in the middle of a band.
+pub fn SpectrumStyle.hertz(s: SpectrumStyle, band: u64) -> f64 {
+    if s.notes { return s.pitch_hz.to_f64() * std.f64.pow(2.0, (band.to_i64() + s.lowest_note.to_i64() - A4 - s.transpose).to_f64() / 12.0) }
+    let t = if s.bands > 1 { band.to_f64() / (s.bands - 1).to_f64() } else { 0.0 }
+    s.lowest_hz.to_f64() * std.f64.pow(s.highest_hz.to_f64() / s.lowest_hz.to_f64(), t)
+}
+
+/// Whether a note is a black key on a piano.
+pub fn is_black(note: u64) -> bool {
+    let n = note % 12
+    n == 1 || n == 3 || n == 6 || n == 8 || n == 10
+}
+
+/// The lines behind it, each with its decibels and how far down it is, from 0 to 1.
+pub fn SpectrumStyle.levels(s: SpectrumStyle) -> Vec<(i64, f64)> {
+    [(std.f64.round(s.max_db.to_f64() - (s.max_db - s.min_db).to_f64() * i.to_f64() / 6.0).to_i64(), i.to_f64() / 6.0) for i in 0u64..7u64]
+}
+
+/// The piano keys behind the notes, with a line between two if they're wide enough.
+priv fn draw_keys(s: SpectrumStyle, mut c: Canvas, plot: Area, colours: SpectrumColours, sharp: f32) {
+    let count = s.count()
+    let edge = [plot.x + (i * plot.w * 2 + count) / (count * 2) for i in 0..count + 1]
+    for i in 0..count {
+        let dark = is_black(s.lowest_note + i)
+        if if dark { s.black_keys } else { s.white_keys } { c.ink(edge[i], 0, std.num.max(edge[i + 1] - edge[i], 1), plot.y + plot.h, if dark { colours.black } else { colours.white }) }
+    }
+    if plot.w.to_f32() > 2.0 * sharp * count.to_f32() { for i in 1..count { c.ink(edge[i], 0, 1, plot.y + plot.h, colours.between) } }
+}
+
+/// Which colours it's drawn with.
+pub struct SpectrumColours {
+    pub bar: Blend = Blend {}
+    pub peak: u32 = 0
+    /// Lines for decibels, for frequencies and for the Cs.
+    pub grid: u32 = 0
+    pub upright: u32 = 0
+    pub octaves: u32 = 0
+    pub white: u32 = 0
+    pub black: u32 = 0
+    /// Between two keys.
+    pub between: u32 = 0
+}
+
+/// A bar's place: how far right it starts, how wide it is, and which band it shows.
+@derive(Copy, Eq)
+pub struct BarPlace {
+    pub x: u64
+    pub w: u64
+    pub band: u64
+}
+
+/// How many pieces bars of this height have, how high each is and what's between them, with `sharp` pixels for each point.
+priv fn SpectrumStyle.pieces(s: SpectrumStyle, high: u64, sharp: f32) -> (u64, u64, u64) {
+    let between = std.num.max((s.section_gap.to_f32() * sharp).to_u64(), 1)
+    let count = s.sections
+    while count > 1 && high < between * (count - 1) + count { count -= 1 }
+    if count <= 1 { return (1, high, 0) }
+    (count, (high - between * (count - 1)) / count, between)
+}
+
+/// The part of `whole` that bars are in: a little below its top, and as high as their pieces add up to.
+pub fn SpectrumStyle.plot(s: SpectrumStyle, whole: Area, sharp: f32) -> Area {
+    let room = std.num.min((whole.h.to_f32() / 10.0).to_u64(), (HEADROOM * sharp).to_u64())
+    let out = Area { y: whole.y + room, h: whole.h - room, ..whole }
+    let (count, high, between) = s.pieces(out.h, sharp)
+    let tall = if count > 1 { count * high + (count - 1) * between } else { out.h }
+    Area { y: out.y + out.h - tall, h: tall, ..out }
+}
+priv const HEADROOM: f32 = 12.0
+
+/// Where each bar is in a picture this wide. If there's no room for all, only some bands have one.
+pub fn SpectrumStyle.bar_places(s: SpectrumStyle, wide: u64, sharp: f32) -> Vec<BarPlace> {
+    let count = s.count()
+    let out: Vec<BarPlace> = []
+    if wide == 0 { return out }
+    let gap = std.f32.round(s.gap.to_f32() * sharp).to_u64()
+    if s.notes {
+        let each = wide.to_f64() / count.to_f64()
+        gap = if each <= 1.0 { 0 } else { std.num.min(gap, (each - 1.0).to_u64()) }
+        for i in 0..count {
+            let left = std.f64.round(i.to_f64() * each).to_u64()
+            let right = std.f64.round((i + 1).to_f64() * each).to_u64()
+            let cell = std.num.max(right, left + 1) - left
+            let here = std.num.min(gap, cell - 1)
+            out.push(BarPlace { x: left + (here + 1) / 2, w: std.num.max(cell - here, 1), band: i })
+        }
+        return out
+    }
+    let wanted = std.num.clamp(count, 1, wide)
+    if wanted + gap * (wanted - 1) > wide { gap = 0 }
+    let cell = std.num.max(gap + 1, std.f64.round(wide.to_f64() / wanted.to_f64()).to_u64())
+    let seen = std.num.clamp(wide / cell, 1, wide)
+    if seen == 1 { return [BarPlace { x: 0, w: wide, band: 0 }] }
+    let bar = std.num.max(cell - gap, 1)
+    let used = (seen - 1) * cell + bar
+    let left = (wide - std.num.min(used, wide)) / 2
+    for i in 0..seen { out.push(BarPlace { x: left + i * cell, w: bar, band: std.num.min(std.f64.round(i.to_f64() * (count - 1).to_f64() / (seen - 1).to_f64()).to_u64(), count - 1) }) }
+    out
+}
+
+/// What's drawn once and stays: the keys, and the lines at `uprights`.
+pub fn SpectrumStyle.draw_behind(s: SpectrumStyle, mut c: Canvas, plot: Area, uprights: Vec<u64>, colours: SpectrumColours, sharp: f32) {
+    if plot.w == 0 || plot.h == 0 { return }
+    if s.notes && (s.white_keys || s.black_keys) { draw_keys(s, mut c, plot, colours, sharp) }
+    if s.level_lines { for i in 0..7 { c.ink(plot.x, plot.y + (plot.h - 1) * i / 6, plot.w, 1, colours.grid) } }
+    if s.upright_lines { for x in uprights { c.ink(x, plot.y, 1, plot.h, if s.notes { colours.octaves } else { colours.upright }) } }
+}
+
+/// Draws the bars or the curve in a part of a picture, with `sharp` pixels for each point.
+pub fn Bars.draw(b: Bars, mut c: Canvas, plot: Area, colours: SpectrumColours, sharp: f32) {
+    let s = b.style
+    if b.levels.is_empty() || plot.w == 0 || plot.h == 0 { return }
+    let places = s.bar_places(plot.w, sharp)
+    let high = plot.h.to_f32()
+    let floor = plot.y + plot.h
+    let line = std.num.max(sharp.to_u64(), 1)
+    let right = s.level
+    let table = if right { colours.bar.table(plot.w) } else { colours.bar.table(plot.h) }
+    let heights = [std.num.min(std.f32.round(b.levels[x.band] * high).to_u64(), plot.h) for x in places]
+    if s.curve {
+        // From the start of the first bar to the middle of each, and to the end of the last.
+        let points: Vec<(f32, f32)> = [(places[0].x.to_f32(), 0.0)]
+        for i in 0..places.len() { points.push((places[i].x.to_f32() + places[i].w.to_f32() / 2.0, heights[i].to_f32())) }
+        let end = places[places.len() - 1]
+        if s.filled { points.push(((end.x + end.w).to_f32(), 0.0)) }
+        let at: u64 = 0
+        let before: Option<u64> = .None
+        let finish = points[points.len() - 1].0
+        for x in places[0].x..std.num.min(end.x + end.w, plot.w) {
+            let middle = x.to_f32() + 0.5
+            if middle > finish { break }
+            while at + 2 < points.len() && points[at + 1].0 < middle { at += 1 }
+            let part = std.num.clamp((middle - points[at].0) / std.num.max(points[at + 1].0 - points[at].0, 0.001), 0.0, 1.0)
+            let tall = std.f32.round(points[at].1 * (1.0 - part) + points[at + 1].1 * part).to_u64()
+            if s.filled { c.wash(plot.x + x, floor - tall, 1, tall, plot, table, right) } else {
+                let last = before ?? tall
+                let low = std.num.min(last, tall)
+                let top = std.num.max(std.num.max(last, tall), low + line)
+                c.wash(plot.x + x, floor - std.num.min(top, plot.h), 1, top - low, plot, table, right)
+            }
+            before = .Some(tall)
+        }
+    }
+    let (pieces, piece, between) = s.pieces(plot.h, sharp)
+    for i in 0..places.len() {
+        let from = plot.x + places[i].x
+        let wide = places[i].w
+        let tall = heights[i]
+        if !s.curve && tall > 0 {
+            if s.filled {
+                for k in 0..pieces {
+                    let start = k * (piece + between)
+                    if start >= tall { break }
+                    let some = std.num.min(tall - start, piece)
+                    c.wash(from, floor - start - some, wide, some, plot, table, right)
+                }
+            } else {
+                let top = floor - tall
+                c.wash(from, top, wide, std.num.min(line, tall), plot, table, right)
+                if tall > line { c.wash(from, floor - line, wide, line, plot, table, right) }
+                if tall > line * 2 {
+                    c.wash(from, top + line, std.num.min(line, wide), tall - line * 2, plot, table, right)
+                    if wide > line { c.wash(from + wide - line, top + line, line, tall - line * 2, plot, table, right) }
+                }
+            }
+        }
+        let mark = std.num.min(std.f32.round(b.peaks[places[i].band] * high).to_u64(), plot.h)
+        if s.peaks && mark > 0 { c.ink(from, floor - mark, wide, 1, colours.peak) }
+    }
+}

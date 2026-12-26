@@ -1,0 +1,529 @@
+namespace fyaudio
+
+/// An open audio file, read as interleaved 32-bit floats. Whoever opened it calls `close`, once.
+///
+/// It isn't `Copy`, since seeking can replace the C objects it points to and a copy would keep the old ones.
+pub struct Decoder {
+    priv format: u64 = 0
+    priv codec: u64 = 0
+    /// The codec and stream `codec` is opened from.
+    priv kind: u64 = 0
+    priv source: u64 = 0
+    priv converter: u64 = 0
+    priv packet: u64 = 0
+    priv frame: u64 = 0
+    priv stream: i32 = 0
+    /// A second is `tick_rate / tick_size` of the stream's own ticks.
+    priv tick_size: i64 = 1
+    priv tick_rate: i64 = 1
+    /// The timestamps the file and its first decoded frame start at.
+    priv file_start: i64 = 0
+    priv start: i64 = 0
+    /// Whether the file has no index, so FFmpeg would only guess where to seek to from its size.
+    priv unindexed: bool = false
+    /// Where the bytes come from, for something on the internet.
+    priv source_of_bytes: u64 = 0
+    priv rules: StreamRules = StreamRules {}
+    /// What samples come out as, by FFmpeg's number for it, and how many bits of them count if it's known.
+    kind_out: i32 = SAMPLE_FLOAT
+    bits: i64 = 0
+    /// Whether they come out as they're stored.
+    priv exact: bool = false
+    /// Whether anything that's damaged is an error, and the address of the first one.
+    priv strict: bool = false
+    priv wrong: u64 = 0
+    /// Where the bytes and ticks that were read are counted, or 0 if nobody wants to know.
+    priv counts: u64 = 0
+    /// Whether its samples are taken for what they are, without looking for other sound in them.
+    priv plain: bool = false
+    /// What plays it, for a file with songs, and room for what comes out of that.
+    priv song: Option<SongPlayer> = .None
+    /// The same for a CD.
+    disc: Option<DiscPlayer> = .None
+    pub rate: u64 = 0
+    pub channels: u64 = 0
+    /// Which speakers those are for, as FFmpeg's bits, or 0 if that isn't known.
+    pub speakers: u64 = 0
+    /// Whether more than two channels are mixed down to two, and one is made two.
+    two: Two = Two {}
+    /// Roughly how long the file is, or 0 if it doesn't say.
+    pub duration_ms: u64 = 0
+}
+
+/// `a * b / c`, for values whose product may not fit in 64 bits.
+priv fn scale(a: i64, b: i64, c: i64) -> i64 { a / c * b + a % c * b / c }
+
+/// `.None` if the file can't be opened or has no audio FFmpeg can decode.
+pub fn Decoder.open(path: str) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } { Decoder.open_from(path, Part {}, 0) }
+
+/// Opens a file or an address, and the song that `part` says if it's a file with several. For an address, writing HURRY to `flag` ends any waiting.
+pub fn Decoder.open_from(path: str, part: Part, flag: u64, rules: StreamRules = StreamRules {}) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } { open_as(path, part, flag, Decoder { rules: rules.clone() }) }
+
+/// Opens a file for getting its samples as they're stored, or as doubles. `read` can't be used then.
+fn Decoder.open_exact(path: str, part: Part, as_doubles: bool) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    open_as(path, part, 0, Decoder { exact: !as_doubles, kind_out: 4 })
+}
+
+/// Opens a file for finding out whether it's damaged. Its samples come out as they're stored.
+fn Decoder.open_strict(path: str, part: Part) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } { open_as(path, part, 0, Decoder { exact: true, kind_out: 4, strict: true }) }
+
+/// Changes how a song sounds while it plays.
+fn Decoder.restyle(mut d: Decoder, style: fycore.songs.SongStyle) needs { Songs } {
+    let .Some(s) = d.song else { return }
+    s.restyle(style)
+    if s.module != 0 { d.duration_ms = s.length_ms * (s.again + 1) }
+    d.song = .Some(s)
+}
+
+/// Has a song go on and on, or not. Other sounds can't.
+fn Decoder.set_endless(mut d: Decoder, on: bool) needs { Songs } {
+    let .Some(s) = d.song else { return }
+    s.set_endless(on)
+    d.song = .Some(s)
+}
+
+fn Decoder.is_endless(d: Decoder) -> bool { if d.song is .Some(s) { s.endless } else { false } }
+
+/// The first thing that was wrong with a strict one, or 0.
+fn Decoder.trouble(d: Decoder) -> i32 needs { std.Unsafe } { if d.wrong == 0 { 0 } else { field<i32>(d.wrong, 0) } }
+
+/// Remembers an error that isn't just the end or a wish for more. Gives whether decoding should stop.
+priv fn note(d: Decoder, error: i32) -> bool needs { std.Unsafe } {
+    if !d.strict || error >= 0 || error == AGAIN || error == FILE_END { return false }
+    if d.trouble() == 0 { std.ffi.MutPtr.from_raw<i32>(d.wrong).write(error) }
+    true
+}
+
+/// Opens a file for its samples, whatever they are.
+fn open_plain(path: str) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } { open_as(path, Part {}, 0, Decoder { plain: true }) }
+
+priv const FILE_END: i32 = -541478725
+
+priv fn open_as(path: str, part: Part, flag: u64, move how: Decoder) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let by = part.style.by
+    if !is_supported() || !by.takes(path, false) { return .None }
+    let songs = fycore.songs.is_song_file(path) && !by.plain_song(path)
+    if fycore.archive.is_inside(path) {
+        let .Some(t) = move take_out(path) else { return .None }
+        let d = if songs { open_song_file(t.path, path, part, move how) } else { open_as(t.path, Part { style: part.style }, 0, move how) }
+        t.remove()
+        return move d
+    }
+    if songs { return open_song_file(path, path, part, move how) }
+    if fycore.disc.is_disc(path) { return open_whole_disc(path, part, move how) }
+    Ffmpeg.set_log_level(LOG_FATAL)
+    if !how.plain && !how.strict && ends_with_any(path, [".flac"]) && !fycore.playlist.is_remote(path) {
+        if move unwrap_dts(path) is .Some(t) {
+            how.plain = true
+            let d = open_as(t.path, part, 0, move how)
+            t.remove()
+            return move d
+        }
+    }
+    let d = move how
+    if d.strict { d.wrong = Ffmpeg.zeroed(8) }
+    if fycore.playlist.is_remote(path) {
+        d.source_of_bytes = open_address(path, flag, d.rules)
+        if d.source_of_bytes == 0 { return .None }
+        d.format = Ffmpeg.alloc_format()
+        if d.format == 0 {
+            d.close()
+            return .None
+        }
+        std.ffi.MutPtr.from_raw<u64>(d.format + FORMAT_SOURCE).write(d.source_of_bytes)
+    }
+    if open_stream(mut d, path) && next_frame(d) && open_converter(mut d) && feed_frame(d) {
+        let first = field<i64>(d.frame, FRAME_PTS)
+        d.start = if first == NO_PTS { d.file_start } else { first }
+        return .Some(d)
+    }
+    d.close()
+    .None
+}
+
+/// Everything in a file. No song takes more than this.
+priv const MOST_SONG_BYTES: u64 = 100_000_000
+
+priv fn bytes_in(path: str) -> Vec<u8> needs { Ffmpeg } {
+    let source: u64 = 0
+    let opened = provide { std.mem.Arena } { try { Ffmpeg.open_file(mut source, std.ffi.CStr.from_str("file:$path")?, 1) } catch { std.Malformed { .. } => -1 } }
+    if opened < 0 { return [] }
+    let size = std.num.clamp(Ffmpeg.file_size(source), 0, MOST_SONG_BYTES.to_i64()).to_u64()
+    let out: Vec<u8> = [0u8 for _ in 0..size]
+    let done: u64 = 0
+    while done < size {
+        let n = Ffmpeg.read_file(source, mut out.items.slice_mut(done, size), std.num.min(size - done, 1_000_000).to_i32())
+        if n <= 0 { break }
+        done += n.to_u64()
+    }
+    let _ = Ffmpeg.close_source(mut source)
+    out.truncate(done)
+    out
+}
+
+/// Opens a file with songs at `path`, which is called `name`.
+priv fn open_song_file(path: str, name: str, part: Part, move how: Decoder) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let d = move how
+    // What a song that repeats would do again doesn't belong in another file.
+    let style = part.style
+    if d.exact || d.kind_out != SAMPLE_FLOAT {
+        style.loops = 1
+        style.again = 0
+    }
+    let .Some(s) = open_song(bytes_in(path), name, part.song, style) else { return .None }
+    if d.exact { d.kind_out = if s.game != 0 { S_16 } else { SAMPLE_FLOAT } }
+    d.rate = SONG_RATE
+    d.channels = 2
+    d.duration_ms = s.length_ms * (s.again + 1)
+    d.song = .Some(s)
+    .Some(d)
+}
+
+/// Opens a CD. As with songs, what isn't only played comes out as it is on there.
+priv fn open_whole_disc(path: str, part: Part, move how: Decoder) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let d = move how
+    let s = open_disc(path, d.exact || d.kind_out != SAMPLE_FLOAT, part.drive)?
+    if d.exact { d.kind_out = S_16 }
+    if d.strict { d.wrong = Ffmpeg.zeroed(8) }
+    d.rate = 44100
+    d.channels = 2
+    d.bits = 16
+    d.duration_ms = s.contents.leadout.to_u64() * 1000 / fycore.disc.SECTORS_IN_SECOND
+    let ready = s.prepare()
+    d.disc = .Some(s)
+    if ready { return .Some(d) }
+    d.close()
+    .None
+}
+
+priv fn open_stream(mut d: Decoder, path: str) -> bool needs { Ffmpeg, std.Unsafe } {
+    let opened = provide { std.mem.Arena } {
+        // `file:` keeps a name such as `a:b.mp3` from being read as a protocol.
+        try {
+            let name = std.ffi.CStr.from_str(if d.source_of_bytes == 0 { "file:$path" } else { path.clone() })?
+            if d.source_of_bytes == 0 && is_raw(path) {
+                let options: u64 = 0
+                let _ = Ffmpeg.set_entry(mut options, c"sample_rate", c"44100", 0)
+                let _ = Ffmpeg.set_entry(mut options, c"ch_layout", c"stereo", 0)
+                let done = Ffmpeg.open_raw(mut d.format, name, Ffmpeg.find_input(c"s16le"), mut options)
+                Ffmpeg.free_entries(mut options)
+                done
+            } else { Ffmpeg.open_input(mut d.format, name, 0, 0) }
+        } catch { std.Malformed { .. } => -1 }
+    }
+    if opened < 0 || Ffmpeg.find_stream_info(d.format, 0) < 0 { return false }
+
+    let codec: u64 = 0
+    d.stream = Ffmpeg.best_stream(d.format, AUDIO, -1, -1, mut codec, 0)
+    if d.stream < 0 || codec == 0 { return false }
+    d.kind = codec
+    let stream = field<u64>(field<u64>(d.format, FORMAT_STREAMS), d.stream.to_u64() * 8)
+    d.source = stream
+    d.tick_size = field<i32>(stream, STREAM_TIME_BASE).to_i64()
+    d.tick_rate = field<i32>(stream, STREAM_TIME_BASE + 4).to_i64()
+    if d.tick_size <= 0 || d.tick_rate <= 0 { return false }
+    let start = field<i64>(stream, STREAM_START)
+    d.file_start = if start == NO_PTS { 0 } else { start }
+    let name = string_at(field<u64>(field<u64>(d.format, FORMAT_INPUT), INPUT_NAME))
+    d.unindexed = name == "mp3" || name == "aac"
+    let length = field<i64>(stream, STREAM_DURATION)
+    if length > 0 { d.duration_ms = scale(length, d.tick_size * 1000, d.tick_rate).to_u64() }
+
+    d.packet = Ffmpeg.alloc_packet()
+    d.frame = Ffmpeg.alloc_frame()
+    d.packet != 0 && d.frame != 0 && open_codec(mut d)
+}
+
+/// Starts a new decoder for the stream.
+priv fn open_codec(mut d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
+    Ffmpeg.free_codec(mut d.codec)
+    d.codec = Ffmpeg.alloc_codec(d.kind)
+    if d.codec == 0 || Ffmpeg.set_parameters(d.codec, field<u64>(d.source, STREAM_PARAMETERS)) < 0 { return false }
+    // Lets the decoder correct its timestamps for the silence encoders add at the start.
+    provide { std.mem.Arena } {
+        let base = (try std.ffi.CStr.from_str("${d.tick_size}/${d.tick_rate}")).ok()
+        if base is .Some(value) { let _ = Ffmpeg.set_option(d.codec, c"pkt_timebase", value, 0) }
+    }
+    if d.strict { let _ = Ffmpeg.set_option(d.codec, c"err_detect", c"+crccheck+explode", 0) }
+    Ffmpeg.open_codec(d.codec, d.kind, 0) >= 0
+}
+
+/// FFmpeg's bits for the left and right speakers.
+priv const FRONT_SIDES: u64 = 0x3
+priv const HALF_POWER: f64 = 0.7071067811865476
+
+/// How much of each channel is heard on the left, and then on the right. It's the C++ version's way: what's in the middle goes
+/// to both sides, the low one is left out, and each side adds up to one so that nothing gets too loud.
+fn stereo_mix(channels: u64, speakers: u64) -> Vec<f64> {
+    let bits: Vec<u64> = []
+    for mask in [speakers, usual_speakers(channels)] {
+        bits.clear()
+        for bit in 0..64 { if mask >> bit & 1 == 1 { bits.push(bit) } }
+        if bits.len() == channels { break }
+    }
+    let sides: Vec<(f64, f64)> = []
+    for i in 0..channels {
+        sides.push(if bits.len() != channels { match i { 0 => (1.0, 0.0), 1 => (0.0, 1.0), _ => (0.5, 0.5) } } else { match bits[i] {
+            0 => (1.0, 0.0)
+            1 => (0.0, 1.0)
+            3 => (0.0, 0.0)
+            2 | 8 | 11 | 13 | 16 => (HALF_POWER, HALF_POWER)
+            4 | 6 | 9 | 12 | 15 => (HALF_POWER, 0.0)
+            5 | 7 | 10 | 14 | 17 => (0.0, HALF_POWER)
+            _ => (0.5, 0.5)
+        } })
+    }
+    let sum: (f64, f64) = (0.0, 0.0)
+    for s in sides { sum = (sum.0 + s.0, sum.1 + s.1) }
+    let out = [if sum.0 > 0.0 { s.0 / sum.0 } else { s.0 } for s in sides]
+    for s in sides { out.push(if sum.1 > 0.0 { s.1 / sum.1 } else { s.1 }) }
+    out
+}
+
+/// Which tracks get two channels: those with more, and those with one.
+@derive(Copy, Eq)
+pub struct Two {
+    pub down: bool = false
+    pub up: bool = false
+}
+
+/// Has it mix to two channels or not from the next jump on, which has to come right after this.
+fn Decoder.set_two(mut d: Decoder, two: Two) needs { Ffmpeg, std.Unsafe } {
+    if d.two == two { return }
+    d.two = two
+    if d.converter == 0 { return }
+    Ffmpeg.free_converter(mut d.converter)
+    let _ = open_converter(mut d)
+}
+
+/// The same as `open_from`, mixed down to two channels if it has more, or as `two` says.
+pub fn Decoder.open_stereo(path: str, part: Part, flag: u64, rules: StreamRules = StreamRules {}, two: Two = Two { down: true }) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } { open_as(path, part, flag, Decoder { two, rules: rules.clone() }) }
+
+/// Sets up the conversion to interleaved floats from the format of the first frame.
+priv fn open_converter(mut d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
+    let rate: i64 = 0
+    let layout = ChannelLayout {}
+    if Ffmpeg.int_option(d.codec, c"ar", 0, mut rate) < 0 || rate <= 0 { return false }
+    if Ffmpeg.layout_option(d.codec, c"ch_layout", 0, mut layout) < 0 { return false }
+    defer Ffmpeg.free_layout(mut layout)
+    if layout.count <= 0 { return false }
+    d.rate = rate.to_u64()
+    d.channels = layout.count.to_u64()
+    // In the order of the bits. Anything else about them isn't used by music.
+    d.speakers = if layout.order == 1 { layout.mask } else { 0 }
+    let hz = rate.to_i32()
+    let format = field<i32>(d.frame, FRAME_FORMAT)
+    if d.exact { d.kind_out = packed(format) }
+    let _ = Ffmpeg.int_option(d.codec, c"bits_per_raw_sample", 0, mut d.bits)
+    if !d.exact && ((d.two.down && layout.count > 2) || (d.two.up && layout.count == 1)) {
+        let mix: Vec<f64> = if layout.count == 1 { [1.0, 1.0] } else { stereo_mix(layout.count.to_u64(), d.speakers) }
+        let two = ChannelLayout { order: 1, count: 2, mask: FRONT_SIDES }
+        if Ffmpeg.set_converter(mut d.converter, two, d.kind_out, hz, layout, format, hz, 0, 0) < 0 { return false }
+        if Ffmpeg.set_mix(d.converter, mix.view_of(), layout.count) < 0 { return false }
+        d.channels = 2
+        d.speakers = FRONT_SIDES
+        return Ffmpeg.init_converter(d.converter) >= 0
+    }
+    if Ffmpeg.set_converter(mut d.converter, layout, d.kind_out, hz, layout, format, hz, 0, 0) < 0 { return false }
+    Ffmpeg.init_converter(d.converter) >= 0
+}
+
+/// Decodes the next frame. Returns false at the end of the file. Damaged packets are passed over.
+priv fn next_frame(d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
+    while true {
+        let received = Ffmpeg.receive_frame(d.codec, d.frame)
+        if received == 0 { return true }
+        // Anything else means the decoder is finished, or broken in a way more input won't fix.
+        if received != AGAIN {
+            let _ = note(d, received)
+            return false
+        }
+        let got = Ffmpeg.read_frame(d.format, d.packet)
+        if got < 0 {
+            if note(d, got) { return false }
+            // Without a packet, the decoder gives back the frames it was holding.
+            let _ = Ffmpeg.send_packet(d.codec, 0)
+            continue
+        }
+        if field<i32>(d.packet, PACKET_STREAM) == d.stream {
+            if d.counts != 0 { d.count(field<i32>(d.packet, PACKET_BYTES).to_i64(), field<i64>(d.packet, PACKET_DURATION)) }
+            let sent = Ffmpeg.send_packet(d.codec, d.packet)
+            if note(d, sent) {
+                Ffmpeg.unref_packet(d.packet)
+                return false
+            }
+        }
+        Ffmpeg.unref_packet(d.packet)
+    }
+    false
+}
+
+/// Has it count how many bits a second takes from now on.
+fn Decoder.start_counting(mut d: Decoder) needs { Ffmpeg } { if d.counts == 0 && d.source != 0 { d.counts = Ffmpeg.zeroed(16) } }
+
+priv fn Decoder.count(d: Decoder, bytes: i64, ticks: i64) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<i64>(d.counts).write(field<i64>(d.counts, 0) + bytes)
+    std.ffi.MutPtr.from_raw<i64>(d.counts + 8).write(field<i64>(d.counts, 8) + std.num.max(ticks, 0))
+}
+
+/// How many thousand bits a second took since this was last asked, or 0 if that isn't known.
+fn Decoder.take_bitrate(d: Decoder) -> u64 needs { std.Unsafe } {
+    if d.counts == 0 { return 0 }
+    let (bytes, ticks) = (field<i64>(d.counts, 0), field<i64>(d.counts, 8))
+    std.ffi.MutPtr.from_raw<i64>(d.counts).write(0)
+    std.ffi.MutPtr.from_raw<i64>(d.counts + 8).write(0)
+    if bytes <= 0 || ticks <= 0 { return 0 }
+    let seconds = ticks.to_f64() * d.tick_size.to_f64() / d.tick_rate.to_f64()
+    std.f64.round(bytes.to_f64() * 8.0 / seconds / 1000.0).to_u64()
+}
+
+/// Something with the same sound as this one, but without any, for the one that's read elsewhere.
+fn Decoder.empty_twin(d: Decoder) -> Decoder { Decoder { rate: d.rate, channels: d.channels, speakers: d.speakers, two: d.two } }
+
+/// Hands the current frame to the converter, which keeps it until it's read.
+priv fn feed_frame(d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
+    Ffmpeg.feed(d.converter, 0, 0, field<u64>(d.frame, FRAME_PLANES), field<i32>(d.frame, FRAME_SAMPLES)) >= 0
+}
+
+/// Fills `out` with whole frames and returns how many were read, which is 0 at the end.
+pub fn Decoder.read(d: Decoder, mut out: [f32]) -> u64 needs { Ffmpeg, Songs, std.Unsafe } {
+    let frames = (out.len() / d.channels).to_i32()
+    if frames == 0 { return 0 }
+    if d.song is .Some(s) { return s.read(mut out) }
+    if d.disc is .Some(s) { return read_floats(s, mut out) }
+    let plane: u64 = 0
+    let line_size: i32 = 0
+    if Ffmpeg.plane_of(mut plane, mut line_size, mut out, d.channels.to_i32(), frames, SAMPLE_FLOAT, 1) < 0 { return 0 }
+    d.read_plane(plane, frames.to_u64())
+}
+
+/// The next of a CD, as they're played.
+priv fn read_floats(s: DiscPlayer, mut out: [f32]) -> u64 needs { Ffmpeg, Songs, std.Unsafe } {
+    let plane: u64 = 0
+    let line: i32 = 0
+    let frames = out.len() / 2
+    if Ffmpeg.plane_of(mut plane, mut line, mut out, 2, frames.to_i32(), SAMPLE_FLOAT, 1) < 0 { return 0 }
+    s.read(plane, frames, SAMPLE_FLOAT)
+}
+
+/// Fills the memory at `plane` with up to `frames`, of the kind that comes out.
+fn Decoder.read_plane(d: Decoder, plane: u64, frames: u64) -> u64 needs { Ffmpeg, Songs, std.Unsafe } {
+    if d.song is .Some(s) { return read_song(d, s, plane, frames) }
+    if d.disc is .Some(s) { return s.read(plane, frames, d.kind_out) }
+    while true {
+        let to = plane
+        let taken = Ffmpeg.take(d.converter, mut to, frames.to_i32(), 0, 0)
+        if taken > 0 { return taken.to_u64() }
+        if taken < 0 || !next_frame(d) || !feed_frame(d) { return 0 }
+    }
+    0
+}
+
+/// The same for a song.
+priv fn read_song(d: Decoder, s: SongPlayer, plane: u64, frames: u64) -> u64 needs { Songs, std.Unsafe } {
+    let some: Vec<f32> = [0.0 for _ in 0..frames * 2]
+    let n = s.read(mut some.items.slice_mut(0, frames * 2))
+    for i in 0..n * 2 {
+        if d.kind_out == S_16 { std.ffi.MutPtr.from_raw<i16>(plane + i * 2).write((some[i] * 32768.0).to_i16()) } else if d.kind_out == SAMPLE_FLOAT { std.ffi.MutPtr.from_raw<f32>(plane + i * 4).write(some[i]) } else { std.ffi.MutPtr.from_raw<f64>(plane + i * 8).write(some[i].to_f64()) }
+    }
+    n
+}
+
+/// Goes back to the start with a new decoder, since a used one may treat the first packets differently.
+priv fn rewind(mut d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
+    let _ = Ffmpeg.seek_file(d.format, d.stream, std.i64.MIN, d.file_start, d.file_start, 0)
+    open_codec(mut d)
+}
+
+/// Jumps to just before `ticks`.
+priv fn jump(d: Decoder, ticks: i64) needs { Ffmpeg } {
+    let _ = Ffmpeg.seek_file(d.format, d.stream, std.i64.MIN, ticks, ticks, 0)
+    Ffmpeg.flush(d.codec)
+}
+
+/// Goes to `ticks` by reading through the file from the start, without decoding what comes before.
+priv fn read_up_to(d: Decoder, ticks: i64) needs { Ffmpeg, std.Unsafe } {
+    jump(d, d.file_start)
+    while Ffmpeg.read_frame(d.format, d.packet) >= 0 {
+        let wanted = field<i32>(d.packet, PACKET_STREAM) == d.stream && field<i64>(d.packet, PACKET_PTS) >= ticks
+        if wanted { let _ = Ffmpeg.send_packet(d.codec, d.packet) }
+        Ffmpeg.unref_packet(d.packet)
+        if wanted { return }
+    }
+}
+
+/// Decodes up to `target` and returns the frame that will be read next, or `.None` if the file ends first.
+priv fn settle(d: Decoder, target: i64) -> Option<u64> needs { Songs, Ffmpeg, std.Unsafe } {
+    // Starting the converter again drops what it was holding.
+    if Ffmpeg.init_converter(d.converter) < 0 { return .None }
+    while next_frame(d) {
+        // Some decoders can't date the first frames after a seek. The early start leaves time for that.
+        let pts = field<i64>(d.frame, FRAME_PTS)
+        if pts == NO_PTS { continue }
+        let at = scale(pts - d.start, d.tick_size * d.rate.to_i64(), d.tick_rate)
+        let length = field<i32>(d.frame, FRAME_SAMPLES).to_i64()
+        if at + length <= target { continue }
+        let _ = feed_frame(d)
+        if at >= target { return .Some(at.to_u64()) }
+        skip(d, (target - at).to_u64())
+        return .Some(target.to_u64())
+    }
+    .None
+}
+
+/// Moves to `frame` and returns the frame it's now at.
+pub fn Decoder.seek(mut d: Decoder, frame: u64) -> u64 needs { Ffmpeg, Songs, std.Unsafe } {
+    if d.song is .Some(s) {
+        s.seek(frame)
+        return frame
+    }
+    if d.disc is .Some(s) {
+        s.seek(frame)
+        return frame
+    }
+    let rate = d.rate.to_i64()
+    let target = frame.to_i64()
+    // Lossy decoders need to hear a little of what comes before to get the target right.
+    let early = target - rate / 5
+    if early <= 0 {
+        if !rewind(mut d) { return frame }
+        return settle(d, target) ?? frame
+    }
+    let ticks = d.start + scale(early, d.tick_rate, rate * d.tick_size)
+    if !d.unindexed {
+        jump(d, ticks)
+        if settle(d, target) is .Some(at) { return at }
+        // FFmpeg can fail to jump near the end of a FLAC file.
+    }
+    read_up_to(d, ticks)
+    settle(d, target) ?? frame
+}
+
+priv fn skip(d: Decoder, frames: u64) needs { Songs, Ffmpeg, std.Unsafe } {
+    // No kind of sample is larger than this.
+    let unwanted: Vec<u8> = [0u8 for _ in 0..4096 * d.channels * 8]
+    let done: u64 = 0
+    while done < frames {
+        let plane: u64 = 0
+        let line_size: i32 = 0
+        if Ffmpeg.plane_of_bytes(mut plane, mut line_size, mut unwanted.items.slice_mut(0, 4096 * d.channels * 8), d.channels.to_i32(), 4096, d.kind_out, 1) < 0 { return }
+        let n = d.read_plane(plane, std.num.min(frames - done, 4096))
+        if n == 0 { break }
+        done += n
+    }
+}
+
+pub fn Decoder.close(move d: Decoder) needs { Ffmpeg, Songs } {
+    // Each of these does nothing when it's given 0.
+    let h = move d
+    if h.song is .Some(s) { s.close() }
+    if h.disc is .Some(s) { s.close() }
+    Ffmpeg.free_block(h.wrong)
+    Ffmpeg.free_block(h.counts)
+    Ffmpeg.free_converter(mut h.converter)
+    Ffmpeg.free_codec(mut h.codec)
+    Ffmpeg.free_frame(mut h.frame)
+    Ffmpeg.free_packet(mut h.packet)
+    Ffmpeg.close_input(mut h.format)
+    if h.source_of_bytes != 0 { let _ = Ffmpeg.close_source(mut h.source_of_bytes) }
+}

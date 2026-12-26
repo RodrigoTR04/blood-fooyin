@@ -1,0 +1,21 @@
+namespace fooyin
+
+test "a picture is blurred to a few soft colours" {
+    // Black on the left and white on the right.
+    let rgba: Vec<u8> = []
+    for _ in 0..100 { for x in 0..200 { for _ in 0..4 { rgba.push(if x < 100 { 0u8 } else { 255u8 }) } } }
+    let soft = softened(rgba, 200, 100)
+    assert soft.len() == SOFT_SIDE * SOFT_SIDE * 4 && soft[0] == 0u8 && soft[(SOFT_SIDE - 1) * 4] == 255u8
+    let middle = soft[SOFT_SIDE / 2 * 4]
+    assert middle > 60u8 && middle < 200u8
+    // Even one pixel will do, and what isn't a picture gives none.
+    assert softened([9u8, 8u8, 7u8, 255u8], 1, 1)[1] == 8u8 && softened([], 5, 5).is_empty()
+}
+
+test "what's behind the window is remembered" {
+    let p = with_songs()
+    let _ = doing(mut p, .Look(.Behind(3)))
+    assert p.wanted_look.is_sharp() && read_look(p.wanted_look.text()).behind == 3 && read_look("Blood\t-\t2").behind == 0
+    let _ = doing(mut p, .Look(.Behind(99)))
+    assert p.wanted_look.behind == 4 && read_look(p.wanted_look.text()).tinted == p.wanted_look.tinted
+}

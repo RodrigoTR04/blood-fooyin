@@ -1,0 +1,339 @@
+/// D-Bus messages as bytes, as its specification lays them out.
+namespace fydesktop
+
+pub enum Value {
+    Bool(bool)
+    Int(i32)
+    Long(i64)
+    Double(f64)
+    Text(str)
+    /// The path of an object.
+    Object(str)
+    Texts(Vec<str>)
+    Dict(Vec<(str, Value)>)
+    Dicts(Vec<Value>)
+    /// A square picture for the tray, and what it says when it's pointed at.
+    Icon { size: i32, argb: Vec<u8> }
+    /// Kinds of files by their names, each with what they're called, such as `*.jpg`.
+    Kinds(Vec<(str, Vec<str>)>)
+    Tip { title: str }
+}
+
+pub const CALL: u8 = 1
+pub const REPLY: u8 = 2
+pub const ERROR: u8 = 3
+pub const SIGNAL: u8 = 4
+
+/// The numbers of the fields in a message's header.
+priv const PATH: u8 = 1
+priv const INTERFACE: u8 = 2
+priv const MEMBER: u8 = 3
+priv const ERROR_NAME: u8 = 4
+priv const REPLY_TO: u8 = 5
+priv const DESTINATION: u8 = 6
+priv const SENDER: u8 = 7
+priv const SIGNATURE: u8 = 8
+
+/// A message without what's in its body.
+pub struct Header {
+    pub kind: u8
+    pub flags: u8 = 0
+    pub serial: u32
+    pub path: str = ""
+    pub interface: str = ""
+    pub member: str = ""
+    pub error: str = ""
+    pub reply_to: u32 = 0
+    pub destination: str = ""
+    pub sender: str = ""
+    pub signature: str = ""
+}
+
+/// Whether whoever sent a call doesn't want an answer.
+pub fn Header.is_silent(h: Header) -> bool { h.flags & 1 != 0 }
+
+priv const LARGEST: u64 = 0xffff_ffff_ffff_ffff
+
+/// The same bits as a number that can be negative, and back.
+pub fn signed(n: u64) -> i64 { if n <= LARGEST / 2 { n.to_i64() } else { -((LARGEST - n).to_i64()) - 1 } }
+pub fn unsigned(n: i64) -> u64 { if n >= 0 { n.to_u64() } else { LARGEST - (-(n + 1)).to_u64() } }
+priv fn small_signed(n: u32) -> i32 { if n < 0x8000_0000 { n.to_i32() } else { (n.to_i64() - 0x1_0000_0000).to_i32() } }
+
+/// Writes values after each other, each at a place its size divides.
+pub struct Writer { pub bytes: Vec<u8> = [] }
+
+pub fn Writer.pad(mut w: Writer, to: u64) { while w.bytes.len() % to != 0 { w.bytes.push(0) } }
+
+pub fn Writer.byte(mut w: Writer, b: u8) { w.bytes.push(b) }
+
+pub fn Writer.u32(mut w: Writer, n: u32) {
+    w.pad(4)
+    for i in 0..4u32 { w.bytes.push((n >> (i * 8) & 0xff).to_u8()) }
+}
+
+pub fn Writer.u64(mut w: Writer, n: u64) {
+    w.pad(8)
+    for i in 0..8 { w.bytes.push((n >> (i * 8) & 0xff).to_u8()) }
+}
+
+pub fn Writer.text(mut w: Writer, s: str) {
+    // A zero ends the text for D-Bus, so there can't be any in it.
+    let clean = s.replace("\0", "")
+    w.u32(clean.len().to_u32())
+    for b in std.bytes.of_str(clean) { w.bytes.push(b) }
+    w.bytes.push(0)
+}
+
+pub fn Writer.signature(mut w: Writer, s: str) {
+    w.bytes.push(s.len().to_u8())
+    for b in std.bytes.of_str(s) { w.bytes.push(b) }
+    w.bytes.push(0)
+}
+
+pub fn Value.signature(v: Value) -> str {
+    match v {
+        .Bool(_) => "b"
+        .Int(_) => "i"
+        .Long(_) => "x"
+        .Double(_) => "d"
+        .Text(_) => "s"
+        .Object(_) => "o"
+        .Texts(_) => "as"
+        .Dict(_) => "a{sv}"
+        .Dicts(_) => "aa{sv}"
+        .Icon { .. } => "a(iiay)"
+        .Kinds(_) => "a(sa(us))"
+        .Tip { .. } => "(sa(iiay)ss)"
+    }
+}
+
+pub fn Writer.value(mut w: Writer, v: Value) {
+    match v {
+        .Bool(b) => w.u32(if b { 1 } else { 0 })
+        .Int(n) => w.u32((unsigned(n.to_i64()) & 0xffff_ffff).to_u32())
+        .Long(n) => w.u64(unsigned(n))
+        .Double(x) => w.u64(x.to_bits())
+        .Text(s) => w.text(s)
+        .Object(s) => w.text(s)
+        .Texts(list) => {
+            let at = w.begin_array(4)
+            for s in list { w.text(s) }
+            w.end_array(at, 4)
+        }
+        .Dict(entries) => {
+            let at = w.begin_array(8)
+            for e in entries {
+                w.pad(8)
+                w.text(e.0)
+                w.variant(e.1)
+            }
+            w.end_array(at, 8)
+        }
+        .Dicts(all) => {
+            let at = w.begin_array(4)
+            for d in all { w.value(d) }
+            w.end_array(at, 4)
+        }
+        .Kinds(kinds) => {
+            let at = w.begin_array(8)
+            for k in kinds {
+                w.pad(8)
+                w.text(k.0)
+                let inner = w.begin_array(8)
+                for pattern in k.1 {
+                    w.pad(8)
+                    w.u32(0)
+                    w.text(pattern)
+                }
+                w.end_array(inner, 8)
+            }
+            w.end_array(at, 8)
+        }
+        .Icon { size, argb } => {
+            let at = w.begin_array(8)
+            if size > 0 {
+                w.value(.Int(size))
+                w.value(.Int(size))
+                w.u32(argb.len().to_u32())
+                for b in argb { w.bytes.push(b) }
+            }
+            w.end_array(at, 8)
+        }
+        .Tip { title } => {
+            w.pad(8)
+            w.text("")
+            w.value(.Icon { size: 0, argb: [] })
+            w.text(title)
+            w.text("")
+        }
+    }
+}
+
+/// A value along with its type.
+pub fn Writer.variant(mut w: Writer, v: Value) {
+    w.signature(v.signature())
+    w.value(v)
+}
+
+/// Leaves room for the length of an array whose items start at multiples of `item`. Gives where that is.
+fn Writer.begin_array(mut w: Writer, item: u64) -> u64 {
+    w.u32(0)
+    let at = w.bytes.len() - 4
+    w.pad(item)
+    at
+}
+
+fn Writer.end_array(mut w: Writer, at: u64, item: u64) {
+    // The gap before the first item doesn't count.
+    let start = (at + 4 + item - 1) / item * item
+    let size = w.bytes.len() - start
+    for i in 0..4 { w.bytes[at + i] = (size >> (i * 8) & 0xff).to_u8() }
+}
+
+/// A whole message with `body` in it, whose types `h.signature` gives.
+pub fn message(h: Header, body: Writer) -> Vec<u8> {
+    let w = Writer {}
+    w.byte('l')
+    w.byte(h.kind)
+    w.byte(h.flags)
+    w.byte(1)
+    w.u32(body.bytes.len().to_u32())
+    w.u32(h.serial)
+    let at = w.begin_array(8)
+    let texts: Vec<(u8, str, str)> = [
+        (PATH, "o", h.path.clone()), (INTERFACE, "s", h.interface.clone()), (MEMBER, "s", h.member.clone()),
+        (ERROR_NAME, "s", h.error.clone()), (DESTINATION, "s", h.destination.clone()),
+    ]
+    for t in texts {
+        if t.2.is_empty() { continue }
+        w.pad(8)
+        w.byte(t.0)
+        w.signature(t.1)
+        w.text(t.2)
+    }
+    if h.reply_to != 0 {
+        w.pad(8)
+        w.byte(REPLY_TO)
+        w.signature("u")
+        w.u32(h.reply_to)
+    }
+    if !h.signature.is_empty() {
+        w.pad(8)
+        w.byte(SIGNATURE)
+        w.signature("g")
+        w.signature(h.signature)
+    }
+    w.end_array(at, 8)
+    w.pad(8)
+    for b in body.bytes { w.bytes.push(b) }
+    w.bytes
+}
+
+/// Reads values from bytes. Once anything doesn't fit, it's `broken` and only gives zeros.
+pub struct Reader {
+    priv bytes: Vec<u8>
+    priv at: u64 = 0
+    pub broken: bool = false
+}
+
+pub fn Reader.new(bytes: Vec<u8>) -> Reader { Reader { bytes: bytes.clone() } }
+
+pub fn Reader.pad(mut r: Reader, to: u64) { r.at = (r.at + to - 1) / to * to }
+
+pub fn Reader.byte(mut r: Reader) -> u8 {
+    if r.at >= r.bytes.len() {
+        r.broken = true
+        return 0
+    }
+    r.at += 1
+    r.bytes[r.at - 1]
+}
+
+pub fn Reader.u32(mut r: Reader) -> u32 {
+    r.pad(4)
+    let n: u32 = 0
+    for i in 0..4u32 { n = n | r.byte().to_u32() << (i * 8) }
+    n
+}
+
+pub fn Reader.u64(mut r: Reader) -> u64 {
+    r.pad(8)
+    let n: u64 = 0
+    for i in 0..8 { n = n | r.byte().to_u64() << (i * 8) }
+    n
+}
+
+priv fn Reader.letters(mut r: Reader, count: u64) -> str {
+    if count > r.bytes.len() || r.at + count + 1 > r.bytes.len() {
+        r.broken = true
+        return ""
+    }
+    let part = [r.bytes[i] for i in r.at..r.at + count]
+    r.at += count + 1
+    std.text.from_utf8_lossy(part)
+}
+
+pub fn Reader.text(mut r: Reader) -> str {
+    let count = r.u32().to_u64()
+    r.letters(count)
+}
+
+pub fn Reader.signature(mut r: Reader) -> str {
+    let count = r.byte().to_u64()
+    r.letters(count)
+}
+
+/// A value of one of the simple types. It's `.None` for others, which nobody has to send here.
+pub fn Reader.value(mut r: Reader, signature: str) -> Option<Value> {
+    let v: Value = match signature {
+        "b" => .Bool(r.u32() != 0)
+        "i" => .Int(small_signed(r.u32()))
+        "x" => .Long(signed(r.u64()))
+        "d" => .Double(std.f64.from_bits(r.u64()))
+        "s" => .Text(r.text())
+        "o" => .Object(r.text())
+        _ => return .None
+    }
+    if r.broken { .None } else { .Some(v) }
+}
+
+/// Reads the header of a message, and leaves `r` at its body.
+pub fn read_header(mut r: Reader) -> Option<Header> {
+    // Everything on this computer has the same order of bytes, unless something is very wrong.
+    if r.byte() != 'l' { return .None }
+    let h = Header { kind: r.byte(), serial: 0 }
+    h.flags = r.byte()
+    if r.byte() != 1 { return .None }
+    let _ = r.u32()
+    h.serial = r.u32()
+    let size = r.u32().to_u64()
+    r.pad(8)
+    let end = r.at + size
+    while r.at < end && !r.broken {
+        r.pad(8)
+        let field = r.byte()
+        let signature = r.signature()
+        match signature {
+            "o" | "s" => {
+                let text = r.text()
+                match field {
+                    PATH => { h.path = text }
+                    INTERFACE => { h.interface = text }
+                    MEMBER => { h.member = text }
+                    ERROR_NAME => { h.error = text }
+                    DESTINATION => { h.destination = text }
+                    SENDER => { h.sender = text }
+                    _ => {}
+                }
+            }
+            "g" => { h.signature = r.signature() }
+            "u" => {
+                let n = r.u32()
+                if field == REPLY_TO { h.reply_to = n }
+            }
+            _ => return .None
+        }
+    }
+    r.pad(8)
+    if r.broken { .None } else { .Some(h) }
+}

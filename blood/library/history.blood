@@ -1,0 +1,591 @@
+/// Where ratings, play counts and the history of what was played are kept.
+namespace fylibrary
+
+/// What's stored about every copy of a track.
+@derive(Copy)
+priv struct Kept {
+    play_count: i64 = 0
+    first_played: i64 = 0
+    last_played: i64 = 0
+    rating: f64 = 0.0
+    /// Whether the user has rated it here, even if it was to take the rating away. Otherwise the file's tags decide.
+    rated: bool = false
+    loved: bool = false
+    skip: fycore.Skip = .Never
+    alone: bool = false
+}
+
+priv const LISTEN_COLUMNS: str = "Timestamp, Hash, Title, Artists, Album, AlbumArtists, Genres, Composers, Year, Duration, Bitrate, Lossless, CountedAfter, CountedAt, SourceID, Origin"
+
+/// The tables are the C++ version's, apart from `Rating`, which is null until there is one.
+priv fn create_history(mut db: bsqlite.Database) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS TrackStats (TrackHash TEXT PRIMARY KEY, FirstPlayed INTEGER, LastPlayed INTEGER, PlayCount INTEGER, Rating REAL, Loved INTEGER)")?
+    // The C++ version doesn't have this one.
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS TrackHandling (TrackHash TEXT PRIMARY KEY, Skip INTEGER, Alone INTEGER)")?
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS StationSongs (EntryID INTEGER PRIMARY KEY AUTOINCREMENT, At INTEGER, Station TEXT, Artist TEXT, Title TEXT)")?
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS PlayHistory (EntryID INTEGER PRIMARY KEY AUTOINCREMENT, Timestamp INTEGER NOT NULL, Hash TEXT NOT NULL, Title TEXT, Artists TEXT, Album TEXT, AlbumArtists TEXT, Genres TEXT, Composers TEXT, Year INTEGER, Duration INTEGER, Bitrate INTEGER, Lossless INTEGER, CountedAfter INTEGER, CountedAt INTEGER, SourceID INTEGER, Origin TEXT)")?
+    let _ = db.exec("CREATE INDEX IF NOT EXISTS PlayHistoryHashIndex ON PlayHistory(Hash)")?
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS PlayHistorySources (SourceID INTEGER PRIMARY KEY, Kind TEXT NOT NULL, DeviceID TEXT NOT NULL, Name TEXT, LastImported INTEGER, MergedInto INTEGER)")?
+}
+
+priv fn joined(list: Vec<str>) -> bsqlite.OwnedVal { bsqlite.OwnedVal.text(std.text.join(list, SEPARATOR)) }
+
+priv fn stored_stats(mut s: Store) -> Map<str, Kept> needs { std.sys.Fs } fails { bsqlite.Error } {
+    let rows = s.db.query("SELECT TrackHash, FirstPlayed, LastPlayed, PlayCount, Rating, Loved FROM TrackStats")?
+    let out: Map<str, Kept> = Map.new()
+    for i in 0..rows.len() {
+        let rating = if rows.cell(i, 4) is .Some(cell) { cell.as_f64() } else { Option<f64>.None }
+        out.insert(text_at(rows, i, 0), Kept {
+            first_played: int_at(rows, i, 1)
+            last_played: int_at(rows, i, 2)
+            play_count: int_at(rows, i, 3)
+            rating: rating ?? 0.0
+            rated: !(rating is .None)
+            loved: int_at(rows, i, 5) != 0
+        })
+    }
+    let handling = s.db.query("SELECT TrackHash, Skip, Alone FROM TrackHandling")?
+    for i in 0..handling.len() {
+        let hash = text_at(handling, i, 0)
+        let k = out.lookup(hash) ?? Kept {}
+        let skip = int_at(handling, i, 1)
+        k.skip = if skip == 1 { .Shuffled } else if skip == 2 { .Always } else { .Never }
+        k.alone = int_at(handling, i, 2) != 0
+        out.insert(hash, k)
+    }
+    out
+}
+
+fn Store.save_stats(mut s: Store, hash: str, k: Kept) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let values: Vec<bsqlite.OwnedVal> = [
+        bsqlite.OwnedVal.text(hash)
+        bsqlite.OwnedVal.Int(k.first_played)
+        bsqlite.OwnedVal.Int(k.last_played)
+        bsqlite.OwnedVal.Int(k.play_count)
+        if k.rated { bsqlite.OwnedVal.Real(k.rating) } else { bsqlite.OwnedVal.Null }
+        bsqlite.OwnedVal.Int(if k.loved { 1 } else { 0 })
+    ]
+    let _ = s.db.exec_params("INSERT OR REPLACE INTO TrackStats (TrackHash, FirstPlayed, LastPlayed, PlayCount, Rating, Loved) VALUES (?, ?, ?, ?, ?, ?)", values)?
+    if k.skip == .Never && !k.alone {
+        let _ = s.db.exec_params("DELETE FROM TrackHandling WHERE TrackHash = ?", [bsqlite.OwnedVal.text(hash)])?
+        return
+    }
+    let skip: i64 = match k.skip { .Never => 0, .Shuffled => 1, .Always => 2 }
+    let _ = s.db.exec_params("INSERT OR REPLACE INTO TrackHandling (TrackHash, Skip, Alone) VALUES (?, ?, ?)", [bsqlite.OwnedVal.text(hash), bsqlite.OwnedVal.Int(skip), bsqlite.OwnedVal.Int(if k.alone { 1 } else { 0 })])?
+}
+
+priv fn Store.listens(mut s: Store) -> Vec<fycore.history.Listen> needs { std.sys.Fs } fails { bsqlite.Error } {
+    let rows = s.db.query("SELECT $LISTEN_COLUMNS FROM PlayHistory ORDER BY Timestamp, EntryID")?
+    let out: Vec<fycore.history.Listen> = []
+    for i in 0..rows.len() {
+        out.push(fycore.history.Listen {
+            at: int_at(rows, i, 0)
+            hash: text_at(rows, i, 1)
+            title: text_at(rows, i, 2)
+            artists: split_values(text_at(rows, i, 3))
+            album: text_at(rows, i, 4)
+            album_artists: split_values(text_at(rows, i, 5))
+            genres: split_values(text_at(rows, i, 6))
+            composers: split_values(text_at(rows, i, 7))
+            year: int_at(rows, i, 8)
+            duration_ms: int_at(rows, i, 9)
+            bitrate: int_at(rows, i, 10)
+            lossless: int_at(rows, i, 11)
+            counted_after: int_at(rows, i, 12)
+            counted_at: int_at(rows, i, 13)
+            source: int_at(rows, i, 14)
+            origin: text_at(rows, i, 15)
+        })
+    }
+    out
+}
+
+priv fn Store.add_listen(mut s: Store, l: fycore.history.Listen) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let values: Vec<bsqlite.OwnedVal> = [
+        bsqlite.OwnedVal.Int(l.at)
+        bsqlite.OwnedVal.text(l.hash)
+        bsqlite.OwnedVal.text(l.title)
+        joined(l.artists)
+        bsqlite.OwnedVal.text(l.album)
+        joined(l.album_artists)
+        joined(l.genres)
+        joined(l.composers)
+        bsqlite.OwnedVal.Int(l.year)
+        bsqlite.OwnedVal.Int(l.duration_ms)
+        bsqlite.OwnedVal.Int(l.bitrate)
+        bsqlite.OwnedVal.Int(l.lossless)
+        bsqlite.OwnedVal.Int(l.counted_after)
+        bsqlite.OwnedVal.Int(l.counted_at)
+        bsqlite.OwnedVal.Int(l.source)
+        bsqlite.OwnedVal.text(l.origin)
+    ]
+    let _ = s.db.exec_params("INSERT INTO PlayHistory ($LISTEN_COLUMNS) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", values)?
+}
+
+/// Gives a track's listens the tags it has now. How a listen sounded depends on the copy that was played, so that's
+/// kept.
+priv fn Store.refresh_listens(mut s: Store, from: str, l: fycore.history.Listen) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let values: Vec<bsqlite.OwnedVal> = [
+        bsqlite.OwnedVal.text(l.hash)
+        bsqlite.OwnedVal.text(l.title)
+        joined(l.artists)
+        bsqlite.OwnedVal.text(l.album)
+        joined(l.album_artists)
+        joined(l.genres)
+        joined(l.composers)
+        bsqlite.OwnedVal.Int(l.year)
+        bsqlite.OwnedVal.text(from)
+    ]
+    let _ = s.db.exec_params("UPDATE PlayHistory SET Hash = ?, Title = ?, Artists = ?, Album = ?, AlbumArtists = ?, Genres = ?, Composers = ?, Year = ? WHERE Hash = ?", values)?
+}
+
+/// What identifies this installation in files, made up the first time it's needed.
+priv fn Store.device(mut s: Store) -> str needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bsqlite.Error } {
+    let known = s.setting("PlayHistory/DeviceID")?
+    if !known.is_empty() { return known }
+    let id = new_id()
+    s.set_setting("PlayHistory/DeviceID", id)?
+    id
+}
+
+priv fn new_id() -> str needs { std.sys.Clock, std.sys.Fs, std.sys.Random } {
+    // Without random numbers, the time and the computer's name still make one that nothing else has.
+    let Some(id) = (try std.Uuid.v4()).ok() else { return fycore.md5.hex("${device_name()} ${std.sys.Clock.wall().ns}") }
+    id.text()
+}
+
+priv fn device_name() -> str needs { std.sys.Fs } {
+    let name = fycore.text.trimmed((try std.sys.Fs.read_text("/proc/sys/kernel/hostname")).ok() ?? "")
+    if name.is_empty() { "This computer" } else { name }
+}
+
+/// The history as it is, for importing and exporting.
+priv fn Store.ledger(mut s: Store) -> fycore.history.Ledger needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bsqlite.Error } {
+    let name = s.setting("PlayHistory/DeviceName")?
+    let l = fycore.history.Ledger { device: s.device()?, name: if name.is_empty() { device_name() } else { name } }
+    let rows = s.db.query("SELECT SourceID, Kind, DeviceID, Name, LastImported, MergedInto FROM PlayHistorySources ORDER BY SourceID")?
+    for i in 0..rows.len() {
+        l.devices.push(fycore.history.Device {
+            id: int_at(rows, i, 0)
+            kind: text_at(rows, i, 1)
+            device: text_at(rows, i, 2)
+            name: text_at(rows, i, 3)
+            last_imported: int_at(rows, i, 4)
+            merged_into: int_at(rows, i, 5)
+        })
+    }
+    l.listens = s.listens()?
+    l
+}
+
+/// Saves what an import added, and every device.
+priv fn Store.save_import(mut s: Store, devices: Vec<fycore.history.Device>, added: Vec<fycore.history.Listen>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    s.begin()?
+    for d in devices {
+        let values: Vec<bsqlite.OwnedVal> = [
+            bsqlite.OwnedVal.Int(d.id)
+            bsqlite.OwnedVal.text(d.kind)
+            bsqlite.OwnedVal.text(d.device)
+            bsqlite.OwnedVal.text(d.name)
+            bsqlite.OwnedVal.Int(d.last_imported)
+            bsqlite.OwnedVal.Int(d.merged_into)
+        ]
+        let _ = s.db.exec_params("INSERT OR REPLACE INTO PlayHistorySources (SourceID, Kind, DeviceID, Name, LastImported, MergedInto) VALUES (?, ?, ?, ?, ?, ?)", values)?
+    }
+    for l in added { s.add_listen(l)? }
+    s.commit()?
+}
+
+/// What the library thread remembers about files between jobs.
+priv struct Known {
+    /// When the file last changed and was added, in milliseconds since the epoch.
+    modified: i64
+    added: i64
+    hash: str
+    /// Which statistics it has. Unless a script says otherwise it's the same as `hash`.
+    counts_as: str
+    album: str
+    duration_ms: u64
+    /// Its number in a CUE sheet.
+    number: str
+}
+
+/// What came of looking through the folders.
+@derive(Copy, std.Default)
+pub struct Summed {
+    pub added: u64 = 0
+    pub updated: u64 = 0
+    pub removed: u64 = 0
+}
+
+priv struct Index {
+    /// The file that plays, which isn't changed meanwhile, and what's to be changed in it afterwards.
+    playing: str = ""
+    held: Vec<HeldEdit> = []
+    sums: Summed = Summed {}
+    /// Where files that the user is moving were, by where they are now.
+    hints: Map<str, str> = Map.new()
+    /// What has to wait for the folders to be looked through, whether something is being done meanwhile, and whether the
+    /// user wants it to end.
+    later: Vec<Job> = []
+    attending: bool = false
+    stopping: bool = false
+    /// By the tracks' keys.
+    files: Map<str, Known> = Map.new()
+    /// What's known about those that aren't in the library, by their keys as well.
+    elsewhere: Map<str, fycore.Track> = Map.new()
+    /// The keys of the tracks in each file that has several, and of those in each CUE sheet.
+    parts: Map<str, Vec<str>> = Map.new()
+    sheets: Map<str, Vec<str>> = Map.new()
+    left_out: LeftOut = LeftOut {}
+    cue_rules: fycore.cue.Rules = fycore.cue.Rules {}
+    list_rules: ListRules = ListRules {}
+    songs: fycore.songs.SongStyle = fycore.songs.SongStyle {}
+    reading: fyaudio.ReadStyle = fyaudio.ReadStyle {}
+    ratings: fycore.RatingRead = fycore.RatingRead {}
+    /// How many files are copies of each track.
+    copies: Map<str, u64> = Map.new()
+    /// The same for statistics.
+    sharing: Map<str, u64> = Map.new()
+    rules: fycore.regroup.Rules = fycore.regroup.Rules {}
+    /// The script of the rules, if there is one.
+    grouping: Option<fycore.script.Script> = .None
+    stats: Map<str, Kept> = Map.new()
+    /// Tracks with any listens.
+    heard: Set<str> = Set.new()
+    /// The whole history, once it's been needed and until it changes in the database.
+    listens: Option<Vec<fycore.history.Listen>> = .None
+}
+
+priv fn add_part(mut all: Map<str, Vec<str>>, path: str, key: str) {
+    let keys = all.remove(path) ?? []
+    keys.push(key.clone())
+    all.insert(path.clone(), keys)
+}
+
+priv fn take_part(mut all: Map<str, Vec<str>>, path: str, key: str) {
+    let keys = [k.clone() for k in all.remove(path) ?? [] if k != key]
+    if !keys.is_empty() { all.insert(path.clone(), keys) }
+}
+
+priv fn forget(mut x: Index, key: str) {
+    let Some(before) = x.files.remove(key) else { return }
+    let cue = fycore.key_cue(key)
+    if !cue.is_empty() || fycore.archive.is_inside(key) { take_part(mut x.parts, fycore.key_path(key), key) }
+    if !cue.is_empty() && cue != fycore.cue.EMBEDDED { take_part(mut x.sheets, cue, key) }
+    let count = x.copies.remove(before.hash) ?? 0
+    if count > 1 { x.copies.insert(before.hash.clone(), count - 1) }
+    let sharing = x.sharing.remove(before.counts_as) ?? 0
+    if sharing > 1 { x.sharing.insert(before.counts_as.clone(), sharing - 1) }
+}
+
+/// Which statistics a track has.
+priv fn stats_key(x: Index, t: fycore.Track) -> str { fycore.regroup.key_of(x.grouping, t, fycore.script.Context {}).0 }
+
+priv fn remember(mut x: Index, t: fycore.Track) {
+    let key = t.key()
+    forget(mut x, key)
+    if !t.cue.is_empty() || fycore.archive.is_inside(key) { add_part(mut x.parts, fycore.key_path(key), key) }
+    if !t.cue.is_empty() && t.cue != fycore.cue.EMBEDDED { add_part(mut x.sheets, t.cue, key) }
+    let hash = t.hash()
+    x.copies.insert(hash.clone(), (x.copies.lookup(hash) ?? 0) + 1)
+    let counts_as = if x.grouping is .None { hash.clone() } else { stats_key(x, t) }
+    x.sharing.insert(counts_as.clone(), (x.sharing.lookup(counts_as) ?? 0) + 1)
+    x.files.insert(key, Known { counts_as, modified: t.modified.ms, added: t.added.ms, hash, album: fycore.history.album_key(t.album, t.album_artists), duration_ms: t.duration_ms, number: t.cue_number.clone() })
+}
+
+/// Fills in what's stored about a track.
+priv fn describe(x: Index, mut t: fycore.Track) needs { std.sys.Clock } {
+    let key = stats_key(x, t)
+    t.counts_as = if x.grouping is .None { "" } else { key.clone() }
+    let k = x.stats.lookup(key) ?? Kept {}
+    t.stats = fycore.Stats {
+        play_count: std.num.max(std.num.max(k.play_count, 0).to_u64(), fycore.plays_in_tags(t, x.ratings))
+        first_played: moment(k.first_played)
+        last_played: moment(k.last_played)
+        rating: if k.rated { k.rating } else { fycore.rating_in_tags(t, x.ratings) }
+        loved: k.loved
+        skip: k.skip
+        alone: k.alone
+    }
+}
+
+/// Takes a rating and the number of plays from the tags of a file that has changed, if the user wants those to go first.
+priv fn take_stats(mut store: Store, mut x: Index, t: fycore.Track) needs { std.sys.Fs } fails { bsqlite.Error } {
+    if !x.ratings.over_rating && !x.ratings.over_plays { return }
+    let hash = stats_key(x, t)
+    let k = x.stats.lookup(hash) ?? Kept {}
+    let rating = if x.ratings.over_rating { fycore.rating_in_tags(t, x.ratings) } else { 0.0 }
+    let plays = if x.ratings.over_plays { fycore.plays_in_tags(t, x.ratings) } else { 0 }
+    if rating <= 0.0 && plays == 0 { return }
+    if rating > 0.0 {
+        k.rating = rating
+        k.rated = true
+    }
+    if plays > 0 { k.play_count = plays.to_i64() }
+    store.save_stats(hash, k)?
+    x.stats.insert(hash, k)
+}
+
+/// A file whose tags have changed, and which track it was before.
+priv struct Change {
+    from: str
+    /// Which statistics it had, and has now.
+    had: str
+    has: str
+    now: fycore.history.Listen
+}
+
+priv fn change_to(x: Index, from: str, had: str, t: fycore.Track) -> Change { Change { from: from.clone(), had: had.clone(), has: stats_key(x, t), now: fycore.history.Listen.of(t, 0) } }
+
+/// Keeps the history and statistics of a track with it when its tags change. While another file is still the track it
+/// was, that one keeps the listens and both have the statistics.
+priv fn follow(mut store: Store, mut x: Index, c: Change) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let to = c.now.hash.clone()
+    if c.had != c.has {
+        let gone = !x.sharing.contains(c.had)
+        if x.stats.lookup(c.had) is .Some(old) {
+            let new = x.stats.lookup(c.has) ?? Kept {}
+            let k = Kept {
+                play_count: std.num.max(old.play_count, new.play_count)
+                first_played: if old.first_played == 0 || (new.first_played > 0 && new.first_played < old.first_played) { new.first_played } else { old.first_played }
+                last_played: std.num.max(old.last_played, new.last_played)
+                rating: if new.rated { new.rating } else { old.rating }
+                rated: old.rated || new.rated
+                loved: old.loved || new.loved
+                skip: if new.skip == .Never { old.skip } else { new.skip }
+                alone: old.alone || new.alone
+            }
+            store.save_stats(c.has, k)?
+            x.stats.insert(c.has.clone(), k)
+            if gone {
+                let _ = store.db.exec_params("DELETE FROM TrackStats WHERE TrackHash = ?", [bsqlite.OwnedVal.text(c.had)])?
+                let _ = x.stats.remove(c.had)
+            }
+        }
+    }
+    if c.from != to {
+        let gone = !x.copies.contains(c.from)
+        if gone && x.heard.remove(c.from) {
+            store.refresh_listens(c.from, c.now)?
+            let _ = x.heard.insert(to.clone())
+            x.listens = .None
+        }
+    }
+    if x.heard.contains(to) {
+        store.refresh_listens(to, c.now)?
+        x.listens = .None
+    }
+}
+
+/// Records a play that's just been counted.
+priv fn play(mut store: Store, mut x: Index, l: fycore.history.Listen, counts_as: str, before: u64, uncounted: bool) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let key = if counts_as.is_empty() { l.hash.clone() } else { counts_as.clone() }
+    let k = x.stats.lookup(key) ?? Kept {}
+    // Its file can know of more plays than the library does.
+    k.play_count = std.num.max(k.play_count, before.to_i64()) + 1
+    if k.first_played == 0 { k.first_played = l.at }
+    k.last_played = std.num.max(k.last_played, l.at)
+    store.begin()?
+    if !uncounted { store.add_listen(l)? }
+    store.save_stats(key, k)?
+    store.commit()?
+    x.stats.insert(key, k)
+    if uncounted { return }
+    let _ = x.heard.insert(l.hash.clone())
+    if move std.mem.take(mut x.listens) is .Some(all) {
+        all.push(l.clone())
+        x.listens = .Some(all)
+    }
+}
+
+/// Forgets that some tracks were played, apart from the listens in the history.
+priv fn forget_plays(mut store: Store, mut x: Index, hashes: Vec<str>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    store.begin()?
+    for hash in hashes {
+        let k = x.stats.lookup(hash) ?? Kept {}
+        k.play_count = 0
+        k.first_played = 0
+        k.last_played = 0
+        store.save_stats(hash, k)?
+        x.stats.insert(hash.clone(), k)
+    }
+    store.commit()?
+}
+
+/// Has nothing in the library have been played, rated or loved. The history itself stays. Gives how many had any of it.
+priv fn reset_all(mut store: Store, mut x: Index, plays: bool, ratings: bool, loves: bool) -> u64 needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
+    let seen: Set<str> = Set.new()
+    let count: u64 = 0
+    let tracks = store.tracks()?
+    store.begin()?
+    for t in mut tracks {
+        describe(x, mut t)
+        let key = stats_key(x, t)
+        let has = (plays && (t.stats.play_count > 0 || t.stats.last_played.ms > 0)) || (ratings && t.stats.rating > 0.0) || (loves && t.stats.loved)
+        if !has || !seen.insert(key.clone()) { continue }
+        let k = x.stats.lookup(key) ?? Kept {}
+        if plays {
+            k.play_count = 0
+            k.first_played = 0
+            k.last_played = 0
+        }
+        if ratings {
+            // Without this, its tags would still say what they say.
+            k.rating = 0.0
+            k.rated = true
+        }
+        if loves { k.loved = false }
+        store.save_stats(key, k)?
+        x.stats.insert(key, k)
+        count += 1
+    }
+    store.commit()?
+    count
+}
+
+/// Remembers how some tracks are played.
+priv fn handle_tracks(mut store: Store, mut x: Index, hashes: Vec<str>, skip: Option<fycore.Skip>, alone: Option<bool>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    store.begin()?
+    for hash in hashes {
+        let k = x.stats.lookup(hash) ?? Kept {}
+        k.skip = skip ?? k.skip
+        k.alone = alone ?? k.alone
+        store.save_stats(hash, k)?
+        x.stats.insert(hash.clone(), k)
+    }
+    store.commit()?
+}
+
+/// Changes what's stored about some tracks.
+priv fn mark(mut store: Store, mut x: Index, hashes: Vec<str>, rating: Option<f64>, loved: Option<bool>, plays: u64 = 0) needs { std.sys.Fs } fails { bsqlite.Error } {
+    store.begin()?
+    for hash in hashes {
+        let k = x.stats.lookup(hash) ?? Kept {}
+        if rating is .Some(r) {
+            k.rating = r
+            k.rated = true
+        }
+        if loved is .Some(l) { k.loved = l }
+        k.play_count = std.num.max(k.play_count, plays.to_i64())
+        store.save_stats(hash, k)?
+        x.stats.insert(hash.clone(), k)
+    }
+    store.commit()?
+}
+
+priv const MOST_STATION_SONGS: u64 = 20_000
+
+/// Adds a song that a station played, and forgets the oldest if there are very many.
+fn Store.add_station_song(mut s: Store, at: i64, station: str, artist: str, title: str) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let _ = s.db.exec_params("INSERT INTO StationSongs (At, Station, Artist, Title) VALUES (?, ?, ?, ?)", [bsqlite.OwnedVal.Int(at), bsqlite.OwnedVal.text(station), bsqlite.OwnedVal.text(artist), bsqlite.OwnedVal.text(title)])?
+    let _ = s.db.exec("DELETE FROM StationSongs WHERE EntryID <= (SELECT MAX(EntryID) FROM StationSongs) - $MOST_STATION_SONGS")?
+}
+
+/// The songs of stations with a text in them, the first one first. The station is in place of an album.
+fn Store.station_songs(mut s: Store, find: str) -> Vec<fycore.history.Listen> needs { std.sys.Fs } fails { bsqlite.Error } {
+    let wanted = fycore.text.upper(fycore.text.trimmed(find))
+    let rows = s.db.query("SELECT At, Station, Artist, Title FROM StationSongs ORDER BY EntryID")?
+    let out: Vec<fycore.history.Listen> = []
+    for i in 0..rows.len() {
+        let l = fycore.history.Listen { at: int_at(rows, i, 0), hash: "", title: text_at(rows, i, 3), artists: if text_at(rows, i, 2).is_empty() { [] } else { [text_at(rows, i, 2)] }, album: text_at(rows, i, 1) }
+        if wanted.is_empty() || fycore.text.upper("${l.title}\n${text_at(rows, i, 2)}\n${l.album}").contains(wanted) { out.push(l) }
+    }
+    out
+}
+
+/// The listens with a text in their title, artist or album, the first one first.
+priv fn find_listens(mut store: Store, mut x: Index, find: str) -> Vec<fycore.history.Listen> needs { std.sys.Fs } fails { bsqlite.Error } {
+    if x.listens is .None { x.listens = .Some(store.listens()?) }
+    let wanted = fycore.text.upper(fycore.text.trimmed(find))
+    let .Some(all) = x.listens else { return [] }
+    [l.clone() for l in all if wanted.is_empty() || fycore.text.upper("${l.title}\n${std.text.join(l.artists, ", ")}\n${l.album}").contains(wanted)]
+}
+
+/// The year of the first listen, once the history has been read, or 0.
+priv fn first_year(x: Index) -> i64 needs { std.sys.Clock } {
+    let .Some(all) = x.listens else { return 0 }
+    if all.is_empty() { return 0 }
+    std.time.civil_from_days(fycore.history.day_of(all[0].at)).year.to_i64()
+}
+
+/// The first day of a year, counted from the epoch.
+priv fn first_of(year: i64) -> i64 { if fycore.date.civil(year, 1, 1) is .Some(d) { std.time.days_from_civil(d) } else { 0 } }
+
+/// The statistics of a year, or of the last `days` days, or of all time if both are 0.
+/// `back` has it be for as many days before now.
+/// What's known about the days from `first` to `last`.
+priv fn report_between(mut store: Store, mut x: Index, first: i64, last: i64) -> fycore.history.Report needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
+    let shelf = shelf_of(mut store, mut x)?
+    let Some(all) = x.listens else { return fycore.history.Report {} }
+    fycore.history.report(fycore.history.History.of(all, first, last), first, last, shelf)
+}
+
+priv fn shelf_of(mut store: Store, mut x: Index) -> fycore.history.Shelf needs { std.sys.Fs } fails { bsqlite.Error } {
+    if x.listens is .None { x.listens = .Some(store.listens()?) }
+    let shelf = fycore.history.Shelf {}
+    for k in x.files.values_view() {
+        let _ = shelf.tracks.insert(k.hash.clone())
+        if k.album.is_empty() { continue }
+        let tracks = shelf.albums.remove(k.album) ?? Set.new()
+        let _ = tracks.insert(k.hash.clone())
+        shelf.albums.insert(k.album.clone(), tracks)
+    }
+    shelf
+}
+
+priv fn report(mut store: Store, mut x: Index, days: u64, year: i64, back: u64 = 0) -> fycore.history.Report needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
+    let shelf = shelf_of(mut store, mut x)?
+    let last = fycore.history.day_of(fycore.date.now_ms())
+    let Some(all) = x.listens else { return fycore.history.Report {} }
+    let oldest = if all.is_empty() { last } else { fycore.history.day_of(all[0].at) }
+    if year > 0 {
+        let from = first_of(year)
+        let to = std.num.min(first_of(year + 1) - 1, std.num.max(last, from))
+        return fycore.history.report(fycore.history.History.of(all, from, to), from, to, shelf)
+    }
+    if back > 0 { last -= back.to_i64() }
+    let first = if days == 0 { std.num.min(oldest, last) } else { last - days.to_i64() + 1 }
+    fycore.history.report(fycore.history.History.of(all, first, last), first, last, shelf)
+}
+
+priv fn count_of(n: u64, one: str, many: str) -> str { if n == 1 { "1 $one" } else { "$n $many" } }
+
+/// Adds the listens in the file at `path`, and says what came of it.
+priv fn import_history(mut store: Store, mut x: Index, path: str) -> str needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bsqlite.Error, std.sys.IoError, fycore.history.BadFile } {
+    let data = std.sys.Fs.read(path)?
+    let now = fycore.date.now_ms()
+    let l = store.ledger()?
+    let done = if fycore.history.is_phone_file(data) {
+        l.import_phone(fycore.history.read_phone(data, now)?, store.tracks()?, "Namida", new_id(), now)
+    } else {
+        l.import_export(fycore.history.read_export(std.text.from_utf8_lossy(data), now)?, now)
+    }
+    store.save_import(l.devices, done.added)?
+    for item in done.added { let _ = x.heard.insert(item.hash.clone()) }
+    x.listens = .None
+    let from = if done.devices.is_empty() { "" } else { " from ${std.text.join(done.devices, ", ")}" }
+    let out = "Added ${count_of(done.added.len(), "listen", "listens")}$from"
+    if done.duplicates > 0 { out.push(", ${done.duplicates} already here") }
+    if done.unmatched > 0 { out.push(", ${done.unmatched} of files that aren't in the library, such as ${done.missing[0]}") }
+    if done.invalid > 0 { out.push(", ${done.invalid} damaged") }
+    out
+}
+
+priv fn heard_tracks(mut s: Store) -> Vec<str> needs { std.sys.Fs } fails { bsqlite.Error } {
+    let rows = s.db.query("SELECT DISTINCT Hash FROM PlayHistory")?
+    [text_at(rows, i, 0) for i in 0..rows.len()]
+}
+
+/// Writes the whole history to `path`, and says what came of it.
+priv fn export_history(mut store: Store, path: str) -> str needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bsqlite.Error } {
+    let l = store.ledger()?
+    try {
+        let text = fycore.history.write_export(l.export(fycore.date.now_ms())?)
+        save_file(path, std.bytes.of_str(text))?
+        "Saved ${count_of(l.listens.len(), "listen", "listens")} to $path"
+    } catch {
+        fycore.history.BadFile { why } => why.clone()
+        std.sys.IoError { .. } => "Can't write $path"
+    }
+}

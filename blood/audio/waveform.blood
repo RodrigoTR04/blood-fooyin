@@ -1,0 +1,383 @@
+/// The shape of a track, for showing in the seek bar.
+namespace fyaudio
+
+/// How many pieces a track is measured in, as in the C++ version.
+pub const WAVE_PIECES: u64 = 2048
+
+/// For each channel and piece the highest and lowest sample, and how strong it is on the whole.
+pub struct WaveChannel {
+    pub max: Vec<f32> = []
+    pub min: Vec<f32> = []
+    pub rms: Vec<f32> = []
+}
+
+pub struct Waveform { pub channels: Vec<WaveChannel> = [] }
+
+/// Measures samples as they come.
+struct WaveMeter {
+    wave: Waveform
+    total: u64
+    pieces: u64
+    frames: u64 = 0
+    in_piece: u64 = 0
+    at: u64 = 0
+    max: Vec<f32>
+    min: Vec<f32>
+    squares: Vec<f64>
+}
+
+pub fn WaveMeter.new(channels: u64, total: u64, pieces: u64) -> WaveMeter {
+    WaveMeter {
+        wave: Waveform { channels: [WaveChannel {} for _ in 0..channels] }
+        total
+        pieces: std.num.min(total, pieces)
+        max: [std.f32.MIN for _ in 0..channels]
+        min: [std.f32.MAX for _ in 0..channels]
+        squares: [0.0 for _ in 0..channels]
+    }
+}
+
+priv fn WaveMeter.piece_end(m: WaveMeter) -> u64 {
+    if m.at >= m.pieces { return m.total }
+    let n = m.at + 1
+    n * (m.total / m.pieces) + (n * (m.total % m.pieces) + m.pieces - 1) / m.pieces
+}
+
+pub fn WaveMeter.end_piece(mut m: WaveMeter) {
+    if m.in_piece == 0 || m.at >= m.pieces { return }
+    let part = 1.0 / m.in_piece.to_f64()
+    for c in 0..m.max.len() {
+        m.wave.channels[c].max.push(m.max[c])
+        m.wave.channels[c].min.push(m.min[c])
+        m.wave.channels[c].rms.push(std.f64.sqrt(m.squares[c] * part).to_f32())
+        m.max[c] = std.f32.MIN
+        m.min[c] = std.f32.MAX
+        m.squares[c] = 0.0
+    }
+    m.in_piece = 0
+    m.at += 1
+}
+
+/// Takes `frames` more, and gives whether it needs any after those.
+pub fn WaveMeter.take(mut m: WaveMeter, samples: Vec<f32>, frames: u64) -> bool {
+    let channels = m.max.len()
+    let end = m.piece_end()
+    for f in 0..std.num.min(frames, m.total - m.frames) {
+        for c in 0..channels {
+            let s = samples[f * channels + c]
+            if s > m.max[c] { m.max[c] = s }
+            if s < m.min[c] { m.min[c] = s }
+            m.squares[c] = m.squares[c] + s.to_f64() * s.to_f64()
+        }
+        m.frames += 1
+        m.in_piece += 1
+        if m.frames >= end {
+            m.end_piece()
+            end = m.piece_end()
+        }
+    }
+    m.frames < m.total
+}
+
+/// Measures part of a file that lasts `ms`, or as long as the file says if that's 0. It's `.None` if it can't be decoded,
+/// or once `turn` isn't `mine` any more.
+pub fn read_waveform(path: str, part: Part, ms: u64, turn: Atomic<u64>, mine: u64, pieces: u64 = WAVE_PIECES) -> Option<Waveform> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let .Some(d) = move Decoder.open_from(path, part, 0) else { return .None }
+    let first = frame_of(part.start, d.rate)
+    if first > 0 { let _ = d.seek(first) }
+    let length = if part.end > part.start { frame_of(part.end, d.rate) - first } else if part.start > 0 && ms > 0 { ms * d.rate / 1000 } else { d.duration_ms * d.rate / 1000 }
+    if length == 0 {
+        d.close()
+        return .None
+    }
+    let m = WaveMeter.new(d.channels, length, pieces)
+    let size = 4096 * d.channels
+    let samples: Vec<f32> = [0.0 for _ in 0..size]
+    let going = true
+    while going {
+        let n = d.read(mut samples.items.slice_mut(0, size))
+        if n == 0 { break }
+        going = m.take(samples, n)
+        if turn.load(.Relaxed) != mine {
+            d.close()
+            return .None
+        }
+    }
+    d.close()
+    m.end_piece()
+    let h = move m
+    if h.wave.channels[0].max.is_empty() { .None } else { .Some(move h.wave) }
+}
+
+/// The same with another number of pieces, where each is as loud as the loudest that's in it, or as that is on average.
+pub fn Waveform.fit(w: Waveform, pieces: u64, average: bool) -> Waveform {
+    let out = Waveform {}
+    for c in w.channels {
+        let have = c.max.len()
+        let step = have.to_f64() / pieces.to_f64()
+        let one = WaveChannel {}
+        for i in 0..pieces {
+            let from = i.to_f64() * step
+            let to = (i + 1).to_f64() * step
+            let max: f32 = if average { 0.0 } else { -1.0 }
+            let min: f32 = if average { 0.0 } else { 1.0 }
+            let squares: f32 = 0.0
+            let weight: f64 = 0.0
+            for k in from.to_u64()..std.num.min(std.f64.ceil(to).to_u64(), have) {
+                let overlap = std.num.min(to, (k + 1).to_f64()) - std.num.max(from, k.to_f64())
+                if overlap <= 0.0 { continue }
+                if average {
+                    max += c.max[k] * overlap.to_f32()
+                    min += c.min[k] * overlap.to_f32()
+                } else {
+                    max = std.num.max(max, c.max[k])
+                    min = std.num.min(min, c.min[k])
+                }
+                squares += c.rms[k] * c.rms[k] * overlap.to_f32()
+                weight += overlap
+            }
+            if weight <= 0.0 { continue }
+            if average {
+                max /= weight.to_f32()
+                min /= weight.to_f32()
+            }
+            one.max.push(max)
+            one.min.push(min)
+            one.rms.push(std.f32.sqrt(squares / weight.to_f32()))
+        }
+        out.channels.push(one)
+    }
+    out
+}
+
+priv const WAVE_MARK: u8 = 1
+
+/// The waveform in a small file, and back. Samples have 16 bits there.
+pub fn Waveform.bytes(w: Waveform) -> Vec<u8> {
+    let out: Vec<u8> = [WAVE_MARK, w.channels.len().to_u8()]
+    for c in w.channels {
+        for list in [c.max.clone(), c.min.clone(), c.rms.clone()] {
+            for s in list {
+                let n = (std.num.clamp(std.f32.round(s * 32768.0), -32768.0, 32767.0).to_i64() + 32768).to_u64()
+                out.push((n & 0xff).to_u8())
+                out.push((n >> 8).to_u8())
+            }
+        }
+    }
+    out
+}
+
+pub fn read_wave_bytes(b: Vec<u8>) -> Option<Waveform> {
+    if b.len() < 2 || b[0] != WAVE_MARK || b[1] == 0 { return .None }
+    let channels = b[1].to_u64()
+    let pieces = (b.len() - 2) / (channels * 6)
+    if pieces == 0 || b.len() != 2 + pieces * channels * 6 { return .None }
+    let at: u64 = 2
+    let out = Waveform {}
+    for _ in 0..channels {
+        let lists: Vec<Vec<f32>> = []
+        for _ in 0..3 {
+            let list: Vec<f32> = []
+            for _ in 0..pieces {
+                list.push(((b[at].to_i64() + b[at + 1].to_i64() * 256) - 32768).to_f32() / 32767.0)
+                at += 2
+            }
+            lists.push(list)
+        }
+        out.channels.push(WaveChannel { max: lists[0].clone(), min: lists[1].clone(), rms: lists[2].clone() })
+    }
+    .Some(out)
+}
+
+/// How the shape is drawn.
+@derive(Copy, Eq)
+pub struct WaveStyle {
+    /// One shape for all channels together, or two if there are more.
+    pub mixed: bool = false
+    pub two: bool = false
+    /// How wide each bar is, and what's between two.
+    pub bar: u64 = 1
+    pub gap: u64 = 0
+    /// How many times as wide it's drawn at first.
+    pub finer: u64 = 1
+    /// Whether the loudest place reaches the edge, and whether loudness is in decibels.
+    pub filled: bool = false
+    pub decibels: bool = false
+    /// Whether each piece is as loud as what's in it is on average, and whether that's smoothed too.
+    pub average: bool = false
+    pub smooth: bool = false
+    /// What's drawn: the highest and lowest places, how loud it is, and a line where it's silent.
+    pub peaks: bool = true
+    pub body: bool = true
+    pub silence: bool = false
+    /// What's between above and below, how much of the height is above, where 1 is half, and how much of its room each channel has.
+    pub centre_gap: u64 = 0
+    pub most: f32 = 1.0
+    pub part: f32 = 0.9
+}
+
+/// All channels as one: the furthest of each, and how strong they are together.
+priv fn Waveform.mix(w: Waveform, average: bool) -> Waveform {
+    if w.channels.len() < 2 { return w.clone() }
+    let out = w.channels[0].clone()
+    for i in 0..out.max.len() {
+        let squares: f32 = 0.0
+        let high: f32 = 0.0
+        let low: f32 = 0.0
+        for c in w.channels {
+            out.max[i] = std.num.max(out.max[i], c.max[i])
+            out.min[i] = std.num.min(out.min[i], c.min[i])
+            high += c.max[i]
+            low += c.min[i]
+            squares += c.rms[i] * c.rms[i]
+        }
+        out.rms[i] = std.f32.sqrt(squares / w.channels.len().to_f32())
+        if average {
+            out.max[i] = high / w.channels.len().to_f32()
+            out.min[i] = low / w.channels.len().to_f32()
+        }
+    }
+    Waveform { channels: [out] }
+}
+
+/// Up to 60 decibels below the loudest there is, from 0 to 1.
+priv fn in_decibels(s: f32) -> f32 {
+    let size = std.f32.abs(s)
+    if size <= 0.0 { return 0.0 }
+    let up = std.num.clamp((20.0 * std.f32.log10(size) + 60.0) / 60.0, 0.0, 1.0)
+    if s < 0.0 { -up } else { up }
+}
+
+/// Each piece with some of the two on either side of it.
+priv fn smoothed(all: Vec<f32>) -> Vec<f32> {
+    if all.len() < 3 { return all.clone() }
+    let share: [f32; 5] = [1.0, 2.0, 3.0, 2.0, 1.0]
+    let out: Vec<f32> = []
+    for i in 0..all.len() {
+        let sum: f32 = 0.0
+        let weight: f32 = 0.0
+        for k in 0..5 {
+            if i + k < 2 || i + k - 2 >= all.len() { continue }
+            sum += all[i + k - 2] * share[k]
+            weight += share[k]
+        }
+        out.push(sum / weight)
+    }
+    out
+}
+
+/// The shape with `pieces` pieces, made as `s` says.
+pub fn Waveform.styled(w: Waveform, pieces: u64, s: WaveStyle) -> Waveform {
+    let average = s.average || s.smooth
+    let out = if s.mixed { w.mix(average).fit(pieces, average) } else { w.fit(pieces, average) }
+    if s.two && w.channels.len() > 2 {
+        // Both have everything in them.
+        let one = w.mix(average).fit(pieces, average)
+        out = Waveform { channels: [one.channels[0].clone(), one.channels[0].clone()] }
+    }
+    if s.smooth {
+        for c in mut out.channels {
+            c.max = smoothed(c.max)
+            c.min = smoothed(c.min)
+            c.rms = smoothed(c.rms)
+        }
+    }
+    let by: f32 = 1.0
+    if s.filled {
+        let peak: f32 = 0.0
+        for c in out.channels { for i in 0..c.max.len() { peak = std.num.max(peak, std.num.max(std.f32.abs(c.max[i]), std.f32.abs(c.min[i]))) } }
+        if peak > 0.0 { by = 1.0 / peak }
+    }
+    for c in mut out.channels {
+        for i in 0..c.max.len() {
+            for list in 0..3 {
+                let old = (if list == 0 { c.max[i] } else if list == 1 { c.min[i] } else { c.rms[i] }) * by
+                let new = if s.decibels { in_decibels(old) } else { old }
+                if list == 0 { c.max[i] = new } else if list == 1 { c.min[i] = new } else { c.rms[i] = new }
+            }
+        }
+    }
+    out
+}
+
+/// The colours it's drawn with: of the highest and lowest places, of how loud it is above and below, and the lines around bars.
+pub struct WaveColours {
+    pub max: Blend = Blend {}
+    pub min: Blend = Blend {}
+    pub body_max: Blend = Blend {}
+    pub body_min: Blend = Blend {}
+    pub borders: Vec<u32> = []
+    pub ground: Blend = Blend {}
+}
+
+/// Fills a bar from `middle` to `end`, with a line around it if it's wide enough for that.
+priv fn wave_bar(mut c: Canvas, x: u64, wide: u64, middle: f32, end: f32, whole: Area, table: Vec<u32>, right: bool, border: u32) {
+    let top = std.num.max(std.f32.round(std.num.min(middle, end)), 0.0).to_u64()
+    let bottom = std.num.max(std.f32.round(std.num.max(middle, end)), 0.0).to_u64()
+    if bottom <= top || x >= c.width { return }
+    c.wash(x, top, wide, bottom - top, whole, table, right)
+    if border >> 24 == 0 || wide < 2 { return }
+    c.ink(x, top, wide, 1, border)
+    c.ink(x, bottom - 1, wide, 1, border)
+    c.ink(x, top, 1, bottom - top, border)
+    c.ink(x + wide - 1, top, 1, bottom - top, border)
+}
+
+/// Draws it over what's in a picture that has `sharp` pixels for each point.
+pub fn Waveform.draw(w: Waveform, mut c: Canvas, colours: WaveColours, s: WaveStyle, sharp: f32) {
+    if w.channels.is_empty() || c.width == 0 || c.height == 0 { return }
+    if s.finer > 1 {
+        // It's drawn wider, and pixels next to each other become one.
+        let big = Canvas.new(c.width * s.finer, c.height)
+        w.draw(mut big, colours, WaveStyle { finer: 1, ..s }, sharp)
+        for y in 0..c.height { for x in 0..c.width {
+            let sums: [u64; 4] = [0, 0, 0, 0]
+            for k in 0..s.finer {
+                let at = (y * big.width + x * s.finer + k) * 4
+                let a = big.pixels[at + 3].to_u64()
+                sums[3] += a
+                for i in 0..3 { sums[i] += big.pixels[at + i].to_u64() * a }
+            }
+            if sums[3] == 0 { continue }
+            c.over(x, y, (sums[3] / s.finer).to_u32() << 24 | (sums[0] / sums[3]).to_u32() << 16 | (sums[1] / sums[3]).to_u32() << 8 | (sums[2] / sums[3]).to_u32())
+        } }
+        return
+    }
+    let wide = std.num.max(std.f32.round(std.num.max(s.bar, 1).to_f32() * (if s.bar <= 1 && s.gap == 0 { 1.0 } else { sharp })).to_u64(), 1)
+    let step = wide + std.f32.round(s.gap.to_f32() * sharp).to_u64()
+    let fitted = w.styled(1 + (c.width - 1) / step, s)
+    let count = fitted.channels.len()
+    let each = (c.height / count).to_f32()
+    let gap = s.centre_gap.to_f32() * sharp
+    let high = std.num.max(each - gap, 0.0) * s.part
+    for n in 0..count {
+        let one = fitted.channels[n]
+        let top = std.f32.floor((each - high) / 2.0) + each * n.to_f32()
+        let up = high / 2.0 * s.most
+        let down = high - up
+        let middle = up + top
+        let apart = if up > 0.0 && down > 0.0 { gap } else { 0.0 }
+        let whole = Area { x: 0, y: top.to_u64(), w: c.width, h: (high + apart).to_u64() }
+        let tables = [b.along(whole, false) for b in [colours.max.clone(), colours.min.clone(), colours.body_max.clone(), colours.body_min.clone()]]
+        let right = [b.goes_right(true) && b.way == .Level for b in [colours.max.clone(), colours.min.clone(), colours.body_max.clone(), colours.body_min.clone()]]
+        let borders = if s.bar > 1 && colours.borders.len() == 4 { colours.borders.clone() } else { [0u32, 0, 0, 0].to_vec() }
+        let loudest: f32 = 1.0
+        if s.body && !s.peaks {
+            loudest = 0.000001
+            for x in one.rms { loudest = std.num.max(loudest, x) }
+        }
+        if s.silence && up > 0.0 && down > 0.0 { c.wash(0, (middle + apart / 2.0).to_u64(), c.width, std.num.max(sharp.to_u64(), 1), whole, if s.body { tables[2] } else { tables[0] }, if s.body { right[2] } else { right[0] }) }
+        for i in 0..one.max.len() {
+            let x = i * step
+            if s.peaks {
+                if up > 0.0 { wave_bar(mut c, x, wide, middle, middle - one.max[i] * up, whole, tables[0], right[0], borders[0]) }
+                if down > 0.0 { wave_bar(mut c, x, wide, middle + apart, middle + apart - one.min[i] * down, whole, tables[1], right[1], borders[1]) }
+            }
+            if s.body {
+                let loud = one.rms[i] / loudest
+                if up > 0.0 { wave_bar(mut c, x, wide, middle, middle - loud * up, whole, tables[2], right[2], borders[2]) }
+                if down > 0.0 { wave_bar(mut c, x, wide, middle + apart, middle + apart + loud * down, whole, tables[3], right[3], borders[3]) }
+            }
+        }
+    }
+}

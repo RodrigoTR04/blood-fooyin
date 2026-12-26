@@ -1,0 +1,147 @@
+/// The order of the menus of the right mouse button, and what's left out of each.
+namespace fooyin
+
+/// The menus on the settings pages, in the order of their tabs.
+pub const MENU_AREAS: [str; 8] = ["Track", "Library Tree", "Playlist", "Directory Browser", "Playback Queue", "Layout Editing", "Library Filter", "Radio Browser"]
+priv const TRACK_MENU: u64 = 0
+priv const TREE_MENU: u64 = 1
+priv const LIST_MENU: u64 = 2
+priv const PLACES_MENU: u64 = 3
+priv const QUEUE_MENU: u64 = 4
+priv const PART_MENU: u64 = 5
+priv const FILTER_MENU: u64 = 6
+priv const RADIO_MENU: u64 = 7
+/// Stands for a line in the order.
+priv const LINE_ID: str = "-"
+
+fn menu_order_options() -> Vec<(str, str, str, str, str, str)> { [("Menus/Order/$i", "", "text", "", MENU_AREAS[i].clone(), "") for i in 0..MENU_AREAS.len()] }
+
+/// What an entry is called among those that are left out. The first menus had theirs before the others came.
+priv fn hidden_id(area: u64, id: str) -> str { if area == TRACK_MENU || area == LIST_MENU { id.clone() } else { "$area:$id" } }
+
+/// A menu in the order that's wanted, without what's left out.
+fn Player.arranged(p: Player, area: u64, items: Vec<MenuItem>) -> Vec<MenuItem> {
+    let hidden: Set<str> = Set.new()
+    for m in items {
+        if !m.is_line() && p.menu_hides.contains(hidden_id(area, m.id)) { let _ = hidden.insert(m.id.clone()) }
+        for x in m.more { if !x.is_line() && p.menu_hides.contains(hidden_id(area, x.id)) { let _ = hidden.insert(x.id.clone()) } }
+    }
+    tidy_items(p.in_order(area, items), hidden)
+}
+
+priv fn Player.in_order(p: Player, area: u64, items: Vec<MenuItem>) -> Vec<MenuItem> {
+    let own = p.opt("Menus/Order/$area")
+    if own.is_empty() { return items.clone() }
+    let out: Vec<MenuItem> = []
+    let used: Set<u64> = Set.new()
+    for i in 0..items.len() { if items[i].head { out.push(items[i].clone()); let _ = used.insert(i) } }
+    for id in own.split("\u{1f}") {
+        if id == LINE_ID { out.push(line()); continue }
+        for i in 0..items.len() { if !used.contains(i) && !items[i].is_line() && items[i].id == id {
+            out.push(items[i].clone())
+            let _ = used.insert(i)
+        } }
+    }
+    // What's new since then comes at the end.
+    for i in 0..items.len() { if !used.contains(i) && !items[i].is_line() { out.push(items[i].clone()) } }
+    out
+}
+
+/// Everything a menu can have.
+fn Player.menu_of_area(p: Player, area: u64) -> Vec<MenuItem> {
+    match area {
+        TRACK_MENU => p.whole_track_menu()
+        TREE_MENU => { let out = [worded(p, "Play", .Stop).with("media-playback-start"), line()].to_vec(); for m in send_items(p) { out.push(m.clone()) }; for m in [line(), grouping_items(p), configure(p, "LibraryTree")] { out.push(m.clone()) }; out }
+        LIST_MENU => [
+            worded(p, "Play", .Stop).with("media-playback-start"), worded(p, "Stop after this", .Stop).with("media-playback-stop"), line(), act_as(p, "remove", "Remove").with("window-close"), worded(p, "Crop", .Stop), order_items(p, true), line()
+            act_as(p, "cut", "Cut"), act_as(p, "copy", "Copy"), act_as(p, "paste", "Paste"), line(), worded_group(p, "Presets", preset_items(p)), configure(p, "Playlist")
+        ]
+        PLACES_MENU => placed_items(p)
+        QUEUE_MENU => queued_items(p, 0)
+        PART_MENU => part_items(p, p.free.chosen)
+        FILTER_MENU => { let out = [worded(p, "Play", .Stop).with("media-playback-start"), line()].to_vec(); for m in send_items(p) { out.push(m.clone()) }; out.push(line()); out.push(configure(p, "LibraryFilter")); out }
+        _ => [
+            worded(p, "Play", .Stop).with("media-playback-start"), worded(p, "Save station", .Stop), worded(p, "Move up", .Stop), worded(p, "Move down", .Stop), worded(p, "Edit station…", .Stop), worded(p, "Add custom station…", .Stop), line(), worded(p, "Copy stream URL", .Stop), worded(p, "Open homepage", .Stop), worded(p, "Open radio-browser.info page", .Stop)
+        ]
+    }
+}
+
+/// The part of a menu that's about tracks wherever they are.
+fn Player.whole_track_menu(p: Player) -> Vec<MenuItem> {
+    let out = queue_items(p)
+    out.push(line())
+    for m in track_items(p) { out.push(m.clone()) }
+    out
+}
+
+/// One menu below another.
+fn below_each_other(a: Vec<MenuItem>, b: Vec<MenuItem>) -> Vec<MenuItem> {
+    let out = a.clone()
+    out.push(line())
+    for m in b { out.push(m.clone()) }
+    out
+}
+
+/// The rows of the settings page for one: entries with those in them, and the lines between.
+fn Player.menu_rows(p: Player, area: u64) -> Vec<ViewRow> {
+    let out: Vec<ViewRow> = []
+    let top: u64 = 0
+    for m in p.in_order(area, p.menu_of_area(area)) {
+        if m.head { continue }
+        if m.is_line() { out.push(ViewRow { cells: [p.look.say("Separator")], id: "#$top" }) } else {
+            out.push(ViewRow { cells: ["${tick(!p.menu_hides.contains(hidden_id(area, m.id)))}${m.label}"], id: "$top\t${m.id}" })
+            for x in m.more { if !x.is_line() && !x.id.is_empty() { out.push(ViewRow { level: 1, cells: ["${tick(!p.menu_hides.contains(hidden_id(area, x.id)))}${x.label}"], id: "\t${x.id}" }) } }
+        }
+        top += 1
+    }
+    out
+}
+
+pub enum MenuOrderMsg {
+    /// Hides or shows what a row is for.
+    Toggle(str)
+    /// Moves an entry to another place, and puts a line in or takes it out.
+    Move { from: u64, to: u64 }
+    Line(u64)
+    NoLine(u64)
+    Usual
+}
+
+fn Player.update_menu_order(mut p: Player, msg: MenuOrderMsg) {
+    let area = std.num.min(p.prefs.tab, MENU_AREAS.len() - 1)
+    let ids = [if m.is_line() { LINE_ID.clone() } else { m.id.clone() } for m in p.in_order(area, p.menu_of_area(area)) if !m.head]
+    match msg {
+        .Toggle(id) => {
+            let name = hidden_id(area, id)
+            if !p.menu_hides.remove(name) { let _ = p.menu_hides.insert(name) }
+            return
+        }
+        .Move { from, to } => {
+            if from >= ids.len() || to >= ids.len() || from == to { return }
+            let one = (try ids.remove(from)).ok() ?? ""
+            let _ = (try ids.insert(to, one)).is_ok()
+        }
+        .Line(at) => { if at <= ids.len() { let _ = (try ids.insert(at, LINE_ID.clone())).is_ok() } }
+        .NoLine(at) => { if at < ids.len() { let _ = (try ids.remove(at)).is_ok() } }
+        .Usual => ids = []
+    }
+    p.set_option("Menus/Order/$area", std.text.join(ids, "\u{1f}"))
+    p.settle_options()
+}
+
+/// What can be done with a row of those pages: `at` is its place in the menu, or none for one that's in another.
+fn order_items_of(p: Player, at: Option<u64>, is_line: bool) -> Vec<MenuItem> {
+    let out: Vec<MenuItem> = []
+    if at is .Some(n) {
+        out.push(worded(p, "Move up", .MenuOrder(.Move { from: n, to: if n == 0 { 0 } else { n - 1 } })).off_if(n == 0))
+        out.push(worded(p, "Move down", .MenuOrder(.Move { from: n, to: n + 1 })))
+        out.push(line())
+        if is_line { out.push(worded(p, "Remove separator", .MenuOrder(.NoLine(n)))) } else {
+            out.push(worded(p, "Insert separator before", .MenuOrder(.Line(n))))
+            out.push(worded(p, "Insert separator after", .MenuOrder(.Line(n + 1))))
+        }
+        out.push(line())
+    }
+    out.push(worded(p, "Restore defaults", .MenuOrder(.Usual)).off_if(p.opt("Menus/Order/${std.num.min(p.prefs.tab, 7)}").is_empty()))
+    out
+}

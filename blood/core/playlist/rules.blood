@@ -1,0 +1,269 @@
+/// Writes a part of a search from choices, for people who don't know how searches are written.
+namespace fycore.playlist
+
+@derive(Copy, Eq)
+pub enum FieldKind {
+    Text
+    Number
+    Rating
+    Duration
+    Date
+    YesNo
+    /// A tag of any name, with the name beside the rule.
+    Tag
+}
+
+pub struct RuleField {
+    pub name: str
+    pub label: str
+    pub kind: FieldKind
+}
+
+pub fn rule_fields() -> Vec<RuleField> {
+    let all: Vec<(str, str, FieldKind)> = [
+        ("artist", "Artist", .Text), ("albumartist", "Album artist", .Text), ("album", "Album", .Text), ("title", "Title", .Text)
+        ("genre", "Genre", .Text), ("composer", "Composer", .Text), ("performer", "Performer", .Text), ("comment", "Comment", .Text)
+        ("lyrics", "Lyrics", .Text), ("date", "Date", .Date), ("year", "Year", .Number), ("duration_s", "Duration", .Duration)
+        ("rating", "Rating", .Rating), ("loved", "Loved", .YesNo), ("playcount", "Playcount", .Number), ("addedtime", "Date added", .Date)
+        ("firstplayed", "First played", .Date), ("lastplayed", "Last played", .Date), ("codec", "Codec", .Text), ("bitrate", "Bitrate (kbps)", .Number)
+        ("samplerate", "Sample rate (Hz)", .Number), ("bitdepth", "Bit depth", .Number), ("$$info(channels)", "Number of channels", .Number), ("createdtime", "File created", .Date), ("lastmodified", "Last modified", .Date)
+        ("extension", "File extension", .Text), ("path", "Folder path", .Text), ("filepath", "File path", .Text), ("", "Metadata tag…", .Tag)
+    ]
+    [RuleField { name: a.0.clone(), label: a.1.clone(), kind: a.2 } for a in all]
+}
+
+/// What a value that goes with a comparison looks like.
+@derive(Copy, Eq)
+pub enum ValueKind {
+    None
+    One
+    Several
+    Day
+    /// Two days, with `–` or `..` between them.
+    Days
+    Span
+}
+
+pub struct Comparison {
+    pub label: str
+    pub text: str
+    pub value: ValueKind
+}
+
+pub fn comparisons(kind: FieldKind) -> Vec<Comparison> {
+    let words: Vec<(str, str, ValueKind)> = [
+        ("is", "IS", .One), ("is not", "NOT IS", .One), ("is one of", "IN", .Several), ("is not one of", "NOT IN", .Several), ("contains", "HAS", .One)
+        ("does not contain", "NOT HAS", .One), ("contains any of", "HAS ANY", .Several), ("does not contain any of", "NOT HAS ANY", .Several)
+        ("contains word", "HAS WORD", .One), ("does not contain word", "NOT HAS WORD", .One), ("starts with", "STARTS WITH", .One)
+        ("does not start with", "NOT STARTS WITH", .One), ("ends with", "ENDS WITH", .One), ("does not end with", "NOT ENDS WITH", .One)
+    ]
+    let sizes: Vec<(str, str, ValueKind)> = [("is greater than", ">", .One), ("is at least", ">=", .One), ("is less than", "<", .One), ("is at most", "<=", .One)]
+    let there: Vec<(str, str, ValueKind)> = [("is present", "PRESENT", .None), ("is missing", "MISSING", .None)]
+    let all: Vec<(str, str, ValueKind)> = []
+    match kind {
+        .Text => { for part in [words, there] { for x in part { all.push(x.clone()) } } }
+        .Tag => { for part in [words, sizes, there] { for x in part { all.push(x.clone()) } } }
+        .Date => {
+            for x in [("before", "BEFORE", ValueKind.Day), ("after", "AFTER", .Day), ("on or after", "SINCE", .Day), ("on", "DURING", .Day), ("in the last", "DURING", .Span), ("between", "BETWEEN", .Days)] {
+                all.push(("is ${x.0}", x.1.clone(), x.2))
+                all.push(("is not ${x.0}", "NOT ${x.1}", x.2))
+            }
+            for x in there { all.push(x.clone()) }
+        }
+        .YesNo => { all = [("is yes", "IS", .None), ("is no", "NOT IS", .None)] }
+        _ => { for part in [words[0..4].to_vec(), sizes] { for x in part { all.push(x.clone()) } } }
+    }
+    [Comparison { label: a.0.clone(), text: a.1.clone(), value: a.2 } for a in all]
+}
+
+/// A field for the tag called `name`, for a rule that is or isn't about whether it's there.
+pub fn tag_field(name: str, presence: bool) -> RuleField { RuleField { name: if presence { quoted(name) } else { "$$meta(${quoted(name)})" }, label: "$name (tag)", kind: .Tag } }
+
+/// What to type for a rule.
+pub fn value_hint(kind: FieldKind, value: ValueKind) -> str {
+    match value {
+        .None => ""
+        .Day => "A date, such as 2024-01-31"
+        .Span => "How long, such as 2 weeks"
+        .Days => "Two dates, such as 2024-01-31 – 2024-03-31"
+        _ => {
+            let one = match kind {
+                .Duration => "Minutes and seconds, such as 3:30"
+                .Rating => "Stars, from 0 to 5"
+                .Number => "A number"
+                _ => "Text"
+            }
+            if value == .Several { "$one; separate several with semicolons" } else { one }
+        }
+    }
+}
+
+priv const UNITS: [str; 7] = ["SECOND", "MINUTE", "HOUR", "DAY", "WEEK", "MONTH", "YEAR"]
+
+priv fn quoted(s: str) -> str { "\"${s.replace("\\", "\\\\").replace("\"", "\\\"")}\"" }
+
+/// `3:30` or `210` as seconds.
+priv fn read_seconds(s: str) -> Option<i64> {
+    let total: i64 = 0
+    for part in s.split(":") {
+        let n = fycore.number.to_int(fycore.text.trimmed(part))?
+        if n < 0 || total > 100_000 { return .None }
+        total = total * 60 + n
+    }
+    .Some(total)
+}
+
+/// One value as it's written in a search, or nothing if it isn't one.
+priv fn read_value(kind: FieldKind, text: str) -> Option<str> {
+    let s = fycore.text.trimmed(text)
+    if s.is_empty() || s.contains("\n") { return .None }
+    match kind {
+        .Text | .Tag => .Some(quoted(s))
+        .Rating => {
+            let x = fycore.number.to_double(s)?
+            if x < 0.0 || x > 5.0 || std.f64.floor(x * 2.0) != x * 2.0 { return .None }
+            .Some(quoted(fycore.number.general(x)))
+        }
+        .Duration => .Some(quoted("${read_seconds(s)?}"))
+        _ => {
+            let n = fycore.number.to_int(s)?
+            if n < 0 { .None } else { .Some(quoted("$n")) }
+        }
+    }
+}
+
+priv fn read_day(text: str) -> Option<str> {
+    let s = fycore.text.trimmed(text)
+    if s.len() != 10 || s.byte(4) != '-' || s.byte(7) != '-' { return .None }
+    let year = fycore.number.to_int(s[0..4].clone())?
+    let month = fycore.number.to_int(s[5..7].clone())?
+    let day = fycore.number.to_int(s[8..10].clone())?
+    let _ = fycore.date.civil(year, month, day)?
+    .Some(quoted(s))
+}
+
+priv fn read_span(text: str) -> Option<str> {
+    let words = [w.clone() for w in fycore.text.upper(fycore.text.trimmed(text)).split(" ") if !w.is_empty()]
+    if words.len() != 2 { return .None }
+    let n = fycore.number.to_int(words[0])?
+    if n < 1 || n > 100_000 { return .None }
+    for u in UNITS { if words[1] == u || words[1] == "${u}S" { return .Some("LAST $n ${u}S") } }
+    .None
+}
+
+/// A rule in the way searches are written, or nothing if the value doesn't fit.
+pub fn rule_text(field: RuleField, c: Comparison, value: str) -> Option<str> {
+    let start = "${field.name} ${c.text}"
+    if field.kind == .YesNo { return .Some("$start \"1\"") }
+    match c.value {
+        .None => .Some(start)
+        .Day => .Some("$start ${read_day(value)?}")
+        .Span => .Some("$start ${read_span(value)?}")
+        .Days => {
+            let parts = value.replace("–", "..").split("..")
+            if parts.len() != 2 || fycore.text.trimmed(parts[0]) > fycore.text.trimmed(parts[1]) { return .None }
+            .Some("$start ${read_day(parts[0])?} AND ${read_day(parts[1])?}")
+        }
+        .One => .Some("$start ${read_value(field.kind, value)?}")
+        .Several => {
+            let all: Vec<str> = []
+            for part in value.split(";") { if !fycore.text.trimmed(part).is_empty() { all.push(read_value(field.kind, part)?) } }
+            if all.is_empty() { .None } else { .Some("$start (${std.text.join(all, ", ")})") }
+        }
+    }
+}
+
+/// Adds a rule to a search. `either` is for finding what fits any of them and not only all of them.
+pub fn with_rule(query: str, rule: str, either: bool) -> str {
+    let old = fycore.text.trimmed(query)
+    let limit = ""
+    // A limit goes at the end.
+    if (try fycore.text.upper(old).rfind("LIMIT ")).ok() is .Some(at) {
+        let ok = at + 6 < old.len() && fycore.text.upper(old).len() == old.len()
+        for i in at + 6..old.len() { if !std.text.is_ascii_digit(old.byte(i)) { ok = false } }
+        if ok {
+            limit = " ${old[at..]}"
+            old = fycore.text.trimmed(old[0..at])
+        }
+    }
+    if old.is_empty() || std.text.ascii_upper_str(old.clone()) == "ALL" { return "($rule)$limit" }
+    "($old) ${if either { "OR" } else { "AND" }} ($rule)$limit"
+}
+
+/// A search as rules that were put together with `with_rule`, and how each goes with those before it.
+pub struct RuleList {
+    pub rules: Vec<str> = []
+    /// Whether finding what fits just this one is enough. It means nothing for the first.
+    pub either: Vec<bool> = []
+    pub limit: str = ""
+}
+
+/// Where the bracket that's opened at `at` is closed.
+priv fn closing(s: str, at: u64) -> Option<u64> {
+    let depth: u64 = 0
+    let quoted = false
+    let i = at
+    while i < s.len() {
+        let c = s.byte(i)
+        if c == '\\' && quoted { i += 1 } else if c == '"' { quoted = !quoted } else if !quoted && c == '(' { depth += 1 } else if !quoted && c == ')' {
+            depth -= 1
+            if depth == 0 { return .Some(i) }
+        }
+        i += 1
+    }
+    .None
+}
+
+/// Takes a search apart again. One that was written another way is a single rule.
+pub fn rules_of(query: str) -> RuleList {
+    let left = fycore.text.trimmed(query)
+    let out = RuleList {}
+    if left.is_empty() { return out }
+    let upper = fycore.text.upper(left)
+    if upper.len() == left.len() {
+        if (try upper.rfind(" LIMIT ")).ok() is .Some(at) {
+            let number = fycore.text.trimmed(left[at + 7..])
+            let ok = !number.is_empty()
+            for i in 0..number.len() { if !std.text.is_ascii_digit(number.byte(i)) { ok = false } }
+            if ok {
+                out.limit = "LIMIT $number"
+                left = fycore.text.trimmed(left[0..at])
+            }
+        }
+    }
+    // The last rule is outermost, so they come off from the end.
+    while true {
+        if left.starts_with("(") {
+            if closing(left, 0) is .Some(first) {
+                let rest = fycore.text.trimmed(left[first + 1..])
+                let either = rest.starts_with("OR (")
+                if either || rest.starts_with("AND (") {
+                    let rule = rest[if either { 3 } else { 4 }..].clone()
+                    if closing(rule, 0) == .Some(rule.len() - 1) {
+                        out.rules.push(rule[1..rule.len() - 1].clone())
+                        out.either.push(either)
+                        left = left[1..first].clone()
+                        continue
+                    }
+                }
+                if rest.is_empty() {
+                    left = fycore.text.trimmed(left[1..first])
+                    continue
+                }
+            }
+        }
+        out.rules.push(left)
+        out.either.push(false)
+        break
+    }
+    out.rules = [out.rules[out.rules.len() - 1 - i].clone() for i in 0..out.rules.len()]
+    out.either = [out.either[out.either.len() - 1 - i] for i in 0..out.either.len()]
+    out
+}
+
+/// Puts the rules together again.
+pub fn RuleList.query(r: RuleList) -> str {
+    let out = ""
+    for i in 0..r.rules.len() { out = if out.is_empty() { "(${r.rules[i]})" } else { with_rule(out, r.rules[i], r.either[i]) } }
+    if r.limit.is_empty() || out.is_empty() { if out.is_empty() && !r.limit.is_empty() { "ALL ${r.limit}" } else { out } } else { "$out ${r.limit}" }
+}

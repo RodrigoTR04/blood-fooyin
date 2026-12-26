@@ -1,0 +1,180 @@
+/// FFmpeg's C functions. Its contexts are only passed around as addresses, apart from the few fields read below.
+namespace fyaudio
+
+/// `AVChannelLayout`, whose size and first fields are part of FFmpeg's ABI.
+@repr(C) @derive(Copy)
+pub struct ChannelLayout {
+    pub order: i32 = 0
+    pub count: i32 = 0
+    pub mask: u64 = 0
+    pub opaque: u64 = 0
+}
+
+/// `soxr_io_spec`, for what goes in and comes out.
+@repr(C) @derive(Copy)
+pub struct SoxrKind {
+    pub input: i32 = 1
+    pub out: i32 = 1
+    pub scale: f64 = 1.0
+    pub reserved: u64 = 0
+    pub flags: u64 = 0
+}
+
+/// `soxr_quality_spec`.
+@repr(C) @derive(Copy)
+pub struct SoxrQuality {
+    pub precision: f64
+    pub phase: f64
+    pub band: f64
+    pub stop: f64
+    pub reserved: u64 = 0
+    pub flags: u64
+}
+
+pub shareable extern service Ffmpeg {
+    fn format_version() -> u32 = "avformat_version";
+    fn util_version() -> u32 = "avutil_version";
+    fn set_log_level(level: i32) = "av_log_set_level";
+    fn open_input(mut format: u64, url: std.ffi.CStr, input: u64, options: u64) -> i32 = "avformat_open_input";
+    fn most_pixels(set: u64) -> u64 = "fy_careful_pixels";
+    fn next_input(mut at: u64) -> u64 = "av_demuxer_iterate";
+    fn find_input(name: std.ffi.CStr) -> u64 = "av_find_input_format";
+    fn open_raw(mut format: u64, url: std.ffi.CStr, input: u64, mut options: u64) -> i32 = "avformat_open_input";
+    fn find_stream_info(format: u64, options: u64) -> i32 = "avformat_find_stream_info";
+    fn best_stream(format: u64, kind: i32, wanted: i32, related: i32, mut codec: u64, flags: i32) -> i32 = "av_find_best_stream";
+    fn read_frame(format: u64, packet: u64) -> i32 = "av_read_frame";
+    fn seek_file(format: u64, stream: i32, min: i64, target: i64, max: i64, flags: i32) -> i32 = "avformat_seek_file";
+    fn close_input(mut format: u64) = "avformat_close_input";
+    fn alloc_codec(codec: u64) -> u64 = "avcodec_alloc_context3";
+    fn set_parameters(codec: u64, parameters: u64) -> i32 = "avcodec_parameters_to_context";
+    fn open_codec(context: u64, codec: u64, options: u64) -> i32 = "avcodec_open2";
+    fn send_packet(codec: u64, packet: u64) -> i32 = "avcodec_send_packet";
+    fn receive_frame(codec: u64, frame: u64) -> i32 = "avcodec_receive_frame";
+    fn flush(codec: u64) = "avcodec_flush_buffers";
+    fn free_codec(mut codec: u64) = "avcodec_free_context";
+    fn alloc_packet() -> u64 = "av_packet_alloc";
+    fn unref_packet(packet: u64) = "av_packet_unref";
+    fn free_packet(mut packet: u64) = "av_packet_free";
+    fn alloc_frame() -> u64 = "av_frame_alloc";
+    fn free_frame(mut frame: u64) = "av_frame_free";
+    fn set_option(object: u64, name: std.ffi.CStr, value: std.ffi.CStr, flags: i32) -> i32 = "av_opt_set";
+    fn int_option(object: u64, name: std.ffi.CStr, flags: i32, mut value: i64) -> i32 = "av_opt_get_int";
+    fn layout_option(object: u64, name: std.ffi.CStr, flags: i32, mut value: ChannelLayout) -> i32 = "av_opt_get_chlayout";
+    fn free_layout(mut layout: ChannelLayout) = "av_channel_layout_uninit";
+    fn plane_of(mut plane: u64, mut line_size: i32, @ptr mut samples: [f32], channels: i32, frames: i32, format: i32, align: i32) -> i32 = "av_samples_fill_arrays";
+    fn set_converter(mut converter: u64, out_layout: ChannelLayout, out_format: i32, out_rate: i32, in_layout: ChannelLayout, in_format: i32, in_rate: i32, log_offset: i32, log: u64) -> i32 = "swr_alloc_set_opts2";
+    /// How much of each channel goes into each of the new ones, by those and then by the old ones.
+    fn set_mix(converter: u64, @ptr matrix: [f64], stride: i32) -> i32 = "swr_set_matrix";
+    fn init_converter(converter: u64) -> i32 = "swr_init";
+    fn feed(converter: u64, out: u64, out_frames: i32, input: u64, frames: i32) -> i32 = "swr_convert";
+    fn take(converter: u64, mut out: u64, out_frames: i32, input: u64, frames: i32) -> i32 = "swr_convert";
+    fn free_converter(mut converter: u64) = "swr_free";
+    fn find_decoder(name: std.ffi.CStr) -> u64 = "avcodec_find_decoder_by_name";
+    fn new_packet(packet: u64, size: i32) -> i32 = "av_new_packet";
+    fn scaler(width: i32, height: i32, format: i32, out_width: i32, out_height: i32, out_format: i32, flags: i32, before: u64, after: u64, options: u64) -> u64 = "sws_getContext";
+    fn scale_frame(scaler: u64, out: u64, input: u64) -> i32 = "sws_scale_frame";
+    fn free_scaler(scaler: u64) = "sws_freeContext";
+    fn copy_in(to: u64, @ptr from: [u8], count: u64) -> u64 = "memcpy";
+    fn copy_out(@ptr mut to: [u8], from: u64, count: u64) -> u64 = "memcpy";
+    fn alloc_format() -> u64 = "avformat_alloc_context";
+    fn set_entry(mut entries: u64, name: std.ffi.CStr, value: std.ffi.CStr, flags: i32) -> i32 = "av_dict_set";
+    fn next_entry(entries: u64, name: std.ffi.CStr, after: u64, flags: i32) -> u64 = "av_dict_get";
+    fn free_entries(mut entries: u64) = "av_dict_free";
+    fn open_source(mut source: u64, url: std.ffi.CStr, flags: i32, mut how: Interrupter, mut options: u64) -> i32 = "avio_open2";
+    fn open_file(mut source: u64, url: std.ffi.CStr, flags: i32) -> i32 = "avio_open";
+    fn file_size(source: u64) -> i64 = "avio_size";
+    fn read_file(source: u64, @ptr mut data: [u8], count: i32) -> i32 = "avio_read";
+    fn close_source(mut source: u64) -> i32 = "avio_closep";
+    fn text_option(object: u64, name: std.ffi.CStr, flags: i32, mut value: u64) -> i32 = "av_opt_get";
+    fn alloc_md5() -> u64 = "av_md5_alloc";
+    fn start_md5(md5: u64) = "av_md5_init";
+    fn add_md5(md5: u64, @ptr data: [u8], count: u64) = "av_md5_update";
+    fn end_md5(md5: u64, @ptr mut out: [u8]) = "av_md5_final";
+    fn crc_table(kind: i32) -> u64 = "av_crc_get_table";
+    fn add_crc(table: u64, crc: u32, @ptr data: [u8], count: u64) -> u32 = "av_crc";
+    fn explain(error: i32, @ptr mut out: [u8], count: u64) -> i32 = "av_strerror";
+    fn free_block(block: u64) = "av_free";
+    fn zeroed(size: u64) -> u64 = "av_mallocz";
+    fn plane_of_bytes(mut plane: u64, mut line_size: i32, @ptr mut samples: [u8], channels: i32, frames: i32, format: i32, align: i32) -> i32 = "av_samples_fill_arrays";
+    fn plane_of_doubles(mut plane: u64, mut line_size: i32, @ptr mut samples: [f64], channels: i32, frames: i32, format: i32, align: i32) -> i32 = "av_samples_fill_arrays";
+    fn convert(converter: u64, out: u64, out_frames: i32, mut input: u64, frames: i32) -> i32 = "swr_convert";
+    fn resample(converter: u64, mut out: u64, out_frames: i32, mut input: u64, frames: i32) -> i32 = "swr_convert";
+    fn delay(converter: u64, base: i64) -> i64 = "swr_get_delay";
+    fn out_samples(converter: u64, frames: i32) -> i32 = "swr_get_out_samples";
+    fn set_int_option(object: u64, name: std.ffi.CStr, value: i64, flags: i32) -> i32 = "av_opt_set_int";
+    fn find_encoder(name: std.ffi.CStr) -> u64 = "avcodec_find_encoder_by_name";
+    fn start_output(mut format: u64, kind: u64, name: std.ffi.CStr, path: std.ffi.CStr) -> i32 = "avformat_alloc_output_context2";
+    fn free_format(format: u64) = "avformat_free_context";
+    fn new_stream(format: u64, codec: u64) -> u64 = "avformat_new_stream";
+    fn alloc_parameters() -> u64 = "avcodec_parameters_alloc";
+    fn free_parameters(mut parameters: u64) = "avcodec_parameters_free";
+    fn get_parameters(parameters: u64, codec: u64) -> i32 = "avcodec_parameters_from_context";
+    fn usual_layout(mut layout: ChannelLayout, channels: i32) = "av_channel_layout_default";
+    fn alloc_queue(format: i32, channels: i32, frames: i32) -> u64 = "av_audio_fifo_alloc";
+    fn free_queue(queue: u64) = "av_audio_fifo_free";
+    fn queue_size(queue: u64) -> i32 = "av_audio_fifo_size";
+    fn queue_write(queue: u64, planes: u64, frames: i32) -> i32 = "av_audio_fifo_write";
+    fn queue_read(queue: u64, planes: u64, frames: i32) -> i32 = "av_audio_fifo_read";
+    fn profile_name(codec: i32, profile: i32) -> u64 = "avcodec_profile_name";
+    fn silence(planes: u64, offset: i32, frames: i32, channels: i32, format: i32) -> i32 = "av_samples_set_silence";
+    fn unref_frame(frame: u64) = "av_frame_unref";
+    fn fill_frame(frame: u64, align: i32) -> i32 = "av_frame_get_buffer";
+    fn send_frame(codec: u64, frame: u64) -> i32 = "avcodec_send_frame";
+    fn receive_packet(codec: u64, packet: u64) -> i32 = "avcodec_receive_packet";
+    fn rescale(value: i64, times: i64, over: i64) -> i64 = "av_rescale";
+    fn open_target(mut target: u64, path: std.ffi.CStr, flags: i32) -> i32 = "avio_open";
+    fn write_start(format: u64, options: u64) -> i32 = "avformat_write_header";
+    fn write_packet(format: u64, packet: u64) -> i32 = "av_interleaved_write_frame";
+    fn write_end(format: u64) -> i32 = "av_write_trailer";
+    fn alloc_graph() -> u64 = "avfilter_graph_alloc";
+    fn free_graph(mut graph: u64) = "avfilter_graph_free";
+    fn find_filter(name: std.ffi.CStr) -> u64 = "avfilter_get_by_name";
+    fn add_filter(mut filter: u64, kind: u64, name: std.ffi.CStr, settings: std.ffi.CStr, opaque: u64, graph: u64) -> i32 = "avfilter_graph_create_filter";
+    fn link_filters(from: u64, from_pad: u32, to: u64, to_pad: u32) -> i32 = "avfilter_link";
+    fn start_graph(graph: u64, log: u64) -> i32 = "avfilter_graph_config";
+    fn push_frame(source: u64, frame: u64, flags: i32) -> i32 = "av_buffersrc_add_frame_flags";
+    fn number_option(object: u64, name: std.ffi.CStr, flags: i32, mut value: f64) -> i32 = "av_opt_get_double";
+    fn describe_layout(layout: ChannelLayout, @ptr mut out: [u8], size: u64) -> i32 = "av_channel_layout_describe";
+    fn copy_floats(to: u64, @ptr from: [f32], bytes: u64) -> u64 = "memcpy";
+    // SoXR has more settings than FFmpeg passes on to it.
+    fn soxr_open(rate: f64, out_rate: f64, channels: u32, error: u64, kind: SoxrKind, quality: SoxrQuality, how: u64) -> u64 = "soxr_create";
+    fn soxr_run(soxr: u64, @ptr input: [f64], frames: u64, mut used: u64, @ptr mut out: [f64], room: u64, mut made: u64) -> u64 = "soxr_process";
+    fn soxr_drain(soxr: u64, input: u64, frames: u64, used: u64, @ptr mut out: [f64], room: u64, mut made: u64) -> u64 = "soxr_process";
+    fn soxr_delay(soxr: u64) -> f64 = "soxr_delay";
+    fn soxr_close(soxr: u64) = "soxr_delete";
+    fn symbol(library: u64, name: std.ffi.CStr) -> u64 = "dlsym";
+}
+
+priv const AUDIO: i32 = 1
+priv const SAMPLE_FLOAT: i32 = 3
+priv const LOG_FATAL: i32 = 8
+priv const AGAIN: i32 = -11
+priv const END: i32 = -541478725
+priv const NO_PTS: i64 = std.i64.MIN
+
+/// Where the fields this port reads are. They've been in these places from FFmpeg 6 to 8.
+priv const FORMAT_INPUT: u64 = 8
+priv const INPUT_NAME: u64 = 0
+priv const FORMAT_SOURCE: u64 = 32
+priv const FORMAT_STREAMS: u64 = 48
+priv const STREAM_PARAMETERS: u64 = 16
+priv const STREAM_TIME_BASE: u64 = 32
+priv const STREAM_START: u64 = 40
+priv const STREAM_DURATION: u64 = 48
+priv const PACKET_PTS: u64 = 8
+priv const PACKET_STREAM: u64 = 36
+priv const FRAME_PLANES: u64 = 96
+priv const FRAME_SAMPLES: u64 = 112
+priv const FRAME_FORMAT: u64 = 116
+priv const FRAME_PTS: u64 = 136
+
+/// Whether the FFmpeg that's loaded lays its structs out as described above.
+priv fn is_supported() -> bool needs { Ffmpeg } {
+    let format = Ffmpeg.format_version() >> 16
+    let util = Ffmpeg.util_version() >> 16
+    format >= 60 && format <= 62 && util >= 58 && util <= 60
+}
+
+priv fn field<T: std.Copy>(object: u64, offset: u64) -> T needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<T>(object + offset).read()
+}

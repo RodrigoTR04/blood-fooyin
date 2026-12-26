@@ -1,0 +1,234 @@
+/// Parts of the window for the equaliser and for how fast and how high music plays, as in the C++ version. They change the
+/// first of each kind.
+namespace fooyin
+
+@derive(Copy, Eq)
+pub enum EffectPart { Tempo, Pitch, Rate, Equaliser }
+
+pub enum EffectMsg {
+    Slide { what: EffectPart, value: f64 }
+    /// Has it do nothing, or what it did before that.
+    Turn(EffectPart)
+    /// Back to where it does nothing.
+    Usual(EffectPart)
+    /// One of the equaliser's sliders, from 0 to 1.
+    Band { at: u64, ratio: f32 }
+    Level
+    /// One of the presets that come along.
+    Preset(u64)
+}
+
+const EFFECT_PARTS: [(str, EffectPart); 4] = [
+    ("DspSettings.fooyin.dsp.soundtouch.tempo", .Tempo), ("DspSettings.fooyin.dsp.soundtouch.pitch", .Pitch), ("DspSettings.fooyin.dsp.soundtouch.rate", .Rate)
+    ("DspSettings.fooyin.dsp.equaliser", .Equaliser)
+]
+
+fn effect_part(widget: str) -> Option<EffectPart> {
+    for x in EFFECT_PARTS { if x.0 == widget { return .Some(x.1) } }
+    .None
+}
+
+/// The least, the most, a step and what it is without any effect.
+priv fn range_of(what: EffectPart) -> (f64, f64, f64, f64) { if what == .Pitch { (-24.0, 24.0, 0.1, 0.0) } else { (0.25, 4.0, 0.01, 1.0) } }
+
+fn Player.effect_value(p: Player, what: EffectPart) -> f64 {
+    let e = p.sound.effects
+    match what {
+        .Tempo => if e.keep_pitch { e.speed } else { 1.0 }
+        .Rate => if e.keep_pitch { 1.0 } else { e.speed }
+        .Pitch => e.pitch
+        .Equaliser => 0.0
+    }
+}
+
+fn Player.effect_on(p: Player, what: EffectPart) -> bool { if what == .Equaliser { p.equaliser.on } else { p.effect_value(what) != range_of(what).3 } }
+
+fn Player.update_effects(mut p: Player, msg: EffectMsg, mut out: Vec<fyaudio.Command>) {
+    // Those of a copy may be open in the settings.
+    let copy = p.sound_copy
+    p.sound_copy = 0
+    match msg {
+        .Slide { what, value } => p.slide_effect(what, value, mut out)
+        .Usual(what) => { if what == .Equaliser { p.update_equaliser(.Reset, mut out) } else { p.slide_effect(what, range_of(what).3, mut out) } }
+        .Turn(what) => {
+            if what == .Equaliser { p.update_equaliser(.Toggle, mut out) } else {
+                let now = p.effect_value(what)
+                let usual = range_of(what).3
+                let key = effect_key(what)
+                if now != usual { p.effects_before.insert(key.clone(), now) }
+                p.slide_effect(what, if now != usual { usual } else { p.effects_before.lookup(key) ?? usual }, mut out)
+            }
+        }
+        .Band { at, ratio } => p.update_equaliser(.Move { at, ratio }, mut out)
+        .Level => p.update_equaliser(.AutoLevel, mut out)
+        .Preset(n) => { if n < fyaudio.equaliser_presets().len() { p.update_equaliser(.UsePreset(n), mut out) } }
+    }
+    p.sound_copy = copy
+}
+
+priv fn effect_key(what: EffectPart) -> str { match what { .Tempo => "tempo", .Pitch => "pitch", .Rate => "rate", .Equaliser => "equaliser" } }
+
+priv fn Player.slide_effect(mut p: Player, what: EffectPart, value: f64, mut out: Vec<fyaudio.Command>) {
+    let r = range_of(what)
+    let steps = std.f64.round(std.num.clamp(value, r.0, r.1) / r.2)
+    let new = if what == .Pitch { steps / 10.0 } else { steps / 100.0 }
+    let before = p.sound.effects.clone()
+    match what {
+        .Pitch => { p.sound.effects.pitch = new }
+        // Either the pitch goes along or it doesn't.
+        .Tempo | .Rate => {
+            p.sound.effects.speed = new
+            p.sound.effects.keep_pitch = what == .Tempo
+        }
+        .Equaliser => {}
+    }
+    if p.sound.effects != before { out.push(.SetEffects { effects: p.sound.effects.clone() }) }
+}
+
+fn effect_part_items(p: Player, at: u64) -> Vec<MenuItem> {
+    let .Some(l) = p.free.layout else { return [] }
+    if at >= l.nodes.len() { return [] }
+    let what = effect_part(l.nodes[at].widget) ?? return []
+    let on = p.effect_on(what)
+    let out: Vec<MenuItem> = [worded(p, "Enabled", .Effects(.Turn(what))).boxed(on), line()]
+    let shows: Vec<(str, str)> = if what == .Equaliser { [("Show controls", "ShowControls")] } else { [("Show name", "ShowName"), ("Show slider", "ShowSlider"), ("Show spinbox", "ShowSpinBox"), ("Show value", "ShowValue")] }
+    let slides = p.flag_of(at, "DspPart/ShowSlider")
+    let spins = p.flag_of(at, "DspPart/ShowSpinBox")
+    for x in shows {
+        let shown = p.flag_of(at, "DspPart/${x.1}")
+        // One of the two stays.
+        let off = (x.1 == "ShowSlider" && !spins) || (x.1 == "ShowSpinBox" && spins && !slides) || (x.1 == "ShowValue" && spins)
+        out.push(worded(p, x.0, .Option(.Set { at: .Some(at), key: "DspPart/${x.1}", value: if shown { "false" } else { "true" } })).boxed(shown).off_if(off))
+    }
+    out.push(line())
+    if what == .Equaliser {
+        out.push(worded(p, "Auto level", .Effects(.Level)).off_if(!on))
+        out.push(worded(p, "Save preset…", .Ask(.Open(.PresetName { kind: .Equaliser }))).off_if(!on))
+        out.push(worded_group(p, "Presets", equaliser_preset_items(p)))
+        out.push(line())
+    }
+    out.push(worded(p, if what == .Equaliser { "Zero level" } else { "Restore Defaults" }, .Effects(.Usual(what))).off_if(!on))
+    out.push(worded(p, "Configure…", .Equaliser(.Open)))
+    out
+}
+
+fn equaliser_preset_items(p: Player) -> Vec<MenuItem> {
+    let ready = fyaudio.equaliser_presets()
+    let out: Vec<MenuItem> = [worded(p, ready[i].name, .Effects(.Preset(i))).rounded(p.is_preset(i)) for i in 0..ready.len()]
+    for i in 0..p.presets.len() { if p.presets[i].kind == "equaliser" { out.push(entry(p.presets[i].name, .Presets(.Use(i))).rounded(read_equaliser(p.presets[i].text).curve() == p.equaliser.curve())) } }
+    out
+}
+
+/// Whether the sliders are as in one of the presets that come along.
+priv fn Player.is_preset(p: Player, n: u64) -> bool { p.equaliser.on && p.equaliser.curve() == fyaudio.equaliser_presets()[n].curve }
+
+/// Draws the part at `at`.
+fn draw_effect_part(p: Player, mut v: ui.View<Msg>, at: u64, what: EffectPart, width: f32, height: f32) {
+    v.col("part", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, justify: .Center, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+        if what == .Equaliser { draw_bands(p, mut v, width, height, p.flag_of(at, "DspPart/ShowControls")) } else { draw_effect_line(p, mut v, at, what, width) }
+    }
+    v.on_input { move e => match e.kind {
+        .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .EffectPart { at }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
+        _ => .Pass
+    } }
+}
+
+priv fn draw_effect_line(p: Player, mut v: ui.View<Msg>, at: u64, what: EffectPart, width: f32) {
+    let l = p.look
+    let r = range_of(what)
+    let now = p.effect_value(what)
+    let text = v.style(ui.Style { color: .Some(l.colours.text), clip_children: true })
+    let said = "${std.text.fmt_f64_fixed(now, if what == .Pitch { 1 } else { 2 })}${if what == .Pitch { " st" } else { "×" }}"
+    let name = "${l.say(match what { .Tempo => "Tempo", .Pitch => "Pitch", _ => "Playback rate" })}:"
+    let names = p.flag_of(at, "DspPart/ShowName")
+    let spins = p.flag_of(at, "DspPart/ShowSpinBox")
+    let slides = p.flag_of(at, "DspPart/ShowSlider") || !spins
+    let values = p.flag_of(at, "DspPart/ShowValue") && !spins
+    let first = if names { std.f32.ceil(v.measure_text(name, ui.Font {})) + 2.0 } else { 0.0 }
+    let last: f32 = if spins { 116.0 } else if values { 56.0 } else { 0.0 }
+    v.row("line", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 6.0, align: .Center }) { mut v =>
+        if names { v.text_box("name", name, .Fixed { pt: first }, .Fixed { pt: 20.0 }, text) }
+        if slides {
+            let spec = ui.kit.SliderSpec { width: std.num.max(width - first - last - (if names { 6.0 } else { 0.0 }) - (if last > 0.0 { 6.0 } else { 0.0 }), 40.0), step: (r.2 / (r.1 - r.0)).to_f32() }
+            slider(mut v, l, "slider", name, ((now - r.0) / (r.1 - r.0)).to_f32(), spec) { x => Msg.Effects(.Slide { what, value: r.0 + x.to_f64() * (r.1 - r.0) }) }
+        }
+        if spins {
+            button(mut v, l, "less", "−", ui.kit.ButtonStyle { size: .Sm }, .Effects(.Slide { what, value: now - r.2 }))
+            v.text_box("value", said, .Fixed { pt: 52.0 }, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(l.colours.text), text_align: .Some(.Center) }))
+            button(mut v, l, "more", "+", ui.kit.ButtonStyle { size: .Sm }, .Effects(.Slide { what, value: now + r.2 }))
+        } else if values { v.text_box("value", said, .Fixed { pt: last }, .Fixed { pt: 20.0 }, text) }
+    }
+}
+
+priv const BAND_SIGNS: [str; 18] = ["55", "77", "110", "156", "220", "311", "440", "622", "880", "1.2K", "1.8K", "2.5K", "3.5K", "5K", "7K", "10K", "14K", "20K"]
+
+/// The equaliser's sliders beside each other, and what's done with all of them below.
+priv fn draw_bands(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, controls: bool) {
+    let l = p.look
+    let s = p.equaliser
+    let below: f32 = if controls { 38.0 } else { 0.0 }
+    let tall = std.num.max(height - below - 8.0, 60.0)
+    let each = (width - 8.0) / 19.0
+    let small = v.style(ui.Style { color: .Some(if s.on { l.colours.text } else { l.off }), text_align: .Some(.Center), font: ui.Font.sized(if each < 34.0 { 10.0 } else { 12.0 }, 0u8), clip_children: true })
+    v.row("bands", ui.Box { w: .Fill, h: .Fixed { pt: tall + 4.0 }, pad: ui.Insets { left: 4.0, top: 4.0, right: 4.0, bottom: 0.0 } }) { mut v => for at in 0..19 {
+        let db = if at == 0 { s.preamp } else { s.band(at - 1) }
+        let name = if at == 0 { l.say("Preamp") } else { BAND_SIGNS[at - 1].clone() }
+        v.col("band-$at", ui.Box { w: .Fixed { pt: each }, h: .Fill, align: .Center, gap: 2.0 }) { mut v =>
+            v.text_box("name", name, .Fixed { pt: each }, .Fixed { pt: 16.0 }, small)
+            tall_slider(mut v, l, name, ((db + 20.0) / 40.0).to_f32(), std.num.max(tall - 38.0, 22.0), s.on) { x => Msg.Effects(.Band { at, ratio: x }) }
+            v.text_box("value", std.text.fmt_f64_fixed(db, 1), .Fixed { pt: each }, .Fixed { pt: 16.0 }, small)
+        }
+    } }
+    if !controls { return }
+    v.row("controls", ui.Box { w: .Fill, h: .Fixed { pt: below }, gap: 6.0, align: .Center, pad: ui.Insets.xy(4.0, 0.0) }) { mut v =>
+        let plain = ui.kit.ButtonStyle { size: .Sm, disabled: !s.on }
+        button(mut v, l, "on", l.say("Enabled"), ui.kit.ButtonStyle { kind: if s.on { .Primary } else { .Secondary }, size: .Sm }, .Effects(.Turn(.Equaliser)))
+        button(mut v, l, "zero", l.say("Zero level"), plain, .Effects(.Usual(.Equaliser)))
+        button(mut v, l, "auto", l.say("Auto level"), plain, .Effects(.Level))
+        let name = l.say("Load preset…")
+        let ready = fyaudio.equaliser_presets()
+        for i in 0..ready.len() { if p.is_preset(i) { name = l.say(ready[i].name) } }
+        for x in p.presets { if x.kind == "equaliser" && s.on && read_equaliser(x.text).curve() == s.curve() { name = x.name.clone() } }
+        choice_button(p, mut v, "preset", name, .EqualiserPresets, 150.0, BUTTON_HEIGHT)
+        button(mut v, l, "save", l.say("Save preset…"), plain, .Ask(.Open(.PresetName { kind: .Equaliser })))
+    }
+}
+
+/// A slider that stands, with marks to its left, for a value from 0 at the bottom to 1.
+priv fn tall_slider(mut v: ui.View<Msg>, look: Look, label: str, value: f32, height: f32, works: bool, change: |f32| -> Msg) {
+    let t = look.colours
+    let side = USUAL_THUMB
+    let ratio = std.num.clamp(value, 0.0, 1.0)
+    let travel = std.num.max(height - side, 1.0)
+    let top = travel * (1.0 - ratio)
+    let nothing = v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() })
+    let mark = v.style(ui.Style { bg: .Some(ui.Color.over_srgb(look.window, t.text, 0.35)) })
+    let track = v.style(ui.Style { radius: 3.0, bg: .Some(ui.Color.over_srgb(look.window, t.text, 0.045)), border: .Some(look.head_line), border_w: 1.0 })
+    let fill = v.style(ui.Style { radius: 3.0, bg: .Some(ui.Color.over_srgb(look.window, t.accent, if works { 0.7 } else { 0.25 })) })
+    let thumb = v.style(ui.Style { radius: side / 2.0, bg: .Some(t.surface), border: .Some(look.head_line), border_w: 1.0 })
+    v.stack("slider", ui.Box { w: .Fixed { pt: side + 12.0 }, h: .Fixed { pt: height } }) { mut v =>
+        v.button_box("action", label, .Fill, .Fill, nothing, change(std.num.min(ratio + 0.0125, 1.0)))
+        v.describe_u64(0u8, std.f32.round(ratio * 100.0).to_u64())
+        v.on_drag { e =>
+            if e.kind is .Cancel { return .None }
+            let next = std.num.clamp(1.0 - (e.y - e.rect.y - side * 0.5) / travel, 0.0, 1.0)
+            if next == value { .None } else { .Some(change(next)) }
+        }
+        let keys: [(ui.KeyIn, f32); 6] = [(.Up, 0.0125), (.Right, 0.0125), (.Down, -0.0125), (.Left, -0.0125), (.PageUp, 0.125), (.PageDown, -0.125)]
+        for k in keys { v.on_key(k.0, ui.Mods {}, change(std.num.clamp(ratio + k.1, 0.0, 1.0))) }
+        v.stack("visual", ui.Box.fill()) { mut v =>
+            v.decorative()
+            v.col("marks", ui.Box { w: .Fixed { pt: 5.0 }, h: .Fill, justify: .SpaceBetween, pad: ui.Insets { left: 0.0, top: side * 0.5, right: 0.0, bottom: side * 0.5 } }) { mut v => for i in 0..9 { v.rect("mark-$i", ui.Box { w: .Fixed { pt: 5.0 }, h: .Fixed { pt: 1.0 }, style: mark }) } }
+            v.row("track-row", ui.Box { w: .Fill, h: .Fill, justify: .Center }) { mut v =>
+                v.col("track", ui.Box { w: .Fixed { pt: 6.0 }, h: .Fill, style: track }) { mut v =>
+                    v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: top + side * 0.5 })
+                    v.rect("fill", ui.Box { w: .Fixed { pt: 6.0 }, h: .Fill, style: fill })
+                }
+            }
+            v.col("thumb-row", ui.Box { w: .Fill, h: .Fill, align: .Center }) { mut v =>
+                v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: top })
+                v.rect("thumb", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side }, style: thumb })
+            }
+        }
+    }
+}

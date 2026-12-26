@@ -1,0 +1,26 @@
+namespace fooyin
+
+test "discs get up to speed and come to rest" {
+    let d = Disc { to_rpm: 60.0, since: 1000 }
+    // At 60 turns a minute it's 360 degrees a second, and getting there costs half of the time it takes.
+    assert d.speed(1500, 1000) == 30.0 && d.speed(9000, 1000) == 60.0 && std.f64.abs(d.angle_at(2000, 1000) - 180.0) < 0.001 && std.f64.abs(d.angle_at(2500, 1000)) < 0.001
+    assert std.f64.abs(d.angle_at(1250, 0) - 90.0) < 0.001
+    assert read_disc(DiscSettings { style: 2, rpm: 33, spins: false }.text()) == (DiscSettings { style: 2, rpm: 33, spins: false }) && read_disc("") == DiscSettings {}
+}
+
+test "the artwork turns while it plays" {
+    let p = with_songs()
+    p.disc.settings = DiscSettings { style: 1, rpm: 60, ramp_ms: 0 }
+    p.show_disc(.Some(fyaudio.Image { width: 32, height: 32, rgba: [255u8 for _ in 0..4096] }))
+    assert !(p.draw_disc(0, 900.0) is .None) && p.draw_disc(500, 900.0) is .None && !p.disc_moves()
+    let _ = doing(mut p, .PlayAt(0))
+    let serial = if p.playing is .Some(play) { play.serial } else { 0 }
+    let _ = hearing(mut p, on(serial))
+    let _ = p.draw_disc(1000, 900.0)
+    assert !(p.draw_disc(1100, 900.0) is .None) && p.disc_moves()
+    // There's no room for it in a narrow window.
+    assert p.draw_disc(1300, 300.0) is .None
+    let _ = doing(mut p, .TogglePlay)
+    let _ = p.draw_disc(1400, 900.0)
+    assert p.draw_disc(1900, 900.0) is .None && !p.disc_moves()
+}
