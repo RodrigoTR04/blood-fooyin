@@ -4,8 +4,10 @@ namespace fooyin
 priv enum Win { Main }
 
 /// Where everything is kept if there's a file called `PORTABLE` next to the program, as with the C++ version, and nothing if not.
-priv fn beside_program() -> Option<str> needs { std.sys.Fs } {
+/// For an AppImage it's next to that, as what's inside can't be written.
+priv fn beside_program() -> Option<str> needs { std.sys.Env, std.sys.Fs } {
     let program = (try std.sys.Fs.resolve("/proc/self/exe")).ok()?
+    if std.sys.Env.var("APPDIR") is .Some(inside) { if !inside.is_empty() && program.starts_with("$inside/") { program = std.sys.Env.var("APPIMAGE") ?? program } }
     let folder = (try std.path.parent(program)).ok() ?? return .None
     if (try std.sys.Fs.exists("$folder/PORTABLE")).ok() ?? false { .Some(folder) } else { .None }
 }
@@ -1159,6 +1161,7 @@ priv fn show(
     p.hidden = p.shared("Interface/StartupBehaviour") == "2" && p.tray
     // The size from last time is only used if it's to be remembered.
     if p.shared("Interface/StartupBehaviour") == "0" { now_size = (1280.0, 800.0) }
+    if p.shared("Interface/StartupBehaviour") == "1" { fydesktop.Pointer.maximise() }
     p.places_page.home = home.clone()
     p.proxy_around = fyonline.proxy_around()
     p.font_file = usual_font_file(p.wanted_look.font)

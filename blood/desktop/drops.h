@@ -18,6 +18,7 @@ int fy_add_listener(struct wl_proxy *proxy, any_function *listener, void *data);
 
 any_function *fy_drops_listen(struct wl_proxy *proxy, const char *kind, any_function *listener);
 void fy_drops_window(void *connection, uint32_t id);
+void fy_drops_maximise(void *connection, uint32_t id);
 int32_t fy_drops_width(void);
 int fy_drops_event(void *connection, uint8_t *event);
 

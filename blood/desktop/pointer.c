@@ -48,13 +48,25 @@ struct wl_interface;
 extern struct wl_proxy *wl_proxy_marshal_flags(struct wl_proxy *proxy, uint32_t opcode, const struct wl_interface *interface,
                                                uint32_t version, uint32_t flags, ...) __attribute__((weak));
 extern uint32_t wl_proxy_get_version(struct wl_proxy *proxy) __attribute__((weak));
-enum { SET_APP_ID = 3 };
+enum { SET_APP_ID = 3, SET_MAXIMIZED = 9 };
 static struct wl_proxy *unnamed;
+// Whether the window should be as large as it can be when it comes.
+static int starts_large;
+
+// Before there is a window.
+void fy_pointer_maximise(void)
+{
+    starts_large = 1;
+}
 
 static void name_window(void)
 {
     if(unnamed && wl_proxy_marshal_flags && wl_proxy_get_version) {
         wl_proxy_marshal_flags(unnamed, SET_APP_ID, NULL, wl_proxy_get_version(unnamed), 0, "org.fooyin.fooyin");
+        if(starts_large) {
+            wl_proxy_marshal_flags(unnamed, SET_MAXIMIZED, NULL, wl_proxy_get_version(unnamed), 0);
+            starts_large = 0;
+        }
         unnamed = NULL;
     }
 }
@@ -151,6 +163,10 @@ struct xcb_cookie xcb_map_window(void *connection, uint32_t id)
         *(void **)&real = dlsym(RTLD_NEXT, "xcb_map_window");
     }
     fy_drops_window(connection, id);
+    if(starts_large) {
+        fy_drops_maximise(connection, id);
+        starts_large = 0;
+    }
     // It's only told about its size once that changes.
     if(pixels == 0) {
         pixels = fy_drops_width();

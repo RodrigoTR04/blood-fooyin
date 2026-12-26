@@ -1,6 +1,8 @@
 // The few things that need C: counts of what libcdio's paranoia says while it reads a CD
 // carefully, for which each thread that reads one has its own, and a limit that all threads share.
+#include <iconv.h>
 #include <stdint.h>
+#include <stdlib.h>
 
 enum { FIXUP_EDGE = 2, FIXUP_ATOM = 3, SKIP = 6, FIXUP_DROPPED = 10, FIXUP_DUPED = 11, READERR = 12, CACHEERR = 13 };
 
@@ -47,4 +49,21 @@ uint64_t fy_careful_pixels(uint64_t most)
         most_pixels = most;
     }
     return most_pixels;
+}
+
+// An AppImage brings its own tables for old encodings, since those of the system may be for another C library. Where they
+// are is only read once, so programs that are started later aren't told.
+__attribute__((constructor)) static void fy_own_tables(void)
+{
+    const char *place = getenv("FOOYIN_ENCODINGS");
+    if(!place) {
+        return;
+    }
+    setenv("GCONV_PATH", place, 1);
+    iconv_t one = iconv_open("UTF-8", "SHIFT_JIS");
+    if(one != (iconv_t)-1) {
+        iconv_close(one);
+    }
+    unsetenv("GCONV_PATH");
+    unsetenv("FOOYIN_ENCODINGS");
 }

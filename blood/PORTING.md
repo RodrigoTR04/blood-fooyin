@@ -104,6 +104,7 @@ sh tools/fetch-wgpu.sh                      # once
 blood build fooyin.main -o fooyin           # or add --dev for a faster build
 ./fooyin ~/Music                            # adds the folder; later starts remember it
 python3 tools/install.py                    # optional: puts it in ~/.local with its menu entry and icons
+sh tools/appimage.sh                        # an AppImage in out/, for other systems too; needs Podman
 ```
 
 `pkg/` holds Blood 0.0.19's `ui` packages without their tests, plus the library folder for wgpu. See "Building the
@@ -111,7 +112,6 @@ interface" below for why.
 
 ## Differences from the C++ version
 
-- One visual moves at a time, also if there are several in a layout.
 - Properties, settings and what else is a window of its own in the C++ version is a panel over the one window.
 - A search bar looks as soon as its delay is over, but not on another thread, so a large library can hold up typing.
 
@@ -132,7 +132,6 @@ interface" below for why.
 - F11 is handled by the window library, which doesn't pass it on. The desktop only knows of full screen that it or another
   shortcut turned on.
 - Mixing surround sound down to stereo always comes before the other effects, and isn't done for files that are converted.
-- One filter at a time can be a flow of covers. Frames, and names on or above the covers, aren't drawn there.
 - A picture behind a part always fills it, and is either sharp or blurred.
 - Tags aren't compressed in memory, lists aren't loaded in parts, and there are no styles of Qt and no plugins to switch off, so the
   settings for those are greyed out.
@@ -145,7 +144,7 @@ interface" below for why.
 - `ß` is `ss` for every search. In the C++ version it isn't for some in quotes, so `"se"` finds `Straße` only here.
 - `ɷ`, `ɼ`, `ꭋ` and `ꭌ` have capitals, since Blood's Unicode data is newer than Qt's.
 - Functions added by plugins aren't recognised yet, only the built-in ones.
-- With a file called `PORTABLE` next to the program everything is kept there, in `data` and `cache`.
+- With a file called `PORTABLE` next to the program, or to its AppImage, everything is kept there, in `data` and `cache`.
 - Tags and pictures of the file that plays are written once another one plays or the player closes, so that it isn't disturbed.
 - What isn't loved any more on Last.fm or ListenBrainz stays loved here. Only new ones are taken over.
 - The presets for the equaliser that come along can't be changed or deleted, so there's nothing to restore.
@@ -176,11 +175,10 @@ interface" below for why.
 - Headers in lists are all as high as the first one needs, unless a height is set. A list with everything of a track in one column
   is made with a single column whose script says it all.
 - `SORT BY` and `LIMIT` also work along with plain words. The C++ version forgets them then.
-- The window can't start maximised, since Blood's `ui` package has no way to. The A and B of a repeated section are in the
+- The A and B of a repeated section are in the
   accent colour, and moving them never jumps.
 - Functions count characters, where the C++ version counts an emoji as two.
-- Without a date, `%<year>%` is empty and not `-1`. A negative width in `$num` and `$hex` doesn't add zeros at the end,
-  and `$applink` encodes text that's already encoded once more, so it comes back as it was.
+- Without a date, `%<year>%` is empty and not `-1`. A negative width in `$num` and `$hex` doesn't add zeros at the end.
 - Sorting follows fooyin's order for Latin text without using ICU. Other scripts sort by character.
 - The spectrogram that moves is drawn again up to 30 times a second and in whole pixels, so it moves less smoothly than the
   C++ version's.
@@ -204,8 +202,7 @@ interface" below for why.
 - Music in an archive is unpacked to a file in `$TMPDIR` or `/tmp` that's removed as soon as it's open. The next track is
   unpacked bit by bit while the current one plays. Archives that need a password can't be read, as in the C++ version.
 - `%filename_ext%` of a file that's in no folder of its archive is its name, without the archive's before it.
-- Converting uses the equaliser and effects as they're set for playing, all of them or none. In the C++ version there's a
-  separate list of them for converting.
+- Converting uses the equaliser and effects as they're set for playing or as they're in a preset, all of them or none.
 - A converted file never replaces the one it's made from, which the C++ version allows. If its volume was made even it has
   no ReplayGain tags, since those would change it once more.
 - 32-bit sound becomes 24-bit in FLAC and Apple Lossless files, since FFmpeg's encoders do that, as in the C++ version.
@@ -220,11 +217,6 @@ interface" below for why.
 - A file that a CUE sheet is about is only moved with its whole folder, and keeps its name. Then the sheet still fits.
 - An archive only goes in the trash after extracting if everything in it is there. The C++ version doesn't mind files whose
   names it finds unsafe.
-- Everything in a list is selected with Ctrl+Shift+A, since Ctrl+A is for text here. For the same reason, tracks are copied, cut and
-  pasted with Ctrl+Alt, which only works inside the player.
-- A shortcut needs Ctrl or Alt or one of F1 to F12, since it comes before typing. So play and pause is Ctrl+P and not the
-  space bar, and going half a minute back or forward is with Alt+Shift and an arrow, not with Ctrl.
-- Shortcuts that work everywhere need a desktop with the portal for them. The C++ version can do without one on X11.
 - Holding a shortcut that works everywhere only repeats seeking and the volume, not things like play and pause.
 - The MD5 and CRC32 of 24-bit sound are of three bytes for each sample, so that they're what FLAC files have. The C++
   version takes the four it keeps them in.

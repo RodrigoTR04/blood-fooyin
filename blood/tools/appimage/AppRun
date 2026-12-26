@@ -1,0 +1,27 @@
+#!/bin/sh
+# Starts the player with the libraries it brings, and nothing else: what it opens itself, such as a browser, gets the
+# system's own.
+here="$(dirname "$(readlink -f "$0")")"
+
+if ! grep -qw avx2 /proc/cpuinfo 2>/dev/null; then
+    said="fooyin needs a processor with AVX2, which Intel's have since about 2013 and AMD's since about 2017."
+    echo "$said" >&2
+    command -v notify-send >/dev/null 2>&1 && notify-send fooyin "$said"
+    exit 1
+fi
+
+# Without a driver for Vulkan, as in most virtual machines, the window is drawn by the processor.
+found=
+for folder in "${XDG_CONFIG_HOME:-$HOME/.config}" "${XDG_DATA_HOME:-$HOME/.local/share}" /etc /usr/share \
+        /usr/local/share /run/opengl-driver/share; do
+    for file in "$folder"/vulkan/icd.d/*.json; do
+        case "$file" in *lvp_icd*) continue ;; esac
+        [ -e "$file" ] && found=1
+    done
+done
+if [ -n "$FOOYIN_SOFTWARE" ] || { [ -z "$found" ] && [ -z "$VK_ICD_FILENAMES$VK_DRIVER_FILES" ]; }; then
+    export VK_DRIVER_FILES="$here/share/vulkan/lvp_icd.json" VK_ICD_FILENAMES="$here/share/vulkan/lvp_icd.json"
+fi
+
+export FOOYIN_ENCODINGS="$here/lib/gconv"
+exec "$here/bin/fooyin" --library-path "$here/lib" --argv0 fooyin "$here/lib/fooyin.program" "$@"

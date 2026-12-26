@@ -587,6 +587,24 @@ void fy_drops_window(void *connection, uint32_t id)
     xcb_flush(connection);
 }
 
+// Has a window that isn't there yet come as large as it can be.
+void fy_drops_maximise(void *connection, uint32_t id)
+{
+    if(!xcb_intern_atom || !xcb_change_property) {
+        return;
+    }
+    static const char *const wanted[] = {"_NET_WM_STATE", "_NET_WM_STATE_MAXIMIZED_VERT", "_NET_WM_STATE_MAXIMIZED_HORZ"};
+    uint32_t found[3] = {0};
+    for(int i = 0; i < 3; ++i) {
+        struct atom_reply *r = xcb_intern_atom_reply(connection, xcb_intern_atom(connection, 0, (uint16_t)strlen(wanted[i]), wanted[i]), NULL);
+        found[i]             = r ? r->atom : 0;
+        free(r);
+    }
+    if(found[0]) {
+        xcb_change_property(connection, 0, id, found[0], 4, 32, 2, found + 1);
+    }
+}
+
 int fy_on_x(void)
 {
     return our_window != 0;
