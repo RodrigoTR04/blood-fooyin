@@ -3,6 +3,7 @@
 #include <iconv.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <sys/prctl.h>
 
 enum { FIXUP_EDGE = 2, FIXUP_ATOM = 3, SKIP = 6, FIXUP_DROPPED = 10, FIXUP_DUPED = 11, READERR = 12, CACHEERR = 13 };
 
@@ -55,6 +56,10 @@ uint64_t fy_careful_pixels(uint64_t most)
 // are is only read once, so programs that are started later aren't told.
 __attribute__((constructor)) static void fy_own_tables(void)
 {
+    // It may have been started by the loader, and would be called that in lists of programs.
+    if(getenv("FOOYIN_HOME")) {
+        prctl(PR_SET_NAME, "fooyin");
+    }
     const char *place = getenv("FOOYIN_ENCODINGS");
     if(!place) {
         return;

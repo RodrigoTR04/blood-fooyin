@@ -12,7 +12,7 @@ These are built, but nobody has used them with the real thing yet:
 - Copying from a real CD drive. Images of CDs were used.
 - Services on the internet that need an account: scrobbling, and artwork from Last.fm, which also needs a key of one's own.
 - Discord, a system tray, and the desktop's portals for files and shortcuts.
-- ALSA straight to a sound card, and dragging or copying pictures with Wayland.
+- ALSA straight to a sound card, projectM's scenes in the AppImage, and dragging or copying pictures with Wayland.
 
 ## Small things that are left
 

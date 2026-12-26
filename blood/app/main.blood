@@ -3,10 +3,17 @@ namespace fooyin
 @derive(Copy, Eq)
 priv enum Win { Main }
 
+/// Where the program is. In an AppImage another one may have started it, which would be taken for it.
+priv fn this_program() -> str needs { std.sys.Env, std.sys.Fs } {
+    let program = (try std.sys.Fs.resolve("/proc/self/exe")).ok() ?? ""
+    if fycore.archive.last_name(program).starts_with("ld-") { if std.sys.Env.var("FOOYIN_HOME") is .Some(home) { return "$home/bin/fooyin" } }
+    program
+}
+
 /// Where everything is kept if there's a file called `PORTABLE` next to the program, as with the C++ version, and nothing if not.
 /// For an AppImage it's next to that, as what's inside can't be written.
 priv fn beside_program() -> Option<str> needs { std.sys.Env, std.sys.Fs } {
-    let program = (try std.sys.Fs.resolve("/proc/self/exe")).ok()?
+    let program = this_program()
     if std.sys.Env.var("APPDIR") is .Some(inside) { if !inside.is_empty() && program.starts_with("$inside/") { program = std.sys.Env.var("APPIMAGE") ?? program } }
     let folder = (try std.path.parent(program)).ok() ?? return .None
     if (try std.sys.Fs.exists("$folder/PORTABLE")).ok() ?? false { .Some(folder) } else { .None }
@@ -927,8 +934,8 @@ priv fn pass_on(asks: std.sync.Channel<fydesktop.Ask>, orders: std.sync.Channel<
 priv const WAKE_EVENT: u64 = 0x4f01
 
 /// The translations next to the program and in the player's own folder. The user's own come first.
-priv fn find_languages(own: str) -> Vec<Language> needs { std.sys.Fs } {
-    let program = (try std.sys.Fs.resolve("/proc/self/exe")).ok() ?? ""
+priv fn find_languages(own: str) -> Vec<Language> needs { std.sys.Env, std.sys.Fs } {
+    let program = this_program()
     let beside = (try std.path.parent(program)).ok() ?? ""
     let out: Vec<Language> = []
     let installed = "${(try std.path.parent(beside)).ok() ?? ""}/share/fooyin-blood/translations"
@@ -1589,7 +1596,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
                 let scenes_found = std.sync.Channel.new<SceneFound>(0)
                 let cd_asks = std.sync.Channel.new<CdAsk>(0)
                 let cds_found = std.sync.Channel.new<CdFound>(0)
-                let program = (try std.sys.Fs.resolve("/proc/self/exe")).ok() ?? ""
+                let program = this_program()
                 let scene_program = std.path.join((try std.path.parent(program)).ok() ?? "", "fooyin-projectm")
                 let checking = std.sync.Channel.new<Vec<fycore.Track>>(0)
                 let checked = std.sync.Channel.new<fylibrary.CheckFound>(0)

@@ -5,7 +5,7 @@ set -euo pipefail
 [[ -e /runtime-x86_64 ]] || { echo "This only runs in its container, by tools/appimage.sh" >&2; exit 1; }
 readonly A=/work/AppDir
 rm -rf "$A"
-mkdir -p "$A"/{bin,lib/gconv,share/vulkan,share/licenses}
+mkdir -p "$A"/{bin,lib/{gconv,c,cxx,graphics},share/vulkan,share/licenses}
 
 cd /src/blood
 # Blood's own packages, checked against package.lock.
@@ -18,10 +18,20 @@ blood build scenes.main -o /work/fooyin-projectm
 # What a program or library needs, all the way down.
 needs() { ldd "$1" | awk '/=> \//{print $3}'; }
 bring() {
-    local lib name
+    local lib name to
     while read -r lib; do
         name="$(basename "$lib")"
-        [[ -e "$A/lib/$name" ]] || install -m755 "$(readlink -f "$lib")" "$A/lib/$name"
+        # Those that the system's driver for the graphics card uses too are apart, see AppRun.
+        case "$name" in
+            ld-linux*) continue ;;
+            libc.so.*|libm.so.*|libmvec.so.*|libpthread.so.*|libdl.so.*|librt.so.*|libresolv.so.*|libutil.so.*|libnss_*|libanl.so.*)
+                to=lib/c ;;
+            libstdc++.so.*|libgcc_s.so.*) to=lib/cxx ;;
+            libfontconfig.so.*|libdrm*|libexpat.so.*|libffi.so.*|libudev.so.*|libwayland-*|libX11*|libXau.so.*|libxcb*|libXext.so.*|libxshmfence.so.*|libz.so.*|libzstd.so.*)
+                to=lib/graphics ;;
+            *) to=lib ;;
+        esac
+        [[ -e "$A/$to/$name" ]] || install -m755 "$(readlink -f "$lib")" "$A/$to/$name"
     done
 }
 install -m755 /work/fooyin "$A/lib/fooyin.program"
@@ -36,11 +46,15 @@ for late in libvulkan.so.1 libvulkan_lvp.so libGLX.so.0 libEGL.so.1 libX11.so.6 
         needs "/usr/lib64/$late" | bring
     fi
 done
+# All of the C library has to be of one version, also what only a driver asks for.
+for part in librt.so.1 libdl.so.2 libpthread.so.0 libresolv.so.2 libutil.so.1 libanl.so.1 libmvec.so.1 libnss_files.so.2 libnss_dns.so.2; do
+    echo "/usr/lib64/$part" | bring
+done
 sed 's#"library_path": *"[^"]*"#"library_path": "libvulkan_lvp.so"#' /usr/share/vulkan/icd.d/lvp_icd.x86_64.json \
     > "$A/share/vulkan/lvp_icd.json"
 cp -rL /usr/lib64/gconv/. "$A/lib/gconv/"
 rm -f "$A/lib/gconv/gconv-modules.cache"
-strip --strip-unneeded "$A"/lib/*.so* "$A"/lib/*.program "$A"/lib/gconv/*.so || true
+strip --strip-unneeded "$A"/lib/*.so* "$A"/lib/{c,cxx,graphics}/*.so* "$A"/lib/*.program "$A"/lib/gconv/*.so || true
 
 # The entry for the menus, the icons and the translations are the same as for an installed one.
 cp /work/fooyin fooyin
@@ -54,7 +68,6 @@ cp ../COPYING "$A/share/licenses/fooyin"
 
 # The loader of the C library has the player's name, so that this is what the program is called wherever it's looked up.
 install -m755 "$(readlink -f /usr/lib64/ld-linux-x86-64.so.2)" "$A/bin/fooyin"
-ln "$A/bin/fooyin" "$A/bin/fooyin-projectm.loader"
 install -m755 tools/appimage/fooyin-projectm "$A/bin/fooyin-projectm"
 install -m755 tools/appimage/AppRun "$A/AppRun"
 

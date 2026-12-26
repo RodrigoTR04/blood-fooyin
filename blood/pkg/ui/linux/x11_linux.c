@@ -354,7 +354,8 @@ static void x11_set_identity(LinuxShell *s) {
         exe_path[n] = '\0';
         const char *slash = strrchr(exe_path, '/');
         const char *base = slash ? slash + 1 : exe_path;
-        if (base[0] != '\0') inst = base;
+        // fooyin: in an AppImage it can be the loader that was started.
+        if (base[0] != '\0') inst = strncmp(base, "ld-", 3) == 0 ? "fooyin" : base;
     }
     // ICCCM WM_CLASS: two consecutive NUL-terminated STRINGs (instance\0Class\0) derived from the
     // executable name so multiple windows of the same app share a stable class.

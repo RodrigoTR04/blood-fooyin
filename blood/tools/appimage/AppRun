@@ -3,10 +3,13 @@
 # system's own.
 here="$(dirname "$(readlink -f "$0")")"
 
+tell() {
+    echo "$1" >&2
+    command -v notify-send >/dev/null 2>&1 && notify-send fooyin "$1"
+}
+
 if ! grep -qw avx2 /proc/cpuinfo 2>/dev/null; then
-    said="fooyin needs a processor with AVX2, which Intel's have since about 2013 and AMD's since about 2017."
-    echo "$said" >&2
-    command -v notify-send >/dev/null 2>&1 && notify-send fooyin "$said"
+    tell "fooyin needs a processor with AVX2, which Intel's have since about 2013 and AMD's since about 2017."
     exit 1
 fi
 
@@ -19,9 +22,40 @@ for folder in "${XDG_CONFIG_HOME:-$HOME/.config}" "${XDG_DATA_HOME:-$HOME/.local
         [ -e "$file" ] && found=1
     done
 done
+software=
 if [ -n "$FOOYIN_SOFTWARE" ] || { [ -z "$found" ] && [ -z "$VK_ICD_FILENAMES$VK_DRIVER_FILES" ]; }; then
+    software="$here/lib/libvulkan_lvp.so"
     export VK_DRIVER_FILES="$here/share/vulkan/lvp_icd.json" VK_ICD_FILENAMES="$here/share/vulkan/lvp_icd.json"
 fi
 
-export FOOYIN_ENCODINGS="$here/lib/gconv"
-exec "$here/bin/fooyin" --library-path "$here/lib" --argv0 fooyin "$here/lib/fooyin.program" "$@"
+# The driver for the graphics card is always the system's, and gets the same C library and so on as the player. A newer one
+# than the driver was made for is fine, but an older one isn't. So those that come along are for older systems, and a newer
+# system's own are used there.
+minor() { sed -n '1s/.*version 2\.\([0-9][0-9]*\).*/\1/p'; }
+loader="$here/bin/fooyin"
+libs="$here/lib:$here/lib/c:$here/lib/cxx:$here/lib/graphics"
+own="$("$loader" --version 2>/dev/null | minor)"
+for system in /lib64/ld-linux-x86-64.so.2 /usr/lib64/ld-linux-x86-64.so.2 /lib/ld-linux-x86-64.so.2; do
+    [ -x "$system" ] || continue
+    theirs="$("$system" --version 2>/dev/null | minor)"
+    [ "${theirs:-0}" -gt "${own:-0}" ] || break
+    # What the system doesn't have still comes from here.
+    libs="$here/lib"
+    for more in cxx graphics; do
+        for file in "$here/lib/fooyin.program" $software; do
+            if "$system" --library-path "$libs" --list "$file" 2>&1 | grep -q "not found"; then
+                libs="$libs:$here/lib/$more"
+                break
+            fi
+        done
+    done
+    loader="$system"
+    break
+done
+if [ "$loader" = "$here/bin/fooyin" ]; then
+    export FOOYIN_ENCODINGS="$here/lib/gconv"
+fi
+[ -z "$FOOYIN_EXPLAIN" ] || echo "loader $loader (theirs 2.${theirs:-?}, own 2.${own:-?}), libraries $libs, software: ${software:-no}" >&2
+
+export FOOYIN_HOME="$here" FOOYIN_LOADER="$loader" FOOYIN_LIBS="$libs"
+exec "$loader" --library-path "$libs" --argv0 fooyin "$here/lib/fooyin.program" "$@"
